@@ -1,6 +1,24 @@
-# EDIVN Lab — simulateur de pannes d'infrastructure (V3)
+# EDIVN Lab — simulateur de pannes d'infrastructure
 
-Jeu autonome (un seul fichier HTML, hors ligne) : `dist/EDIVN-Lab.html`. Ouvrir dans Chrome / Edge / Firefox.
+**Le ticket est flou, la panne est réelle. À toi de la trouver.**
+
+Jeu sérieux pour s'entraîner au dépannage d'infrastructure (formation TSSR) : un utilisateur ouvre un ticket, tu enquêtes depuis de vraies interfaces simulées (Windows, Windows Server, Debian, Cisco IOS, pfSense, baie de brassage) et tu répares la cause, pas le symptôme. Chaque action est tracée ; le débrief compare ton chemin au chemin optimal.
+
+### ▶ [Jouer dans le navigateur](https://djalson.github.io/EDIVN-LAB/) · [Télécharger le jeu (un seul fichier HTML, hors ligne)](https://github.com/djalson/EDIVN-LAB/raw/master/dist/EDIVN-Lab.html)
+
+Aucune installation, aucun compte : la progression est enregistrée dans le navigateur (exportable en JSON). Chrome, Edge ou Firefox.
+
+| | |
+|---|---|
+| ![Accueil : campagne en 11 chapitres](docs/img/accueil.jpg) | ![Carte de l'infrastructure du site de Toulouse](docs/img/carte.jpg) |
+| ![Poste Windows : invite de commandes calculée depuis l'état du réseau](docs/img/poste.jpg) | ![Baie de brassage : prises murales et commutateurs](docs/img/baie.jpg) |
+
+## En bref
+- **187 pannes** (poste, réseau, DHCP, DNS, Active Directory, GPO, partages, web, Linux, Cisco, pare-feu, proxy, VPN, haute disponibilité), réparties en **11 chapitres** de campagne, de l'étage de bureaux à l'infrastructure complète sur 5 sites.
+- **Le monde simulé fait foi** : chaque sortie de commande (`ipconfig`, `nslookup`, `show vlan brief`, `systemctl status`…) est calculée depuis l'état de l'infrastructure, jamais écrite à l'avance.
+- **Ce qu'aurait un vrai technicien** : documentation d'exploitation (identifiants, plan d'adressage, tableau de brassage), consoles, accès physique aux postes et à la baie.
+- **Notation** sur 100 (validée à 75) : indices, actions dangereuses, clôture trop tôt, contournement pris pour une résolution, temps au-delà de la cible, fiche d'intervention (cause racine + correction durable).
+- **Rejouabilité** : examens de chapitre en séries de 5 tickets, astreinte, panne mystère du jour, défis entre stagiaires, événements imprévus pendant un ticket (appel d'un collègue, panne qui s'ajoute, chef pressé).
 
 ## Trois façons de jouer
 - **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`.
@@ -18,7 +36,7 @@ le bureau Windows, les indices et la clôture. Il se relance depuis l'accueil (�
    d'événements, cmd, PowerShell, connexions réseau, pare-feu), consoles Debian (bash), Cisco IOS, interface web pfSense,
    OpenVPN GUI, PuTTY, Bureau à distance, **dos du poste (câbles, alimentation, écran, baie de brassage, imprimante)**.
 4. « Clôturer le ticket » : débrief (note /100, MTTR, chemin suivi vs optimal, impasses, actions dangereuses, compétences, barème).
-   **Note sur 100, validée à partir de 75** (sinon « À repasser ») : 1★ de 75 à 84, 2★ de 85 à 94, 3★ de 95 à 99, **100 = Parfait** (animation propre au thème). Départ 100, moins indices (−8 / −15 / −25, gratuits en guidé), actions dangereuses (−15), clôture prématurée (−5), contournement pris pour une résolution (−12) et durée au-delà du temps cible (jusqu'à −25, jamais en dessous de 75 pour une résolution propre). Le **temps cible est calculé par panne** (étapes du chemin optimal). Sous 75, abandon ou temps écoulé : le débrief propose les pages de cours correspondantes du site de formation (`docs/LIENS-COURS.md`).
+   **Note sur 100, validée à partir de 75** (sinon « À repasser ») : 1★ de 75 à 84, 2★ de 85 à 94, 3★ de 95 à 99, **100 = Parfait** (animation propre au thème). Départ 100, moins indices (−8 / −15 / −25, gratuits en guidé), actions dangereuses (−15), clôture prématurée (−5), contournement pris pour une résolution (−12) et durée au-delà du temps cible (jusqu'à −25, jamais en dessous de 75 pour une résolution propre). Le **temps cible dépend du niveau de la panne** (niv. 1 : 4–6 min … niv. 4 : 14–18 min, ± 30 s par étape du chemin optimal). Sous 75, abandon ou temps écoulé : le débrief propose les pages de cours correspondantes du site de formation (`docs/LIENS-COURS.md`).
 
 La carte réseau est à onglets par site : **Toulouse (site principal)**, Bordeaux (site distant, DC2), Ramonville (labo Cisco avec matériel physique, voir `docs/LIMITES.md`), Extérieur. Chaque équipement s'ouvre sur son écran ;
 les postes et serveurs ont aussi leur vue « poste physique ».
@@ -48,7 +66,10 @@ node tests/personas.js        # série d'essais par « apprenants » simulés �
 node tests/all.js             # BATTERIE COMPLÈTE (build + moteur + émulateurs + interface + singe) → docs/RAPPORT-TESTS.md
 node tests/all.js --quick     # idem sans le test « singe »
 ```
-Identifiants de jeu : `docs/` ne les liste pas ; ils sont dans « **Mots de passe de l'infra** » (accueil, ou bouton Identifiants en jeu ; chaque valeur se copie d'un clic) ; l'adressage attendu de chaque machine est dans « **Plan d'adressage** » (accueil, ou bouton Adressage en jeu) (comptes génériques `tssr`, `Administrateur`, `tech`).
+Identifiants de jeu : `docs/` ne les liste pas ; ils sont dans « **Mots de passe de l'infra** » (accueil, ou bouton Identifiants en jeu ; chaque valeur se copie d'un clic) ; l'adressage attendu de chaque machine et le tableau de brassage (prise murale → port de commutateur, VLAN) sont dans la fiche de l'infra, onglets « **Plan d'adressage** » et « **Brassage** » (accueil, ou bouton Adressage en jeu) (comptes génériques `tssr`, `Administrateur`, `tech`).
 Architecture : `src/engine` (moteur sans DOM) · `src/content` (monde + pannes + compétences) · `src/emu` (terminaux)
 · `src/ui` + `src/css` (interfaces). Ajouter un scénario = ajouter une donnée ; ajouter une console = un fichier `src/ui`.
 Lire `docs/PROGRESS.md` (état), `docs/LIMITES.md` (limites), `docs/A-VERIFIER.md` (détails non confirmés).
+
+## Licence
+À définir.
