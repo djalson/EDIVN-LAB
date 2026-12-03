@@ -1,8 +1,8 @@
-# Publie le jeu sur GitHub Pages à chaque envoi sur master : dist/EDIVN-Lab.html devient la page d'accueil du site.
+# Publie le jeu sur GitHub Pages à chaque envoi sur main : dist/EDIVN-Lab.html devient la page d'accueil du site.
 name: Publier le jeu
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths: ['dist/EDIVN-Lab.html', '.github/workflows/pages.yml', 'docs/img/og-edivn.png']
   workflow_dispatch:
 permissions:
