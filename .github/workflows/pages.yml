@@ -3,7 +3,7 @@ name: Publier le jeu
 on:
   push:
     branches: [master]
-    paths: ['dist/EDIVN-Lab.html', '.github/workflows/pages.yml']
+    paths: ['dist/EDIVN-Lab.html', '.github/workflows/pages.yml', 'docs/img/og-edivn.png']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,33 @@ jobs:
       - uses: actions/checkout@v4
       - name: Préparer le site
         run: mkdir _site && cp dist/EDIVN-Lab.html _site/index.html && touch _site/.nojekyll
+      # Aperçu des liens (LinkedIn, Discord, réseaux sociaux) : balises Open Graph ajoutées à la copie en ligne
+      # seulement. Le fichier hors ligne dist/EDIVN-Lab.html reste inchangé et sans aucune adresse externe.
+      - name: Ajouter l'aperçu des liens
+        run: |
+          cp docs/img/og-edivn.png _site/og-edivn.png
+          python3 - <<'PY'
+          p = '_site/index.html'
+          s = open(p, encoding='utf-8').read()
+          url = 'https://djalson.github.io/EDIVN-LAB/'
+          titre = 'EDIVN Lab — simulateur de pannes d’infrastructure'
+          desc = 'Le ticket est flou, la panne est réelle. 187 pannes (AD, DNS, DHCP, Linux, Cisco, pfSense…) à diagnostiquer depuis des interfaces simulées. Jouable dans le navigateur, sans installation.'
+          tags = '\n'.join([
+              f'<meta name="description" content="{desc}">',
+              '<meta property="og:type" content="website">',
+              f'<meta property="og:url" content="{url}">',
+              f'<meta property="og:title" content="{titre}">',
+              f'<meta property="og:description" content="{desc}">',
+              f'<meta property="og:image" content="{url}og-edivn.png">',
+              '<meta property="og:image:width" content="1200">',
+              '<meta property="og:image:height" content="630">',
+              '<meta property="og:locale" content="fr_FR">',
+              '<meta name="twitter:card" content="summary_large_image">',
+          ])
+          assert '</title>' in s
+          s = s.replace('</title>', '</title>\n' + tags, 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
