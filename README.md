@@ -9,7 +9,7 @@
 
 Jeu sérieux pour s'entraîner au dépannage d'infrastructure (formation TSSR) : un utilisateur ouvre un ticket, tu enquêtes depuis de vraies interfaces simulées (Windows, Windows Server, Debian, Cisco IOS, pfSense, baie de brassage) et tu répares la cause, pas le symptôme. Chaque action est tracée ; le débrief compare ton chemin au chemin optimal.
 
-### ▶ [Jouer dans le navigateur](https://djalson.github.io/EDIVN-LAB/) · [Télécharger le jeu (un seul fichier HTML, hors ligne)](https://github.com/djalson/EDIVN-LAB/raw/master/dist/EDIVN-Lab.html)
+### ▶ [Jouer dans le navigateur](https://djalson.github.io/EDIVN-LAB/) · [Télécharger le jeu (un seul fichier HTML, hors ligne)](https://github.com/djalson/EDIVN-LAB/releases/latest/download/EDIVN-Lab.html)
 
 Aucune installation, aucun compte : la progression est enregistrée dans le navigateur (exportable en JSON). Chrome, Edge ou Firefox.
 
