@@ -3,16 +3,15 @@
 [![Jouer en ligne](https://img.shields.io/badge/jouer-en%20ligne-2ea44f)](https://djalson.github.io/EDIVN-LAB/)
 [![Tests](https://github.com/djalson/EDIVN-LAB/actions/workflows/tests.yml/badge.svg)](https://github.com/djalson/EDIVN-LAB/actions/workflows/tests.yml)
 [![Publication](https://github.com/djalson/EDIVN-LAB/actions/workflows/pages.yml/badge.svg)](https://github.com/djalson/EDIVN-LAB/actions/workflows/pages.yml)
-[![Version](https://img.shields.io/github/v/release/djalson/EDIVN-LAB?label=version)](https://github.com/djalson/EDIVN-LAB/releases)
 [![Licence : CC BY-NC 4.0](https://img.shields.io/badge/licence-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 
 **Le ticket est flou, la panne est réelle. À toi de la trouver.**
 
 Jeu sérieux pour s'entraîner au dépannage d'infrastructure (formation TSSR) : un utilisateur ouvre un ticket, tu enquêtes depuis de vraies interfaces simulées (Windows, Windows Server, Debian, Cisco IOS, pfSense, baie de brassage) et tu répares la cause, pas le symptôme. Chaque action est tracée ; le débrief compare ton chemin au chemin optimal.
 
-### ▶ [Jouer dans le navigateur](https://djalson.github.io/EDIVN-LAB/) · [Télécharger le jeu (un seul fichier HTML, hors ligne)](https://github.com/djalson/EDIVN-LAB/releases/latest)
+### ▶ [Jouer dans le navigateur](https://djalson.github.io/EDIVN-LAB/) · [Télécharger le jeu (un seul fichier HTML, hors ligne)](https://github.com/djalson/EDIVN-LAB/raw/master/dist/EDIVN-Lab.html)
 
-Aucune installation, aucun compte (le téléchargement est la pièce jointe `EDIVN-Lab.html` de la dernière version) : la progression est enregistrée dans le navigateur (exportable en JSON). Chrome, Edge ou Firefox.
+Aucune installation, aucun compte : la progression est enregistrée dans le navigateur (exportable en JSON). Chrome, Edge ou Firefox.
 
 | | |
 |---|---|
