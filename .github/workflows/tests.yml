@@ -1,0 +1,35 @@
+# Lance le palier rapide de tests (moteur + interface) à chaque envoi et à chaque demande de fusion.
+# Le rapport détaillé (docs/RAPPORT-TESTS.md) est joint à l'exécution, onglet « Summary » → Artifacts.
+name: Tests
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test-fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Construire et tester (palier rapide)
+        run: npm run test:fast
+      - name: Joindre le rapport de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-tests
+          path: docs/RAPPORT-TESTS.md
+          if-no-files-found: ignore
