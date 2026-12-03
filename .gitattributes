@@ -1,0 +1,10 @@
+# Fins de ligne : LF partout dans le dépôt, quel que soit le système (Windows inclus)
+* text=auto eol=lf
+
+# Fichiers binaires : jamais convertis
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.ico binary
+*.zip binary

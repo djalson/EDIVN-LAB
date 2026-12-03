@@ -1,5 +1,10 @@
 # EDIVN Lab — simulateur de pannes d'infrastructure
 
+[![Jouer en ligne](https://img.shields.io/badge/jouer-en%20ligne-2ea44f)](https://djalson.github.io/EDIVN-LAB/)
+[![Tests](https://github.com/djalson/EDIVN-LAB/actions/workflows/tests.yml/badge.svg)](https://github.com/djalson/EDIVN-LAB/actions/workflows/tests.yml)
+[![Publication](https://github.com/djalson/EDIVN-LAB/actions/workflows/pages.yml/badge.svg)](https://github.com/djalson/EDIVN-LAB/actions/workflows/pages.yml)
+[![Licence : CC BY-NC 4.0](https://img.shields.io/badge/licence-CC%20BY--NC%204.0-lightgrey)](LICENSE)
+
 **Le ticket est flou, la panne est réelle. À toi de la trouver.**
 
 Jeu sérieux pour s'entraîner au dépannage d'infrastructure (formation TSSR) : un utilisateur ouvre un ticket, tu enquêtes depuis de vraies interfaces simulées (Windows, Windows Server, Debian, Cisco IOS, pfSense, baie de brassage) et tu répares la cause, pas le symptôme. Chaque action est tracée ; le débrief compare ton chemin au chemin optimal.
@@ -19,6 +24,9 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 - **Ce qu'aurait un vrai technicien** : documentation d'exploitation (identifiants, plan d'adressage, tableau de brassage), consoles, accès physique aux postes et à la baie.
 - **Notation** sur 100 (validée à 75) : indices, actions dangereuses, clôture trop tôt, contournement pris pour une résolution, temps au-delà de la cible, fiche d'intervention (cause racine + correction durable).
 - **Rejouabilité** : examens de chapitre en séries de 5 tickets, astreinte, panne mystère du jour, défis entre stagiaires, événements imprévus pendant un ticket (appel d'un collègue, panne qui s'ajoute, chef pressé).
+
+## À propos
+Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Systèmes et Réseaux) option cybersécurité**. L'idée : s'entraîner au dépannage comme en entreprise, avec des tickets flous et des pannes qui se cachent, sans avoir besoin d'un lab de VM. Les nouveautés de chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
 ## Trois façons de jouer
 - **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`.
@@ -48,9 +56,13 @@ Niveaux, XP, arbre de compétences, maîtrise par compétence, succès, série, 
 187 pannes de base réparties sur 4 niveaux (29 / 67 / 69 / 22) ; Junior et Confirmé = 1 panne, **Admin = 2 pannes, Cyber = 3, Chaos = 4** assemblées par le moteur (pannes de natures différentes, validées par simulation : 120 à 137 pannes combinables), dont 21 pannes proxy Squid/SquidGuard (`docs/PANNES-PROXY.md`) et des chaînes multi-causes scriptées de niveau 4, rattachées aux 50 compétences de la fiche
 v21 (voir `docs/COUVERTURE-UI.md`). Les mêmes graines rejouent les mêmes incidents.
 
-## Créer / modifier un scénario sans coder
-Accueil → « Scénarios formateur » : télécharger un modèle JSON, le modifier, l'importer. Le moteur le valide en le jouant.
-Format : `docs/FORMAT-SCENARIO.md`.
+## Pour les formateurs
+- **Créer ou modifier un scénario sans coder** : Accueil → « Scénarios formateur » : télécharger un modèle JSON, le modifier, l'importer. Le moteur le valide en le jouant. Format : `docs/FORMAT-SCENARIO.md`.
+- **Faire jouer le même incident à tout le groupe** : fixer la graine dans « Options formateur », ou lancer un défi (même code = même incident).
+- **Évaluer** : mode évaluation chronométrée, note sur 100 et fiche d'intervention.
+- **Relier aux cours** : compétences couvertes (`docs/COUVERTURE-UI.md`), correspondance cours ↔ pannes (`docs/CORRESPONDANCE-COURS.md`), limites du simulateur à connaître (`docs/LIMITES.md`).
+
+Toute la documentation est rangée dans [`docs/README.md`](docs/README.md).
 
 ## Développer
 ```
@@ -72,4 +84,4 @@ Architecture : `src/engine` (moteur sans DOM) · `src/content` (monde + pannes +
 Lire `docs/PROGRESS.md` (état), `docs/LIMITES.md` (limites), `docs/A-VERIFIER.md` (détails non confirmés).
 
 ## Licence
-À définir.
+[CC BY-NC 4.0](LICENSE) : tu peux utiliser, partager et adapter le jeu (par exemple en formation, ou pour créer tes propres scénarios) en créditant l'auteur, mais pas en faire un usage commercial.
