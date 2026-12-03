@@ -1,0 +1,38 @@
+name: Signaler un bug
+description: Une commande, une console ou une panne ne se comporte pas comme attendu.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Le plus utile : le **rapport du bouton « Bug ? »** (en haut à droite pendant une partie), qui contient la graine et l'historique des actions.
+  - type: textarea
+    id: rapport
+    attributes:
+      label: Rapport « Bug ? »
+      description: Colle ici le texte copié depuis le bouton « Bug ? ».
+      render: text
+  - type: textarea
+    id: description
+    attributes:
+      label: Ce qui s'est passé
+      description: Ce que tu as fait, ce que le jeu a affiché, et ce que tu attendais (comme sur du vrai matériel).
+      placeholder: "Sur PC-01, « nslookup srv-fic » répond… alors que sur un vrai Windows on aurait…"
+    validations:
+      required: true
+  - type: input
+    id: panne
+    attributes:
+      label: Panne ou graine (si connue)
+      placeholder: "ex. dhcp_svc, graine 7"
+  - type: dropdown
+    id: navigateur
+    attributes:
+      label: Navigateur
+      options: ["Chrome", "Edge", "Firefox", "Autre"]
+  - type: dropdown
+    id: version
+    attributes:
+      label: Version utilisée
+      options: ["En ligne (GitHub Pages)", "Fichier HTML téléchargé"]

@@ -1,0 +1,49 @@
+name: Proposer une panne
+description: Une idée de panne à ajouter au jeu (vécue en TP, en stage ou en entreprise).
+title: "[Panne] "
+labels: ["nouvelle panne"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Les meilleures pannes sont celles qu'on a vraiment rencontrées. Pas besoin de savoir coder : décris-la, je m'occupe du reste.
+        Tu peux aussi l'écrire toi-même en JSON (Accueil → « Scénarios formateur », format dans `docs/FORMAT-SCENARIO.md`) et la joindre ici.
+  - type: dropdown
+    id: domaine
+    attributes:
+      label: Domaine
+      options: ["Poste / physique", "Adressage IP / DHCP", "DNS", "Active Directory / GPO", "Partages / NTFS", "Web (IIS, Apache, nginx)", "Linux", "Cisco (VLAN, routage, NAT, ACL)", "Pare-feu / VPN (pfSense)", "Proxy (Squid)", "IDS/IPS (Snort)", "Haute disponibilité (OSPF, HSRP, EtherChannel)", "Autre"]
+    validations:
+      required: true
+  - type: textarea
+    id: ticket
+    attributes:
+      label: Le ticket de l'utilisateur
+      description: Comment l'utilisateur décrirait le problème, avec ses mots (vague, parfois faux).
+      placeholder: "« Depuis ce matin je n'ai plus accès aux dossiers, mais Internet marche. »"
+    validations:
+      required: true
+  - type: textarea
+    id: cause
+    attributes:
+      label: La vraie cause
+      placeholder: "L'enregistrement A de srv-fic pointe vers l'ancienne adresse du serveur."
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: La correction durable
+      placeholder: "Corriger l'enregistrement A dans la zone, puis ipconfig /flushdns sur le poste."
+    validations:
+      required: true
+  - type: textarea
+    id: pieges
+    attributes:
+      label: Fausses pistes et contournements (facultatif)
+      description: Ce qui semble marcher mais ne règle pas la cause, ou les pistes qu'un débutant suivrait.
+  - type: dropdown
+    id: niveau
+    attributes:
+      label: Niveau estimé
+      options: ["1 — Junior", "2 — Confirmé", "3 — Admin", "4 — Expert / multi-causes"]
