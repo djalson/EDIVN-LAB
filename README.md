@@ -13,6 +13,8 @@ Jeu sérieux pour s'entraîner au dépannage d'infrastructure (formation TSSR) :
 
 Aucune installation, aucun compte : la progression est enregistrée dans le navigateur (exportable en JSON). Chrome, Edge ou Firefox.
 
+![Démonstration : un ticket flou, ipconfig en 169.254, service DHCP arrêté sur le contrôleur, redémarré depuis la console Services, fiche d'intervention et note de 100/100](docs/img/demo.gif)
+
 | | |
 |---|---|
 | ![Accueil : campagne en 11 chapitres](docs/img/accueil.jpg) | ![Carte de l'infrastructure du site de Toulouse](docs/img/carte.jpg) |
@@ -84,4 +86,6 @@ Architecture : `src/engine` (moteur sans DOM) · `src/content` (monde + pannes +
 Lire `docs/PROGRESS.md` (état), `docs/LIMITES.md` (limites), `docs/A-VERIFIER.md` (détails non confirmés).
 
 ## Licence
-[CC BY-NC 4.0](LICENSE) : tu peux utiliser, partager et adapter le jeu (par exemple en formation, ou pour créer tes propres scénarios) en créditant l'auteur, mais pas en faire un usage commercial.
+[CC BY-NC 4.0](LICENSE) : tu peux utiliser, partager et adapter le jeu (par exemple pour créer tes propres scénarios) en créditant l'auteur, mais pas en faire un usage commercial.
+
+**Formateurs et organismes de formation** : l'utilisation en formation est autorisée et gratuite, y compris dans un organisme de formation, une école ou une entreprise, même si la formation est payante. Ce qui reste interdit : vendre le jeu ou une version modifiée, ou faire payer son accès. Détail dans [LICENSE](LICENSE).
