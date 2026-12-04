@@ -1,6 +1,6 @@
 {
   "name": "edivn-lab",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "description": "EDIVN Lab — simulateur de pannes d'infrastructure (jeu autonome, un seul fichier HTML hors ligne)",
   "author": "djalson",

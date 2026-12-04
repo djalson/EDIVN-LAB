@@ -192,11 +192,15 @@ function Mission(o) {
   this.parts.forEach(p => F.runSteps(this.W, p.inject, { inst: p }));
   /* Panne « je ne peux plus ouvrir ma session » : l'utilisateur est devant l'écran de connexion, pas déjà connecté.
      Sans cela, le poste s'ouvrait sur sa session encore active et le message d'erreur n'apparaissait jamais. */
+  /* Poste partagé (ACCT_USERS : Jano Ribeiro sur PC-01, Louison Berger sur PC-02…) : la session ouverte est celle du titulaire du poste.
+     La personne qui écrit le ticket est devant l'écran de connexion avec SON identifiant : la session du titulaire est fermée
+     et l'écran de connexion propose le compte de l'auteur du ticket (_rt.logonUser). */
   this.parts.forEach(p => (p.probes || []).forEach(pr => {
-    if (pr.t !== 'login' || !pr.host || !pr.user) return; const host = this.W.dev[pr.host]; const ss = host && host._rt && host._rt.session;
-    if (!ss || String(ss.user).toLowerCase() !== String(pr.user).toLowerCase()) return;
+    if (pr.t !== 'login' || !pr.host || !pr.user) return; const host = this.W.dev[pr.host]; if (!host || !host._rt) return;
     let r; try { r = SIM.probes.login(this.W, pr, p); } catch (e) { r = { ok: true }; }
-    if (!r.ok) SIM.ad.sessionEnd(this.W, pr.host);
+    if (r.ok) return;
+    if (host._rt.session) SIM.ad.sessionEnd(this.W, pr.host);
+    host._rt.logonUser = pr.user;
   }));
   this.prevSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
   this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0 };

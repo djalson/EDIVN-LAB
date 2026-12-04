@@ -105,7 +105,7 @@ add({ id: 'pf_static_route', level: 3, title: 'Route statique manquante sur le p
     { key: 'absente', routes: [ROUTES_MAIN[0], ROUTES_MAIN[2]], label: 'la route vers 10.10.20.0/24 a été supprimée' },
     { key: 'mauvais-nh', routes: [ROUTES_MAIN[0], { net: '10.10.20.0', mask: '255.255.255.0', nh: '10.10.0.3' }, ROUTES_MAIN[2]], label: 'la route vers 10.10.20.0/24 pointe vers 10.10.0.3 au lieu de 10.10.0.2' }
   ] },
-  ticket: tk('Alice Martin (la comptabilité)', 'Le service compta n’a plus Internet, la direction oui', 'Bonjour, seuls les postes des services (réseau des postes) n’ont plus Internet depuis le changement de pare-feu hier. Les serveurs et la direction, eux, naviguent normalement. Les règles sont pourtant identiques pour tous.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Les postes des services n’ont plus Internet, l’informatique oui', 'Bonjour, seuls les postes des services (réseau des postes) n’ont plus Internet depuis le changement de pare-feu hier. Les serveurs et le poste d’administration de l’informatique, eux, naviguent normalement. Les règles sont pourtant identiques pour tous.'),
   cause: 'Sur pfSense, {{m.label}} : les paquets des postes atteignent Internet mais les réponses ne trouvent pas le chemin du retour vers le VLAN 20.',
   solution: 'Rétablir la route statique 10.10.20.0/24 via 10.10.0.2 (SW-T1) : System → Routing → Static Routes.',
   hints: ['Un seul VLAN est touché : comparez le chemin du retour des réponses pour ce VLAN.', 'System → Routing → Static Routes : chaque VLAN doit avoir sa route vers SW-T1.', 'Ajoutez ou corrigez la route de 10.10.20.0/24 via 10.10.0.2 (passerelle SW-T1).'],

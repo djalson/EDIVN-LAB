@@ -125,7 +125,7 @@ P.drawLogon = function (userPreset, step, locking) {
     root.addEventListener('click', go); this._kd = () => go(); setTimeout(() => { if (self._kd) document.addEventListener('keydown', self._kd, true); }, 50);
     return;
   }
-  const last = userPreset || d.user || ((d.win.cachedLogons || [])[0]) || null;
+  const last = userPreset || d._rt.logonUser || d.user || ((d.win.cachedLogons || [])[0]) || null;
   let other = !last;
   const card = h('div.card'); root.append(card);
   const render = () => {
