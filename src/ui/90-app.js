@@ -27,7 +27,8 @@ P.home = function () {
   const nameIn = h('input.txt.hname', { value: prof.name, maxlength: 24, 'aria-label': 'Nom du technicien' });
   const LVC = { 1: '#2fbf71', 2: '#3b8cff', 3: '#f0a63a', 4: '#e5534b', 5: '#a77bff' };
   const lvInfo = l => {
-    if (l.faults > 1) { const pool = l.pool ? SIM.faults.filter(f => l.pool.indexOf(f.level) >= 0).length : SIM.faults.filter(f => f.level >= 2 && f.level <= 4).length; return pool + ' pannes combinables, toujours de natures différentes'; }
+    if (l.faults > 1) { const retired = (SIM.UNPROVEN_FAULTS || []).filter(u => u.retired).map(u => u.fault);   /* pannes retirées du tirage (ex. multi_vitrine) : jamais combinées, donc pas comptées */
+      const pool = SIM.faults.filter(f => (l.pool ? l.pool.indexOf(f.level) >= 0 : f.level >= 2 && f.level <= 4) && retired.indexOf(f.id) < 0).length; return pool +' pannes combinables, toujours de natures différentes'; }
     const fs = SIM.faults.filter(f => f.level === l.level); const doms = {};
     fs.forEach(f => f.skills.forEach(k => { const d = (SIM.skills[k] || {}).domaine; if (d && d !== 'Méthode') doms[d] = (doms[d] || 0) + 1; }));
     return fs.length + ' pannes · ' + Object.keys(doms).sort((a, b) => doms[b] - doms[a]).slice(0, 4).join(', ');
