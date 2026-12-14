@@ -6,7 +6,36 @@ const fs = require('fs'), path = require('path');
 const root = __dirname, src = path.join(root, 'src');
 const list = (d, ext) => (fs.existsSync(path.join(src, d)) ? fs.readdirSync(path.join(src, d)) : []).filter(f => f.endsWith(ext)).sort().map(f => path.join(src, d, f));
 const css = list('css', '.css').map(f => '/* ' + path.basename(f) + ' */\n' + fs.readFileSync(f, 'utf8')).join('\n');
-const js = ['engine', 'content', 'emu', 'ui'].map(d => list(d, '.js').map(f => '/* ===== ' + d + '/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')).join('\n')).join('\n');
+/* Écran d'entrée 3D : assets/entry/ (manifest.json + *.webp, voir docs/ASSETS-ENTREE.md) → module généré `SIM.ui.ENTRY`, jamais écrit dans src/.
+   Les calques sont embarqués en data: URI (CSP : img-src data: blob:). Dossier incomplet ou trop lourd : la construction échoue. Dossier absent : l'entrée est simplement désactivée. */
+const ENTRY_DIR = path.join(root, 'assets', 'entry'), ENTRY_MAX = 1.6 * 1024 * 1024;
+function entryModule() {
+  if (!fs.existsSync(ENTRY_DIR)) { console.warn('AVERTISSEMENT : assets/entry/ absent, écran d\'entrée 3D non embarqué (voir docs/ASSETS-ENTREE.md).'); return null; }
+  const fail = m => { console.error('ÉCHEC DE CONSTRUCTION : assets/entry/ ' + m); process.exit(4); };
+  const mf = path.join(ENTRY_DIR, 'manifest.json'); if (!fs.existsSync(mf)) fail('incomplet : manifest.json manquant.');
+  let man; try { man = JSON.parse(fs.readFileSync(mf, 'utf8')); } catch (e) { fail('manifest.json illisible : ' + e.message); }
+  const quad = q => Array.isArray(q) && q.length === 4 && q.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
+  const box = c => c && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(c[k]));
+  const av = man.avatar || {};
+  const need = ['bg', 'desk', 'avatar_body', 'avatar_head', 'fg'].filter(id => !(man.layers || []).some(l => l.id === id));
+  if (!man.frame || !Array.isArray(man.layers) || need.length) fail('manifest.json incomplet : calques manquants (' + (need.join(', ') || 'frame/layers') + ').');
+  if (!av.head || !av.head.pivot || !av.arm || !Array.isArray(av.arm.frames) || av.arm.frames.length !== 4 || !av.breathe || !av.breathe.pivot) fail('manifest.json incomplet : avatar.head / avatar.arm (4 poses) / avatar.breathe.');
+  if (!Array.isArray(man.screens) || !['main', 'side'].every(id => man.screens.some(s => s.id === id && quad(s.quad)))) fail('manifest.json incomplet : écrans main et side avec leur quadrilatère.');
+  if (!man.crops || !box(man.crops.mobile) || !box(man.crops.banner)) fail('manifest.json incomplet : crops.mobile et crops.banner.');
+  const files = new Set(man.layers.map(l => l.file).concat(av.arm.frames)); if (fs.existsSync(path.join(ENTRY_DIR, 'avatar_head_look.webp'))) files.add('avatar_head_look.webp');
+  const layers = {}; let total = 0;
+  for (const f of files) {
+    const fp = path.join(ENTRY_DIR, String(f)); if (!f || !/\.webp$/.test(f) || !fs.existsSync(fp)) fail('incomplet : fichier ' + f + ' manquant.');
+    const buf = fs.readFileSync(fp); total += buf.length; layers[f.replace(/\.webp$/, '')] = 'data:image/webp;base64,' + buf.toString('base64');
+  }
+  if (total > ENTRY_MAX) fail('trop lourd : ' + (total / 1024 / 1024).toFixed(2) + ' Mo de WebP pour un maximum de 1,6 Mo.');
+  console.log('entrée 3D : ' + files.size + ' calques, ' + (total / 1024).toFixed(0) + ' Kio de WebP embarqués');
+  return '/* ===== ui/86-entry-data.js (généré depuis assets/entry/) ===== */\n(function (g) { const UI = g.SIM.ui = g.SIM.ui || {}; UI.ENTRY = ' + JSON.stringify({ manifest: man, layers }) + '; })(typeof window !== \'undefined\' ? window : globalThis);';
+}
+const entryJs = entryModule();
+const uiParts = list('ui', '.js').map(f => [path.basename(f), '/* ===== ui/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')]);
+if (entryJs) { uiParts.push(['86-entry-data.js', entryJs]); uiParts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); }
+const js = ['engine', 'content', 'emu'].map(d => list(d, '.js').map(f => '/* ===== ' + d + '/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')).join('\n')).concat([uiParts.map(x => x[1]).join('\n')]).join('\n');
 const html = `<!doctype html>
 <html lang="fr">
 <head>
