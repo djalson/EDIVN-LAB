@@ -20,6 +20,10 @@ SIM.CREDS = [
   { scope: 'Domaine toulouse.local', who: 'm.caron', secret: 'Caron#2026', note: 'Utilisateur : Mathis Caron, RH (poste partagé PC-02)' },
   { scope: 'Domaine toulouse.local', who: 'j.lambert', secret: 'Lambert#2026', note: 'Utilisatrice : Jenny Lambert, comptabilité (poste partagé PC-01)' },
   { scope: 'Domaine toulouse.local', who: 'l.fontaine', secret: 'Fontaine#2026', note: 'Utilisateur : Liam Fontaine, direction (passe sur PC-01)' },
+  /* chapitre « Le moindre privilège » : comptes d'administration séparés du support (moindre privilège) */
+  { scope: 'Domaine toulouse.local', who: 'TOULOUSE\\adm-s.haddad', secret: 'Adm-Haddad#2026!', note: 'Support niveau 1 (GG_IT_Support_1) : réinitialiser les mots de passe' },
+  { scope: 'Domaine toulouse.local', who: 'TOULOUSE\\adm-n.petit', secret: 'Adm-Petit#2026!', note: 'Support niveau 2 (GG_IT_Support_2) : mots de passe, groupes, jonction des postes' },
+  { scope: 'Domaine toulouse.local', who: 'TOULOUSE\\adm-tssr', secret: 'Adm-Tssr#2026!x', note: 'Compte d’administration (GG_IT_Admin, Admins du domaine, PSO-Admins)' },
   { scope: 'Domaine bordeaux.local', who: 'e.garcia', secret: 'Bordeaux#26', note: 'Utilisatrice : Elena Garcia, Bordeaux' },
   { scope: 'Postes et serveurs Windows (local)', who: 'tech', secret: 'T3ch#2026', note: 'Compte local d’intervention' },
   { scope: 'Postes et serveurs Windows (local)', who: 'Administrateur', secret: 'Loc@l-2026', note: 'Administrateur local' },

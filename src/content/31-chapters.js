@@ -77,7 +77,7 @@ SIM.CHAPTER_RULES = {
   prefix: { 'multi_': 12 }
 };
 /* Comptes du coffre : chapitre à partir duquel ils servent (la fiche de l'infra ne montre en campagne que les comptes au programme). */
-(SIM.VAULT || []).forEach(c => { c.ch = /bordeaux/i.test(c.scope) ? 8 : /SRV-RV|Ramonville/i.test(c.scope) ? 9 : /Debian/i.test(c.scope) ? 5 : /Cisco/i.test(c.scope) ? 4 : /pfSense/i.test(c.scope) ? 6 : 1; });
+(SIM.VAULT || []).forEach(c => { c.ch = /\\adm-/i.test(c.user) ? 11 : /bordeaux/i.test(c.scope) ? 8 : /SRV-RV|Ramonville/i.test(c.scope) ? 9 : /Debian/i.test(c.scope) ? 5 : /Cisco/i.test(c.scope) ? 4 : /pfSense/i.test(c.scope) ? 6 : 1; });
 /* Pannes du catalogue livré (les scénarios importés par un formateur ne font pas partie de la campagne). */
 SIM.BASE_FAULT_IDS = SIM.faults.map(d => d.id);
 })(typeof globalThis !== 'undefined' ? globalThis : window);

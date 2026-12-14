@@ -32,6 +32,9 @@ S('gpo-filtrage', [c('/cours-gpo', 'Les stratégies de groupe (GPO)'), P('/proce
 S('gpo-compte', [c('/cours-gpo', 'Les stratégies de groupe (GPO)'), P('/procedure-securite-poste', 'Sécuriser un poste')]);
 S('ad-trust', [P('/procedure-approbation-ad', 'Approbation entre domaines'), c('/administration-domaine-ad', 'Administration d’un domaine')]);
 S('ad-compte', [c('/gestion-avancee-utilisateurs', 'Gestion avancée des utilisateurs'), P('/procedure-ad-objets', 'Objets Active Directory')]);
+/* durcissement AD (chapitre « Le moindre privilège ») : pas de page dédiée connue sur le site du cours, on renvoie aux pages existantes les plus proches */
+S('ad-delegation', [c('/administration-domaine-ad', 'Administration d’un domaine'), c('/gestion-avancee-utilisateurs', 'Gestion avancée des utilisateurs')]);
+S('ad-pso', [c('/gestion-avancee-utilisateurs', 'Gestion avancée des utilisateurs'), c('/cours-gpo', 'Les stratégies de groupe (GPO)')]);
 /* Réseau et Cisco */
 S('subnetting', [c('/calcul-ip-masque', 'Calcul IP et masque'), P('/procedure-ip-fixe-windows', 'IP fixe sous Windows'), P('/procedure-test-connectivite', 'Tester la connectivité')]);
 S('vlan', [c('/les-vlan', 'Les VLAN'), P('/procedure-vlan-packet-tracer', 'VLAN sous Packet Tracer'), T('/tp-vlan-1', 'TP VLAN 1')]);
