@@ -21,7 +21,7 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 | ![Poste Windows : invite de commandes calculée depuis l'état du réseau](docs/img/poste.jpg) | ![Baie de brassage : prises murales et commutateurs](docs/img/baie.jpg) |
 
 ## En bref
-- **187 pannes** (poste, réseau, DHCP, DNS, Active Directory, GPO, partages, web, Linux, Cisco, pare-feu, proxy, VPN, haute disponibilité), réparties en **11 chapitres** de campagne, de l'étage de bureaux à l'infrastructure complète sur 5 sites.
+- **192 pannes** (poste, réseau, DHCP, DNS, Active Directory, GPO, partages, web, Linux, Cisco, pare-feu, proxy, VPN, haute disponibilité), réparties en **12 chapitres** de campagne, de l'étage de bureaux à l'infrastructure complète sur 5 sites.
 - **Le monde simulé fait foi** : chaque sortie de commande (`ipconfig`, `nslookup`, `show vlan brief`, `systemctl status`…) est calculée depuis l'état de l'infrastructure, jamais écrite à l'avance.
 - **Ce qu'aurait un vrai technicien** : documentation d'exploitation (identifiants, plan d'adressage, tableau de brassage), consoles, accès physique aux postes et à la baie.
 - **Notation** sur 100 (validée à 75) : indices, actions dangereuses, clôture trop tôt, contournement pris pour une résolution, temps au-delà de la cible, fiche d'intervention (cause racine + correction durable).
@@ -31,7 +31,7 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Systèmes et Réseaux) option cybersécurité**. L'idée : s'entraîner au dépannage comme en entreprise, avec des tickets flous et des pannes qui se cachent, sans avoir besoin d'un lab de VM. Les nouveautés de chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
 ## Trois façons de jouer
-- **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`.
+- **Campagne** (mise en avant) : 12 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`.
 - **Astreinte** : ticket du jour et incidents à plusieurs pannes.
 - **Bac à sable** : tout est ouvert, tu choisis niveau, mode et panne (c'est le jeu de la V2, inchangé).
 
@@ -55,7 +55,7 @@ les postes et serveurs ont aussi leur vue « poste physique ».
 Niveaux, XP, arbre de compétences, maîtrise par compétence, succès, série, **ticket du jour**, thèmes à débloquer, coffre-fort d'identifiants et carnet de bord : voir `docs/PROGRESSION.md`. Rien de ce qui se gagne ne change la note.
 
 ## Contenu
-187 pannes de base réparties sur 4 niveaux (29 / 67 / 69 / 22) ; Junior et Confirmé = 1 panne, **Admin = 2 pannes, Cyber = 3, Chaos = 4** assemblées par le moteur (pannes de natures différentes, validées par simulation ; tirées parmi 136 pannes combinables en Admin et 157 en Cyber et Chaos), dont 21 pannes proxy Squid/SquidGuard (`docs/PANNES-PROXY.md`) et des chaînes multi-causes scriptées de niveau 4, rattachées aux 50 compétences de la fiche
+192 pannes de base réparties sur 4 niveaux (29 / 69 / 72 / 22) ; Junior et Confirmé = 1 panne, **Admin = 2 pannes, Cyber = 3, Chaos = 4** assemblées par le moteur (pannes de natures différentes, validées par simulation ; tirées parmi 141 pannes combinables en Admin et 162 en Cyber et Chaos), dont 21 pannes proxy Squid/SquidGuard (`docs/PANNES-PROXY.md`) et des chaînes multi-causes scriptées de niveau 4, rattachées aux 50 compétences de la fiche
 v21 (voir `docs/COUVERTURE-UI.md`). Les mêmes graines rejouent les mêmes incidents.
 
 ## Pour les formateurs
@@ -71,7 +71,7 @@ Toute la documentation est rangée dans [`docs/README.md`](docs/README.md).
 npm run build ; npm run test:fast     # après chaque modification (quelques minutes)
 npm test                              # batterie complète avant de livrer
 node build.js                 # assemble src/ → dist/EDIVN-Lab.html et docs/A-VERIFIER.md
-node tests/faults.js          # 187 pannes : sain → cassé → réparé → contournement
+node tests/faults.js          # 192 pannes : sain → cassé → réparé → contournement
 node tests/validate.js        # validation de scénarios
 node tests/game.js; node tests/scoring.js; node tests/course-links.js; node tests/combo.js; node tests/boot.js; node tests/emu-*.js ...
 node tests/ui/smoke-all.js    # 26 appareils × 3 pannes, toutes applications (Playwright)

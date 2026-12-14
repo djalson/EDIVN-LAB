@@ -15,7 +15,7 @@ Le bac à sable est donc strictement le jeu d'origine, et tous les tests antéri
 
 | Entrée | Contenu |
 |---|---|
-| **Campagne** | 11 chapitres. Carte limitée au périmètre, tirage dans le chapitre, examen pour ouvrir le suivant. |
+| **Campagne** | 12 chapitres. Carte limitée au périmètre, tirage dans le chapitre, examen pour ouvrir le suivant. |
 | **Astreinte** | Ticket du jour et incidents à 2, 3 ou 4 pannes tirés dans toute l'infrastructure. |
 | **Bac à sable** | Le jeu d'origine : 5 niveaux, 3 modes, options formateur, toute l'infrastructure visible. Ne fait pas avancer la campagne. |
 
@@ -33,20 +33,21 @@ Le bac à sable est donc strictement le jeu d'origine, et tous les tests antéri
 | 8 | Deuxième site : Bordeaux | pfsense-bdx, R-B1, SW-B1, SRV-DC2, PC-B1 | 12 | 4 |
 | 9 | Le labo de Ramonville | R-RV1, SW-RVA, SW-RVB, SRV-RV, PC-RV1, PC-RV2 | 9 | 4 |
 | 10 | Haute disponibilité | Labège (anneau OSPF) et Colomiers (EtherChannel, STP) | 12 | 4 |
-| 11 | Astreinte | (tout) | 4 | 3 |
+| 11 | Le moindre privilège | (aucun : droits dans l’annuaire) | 5 + 1 ticket « rien à corriger » + mise en place | 3 |
+| 12 | Astreinte | (tout) | 4 | 3 |
 
 Total : 186 pannes jouables (187 au catalogue, dont `multi_vitrine` retirée du tirage : voir plus bas), 55 tickets à valider et 11 examens pour terminer la campagne.
 
 ### Rattachement d'une panne à un chapitre (calculé, jamais écrit à la main)
 
-`C.faultChapter(def)` : le plus petit chapitre dont le périmètre contient tous les équipements d'**une** variante de la panne, relevé par le chapitre minimal de ses compétences (`SIM.CHAPTER_RULES.skills`) et par les règles de préfixe (`multi_` → chapitre 11). **Ajouter une panne au catalogue ne demande rien** : elle tombe dans son chapitre. `tests/campaign.js` vérifie que chaque panne a un chapitre et une variante jouable dans son périmètre.
+`C.faultChapter(def)` : le plus petit chapitre dont le périmètre contient tous les équipements d'**une** variante de la panne, relevé par le chapitre minimal de ses compétences (`SIM.CHAPTER_RULES.skills`) et par les règles de préfixe (`multi_` → chapitre 12). **Ajouter une panne au catalogue ne demande rien** : elle tombe dans son chapitre. `tests/campaign.js` vérifie que chaque panne a un chapitre et une variante jouable dans son périmètre.
 
 Une panne à variantes peut viser un serveur qui n'est pas encore au programme : `C.seedInScope` dérive la graine jusqu'à tomber sur une variante du périmètre.
 
 ### Avancer
 
 - Un ticket est **validé** à 75 / 100 ou plus (mode accompagné ou autonome).
-- Quand le nombre de tickets validés atteint l'objectif, l'**examen** s'ouvre : chronométré, sans indice. Chapitre 1 : une panne parmi les plus difficiles. Chapitres 2 à 10 : deux pannes de natures différentes prises dans tout le périmètre connu, dont une au moins du chapitre. Chapitre 11 : trois pannes.
+- Quand le nombre de tickets validés atteint l'objectif, l'**examen** s'ouvre : chronométré, sans indice. Chapitre 1 : une panne parmi les plus difficiles. Chapitres 2 à 10 : deux pannes de natures différentes prises dans tout le périmètre connu, dont une au moins du chapitre. Chapitre 12 (Astreinte) : trois pannes.
 - Examen réussi (75 ou plus) : le chapitre suivant s'ouvre, +150 XP la première fois.
 - Rien n'est stocké qui puisse se déduire : le chapitre atteint se lit sur les examens réussis à la suite.
 
@@ -174,3 +175,27 @@ Tous ces ajouts sont **opt-in côté moteur** : une mission créée sans option 
 Règles des événements : la panne ajoutée est **obligatoire** pour clôturer et rallonge le temps cible de 5 min ; elle est validée par simulation contre le ticket en cours avant d'être retenue. L'échéance du responsable manquée coûte 5 points. Jamais d'événement en évaluation chronométrée, en examen, pendant le tutoriel, ni pendant les trois premiers tickets d'un profil.
 
 Batterie : `node tests/all.js --jobs=2` lance deux tests à la fois et rejoue seul tout test qui échoue sous charge.
+
+## Chapitre 11 « Le moindre privilège » (14/12/2026)
+
+Moteur : `src/engine/36-ad-priv.js` (délégations sur les OU, quota de jonction, `redircmp`, PSO, AdminSDHolder). Pannes : `src/content/30c-faults-privilege.js`. Commandes : `src/emu/13-powershell.js` (cmdlets AD), `src/emu/14-wincmd-adpriv.js` (`runas`, `dsacls`, `redircmp`). Tests : `tests/adpriv.js`, `tests/ui/privilege.js`.
+
+Le monde de référence contient le modèle déjà construit (comptes adm-, groupes GG_IT_Support_1/2 et GG_IT_Admin, délégations, quota à 0, nouveaux ordinateurs dans PROVISIONING, PSO-Admins et PSO-Support). Les pannes le cassent ; le bac à sable les tire comme les autres.
+
+Insérer ce chapitre avant l'Astreinte a décalé celle-ci au numéro 12 : `C.clean` déplace les examens, chapitres vus et mises en place ≥ 11 des profils sans marqueur `cv: 2`.
+
+### Mise en place d'un chapitre
+
+`SIM.setupFaults` : au plus une par chapitre (`chapter: n`), proposée comme premier ticket (`C.next`). C'est une **panne à l'envers** : le monde de référence contient le service construit, l'injection le retire, et chaque sonde porte un libellé (`label`) affiché comme objectif, coché en direct (`UI.camp.verifBox`). Toujours en mode accompagné, sans fiche d'intervention ; réussie, elle est notée dans `camp.setup[n]` et ne compte ni dans les tickets validés ni à l'examen. La règle « la campagne ne modifie jamais le monde » tient : c'est la mission qui modifie le monde, comme une panne.
+
+### Tickets « rien à corriger »
+
+`SIM.explainFaults` (champ `explain: true`) : le comportement signalé est normal. Hors du catalogue (`SIM.faults`) : jamais assemblés, jamais en examen ni en bac à sable ; ils s'ajoutent au tirage et aux tickets à valider de leur chapitre (`C.ticketPool`). Le ticket ne se clôt jamais tout seul. Le bouton **« Rien à corriger »** (campagne hors examen et hors mise en place) appelle `Mission.closeNothing` :
+
+| Cas | Effet |
+|---|---|
+| Ticket explicatif, vérification faite (`verify`), configuration intacte (`roots`) | résolu, fiche d'intervention normale |
+| Ticket explicatif sans vérification | refusé, clôture à tort (−5) |
+| Ticket explicatif, configuration modifiée | refusé, fausse résolution (−12) |
+| Vraie panne | refusé, clôture à tort (−5), le ticket continue |
+| « Clôturer le ticket » sur un ticket explicatif | refusé, clôture à tort (−5) |

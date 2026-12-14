@@ -128,3 +128,40 @@ SIM.explainFaults.push({ id: 'adp_pso_normal', explain: true, level: 2, title: '
   traps: ['Supprimer et recréer la PSO ne change rien : elle fonctionnait déjà.', 'Durcir la stratégie du domaine pour « forcer » la règle l’imposerait à tous les utilisateurs.'],
   optimal: ['Get-ADUserResultantPasswordPolicy adm-tssr', 'Constater que PSO-Admins s’applique', 'Expliquer : la règle agit au prochain changement', 'Clore avec « Rien à corriger »'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* ============================================================================
+   Mise en place du chapitre 11 (src/engine/83-campaign.js, C.setupOf) : le monde de référence contient déjà le modèle de moindre privilège ;
+   la mission le retire et le joueur le reconstruit. Chaque sonde porte un libellé : c'est un objectif affiché dans le ticket.
+   Les comptes adm- et les groupes de support existent déjà (créés par le responsable) : on pose les droits, pas les comptes.
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM; const DOM = 'toulouse.local'; const AD = 'SRV-DC1.win.ad';
+const dn = ou => (ou ? 'OU=' + ou + ',' : '') + 'DC=toulouse,DC=local';
+SIM.setupFaults.push({ id: 'setup_privilege', setup: true, chapter: 11, level: 2, title: 'Mise en place : le moindre privilège', skills: ['ad-delegation', 'ad-pso'],
+  ticket: { from: 'Admin TSSR (responsable informatique)', subject: 'Mise en place : chacun ses droits', body: 'Bonjour, les comptes adm- et les groupes du support sont créés (GG_IT_Support_1, GG_IT_Support_2, GG_IT_Admin), mais aucun droit n’est encore posé et le domaine est resté dans sa configuration d’origine. Je te laisse mettre en place le moindre privilège : la liste des objectifs est dans le ticket. Teste chaque droit avec le compte concerné (runas), pas avec ton compte d’admin.', site: 'toulouse' },
+  cause: 'Configuration d’origine du domaine : quota de jonction à 10, nouveaux ordinateurs dans CN=Computers, aucune délégation, PSO-Admins liée à personne.',
+  solution: 'Set-ADDomain (quota à 0), redircmp vers PROVISIONING, délégations sur les OU aux groupes du support (assistant Délégation de contrôle ou dsacls), Add-ADFineGrainedPasswordPolicySubject PSO-Admins GG_IT_Admin. Puis tester chaque droit avec runas.',
+  hints: ['Commencez par lire l’état : Get-ADDomain (ComputersContainer), le quota (Get-ADObject sur la racine du domaine), les délégations (dsacls sur chaque OU) et les PSO.', 'Côté contrôleur : Set-ADDomain … -Replace @{"ms-DS-MachineAccountQuota"="0"}, redircmp "OU=PROVISIONING,…", dsacls "OU=…" /I:T /G "TOULOUSE\\Groupe:droit", Add-ADFineGrainedPasswordPolicySubject.', 'Droits : création d’ordinateurs (CC;computer) pour GG_IT_Support_2 sur PROVISIONING et Postes ; réinitialisation (CA;Reset Password;user) pour les deux supports sur Utilisateurs ; testez avec runas /user:TOULOUSE\\adm-… powershell.'],
+  inject: [
+    { do: 'ad.quota', domain: DOM, value: 10 },
+    { do: 'ad.redircmp', domain: DOM, dn: 'CN=Computers,DC=toulouse,DC=local' },
+    { do: 'set', path: AD + '.acl', value: [] },
+    { do: 'set', path: AD + '.psos[name=PSO-Admins].appliesTo', value: [] }
+  ],
+  probes: [
+    { t: 'adjoin', domain: DOM, dev: 'PC-ADM', actor: 'adm-s.haddad', name: 'PC-NEUF', not: true, label: 'Quota de jonction à 0 : un compte sans délégation ne peut plus créer d’ordinateur' },
+    { t: 'eq', path: AD + '.computersContainer', value: dn('PROVISIONING'), label: 'Les nouveaux ordinateurs arrivent dans l’OU PROVISIONING (redircmp)' },
+    { t: 'adright', domain: DOM, actor: 'adm-n.petit', right: 'createComputer', ou: dn('PROVISIONING'), label: 'Le support N2 (GG_IT_Support_2) a une délégation pour créer les ordinateurs dans PROVISIONING' },
+    { t: 'adright', domain: DOM, actor: 'adm-s.haddad', right: 'resetPassword', user: 'a.martin', label: 'Le support N1 (GG_IT_Support_1) peut réinitialiser les mots de passe des utilisateurs' },
+    { t: 'adright', domain: DOM, actor: 'adm-n.petit', right: 'resetPassword', user: 'b.durand', label: 'Le support N2 peut aussi réinitialiser les mots de passe' },
+    { t: 'pwdpol', domain: DOM, user: 'adm-tssr', source: 'PSO-Admins', label: 'La PSO-Admins (15 caractères) s’applique aux comptes d’administration' }
+  ],
+  fix: [{ do: 'ad.quota', domain: DOM, value: 0 }, { do: 'ad.redircmp', domain: DOM, dn: dn('PROVISIONING') },
+    { do: 'ad.acl.add', domain: DOM, ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'createComputer' }, { do: 'ad.acl.add', domain: DOM, ou: dn('Postes'), who: 'GG_IT_Support_2', right: 'createComputer' },
+    { do: 'ad.acl.add', domain: DOM, ou: dn('Utilisateurs'), who: 'GG_IT_Support_1', right: 'resetPassword' }, { do: 'ad.acl.add', domain: DOM, ou: dn('Utilisateurs'), who: 'GG_IT_Support_2', right: 'resetPassword' },
+    { do: 'set', path: AD + '.psos[name=PSO-Admins].appliesTo', value: ['GG_IT_Admin'] }],
+  verify: ['adcheck:*'], verifyText: 'Tous les objectifs cochés, et au moins un droit testé avec le compte concerné.',
+  traps: ['Mettre les techniciens dans Admins du domaine coche des objectifs mais détruit le principe même du chapitre.'],
+  optimal: ['Lire l’état du domaine', 'Quota à 0', 'redircmp', 'Délégations aux groupes', 'PSO-Admins → GG_IT_Admin', 'Tester avec runas'] });
+})(typeof globalThis !== 'undefined' ? globalThis : window);

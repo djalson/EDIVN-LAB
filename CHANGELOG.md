@@ -1,5 +1,19 @@
 # Historique des versions
 
+## En cours (branche feat/chapitre-moindre-privilege)
+
+### Nouveau
+- **Chapitre 11 « Le moindre privilège »** (l'Astreinte devient le chapitre 12) : comptes adm- séparés, délégation de contrôle sur les OU, quota de jonction, conteneur des nouveaux ordinateurs (redircmp), stratégies de mot de passe affinées (PSO), AdminSDHolder. Tiré des incidents du TP « Sécurisation AD ».
+- **5 pannes** : `adp_join_provisioning` (jonction refusée au N2, 2 variantes), `adp_quota_n1` (quota rouvert), `adp_pso_admin` (PSO des admins inopérante, 3 variantes : groupe de domaine local, lien direct, précédence), `adp_adminsdholder` (ancien admin, délégation sans effet), `adp_deleg_user` (délégation donnée à un technicien parti).
+- **Mise en place** : premier ticket du chapitre 11, une « panne à l'envers » (le domaine est remis dans sa configuration d'origine, le joueur pose les droits) avec 6 objectifs cochés en direct. Toujours accompagnée, sans fiche, hors tickets validés.
+- **Clôture « Rien à corriger »** (campagne, hors examen) et premier ticket explicatif `adp_pso_normal` : une PSO ne force pas le changement d'un mot de passe existant. Conclure « rien à corriger » sur une vraie panne coûte une clôture à tort.
+- Commandes : `runas` (console sous l'identité d'un compte adm-), `dsacls`, `redircmp`, `Get-ADDomain`, `Get-ADObject` (quota), `Set-ADDomain`, `New-ADComputer`, `Get/Set-ADFineGrainedPasswordPolicy`, `Add/Remove-ADFineGrainedPasswordPolicySubject`, `Get-ADUserResultantPasswordPolicy`. `Set-ADAccountPassword`, `Unlock-ADAccount` et `Add-ADGroupMember` respectent les délégations.
+- Comptes au coffre-fort (chapitre 11) : adm-s.haddad (support N1), adm-n.petit (support N2), adm-tssr.
+
+### Tests
+- `tests/adpriv.js` : chaque panne réparée au clavier, contournements reconnus, « Rien à corriger », mise en place ; `tests/ui/privilege.js` : chapitre 11, bouton, runas, objectifs cochés.
+- Profils : les examens et chapitres vus de l'ancien chapitre 11 (Astreinte) passent au 12.
+
 ## 3.0.1 — décembre 2026
 
 ### Corrigé

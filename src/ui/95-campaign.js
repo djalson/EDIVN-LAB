@@ -22,7 +22,8 @@ P.campTicket = function (n) {
   const self = this; const p = Game.profile();
   if (!C.chapterState(p, n).seen) { UC.chantier(this, n, () => self.campTicket(n)); return; }
   const sp = C.next(p, n, randomSeed()); if (!sp) { UI.toast('Aucune panne dans ce chapitre.', 'warn'); return; }
-  this.begin({ level: sp.level, mode: this.campMode(), seed: sp.seed, faultId: sp.faultId, camp: sp.camp });
+  /* mise en place : toujours accompagnée, sans fiche d'intervention (on construit, il n'y a pas de cause à trouver) */
+  this.begin({ level: sp.level, mode: sp.camp.setup ? 'guided' : this.campMode(), seed: sp.seed, faultId: sp.faultId, camp: sp.camp, report: sp.camp.setup ? false : undefined });
 };
 P.campExam = function (n) {
   /* une série fixe de tickets d'examen par chapitre : « Ticket suivant » (le premier pas encore réussi) ou « Refaire le même » */
@@ -129,7 +130,15 @@ UC.dutyPane = function (app, parts, prof) {
 };
 
 /* ------------------------------------------------------------------ ticket : critère de clôture, toujours affiché */
-UC.verifBox = function (m) {
+UC.verifBox = function (m, run) {
+  /* mise en place : la liste des objectifs (les sondes et leur libellé), cochée en direct */
+  if (m.fault.setup) {
+    const box = h('div.setupobj', h('b', 'Objectifs de la mise en place'));
+    const list = h('ul.setuplist'); box.append(list);
+    const draw = () => { const rt = m.status().parts[0].rt; UI.clear(list); (rt.probes || []).forEach(pr => list.append(h('li' + (pr.ok ? '.ok' : ''), (pr.ok ? '✓ ' : '○ ') + (pr.label || pr.t)))); };
+    draw(); if (run && run.on) run.on('act', draw);
+    return [box, h('div.verif', h('b', 'Pour terminer : '), SIM.report.closeText(m.fault))];
+  }
   const texts = []; m.parts.forEach(p => { const t = SIM.report.closeText(p); if (texts.indexOf(t) < 0) texts.push(t); });
   return texts.map(t => h('div.verif', h('b', 'Pour clôturer : '), t));
 };

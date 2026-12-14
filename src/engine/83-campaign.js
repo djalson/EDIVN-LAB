@@ -69,7 +69,7 @@ C.seedInScope = function (def, seed, n) {
 };
 
 /* ------------------------------------------------------------------ état de la campagne (lu sur le profil) */
-C.blank = () => ({ ok: {}, exams: {}, seen: {}, review: [], n: 0, examTk: {}, examLast: {}, ev: 2, cv: 2 });
+C.blank = () => ({ ok: {}, exams: {}, seen: {}, review: [], n: 0, examTk: {}, examLast: {}, ev: 2, cv: 2, setup: {} });
 C.clean = function (c) {
   const out = C.blank(); if (!c || typeof c !== 'object' || Array.isArray(c)) return out;
   const okKey = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
@@ -77,6 +77,7 @@ C.clean = function (c) {
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   if (obj(c.ok)) Object.keys(c.ok).filter(okKey).slice(0, 600).forEach(k => { const v = note(c.ok[k]); if (v) out.ok[k.slice(0, 60)] = v; });
   if (obj(c.exams)) Object.keys(c.exams).filter(okKey).slice(0, 40).forEach(k => { const i = parseInt(k, 10), v = note(c.exams[k]); if (i >= 1 && i <= 40 && v) out.exams[i] = v; });
+  if (obj(c.setup)) Object.keys(c.setup).filter(okKey).slice(0, 40).forEach(k => { const i = parseInt(k, 10); if (i >= 1 && i <= 40 && c.setup[k]) out.setup[i] = 1; });
   if (obj(c.seen)) Object.keys(c.seen).filter(okKey).slice(0, 40).forEach(k => { const i = parseInt(k, 10); if (i >= 1 && i <= 40 && c.seen[k]) out.seen[i] = 1; });
   if (Array.isArray(c.review)) out.review = c.review.filter(obj).slice(0, 60).filter(x => typeof x.id === 'string').map(x => ({ id: x.id.slice(0, 60), due: typeof x.due === 'number' && isFinite(x.due) ? Math.max(0, Math.floor(x.due)) : 0 }));
   out.n = typeof c.n === 'number' && isFinite(c.n) ? Math.min(1e6, Math.max(0, Math.floor(c.n))) : 0;
@@ -89,7 +90,7 @@ C.clean = function (c) {
     Object.keys(out.examLast).forEach(i => { const t = C.examSet(+i).find(x => x.sk === out.examLast[i]); if (t) out.examLast[i] = t.k; else delete out.examLast[i]; });
   }
   /* profils d'avant l'insertion du chapitre « Le moindre privilège » (cv absent) : l'Astreinte était le chapitre 11, elle devient le 12 */
-  if (c.cv !== 2) ['exams', 'seen', 'examTk', 'examLast'].forEach(f => { const o = out[f]; Object.keys(o).map(Number).filter(i => i >= 11).sort((a, b) => b - a).forEach(i => { o[i + 1] = o[i]; delete o[i]; }); });
+  if (c.cv !== 2) ['exams', 'seen', 'examTk', 'examLast', 'setup'].forEach(f => { const o = out[f]; Object.keys(o).map(Number).filter(i => i >= 11).sort((a, b) => b - a).forEach(i => { o[i + 1] = o[i]; delete o[i]; }); });
   return out;
 };
 const campOf = p => (p.camp = p.camp || C.blank());
@@ -111,8 +112,14 @@ C.markSeen = function (p, n) { campOf(p).seen[n] = 1; };
 C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faultById(r.id)).filter(d => d && C.faultChapter(d) <= cur); };
 /* Prochain ticket du chapitre n : d'abord une panne à revoir arrivée à échéance, sinon une panne pas encore validée
    (les plus simples d'abord), sinon la moins bien réussie. Renvoie de quoi créer la mission. */
+/* Mission de mise en place d'un chapitre : le joueur construit (ou configure) ce que le chapitre va ensuite mettre en panne.
+   C'est une « panne à l'envers » : le monde de référence contient le service déjà construit, la mission le retire, et chaque sonde
+   (avec son libellé) est un objectif. Proposée en premier ticket du chapitre ; elle ne compte ni dans les tickets validés ni à l'examen. */
+C.setupOf = n => (SIM.setupFaults || []).find(d => d.chapter === n) || null;
+C.setupDone = (p, n) => !!campOf(p).setup[n];
 C.next = function (p, n, seed, opts) {
   opts = opts || {}; const c = campOf(p); const rng = U.rng('camp|' + n + '|' + seed);
+  { const su = C.setupOf(n); if (su && !c.setup[n] && !opts.noSetup) return { faultId: su.id, level: su.level, seed: 'setup|' + n, camp: { ch: n, setup: true, review: false }, def: su }; }
   let def = null, review = false;
   if (!opts.noReview) { const due = C.dueReviews(p).filter(d => C.faultChapter(d) === n || opts.anyChapter); if (due.length) { def = due[0]; review = true; } }
   if (!def) {
@@ -190,13 +197,14 @@ C.record = function (p, m, r) {
   if (!m.camp) return null;
   const n = m.camp.ch; const out = { ch: n, exam: !!m.camp.exam, review: !!m.camp.review, passed: !!r.passed };
   const readyBefore = C.chapterState(p, n).examReady;
-  if (m.camp.exam) {
+  if (m.camp.setup) { if (r.kind === 'resolved' || r.passed) { c.setup[n] = 1; out.setupDone = true; } }
+  else if (m.camp.exam) {
     const first = !C.examPassed(p, n); const allBefore = C.examProgress(p, n).all;
     if (typeof m.camp.examK === 'number') { const row = c.examTk[n] = c.examTk[n] || {}; row[m.camp.examK] = Math.max(row[m.camp.examK] || 0, r.total || 0); c.examLast[n] = m.camp.examK; }
     if (r.passed) { c.exams[n] = Math.max(c.exams[n] || 0, r.total); if (first) { out.examFirst = true; m.camp.examFirst = true; } }
     const pr = C.examProgress(p, n); out.examK = m.camp.examK; out.examPassedN = pr.passed; out.examTotal = pr.total; if (pr.all && !allBefore) out.examAll = true;
   }
-  else if (r.passed) m.parts.forEach(pt => { if (C.isBase(pt)) c.ok[pt.id] = Math.max(c.ok[pt.id] || 0, r.total); });
+  else if (r.passed && !m.camp.setup) m.parts.forEach(pt => { if (C.isBase(pt)) c.ok[pt.id] = Math.max(c.ok[pt.id] || 0, r.total); });
   const st = C.chapterState(p, n); out.validated = st.validated; out.need = st.need; out.pool = st.pool; out.examReady = st.examReady; out.examNowReady = st.examReady && !readyBefore && !st.done;
   const after = C.unlocked(p); if (after > before) out.unlocked = after;
   if (m.camp.exam && r.passed && n === C.last() && out.examFirst) out.finished = true;

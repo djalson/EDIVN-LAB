@@ -5,7 +5,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fails++; console.log
 const PW = { 'adm-s.haddad': 'Adm-Haddad#2026!', 'adm-n.petit': 'Adm-Petit#2026!' };
 const DOM = 'DC=toulouse,DC=local';
 function play(id, combo, steps) {
-  const def = SIM.faults.find(d => d.id === id); const W = SIM.buildHealthyWorld({ seed: 1 }); const base = W.sem();
+  const def = SIM.faultById(id); const W = SIM.buildHealthyWorld({ seed: 1 }); const base = W.sem();
   const inst = F.instantiate(def, 7, combo); F.runSteps(W, inst.inject, { inst });
   const env = T.mk(W); const shells = {}; const out = [];
   const sh = (dev, who) => { const k = dev + '/' + (who || ''); if (shells[k]) return shells[k];
@@ -62,5 +62,18 @@ console.log('Rien à corriger');
   r = a.m.closeNothing(); ok(!r.ok && r.why === 'changed', 'configuration modifiée pour rien : refusé');
   const b = mk('adp_quota_n1'); r = b.m.closeNothing(); ok(!r.ok && r.why === 'fault' && b.m.state === 'running' && b.m.wrongCloses === 1, 'vraie panne : « Rien à corriger » refusé et compté');
   const f = mk('adp_pso_normal'); f.run('Get-ADUserResultantPasswordPolicy adm-tssr'); f.m.closeNothing(); const rep = f.m.reportSpec(); ok(rep && rep.questions && rep.questions.length >= 1, 'la fiche d’intervention se construit pour un ticket explicatif'); }
+/* Mise en place du chapitre 11 : une « panne à l'envers » reconstruite au clavier */
+console.log('Mise en place');
+{ const C = SIM.camp, G = SIM.game; const p0 = G.cleanProfile(null); for (let i = 1; i <= 10; i++) p0.camp.exams[i] = 90;
+  const sp = C.next(p0, 11, 'x'); ok(sp && sp.camp.setup && sp.faultId === 'setup_privilege', 'premier ticket du chapitre 11 : la mise en place');
+  const DCs = [['SRV-DC1', null, 'Set-ADDomain toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'], ['SRV-DC1', null, 'redircmp "OU=PROVISIONING,' + DOM + '"'],
+    ['SRV-DC1', null, 'dsacls "OU=PROVISIONING,' + DOM + '" /I:T /G "TOULOUSE\\GG_IT_Support_2:CC;computer"'],
+    ['SRV-DC1', null, 'dsacls "OU=Utilisateurs,' + DOM + '" /I:T /G "TOULOUSE\\GG_IT_Support_1:CA;Reset Password;user" /G "TOULOUSE\\GG_IT_Support_2:CA;Reset Password;user"'],
+    ['SRV-DC1', null, 'Add-ADFineGrainedPasswordPolicySubject PSO-Admins GG_IT_Admin'], ['PC-ADM', 'adm-n.petit', 'New-ADComputer PC-ESSAI']];
+  const r = play('setup_privilege', {}, DCs); ok(r.before === 'active' && r.after === 'resolved', 'mise en place reconstruite au clavier : ' + r.before + ' → ' + r.after);
+  const r2 = play('setup_privilege', {}, DCs.slice(0, 4).concat([DCs[5]])); ok(r2.after === 'active', 'un objectif manquant (PSO) : la mise en place reste ouverte');
+  const m = G.create({ faultId: 'setup_privilege', level: 2, seed: 's', mode: 'guided', camp: sp.camp }); SIM.fault.runSteps(m.W, m.fault.fix, { inst: m.fault }); m.W.observe('adcheck:PC-ADM:join', true); m.act({ kind: 'ui', dev: 'x', text: 'x', mutates: true });
+  ok(m.state === 'done' && m.result.kind === 'resolved', 'mission terminée');
+  C.record(p0, m, { passed: true, total: 100, kind: 'resolved' }); ok(C.setupDone(p0, 11) && !p0.camp.ok.setup_privilege && C.next(p0, 11, 'x').faultId !== 'setup_privilege', 'mise en place enregistrée, hors tickets validés, plus proposée ensuite'); }
 console.log((n - fails) + '/' + n + ' contrôles' + (fails ? ', ' + fails + ' échec(s)' : ''));
 process.exit(fails ? 1 : 0);

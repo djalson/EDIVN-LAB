@@ -26,6 +26,14 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   chk('le ticket ne s’est pas clos tout seul', await p.evaluate(() => SIM_APP.run.m.state === 'running'));
   await p.click('.gbar .gnothing'); await p.waitForTimeout(200); await p.click('.modal .btn.primary, .mbox .btn.primary'); await p.waitForTimeout(600);
   chk('clôture « Rien à corriger » acceptée (fiche ou débrief)', await p.evaluate(() => SIM_APP.run.m.state === 'done' && SIM_APP.run.m.result.kind === 'resolved'));
+  /* mise en place : premier ticket du chapitre 11, objectifs cochés en direct */
+  await p.evaluate(() => { const sp = SIM.camp.next(SIM.game.profile(), 11, 's'); SIM_APP.begin({ level: sp.level, mode: 'guided', seed: sp.seed, faultId: sp.faultId, camp: sp.camp, report: false }); });
+  await p.waitForFunction(() => SIM_APP.run && SIM_APP.run.m && SIM_APP.run.m.fault.setup); await p.waitForTimeout(300);
+  chk('mise en place : 6 objectifs affichés, aucun coché', (await p.$$('.setuplist li')).length === 6 && !(await p.$('.setuplist li.ok')));
+  chk('mise en place : pas de bouton « Rien à corriger »', !(await p.$('.gbar .gnothing')));
+  await p.evaluate(() => { const env = SIM_APP.run.env; const sh = SIM.emu.openWinShell(env, 'SRV-DC1', { elevated: true, user: 'Administrateur' }).exec('powershell').push; const c = 'Set-ADDomain toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'; sh.exec(c); SIM_APP.run.m.act({ kind: 'cmd', dev: 'SRV-DC1', text: c }); SIM_APP.run.emit('act', { text: c }, null); });
+  await p.waitForTimeout(200);
+  chk('mise en place : l’objectif du quota se coche', (await p.$$('.setuplist li.ok')).length === 1);
   chk('aucune erreur JS de page', !errs.length); if (errs.length) console.log(errs.join('\n'));
   await b.close(); console.log(ok ? 'OK privilege' : 'ÉCHEC'); process.exit(ok ? 0 : 1);
 })();

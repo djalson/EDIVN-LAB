@@ -86,3 +86,8 @@
 .dfrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .dfko { color: var(--bad); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .dfsum { margin-top: 8px; }
+/* mise en place d'un chapitre : objectifs cochés en direct dans le ticket */
+.ticket .setupobj { margin-top: 8px; padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 6px 6px 0; }
+.ticket .setuplist { list-style: none; margin: 6px 0 0; padding: 0; }
+.ticket .setuplist li { padding: 2px 0; opacity: .75; }
+.ticket .setuplist li.ok { opacity: 1; color: var(--ok, #2e9d5b); }

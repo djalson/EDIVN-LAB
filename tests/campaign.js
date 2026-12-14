@@ -76,7 +76,7 @@ for (const c of chs) {
   const xp1 = p.xp; res = play(p, ex); ok(!res.rec.prog.parts.some(x => /Examen de chapitre/.test(x.label)), 'pas de second bonus en repassant l’examen');
 }
 console.log('  campagne jouée en ' + tickets + ' tickets + ' + chs.length + ' examens ; niveau atteint ' + P.levelOf(p.xp).level);
-ok(tickets === chs.reduce((a, c) => a + c.need, 0), 'nombre de tickets = somme des objectifs');
+ok(tickets === chs.reduce((a, c) => a + c.need + (C.setupOf(c.n) ? 1 : 0), 0), 'nombre de tickets = somme des objectifs (+ une mise en place par chapitre qui en a une)');
 /* après la fin : le tirage continue (pannes pas encore validées, puis les moins bien réussies) */
 const more = C.next(p, 3, 'z'); ok(more && !seenFaults.has(more.faultId), 'après l’examen, le chapitre propose encore des pannes non jouées');
 

@@ -179,3 +179,11 @@ Limites connues :
 - **Barème** : le terminal Linux marque maintenant `reboot`, `poweroff` et `systemctl stop` comme actions à impact (−4, plafond −20), sauf redémarrage exigé par la panne (`needsReboot`). Il n'existe **aucun garde-fou de niveau 1** (blocage avec avertissement) : les actions dangereuses sont pénalisées après coup, jamais empêchées.
 - **Commandes** : `show etherchannel` seul répond « non gérée par le simulateur » (la sortie réelle n'est pas relevée). Les commandes Linux et IOS dont l'existence dépend de la plateforme sont marquées « à vérifier » dans `docs/INVENTAIRE-COMMANDES.md` et **non modifiées**. `apt list --installed` ne liste pas les paquets serveur (apache2, mariadb-server, nginx, bind9, ufw) alors que leurs services tournent : incohérence connue, non corrigée sans relevé.
 - **Vérification des tickets** : 173 pannes sur 179 n'affichent pas de description de vérification dans le ticket (proposition de dérivation en attente).
+
+## Moindre privilège (chapitre 11, 14/12/2026)
+
+- `runas` ne lance pas de nouvelle fenêtre : la console courante prend l'identité du compte jusqu'à `exit`. Seuls `powershell` et `cmd` peuvent être lancés.
+- Pas d'assistant graphique « Délégation de contrôle » ni d'onglet Sécurité dans ADUC, pas d'ADSI Edit ni de Centre d'administration Active Directory : tout se fait en ligne de commande (`dsacls`, cmdlets). À ajouter à partir de vraies captures.
+- `dsacls` : liste simplifiée (délégations du jeu, protection contre l'héritage) ; droits /G limités à `CC;computer`, `CA;Reset Password;user`, `WP;member;group`. /P:Y|N seulement sur un compte utilisateur.
+- Pas de vraie jonction d'un poste au domaine (aucun poste en groupe de travail dans le monde) : le droit de jonction se teste avec `New-ADComputer` sous l'identité du technicien.
+- Pas de New-ADUser / New-ADGroup : les comptes adm- et les groupes du support existent déjà.
