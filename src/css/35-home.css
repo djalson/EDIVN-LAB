@@ -96,6 +96,21 @@
 @media (max-width: 1180px) { .hcols { grid-template-columns: 1fr; } .hlevels { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hside { display: grid; grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 760px) { .hlevels, .hmodes { grid-template-columns: 1fr; } .hside { grid-template-columns: 1fr; } .screen.home { padding: 0; } .hwrap { padding: 0 16px; } .hhero { margin: 0 -16px 14px; height: auto; min-height: 210px; } .hfloor { margin: 18px -16px 0; } .hheroin { padding: 20px 16px 0; } .hcta { flex-direction: column; align-items: stretch; } .hheroin { flex-direction: column; align-items: flex-start; } .hlv { min-height: 0; } }
 
+/* bandeau 3D (recadrage `crops.banner` du décor de l'entrée, indépendant du thème) : fondu par masque vers --bg, voile du thème à gauche pour le titre */
+.v3ui .hhero.h3d { height: clamp(200px, 16.5vw, 250px); border-bottom: 0; box-shadow: none; }
+.hband.hb3 { -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent 100%); mask-image: linear-gradient(180deg, #000 60%, transparent 100%); }
+.hband.hb3::after { background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 84%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 30%, color-mix(in srgb, var(--bg) 8%, transparent) 55%, transparent 72%); }
+.hhero.light .hband.hb3::after { background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 94%, transparent), color-mix(in srgb, var(--bg) 84%, transparent) 55%, color-mix(in srgb, var(--bg) 72%, transparent)); }
+.hb3-in { position: absolute; opacity: 0; transition: opacity .6s ease; }
+.hb3-on .hb3-in { opacity: 1; }
+.hb3-cv { display: block; width: 100%; height: 100%; filter: brightness(1.18) saturate(1.15); }
+.hspot.hcatg { position: absolute; width: 36px; height: 36px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent; transform: translate(-50%, -50%); opacity: 1 !important; cursor: pointer; pointer-events: auto; display: grid; place-items: center; z-index: 2; filter: none; }
+.hspot svg { opacity: 0; transition: opacity .15s; pointer-events: none; }
+.hspot:hover, .hspot:focus-visible { outline: 2px dashed var(--hc); outline-offset: 0; }
+.hspot:hover svg, .hspot:focus-visible svg { opacity: .55; }
+.hspot.found { cursor: default; outline: none !important; } .hspot.found svg { opacity: 1; filter: drop-shadow(0 0 3px var(--hv)); }
+@media (max-width: 760px) { .v3ui .hhero.h3d { height: auto; min-height: 240px; } .hband.hb3::after { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent), color-mix(in srgb, var(--bg) 78%, transparent)); } }
+
 /* sélecteur de thème */
 .thgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
 .thcard { background: var(--panel2); border: 2px solid var(--line); padding: 10px 12px; }

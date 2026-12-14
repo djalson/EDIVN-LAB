@@ -275,20 +275,20 @@ E.banner = function (band, wire, fallback) {
   if (!E.hasAssets()) return false;
   const M = UI.ENTRY.manifest, c = M.crops.banner, A = M.avatar || {}, hd = (A.head || {}).pivot || [c.x + c.w * 0.35, c.y];
   const main = (M.screens || []).find(s => s.id === 'main'); const mx = main ? main.quad.reduce((a, p) => a + p[0], 0) / 4 : hd[0];
-  const focusX = clamp(((hd[0] + mx) / 2 - c.x) / c.w, 0, 1), focusY = 0.42;
+  const focusMid = clamp(((hd[0] + mx) / 2 - c.x) / c.w, 0, 1), focusHead = clamp((hd[0] + 40 - c.x) / c.w, 0, 1), focusY = 0.42;
   const inner = h('div.hb3-in', { style: { aspectRatio: c.w + ' / ' + c.h } });
   const cv = h('canvas.hb3-cv', { width: c.w, height: c.h, 'aria-hidden': 'true' }); inner.appendChild(cv);
   /* chats cachés : positions du manifeste (`cats.c1`, `cats.c2`, en pixels de la trame) ou, à défaut, deux endroits discrets du bandeau */
-  const spots = [['c1', 'Chat caché sur le bureau', 0.72, 0.76], ['c2', 'Chat caché derrière l’écran', 0.955, 0.22]];
+  const spots = [['c1', 'Chat caché sur le bureau', 0.72, 0.7], ['c2', 'Chat caché derrière l’écran', 0.955, 0.22]];
   spots.forEach(([id, label, fx, fy]) => {
-    const p = M.cats && M.cats[id] ? [clamp((M.cats[id].x - c.x) / c.w, 0, 1), clamp((M.cats[id].y - c.y) / c.h, 0, 1)] : [fx, fy];
+    const p = M.cats && M.cats[id] ? [clamp((M.cats[id].x - c.x) / c.w, 0.03, 0.8), clamp((M.cats[id].y - c.y) / c.h, 0.06, 0.78)] : [fx, fy];   /* la zone reste dans la partie visible du bandeau, hors du bloc « Technicien » à droite */
     inner.appendChild(h('button.hcatg.hspot', { type: 'button', 'data-cat': id, 'aria-label': label, style: { left: (p[0] * 100).toFixed(2) + '%', top: (p[1] * 100).toFixed(2) + '%' } }, UI.pixel('cat', 2)));
   });
   band.classList.add('hb3'); band.appendChild(inner);
   /* cadrage « cover » à la main, centré sur l'avatar et l'écran : la boîte interne déborde, elle n'est jamais déformée */
   const fit = () => {
     const bw = band.clientWidth, bh = band.clientHeight; if (!bw || !bh) return;
-    const s = Math.max(bw / c.w, bh / c.h), W = c.w * s, H = c.h * s;
+    const s = Math.max(bw / c.w, bh / c.h), W = c.w * s, H = c.h * s, focusX = W > bw * 2 ? focusHead : focusMid;   /* bandeau étroit (mobile) : on garde l'avatar plutôt que le milieu */
     inner.style.width = W + 'px'; inner.style.height = H + 'px';
     inner.style.left = clamp(bw / 2 - focusX * W, bw - W, 0) + 'px'; inner.style.top = clamp(bh * 0.5 - focusY * H, bh - H, 0) + 'px';
   };
@@ -299,6 +299,17 @@ E.banner = function (band, wire, fallback) {
     order.forEach(id => { const l = byId[id]; if (l && L[baseName(l.file)]) ctx.drawImage(L[baseName(l.file)], l.x - c.x, l.y - c.y, l.w, l.h); });
     if (A.arm && A.arm.frames && L[baseName(A.arm.frames[0])]) ctx.drawImage(L[baseName(A.arm.frames[0])], A.arm.x - c.x, A.arm.y - c.y, A.arm.w, A.arm.h);
     if (byId.fg && L[baseName(byId.fg.file)]) ctx.drawImage(L[baseName(byId.fg.file)], byId.fg.x - c.x, byId.fg.y - c.y, byId.fg.w, byId.fg.h);
+    /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
+    const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
+      ctx.setTransform((Q[1][0] - Q[0][0]) / w, (Q[1][1] - Q[0][1]) / w, (Q[3][0] - Q[0][0]) / hh, (Q[3][1] - Q[0][1]) / hh, Q[0][0] - c.x, Q[0][1] - c.y); paint(w, hh); ctx.restore(); };
+    scr('main', 520, 293, (w, hh) => {
+      const gr = ctx.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, '#2a1a7a'); gr.addColorStop(1, '#120c38'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, hh);
+      ctx.font = '800 34px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; ctx.fillStyle = 'rgba(34,211,238,.7)'; ctx.fillText('EDIVN_LAB', 16, 56); ctx.fillStyle = 'rgba(168,85,247,.85)'; ctx.fillText('EDIVN_LAB', 12, 56); ctx.fillStyle = '#f3efff'; ctx.fillText('EDIVN_LAB', 14, 56);
+      [[16, 84, 220], [16, 100, 170], [16, 116, 196]].forEach(r => { ctx.fillStyle = 'rgba(168,85,247,.55)'; ctx.fillRect(r[0], r[1], r[2], 6); });
+      ctx.fillStyle = '#251a66'; ctx.fillRect(300, 20, 200, 64); ctx.fillStyle = '#07051a'; ctx.fillRect(300, 100, 200, 170); ctx.fillStyle = '#3b2c8e'; ctx.fillRect(300, 20, 200, 14); ctx.fillRect(300, 100, 200, 14);
+      ctx.font = '12px ui-monospace, Consolas, monospace'; ctx.fillStyle = '#86efac'; ctx.fillText('C:\\Users\\poste14> ipconfig /all', 306, 134);
+    });
+    scr('side', 360, 270, (w, hh) => { ctx.fillStyle = '#0d0a24'; ctx.fillRect(0, 0, w, hh); ['#22d3ee', '#a855f7', '#f0abfc'].forEach((col, k) => { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); for (let x = 0; x <= w; x += 6) { const u = x / w * 6.2 + k * 2; const y = hh * (0.28 + 0.2 * k) + Math.sin(u) * hh * 0.1; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }); });
     (M.leds || []).forEach(l => { if (l.x >= c.x && l.x <= c.x + c.w && l.y >= c.y && l.y <= c.y + c.h) { ctx.fillStyle = l.color; ctx.shadowColor = l.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(l.x - c.x, l.y - c.y, l.r || 2.5, 0, 6.2832); ctx.fill(); } });
     ctx.shadowBlur = 0; band.classList.add('hb3-on'); fit();
   }, () => { if (fallback) fallback(); });
