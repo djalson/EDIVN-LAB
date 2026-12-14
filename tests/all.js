@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(adpriv|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -46,6 +46,7 @@ t('Moteur', 'build-guard (livrable autonome : toute ressource externe arrête la
 t('Moteur', 'faults', ['tests/faults.js'], { expect: /(\d+)\/\1 pannes valides, 0 erreur/ });
 t('Moteur', 'validate', ['tests/validate.js'], { expect: /double import refusé/ });
 t('Moteur', 'game', ['tests/game.js'], { expect: /OK/ });
+t('Moteur', 'adpriv (chapitre « Le moindre privilège » : chaque panne réparée au clavier — runas, dsacls, redircmp, Set-ADDomain, PSO — contournements reconnus, monde sain)', ['tests/adpriv.js'], { expect: /^(\d+)\/\1 contrôles$/m });
 t('Moteur', 'campaign (chapitres, périmètre, tirage, examen, déblocage, révision espacée ; campagne jouée en entier)', ['tests/campaign.js'], { timeout: 600, expect: /, 0 échec/ });
 t('Moteur', 'rewards (récompenses de niveau : piste, contrats en XP seulement, outils coupés en évaluation et en examen, second avis, cosmétiques, prestige)', ['tests/rewards.js'], { timeout: 120, expect: /, 0 échec/ });
 t('Moteur', 'report (fiche d’intervention : une fiche bien formée par panne, barème, plancher au seuil, mode guidé)', ['tests/report.js'], { timeout: 600, expect: /, 0 échec/ });

@@ -125,6 +125,7 @@ function WinShell(env, devId, opts) {
   this.kind = 'cmd'; this.mode = opts.mode || 'cmd';
   this.elevated = !!opts.elevated;
   this.user = opts.user || W_.sessionUser(d) || 'tech';
+  this.runas = opts.runas || null;       // console lancée par runas : l'identité est celle du compte, pas celle de la session
   this.cwd = opts.cwd || ('C:\\Users\\' + this.user);
   this.vars = {}; this.echoOff = false;
   this.sub = null;                       // sous-mode interactif (nslookup)
@@ -430,7 +431,7 @@ C.timeout = (s, a, o) => { const n = +(a.find(x => /^\d+$/.test(x)) || 0); s.env
 C.cmd = (s, a, o, r) => { if (a.some(x => /^\/c$/i.test(x))) { const rest = a.slice(a.findIndex(x => /^\/c$/i.test(x)) + 1).join(' '); const q = s.runPipeline(rest); r.mutated = q.mutated; Object.assign(r, q); return; } o.add(s.banner()); };
 C.powershell = (s, a, o, r) => {
   if (a.some(x => /^-command$|^-c$/i.test(x))) { const i = a.findIndex(x => /^-command$|^-c$/i.test(x)); const sub = new WinShell(s.env, s.devId, { mode: 'ps', elevated: s.elevated, user: s.user, cwd: s.cwd }); const q = sub.runPipeline(a.slice(i + 1).join(' ')); Object.assign(r, q); return; }
-  r.push = new WinShell(s.env, s.devId, { mode: 'ps', elevated: s.elevated, user: s.user, cwd: s.cwd }); r.out = r.push.banner();
+  r.push = new WinShell(s.env, s.devId, { mode: 'ps', elevated: s.elevated, user: s.user, cwd: s.cwd, runas: s.runas }); r.out = r.push.banner();
 };
 C.pwsh = C.powershell;
 C.shutdown = (s, a, o, r) => {

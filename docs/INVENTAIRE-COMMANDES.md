@@ -13,7 +13,7 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Plateforme | Commandes essayées | ok | non gérée | INTROUVABLE | sans effet |
 |---|--:|--:|--:|--:|--:|
 | Windows cmd | 49 | 31 | 17 | 1 | 0 |
-| PowerShell | 64 | 34 | 21 | 9 | 0 |
+| PowerShell | 64 | 35 | 21 | 8 | 0 |
 | Linux (bash) | 86 | 62 | 2 | 22 | 0 |
 | SQL (mysql) | 27 | 16 | 3 | 8 | 0 |
 | Cisco IOS (SW-CA) | 66 | 32 | 1 | 33 | 0 |
@@ -26,7 +26,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Plateforme | Commande | Classe | Réponse actuelle (1re ligne) | Réponse cible |
 |---|---|---|---|---|
 | Windows cmd | `telnet` | INTROUVABLE | 'telnet' n’est pas reconnu en tant que commande interne | non gérée par le simulateur |
-| PowerShell | `Get-ADDomain` | INTROUVABLE | Get-ADDomain : Le terme «Get-ADDomain» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichi | non gérée par le simulateur |
 | PowerShell | `Get-Website` | INTROUVABLE | Get-Website : Le terme «Get-Website» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier | non gérée par le simulateur |
 | PowerShell | `Install-WindowsFeature -Name DHCP` | INTROUVABLE | Install-WindowsFeature : Le terme «Install-WindowsFeature» n’est pas reconnu en tant que nom d’applet de comma | non gérée par le simulateur |
 | PowerShell | `Get-WindowsFeature` | INTROUVABLE | Get-WindowsFeature : Le terme «Get-WindowsFeature» n’est pas reconnu en tant que nom d’applet de commande, fon | non gérée par le simulateur |

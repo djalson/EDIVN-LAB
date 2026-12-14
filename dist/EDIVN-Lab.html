@@ -2506,7 +2506,7 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
     if ((w.cachedLogons || []).some(x => lc(x) === lc(sam))) return { ok: true, code: 'cached', user: sam, cached: true, note: 'Ouverture avec les informations d’identification en cache : ressources réseau indisponibles.' };
     return { ok: false, code: 'nologon', msg: MSG.nologon, why: dc.err };
   }
-  const dcdev = dc.dev; const A = dcdev.win.ad; const pol = AD.passwordPolicy(W, A);
+  const dcdev = dc.dev; const A = dcdev.win.ad; let pol = AD.passwordPolicy(W, A);
   const dcId = dcdev.id; const kerbOk = WIN.svcRunning(dcdev, 'Kdc') && WIN.svcRunning(dcdev, 'Netlogon') && WIN.svcRunning(dcdev, 'NTDS');
   if (!kerbOk) return { ok: false, code: 'nologon', msg: MSG.nologon, why: 'services-dc' };
   /* canal sécurisé de l'ordinateur */
@@ -2522,6 +2522,7 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
   const u = AD.userOf(A, sam);
   const fail = (code, status, text) => { AD.evSec(W, dcId, 4625, 'Audit des échecs', 'Échec d’ouverture de session d’un compte.\n\nCompte : ' + sam + '\nStation de travail : ' + host.name + '\nÉtat : 0xC000006D\nSous-état : ' + status + (text ? '\n' + text : '')); return { ok: false, code, msg: MSG[code] }; };
   if (!u) return fail('badpwd', '0xC0000064');
+  if (AD.priv) pol = AD.priv.userPolicy(W, A, u.sam);          /* PSO éventuelle (36-ad-priv.js) */
   if (u.locked && u.lockedAt != null && pol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= pol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; }
   if (u.locked) return fail('locked', '0xC0000234');
   if (u.enabled === false) return fail('disabled', '0xC0000072');
@@ -2715,6 +2716,178 @@ AD.registerDcRecords = function (W, dcId) {
   const fq = dev.name.toLowerCase() + '.' + A.domain.toLowerCase() + '.';
   const want = [['_ldap._tcp.dc', '0 100 389 ' + fq], ['_kerberos._tcp.dc', '0 100 88 ' + fq], ['_ldap._tcp.pdc', '0 100 389 ' + fq]];
   for (const [n, data] of want) { if (!z.records.some(r => r.name === n && r.type === 'SRV')) z.records.push({ id: n + '|SRV', name: n, type: 'SRV', data }); }
+};
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* ===== engine/36-ad-priv.js ===== */
+/* ============================================================================
+   Active Directory : moindre privilège (chapitre « Le moindre privilège »).
+   - délégations sur les unités d'organisation (ACE héritées, données à des groupes ou à des comptes) ;
+   - quota de jonction (ms-DS-MachineAccountQuota) et conteneur par défaut des ordinateurs (redircmp) ;
+   - jonction d'un poste au domaine sous l'identité d'un compte délégué ;
+   - stratégies de mot de passe affinées (PSO) : cible, précédence, stratégie résultante ;
+   - AdminSDHolder : un compte marqué adminCount = 1 n'hérite plus des délégations.
+   Tout symptôme découle de ces états. Aucune sortie n'est écrite à l'avance.
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM, AD = SIM.ad;
+const lc = s => String(s == null ? '' : s).toLowerCase();
+const nb = A => A.netbios.toUpperCase();
+const P = AD.priv = {};
+
+/* Droits délégables (libellés de l'assistant « Délégation de contrôle », version française à vérifier par capture) */
+P.RIGHTS = {
+  createComputer: 'Créer des objets Ordinateur',
+  joinComputer: 'Joindre un ordinateur au domaine (réinitialiser le mot de passe, écrire le nom DNS et le SPN)',
+  resetPassword: 'Réinitialiser les mots de passe utilisateur et forcer le changement de mot de passe lors de la prochaine ouverture de session',
+  groupMembers: 'Modifier l’appartenance d’un groupe',
+  manageUsers: 'Créer, supprimer et gérer les comptes d’utilisateurs'
+};
+P.rootDn = A => 'DC=' + A.domain.split('.').join(',DC=');
+P.defaultComputers = A => 'CN=Computers,' + P.rootDn(A);
+P.computersContainer = A => A.computersContainer || P.defaultComputers(A);
+P.quota = A => (A.machineQuota === undefined ? 10 : A.machineQuota);
+
+/* Le compte agit-il avec les pleins pouvoirs du domaine ? (Admins du domaine, Administrateurs intégrés) */
+P.isDomainAdmin = function (W, A, actor) {
+  const tok = AD.token(W, A.domain, actor);
+  return tok.has(lc(nb(A) + '\\admins du domaine')) || tok.has('builtin\\administrateurs');
+};
+/* Conteneur d'un objet AD (son « ou ») et chaîne de ses parents jusqu'à la racine */
+function chain(dn) { const parts = String(dn).split(','); const out = []; for (let i = 0; i < parts.length; i++) { if (/^DC=/i.test(parts[i])) break; out.push(parts.slice(i).join(',')); } return out; }
+P.chain = chain;
+/* ACE applicables à un conteneur (héritées des parents) pour un jeton donné */
+P.aces = function (W, A, containerDn, tok) {
+  const ch = chain(containerDn).map(lc);
+  return (A.acl || []).filter(e => {
+    const at = lc(e.ou); const i = ch.indexOf(at); if (i < 0) return false;
+    if (i > 0 && e.inherit === false) return false;
+    return tok.has(lc(AD.pid(A, e.who)));
+  });
+};
+/* Le compte « actor » a-t-il le droit « right » sur un objet situé dans « containerDn » ?
+   obj (facultatif) : l'objet visé ; si son héritage est coupé (noInherit, posé par AdminSDHolder avec adminCount = 1 sur un compte protégé),
+   seules les ACE explicites posées sur lui comptent. Retirer le compte du groupe protégé ne rétablit PAS l'héritage. */
+P.can = function (W, A, actor, right, containerDn, obj) {
+  if (P.isDomainAdmin(W, A, actor)) return { ok: true, why: 'admins du domaine' };
+  const tok = AD.token(W, A.domain, actor);
+  if (obj && obj.noInherit) {
+    const own = (obj.acl || []).some(e => e.right === right && tok.has(lc(AD.pid(A, e.who))));
+    return own ? { ok: true, why: 'ACE explicite' } : { ok: false, why: 'adminsdholder' };
+  }
+  const hit = P.aces(W, A, containerDn, tok).find(e => e.right === right);
+  return hit ? { ok: true, why: 'délégation sur ' + hit.ou + ' à ' + hit.who } : { ok: false, why: 'aucune délégation' };
+};
+
+/* ------------------------------------------------------------------ jonction au domaine
+   host : identifiant du poste (en groupe de travail) ; actor/pwd : compte qui joint ; opts.ou : OU visée (-OUPath), sinon le conteneur par défaut.
+   Retour : { ok, code, ou } ; codes : badcred, nodc, quota (0x216d / 8557), denied (5), exists (2224). */
+P.join = function (W, hostId, domain, actor, pwd, opts) {
+  opts = opts || {};
+  const host = W.d(hostId);
+  const dc = AD.locateDC(W, hostId, domain);
+  if (!dc.ok) return { ok: false, code: 'nodc', why: dc.err };
+  const A = dc.dev.win.ad; const u = AD.userOf(A, actor);
+  if (!u || u.pwd !== pwd || u.enabled === false || u.locked) return { ok: false, code: 'badcred' };
+  const name = opts.newName || host.name;
+  const existing = AD.compOf(A, name);
+  if (existing) {
+    /* compte pré-créé : il faut le droit de joindre (réinitialiser le compte ordinateur) dans son OU */
+    const r = P.can(W, A, actor, 'joinComputer', existing.ou, existing);
+    const r2 = r.ok ? r : P.can(W, A, actor, 'createComputer', existing.ou, existing);
+    if (!r2.ok && !(existing.creator && lc(existing.creator) === lc(actor))) return { ok: false, code: 'exists', ou: existing.ou };
+    if (!opts.dry) { existing.enabled = true; P._bind(W, host, A); } return { ok: true, code: 'reused', ou: existing.ou };
+  }
+  const ou = opts.ou || P.computersContainer(A);
+  const known = lc(ou) === lc(P.defaultComputers(A)) || A.ous.some(o => lc(o.dn) === lc(ou));
+  if (!known) return { ok: false, code: 'noou', ou };
+  const r = P.can(W, A, actor, 'createComputer', ou);
+  if (!r.ok) {
+    /* sans délégation de création : le droit « Ajouter des stations de travail au domaine » des utilisateurs authentifiés, limité par le quota,
+       et seulement dans le conteneur par défaut (l'appelant ne peut pas choisir une autre OU sans droit de création) */
+    if (opts.ou && lc(opts.ou) !== lc(P.computersContainer(A))) return { ok: false, code: 'denied', ou };
+    const used = A.computers.filter(c => c.creator && lc(c.creator) === lc(actor)).length;
+    if (used >= P.quota(A)) return { ok: false, code: 'quota', ou };
+  }
+  if (opts.dry) return { ok: true, code: 'created', ou };
+  A.computers.push({ name, ou, enabled: true, creator: r.ok ? undefined : actor });
+  P._bind(W, host, A);
+  return { ok: true, code: 'created', ou };
+};
+P._bind = function (W, host, A) {
+  host.win.domain = A.domain; host.win.secureChannel = true; host.win.workgroup = undefined;
+  W.touch('join');
+};
+
+/* ------------------------------------------------------------------ PSO
+   A.psos : [{ name, precedence, appliesTo: [noms], minPwdLen, maxPwdAgeDays, lockoutThreshold, ... }]
+   Règles (Microsoft) : une PSO ne s'applique qu'aux utilisateurs et aux groupes de sécurité GLOBAUX ; une PSO liée directement à l'utilisateur
+   l'emporte sur celles qui lui viennent de ses groupes ; à égalité de rang, la plus petite précédence gagne. */
+P.groupOf = (A, name) => A.groups.find(x => lc(x.name) === lc(name)) || null;
+P.resultantPSO = function (W, A, sam) {
+  const psos = A.psos || []; if (!psos.length) return null;
+  const tok = AD.token(W, A.domain, sam);
+  const direct = [], viaGroup = [];
+  for (const p of psos) for (const t of p.appliesTo || []) {
+    if (lc(t) === lc(sam)) { direct.push(p); continue; }
+    const grp = P.groupOf(A, t); if (!grp) continue;
+    if (grp.scope !== 'Global') continue;                    /* lien vers un groupe de domaine local ou universel : ignoré */
+    if (tok.has(lc(AD.pid(A, grp.name)))) viaGroup.push(p);
+  }
+  const pick = l => l.slice().sort((a, b) => a.precedence - b.precedence)[0] || null;
+  return pick(direct) || pick(viaGroup);
+};
+/* Stratégie effective d'un compte : celle du domaine, remplacée par la PSO résultante */
+P.userPolicy = function (W, A, sam) {
+  const pol = AD.passwordPolicy(W, A); const pso = P.resultantPSO(W, A, sam);
+  if (!pso) return Object.assign({ source: 'Default Domain Policy' }, pol);
+  const out = Object.assign({}, pol, { source: pso.name });
+  ['minPwdLen', 'complexity', 'maxPwdAgeDays', 'minPwdAgeDays', 'history', 'lockoutThreshold', 'lockoutDurationMin', 'lockoutWindowMin'].forEach(k => { if (pso[k] !== undefined) out[k] = pso[k]; });
+  return out;
+};
+/* Un mot de passe est-il accepté pour ce compte ? (longueur et complexité seulement) */
+P.pwdAccepted = function (W, A, sam, pwd) {
+  const pol = P.userPolicy(W, A, sam); pwd = String(pwd || '');
+  if (pwd.length < (pol.minPwdLen || 0)) return { ok: false, why: 'longueur', pol };
+  if (pol.complexity) { const cls = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r => r.test(pwd)).length; if (cls < 3) return { ok: false, why: 'complexité', pol }; }
+  return { ok: true, pol };
+};
+
+/* ------------------------------------------------------------------ étapes de scénario */
+const S = SIM.steps = SIM.steps || {};
+const adOf = (W, domain) => AD.byDomain(W, domain).win.ad;
+S['ad.quota'] = (W, s) => { adOf(W, s.domain).machineQuota = s.value; W.touch('adquota'); };
+S['ad.redircmp'] = (W, s) => { adOf(W, s.domain).computersContainer = s.dn || undefined; W.touch('redircmp'); };
+S['ad.acl.add'] = (W, s) => { const A = adOf(W, s.domain); A.acl = A.acl || []; if (!A.acl.some(e => lc(e.ou) === lc(s.ou) && lc(e.who) === lc(s.who) && e.right === s.right)) A.acl.push({ ou: s.ou, who: s.who, right: s.right }); W.touch('adacl'); };
+S['ad.acl.del'] = (W, s) => { const A = adOf(W, s.domain); A.acl = (A.acl || []).filter(e => !(lc(e.ou) === lc(s.ou) && (!s.who || lc(e.who) === lc(s.who)) && (!s.right || e.right === s.right))); W.touch('adacl'); };
+S['ad.pso.set'] = (W, s) => { const A = adOf(W, s.domain); const p = (A.psos || []).find(x => lc(x.name) === lc(s.name)); if (!p) throw new Error('PSO inconnue ' + s.name); p[s.field] = s.value; W.touch('pso'); };
+S['ad.join'] = (W, s) => { const r = P.join(W, s.dev, s.domain, s.actor, s.pwd, { ou: s.ou }); if (!r.ok) throw new Error('jonction refusée : ' + r.code); };
+
+/* ------------------------------------------------------------------ sondes */
+const PR = SIM.probes = SIM.probes || {};
+/* adjoin : le compte « actor » peut-il joindre un poste neuf au domaine ? simulé sur une copie : aucun objet créé */
+PR.adjoin = (W, p) => {
+  const A = adOf(W, p.domain);
+  const r = P.join(W, p.dev, p.domain, p.actor, p.pwd || (AD.userOf(A, p.actor) || {}).pwd, { ou: p.ou, newName: p.name, dry: true });
+  return { ok: r.ok, why: r.ok ? 'jonction possible (' + r.ou + ')' : r.code + (r.ou ? ' (' + r.ou + ')' : '') };
+};
+/* adright : le compte a-t-il ce droit sur cet objet (ou ce conteneur) ? not: true pour « ne doit pas l'avoir » */
+PR.adright = (W, p) => {
+  const A = adOf(W, p.domain);
+  const obj = p.user ? AD.userOf(A, p.user) : p.computer ? AD.compOf(A, p.computer) : null;
+  const r = P.can(W, A, p.actor, p.right, obj ? obj.ou : p.ou, obj);
+  return { ok: r.ok, why: r.why };
+};
+/* adace : une ACE précise existe-t-elle ? (racine : délégation donnée au bon groupe, pas à une personne) */
+PR.adace = (W, p) => { const A = adOf(W, p.domain); const ok = (A.acl || []).some(e => lc(e.ou) === lc(p.ou) && lc(e.who) === lc(p.who) && e.right === p.right); return { ok, why: ok ? 'ACE présente' : 'ACE absente' }; };
+/* pwdpol : stratégie résultante d'un compte ; expect : { champ: valeur } et/ou source attendue */
+PR.pwdpol = (W, p) => {
+  const A = adOf(W, p.domain); const pol = P.userPolicy(W, A, p.user);
+  if (p.source && lc(pol.source) !== lc(p.source)) return { ok: false, why: 'stratégie appliquée : ' + pol.source };
+  for (const k of Object.keys(p.expect || {})) if (pol[k] !== p.expect[k]) return { ok: false, why: k + ' = ' + pol[k] + ' (' + pol.source + ')' };
+  if (p.min) for (const k of Object.keys(p.min)) if (!(pol[k] >= p.min[k])) return { ok: false, why: k + ' = ' + pol[k] + ' (' + pol.source + ')' };
+  return { ok: true, why: pol.source };
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -5685,7 +5858,7 @@ P.login = (W, p) => {
   if (r.ok && r.cached && !p.allowCached) return { ok: false, why: 'ouverture avec informations en cache uniquement (contrôleur de domaine injoignable)' };
   if (!r.ok && r.code === 'pwdexp') {
     const d = W.d(p.host); const A = d.win.domain ? AD.byDomain(W, d.win.domain) : null; const u = A && AD.userOf(A.win.ad, p.user);
-    const pol = A ? AD.passwordPolicy(W, A.win.ad) : {};
+    const pol = A ? (AD.priv ? AD.priv.userPolicy(W, A.win.ad, p.user) : AD.passwordPolicy(W, A.win.ad)) : {};
     if (u && u.mustChange && !(!u.pwdNeverExpires && pol.maxPwdAgeDays > 0 && AD.pwdAgeDays(W, u) > pol.maxPwdAgeDays)) return { ok: true, why: 'changement de mot de passe demandé à l’ouverture' };
   }
   return { ok: r.ok, why: r.ok ? (r.cached ? 'cache' : 'ouverture de session réussie') : r.code + ' : ' + r.msg };
@@ -7382,7 +7555,7 @@ C.seedInScope = function (def, seed, n) {
 };
 
 /* ------------------------------------------------------------------ état de la campagne (lu sur le profil) */
-C.blank = () => ({ ok: {}, exams: {}, seen: {}, review: [], n: 0, examTk: {}, examLast: {}, ev: 2 });
+C.blank = () => ({ ok: {}, exams: {}, seen: {}, review: [], n: 0, examTk: {}, examLast: {}, ev: 2, cv: 2 });
 C.clean = function (c) {
   const out = C.blank(); if (!c || typeof c !== 'object' || Array.isArray(c)) return out;
   const okKey = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
@@ -7401,6 +7574,8 @@ C.clean = function (c) {
     Object.keys(out.examTk).forEach(i => { const set = C.examSet(+i); const row = {}; Object.keys(out.examTk[i]).forEach(j => { const t = set.find(x => x.sk === +j); if (t) row[t.k] = out.examTk[i][j]; }); out.examTk[i] = row; });
     Object.keys(out.examLast).forEach(i => { const t = C.examSet(+i).find(x => x.sk === out.examLast[i]); if (t) out.examLast[i] = t.k; else delete out.examLast[i]; });
   }
+  /* profils d'avant l'insertion du chapitre « Le moindre privilège » (cv absent) : l'Astreinte était le chapitre 11, elle devient le 12 */
+  if (c.cv !== 2) ['exams', 'seen', 'examTk', 'examLast'].forEach(f => { const o = out[f]; Object.keys(o).map(Number).filter(i => i >= 11).sort((a, b) => b - a).forEach(i => { o[i + 1] = o[i]; delete o[i]; }); });
   return out;
 };
 const campOf = p => (p.camp = p.camp || C.blank());
@@ -7898,6 +8073,8 @@ add('gpo', 'Windows', 'GPO : application, ordre, liaison', 'Active Directory —
 add('gpo-heritage', 'Windows', 'GPO : héritage, blocage, « Appliqué », ordre de liaison', 'GPO — héritage, blocage et « Appliqué »');
 add('gpo-filtrage', 'Windows', 'GPO : filtrage de sécurité (MS16-072)', 'GPO — filtrage de sécurité et ciblage');
 add('gpo-compte', 'Windows', 'GPO : stratégies de compte (niveau domaine)', 'GPO — stratégies de compte');
+add('ad-delegation', 'Windows', 'Active Directory : délégation de contrôle, moindre privilège, quota de jonction', 'Durcissement AD — délégation et moindre privilège');
+add('ad-pso', 'Windows', 'Active Directory : stratégies de mot de passe affinées (PSO)', 'Durcissement AD — stratégies de mot de passe affinées');
 add('ad-trust', 'Windows', 'Active Directory : approbation entre domaines', 'Active Directory — approbation (TP Toulouse/Bordeaux)');
 add('ad-compte', 'Windows', 'Active Directory : comptes (verrouillage, expiration, horaires)', 'Active Directory — comptes utilisateurs', 'jaune');
 
@@ -8505,7 +8682,9 @@ WB.adToulouse = function () {
     policy: { minPwdLen: 8, complexity: true, maxPwdAgeDays: 90, minPwdAgeDays: 1, history: 12, lockoutThreshold: 5, lockoutDurationMin: 15, lockoutWindowMin: 15, kerberosSkewMin: 5 },
     ous: [
       { dn: dn('Postes'), block: false }, { dn: dn('Serveurs'), block: false }, { dn: dn('Utilisateurs'), block: false }, { dn: 'OU=Compta,' + dn('Utilisateurs'), block: false }, { dn: 'OU=RH,' + dn('Utilisateurs'), block: false },
-      { dn: 'OU=Direction,' + dn('Utilisateurs'), block: false }, { dn: 'OU=Informatique,' + dn('Utilisateurs'), block: false }, { dn: dn('Groupes'), block: false }, { dn: 'OU=Domain Controllers,' + dn(), block: false }
+      { dn: 'OU=Direction,' + dn('Utilisateurs'), block: false }, { dn: 'OU=Informatique,' + dn('Utilisateurs'), block: false }, { dn: dn('Groupes'), block: false }, { dn: 'OU=Domain Controllers,' + dn(), block: false },
+      /* chapitre « Le moindre privilège » : comptes d'administration séparés, ordinateurs neufs dans une OU de transit */
+      { dn: dn('ADMINISTRATION'), block: false }, { dn: dn('PROVISIONING'), block: false }
     ],
     users: [
       { sam: 'Administrateur', name: 'Administrateur', ou: 'CN=Users,' + dn(), enabled: true, pwd: 'Adm!n2026', pwdSetDays: 40 },
@@ -8519,15 +8698,24 @@ WB.adToulouse = function () {
       { sam: 'm.caron', name: 'Mathis Caron', ou: 'OU=RH,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Caron#2026', pwdSetDays: 14 },
       { sam: 'j.lambert', name: 'Jenny Lambert', ou: 'OU=Compta,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Lambert#2026', pwdSetDays: 44 },
       { sam: 'l.fontaine', name: 'Liam Fontaine', ou: 'OU=Direction,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Fontaine#2026', pwdSetDays: 8 },
-      { sam: 'svc-backup', name: 'Compte de service sauvegarde', ou: 'CN=Users,' + dn(), enabled: true, pwd: 'Svc-B@ckup1', pwdNeverExpires: true, pwdSetDays: 300 }
+      { sam: 'svc-backup', name: 'Compte de service sauvegarde', ou: 'CN=Users,' + dn(), enabled: true, pwd: 'Svc-B@ckup1', pwdNeverExpires: true, pwdSetDays: 300 },
+      /* techniciens du support : un compte nominatif pour le quotidien, un compte adm- pour l'administration (jamais l'inverse) */
+      { sam: 's.haddad', name: 'Samir Haddad', ou: 'OU=Informatique,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Haddad#2026', pwdSetDays: 12 },
+      { sam: 'n.petit', name: 'Nora Petit', ou: 'OU=Informatique,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Petit#2026', pwdSetDays: 26 },
+      { sam: 'adm-s.haddad', name: 'ADM Samir Haddad', ou: dn('ADMINISTRATION'), enabled: true, pwd: 'Adm-Haddad#2026!', pwdSetDays: 12 },
+      { sam: 'adm-n.petit', name: 'ADM Nora Petit', ou: dn('ADMINISTRATION'), enabled: true, pwd: 'Adm-Petit#2026!', pwdSetDays: 26 },
+      { sam: 'adm-tssr', name: 'ADM TSSR', ou: dn('ADMINISTRATION'), enabled: true, pwd: 'Adm-Tssr#2026!x', pwdSetDays: 20, adminCount: 1, noInherit: true }
     ],
     groups: [
-      { name: 'Admins du domaine', scope: 'Global', ou: 'CN=Users,' + dn(), members: ['Administrateur', 'tssr'] },
+      { name: 'Admins du domaine', scope: 'Global', ou: 'CN=Users,' + dn(), members: ['Administrateur', 'tssr', 'adm-tssr'] },
       { name: 'Administrateurs', scope: 'DomainLocal', builtin: true, ou: 'CN=Builtin,' + dn(), members: ['Admins du domaine', 'Administrateur'] },
       { name: 'GG_Compta', scope: 'Global', ou: dn('Groupes'), members: ['a.martin', 'd.moreau', 'j.ribeiro', 'j.lambert'] },
       { name: 'GG_RH', scope: 'Global', ou: dn('Groupes'), members: ['b.durand', 'l.berger', 'm.caron'] },
       { name: 'GG_Direction', scope: 'Global', ou: dn('Groupes'), members: ['c.lefevre', 'l.fontaine'] },
-      { name: 'GG_IT', scope: 'Global', ou: dn('Groupes'), members: ['tssr'] },
+      { name: 'GG_IT', scope: 'Global', ou: dn('Groupes'), members: ['tssr', 's.haddad', 'n.petit'] },
+      { name: 'GG_IT_Support_1', scope: 'Global', ou: dn('ADMINISTRATION'), members: ['adm-s.haddad'] },
+      { name: 'GG_IT_Support_2', scope: 'Global', ou: dn('ADMINISTRATION'), members: ['adm-n.petit'] },
+      { name: 'GG_IT_Admin', scope: 'Global', ou: dn('ADMINISTRATION'), members: ['adm-tssr'] },
       { name: 'DL_Compta_RW', scope: 'DomainLocal', ou: dn('Groupes'), members: ['GG_Compta'] },
       { name: 'DL_RH_RW', scope: 'DomainLocal', ou: dn('Groupes'), members: ['GG_RH'] },
       { name: 'DL_Direction_RW', scope: 'DomainLocal', ou: dn('Groupes'), members: ['GG_Direction'] },
@@ -8549,7 +8737,20 @@ WB.adToulouse = function () {
         settings: [{ scope: 'user', id: 'wallpaper', value: '\\\\SRV-FIC\\Commun\\fond.png' }] }
     ],
     trusts: [{ target: 'bordeaux.local', direction: 'bidirectional', type: 'external', transitive: false, state: 'ok' }],
-    sites: [{ name: 'Default-First-Site-Name', subnets: ['10.10.0.0/16'] }]
+    sites: [{ name: 'Default-First-Site-Name', subnets: ['10.10.0.0/16'] }],
+    /* moindre privilège (src/engine/36-ad-priv.js) : personne ne joint un poste grâce au quota ; les nouveaux ordinateurs arrivent dans PROVISIONING */
+    machineQuota: 0, computersContainer: dn('PROVISIONING'),
+    acl: [
+      { ou: dn('Utilisateurs'), who: 'GG_IT_Support_1', right: 'resetPassword' },
+      { ou: dn('Utilisateurs'), who: 'GG_IT_Support_2', right: 'resetPassword' },
+      { ou: dn('Groupes'), who: 'GG_IT_Support_2', right: 'groupMembers' },
+      { ou: dn('Postes'), who: 'GG_IT_Support_2', right: 'createComputer' }, { ou: dn('Postes'), who: 'GG_IT_Support_2', right: 'joinComputer' },
+      { ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'createComputer' }, { ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'joinComputer' }
+    ],
+    psos: [
+      { name: 'PSO-Admins', precedence: 10, appliesTo: ['GG_IT_Admin'], minPwdLen: 15, complexity: true, maxPwdAgeDays: 60, minPwdAgeDays: 1, history: 24, lockoutThreshold: 3, lockoutDurationMin: 30, lockoutWindowMin: 30 },
+      { name: 'PSO-Support', precedence: 20, appliesTo: ['GG_IT_Support_1', 'GG_IT_Support_2'], minPwdLen: 12, complexity: true, maxPwdAgeDays: 90, minPwdAgeDays: 1, history: 12, lockoutThreshold: 5, lockoutDurationMin: 30, lockoutWindowMin: 30 }
+    ]
   };
 };
 WB.adBordeaux = function () {
@@ -8954,11 +9155,11 @@ add('cmd', 'Réseau', {
   netsh: ['Outil de configuration réseau (interface ip, advfirewall, winhttp…)', 'netsh interface ip show config'], ssh: ['Se connecte à une machine distante en SSH', 'ssh tssr@10.10.10.30'], scp: ['Copie des fichiers par SSH', 'scp'],
   mstsc: ['Ouvre le Bureau à distance', 'mstsc /v:10.10.10.20'], nltest: ['Teste le canal sécurisé et les approbations de domaine', 'nltest /dsgetdc:toulouse.local'], w32tm: ['Service de temps Windows : décalage, resynchronisation', 'w32tm /query /status'],
 });
-add('cmd', 'Active Directory et stratégies', { gpupdate: ['Applique immédiatement les stratégies de groupe (/force : toutes)', 'gpupdate /force'], gpresult: ['Affiche les stratégies de groupe appliquées (/r : résumé)', 'gpresult /r'], klist: ['Affiche les tickets Kerberos de la session', 'klist'] });
+add('cmd', 'Active Directory et stratégies', { redircmp: ['Change le conteneur où arrivent les nouveaux ordinateurs joints au domaine (contrôleur de domaine)', 'redircmp "OU=PROVISIONING,DC=toulouse,DC=local"'], dsacls: ['Affiche ou modifie les autorisations d’un objet de l’annuaire (/G : accorder, /R : retirer, /P:N : réactiver l’héritage)', 'dsacls "OU=Utilisateurs,DC=toulouse,DC=local"'], gpupdate: ['Applique immédiatement les stratégies de groupe (/force : toutes)', 'gpupdate /force'], gpresult: ['Affiche les stratégies de groupe appliquées (/r : résumé)', 'gpresult /r'], klist: ['Affiche les tickets Kerberos de la session', 'klist'] });
 add('cmd', 'Système et services', {
   net: ['Gère les services, partages, utilisateurs et sessions (net start, net share, net use, net user…)', 'net share'], sc: ['Interroge et pilote les services (query, start, stop, config)', 'sc query'], iisreset: ['Redémarre IIS', 'iisreset'],
   icacls: ['Affiche ou modifie les droits NTFS d’un dossier ou fichier', 'icacls C:\\Windows'], systeminfo: ['Affiche la configuration du système (nom, domaine, correctifs, réseau)', 'systeminfo'], tasklist: ['Liste les processus en cours', 'tasklist'],
-  shutdown: ['Arrête ou redémarre la machine (/r : redémarrer, /t : délai)', 'shutdown /r /t 0'], logoff: ['Ferme la session', 'logoff'], whoami: ['Affiche l’utilisateur courant (/groups : ses groupes)', 'whoami /groups'], hostname: ['Affiche le nom de la machine', 'hostname'],
+  shutdown: ['Arrête ou redémarre la machine (/r : redémarrer, /t : délai)', 'shutdown /r /t 0'], logoff: ['Ferme la session', 'logoff'], whoami: ['Affiche l’utilisateur courant (/groups : ses groupes)', 'whoami /groups'], runas: ['Lance un programme sous l’identité d’un autre compte (ex. un compte adm- de moindre privilège)', 'runas /user:TOULOUSE\\adm-s.haddad powershell'], hostname: ['Affiche le nom de la machine', 'hostname'],
   ver: ['Affiche la version de Windows', 'ver'], date: ['Affiche ou modifie la date', 'date /t'], time: ['Affiche ou modifie l’heure', 'time /t'], timeout: ['Attend un nombre de secondes', 'timeout /t 5'],
 });
 add('cmd', 'Fichiers et shell', {
@@ -8983,7 +9184,12 @@ ps('Services et système', { 'Get-Service': ['Liste les services et leur état',
   'Get-Process': ['Liste les processus', 'Get-Process'], 'Get-WinEvent': ['Lit les journaux d’événements (-LogName, -MaxEvents)', 'Get-WinEvent -LogName System -MaxEvents 10'], 'Get-EventLog': ['Lit un journal classique (System, Application…)', 'Get-EventLog -LogName System -Newest 10'], 'Restart-Computer': ['Redémarre la machine', 'Restart-Computer'], 'Get-Date': ['Date et heure', 'Get-Date'] });
 ps('Active Directory', { 'Get-ADUser': ['Affiche un compte utilisateur (-Properties * : tout)', 'Get-ADUser -Identity tssr -Properties *'], 'Unlock-ADAccount': ['Déverrouille un compte', 'Unlock-ADAccount -Identity tssr'], 'Enable-ADAccount': ['Active un compte désactivé', 'Enable-ADAccount -Identity tssr'], 'Disable-ADAccount': ['Désactive un compte', 'Disable-ADAccount -Identity tssr'],
   'Set-ADAccountPassword': ['Réinitialise un mot de passe', 'Set-ADAccountPassword -Identity tssr -Reset'], 'Set-ADUser': ['Modifie les attributs d’un compte', 'Set-ADUser -Identity tssr'], 'Add-ADGroupMember': ['Ajoute des membres à un groupe', 'Add-ADGroupMember -Identity "Comptabilité" -Members tssr'], 'Get-ADGroupMember': ['Membres d’un groupe', 'Get-ADGroupMember -Identity "Comptabilité"'],
-  'Get-ADGroup': ['Affiche un groupe', 'Get-ADGroup -Filter *'], 'Get-ADComputer': ['Affiche un compte ordinateur', 'Get-ADComputer -Filter *'], 'Move-ADObject': ['Déplace un objet vers une autre unité d’organisation', 'Move-ADObject'], 'Get-ADOrganizationalUnit': ['Liste les unités d’organisation', 'Get-ADOrganizationalUnit -Filter *'], 'Get-ADDomainController': ['Contrôleurs de domaine', 'Get-ADDomainController -Filter *'] });
+  'Get-ADGroup': ['Affiche un groupe', 'Get-ADGroup -Filter *'], 'Get-ADComputer': ['Affiche un compte ordinateur', 'Get-ADComputer -Filter *'], 'Move-ADObject': ['Déplace un objet vers une autre unité d’organisation', 'Move-ADObject'], 'Get-ADOrganizationalUnit': ['Liste les unités d’organisation', 'Get-ADOrganizationalUnit -Filter *'], 'Get-ADDomainController': ['Contrôleurs de domaine', 'Get-ADDomainController -Filter *'],
+  'Get-ADDomain': ['Affiche le domaine (conteneur par défaut des ordinateurs : ComputersContainer)', 'Get-ADDomain'], 'Get-ADObject': ['Affiche un objet de l’annuaire (ici : le quota de jonction de la racine du domaine)', 'Get-ADObject "DC=toulouse,DC=local" -Properties ms-DS-MachineAccountQuota'],
+  'Set-ADDomain': ['Modifie un attribut du domaine (ex. quota de jonction)', 'Set-ADDomain toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'], 'New-ADComputer': ['Crée un compte ordinateur (dans le conteneur par défaut, ou -Path)', 'New-ADComputer PC-ESSAI'],
+  'Get-ADFineGrainedPasswordPolicy': ['Liste les stratégies de mot de passe affinées (PSO) : cibles et précédence', 'Get-ADFineGrainedPasswordPolicy -Filter *'], 'Set-ADFineGrainedPasswordPolicy': ['Modifie une PSO (précédence, longueur minimale)', 'Set-ADFineGrainedPasswordPolicy PSO-Admins -Precedence 10'],
+  'Add-ADFineGrainedPasswordPolicySubject': ['Applique une PSO à un groupe global ou à un utilisateur', 'Add-ADFineGrainedPasswordPolicySubject PSO-Admins GG_IT_Admin'], 'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une cible d’une PSO', 'Remove-ADFineGrainedPasswordPolicySubject PSO-Admins GG_IT_Admin'],
+  'Get-ADUserResultantPasswordPolicy': ['Affiche la PSO qui s’applique réellement à un compte (rien = stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy adm-tssr'] });
 ps('DHCP (serveur)', { 'Get-DhcpServerv4Scope': ['Étendues DHCP', 'Get-DhcpServerv4Scope'], 'Set-DhcpServerv4Scope': ['Modifie une étendue (-State Active | Inactive)', 'Set-DhcpServerv4Scope -ScopeId 10.10.20.0 -State Active'], 'Get-DhcpServerv4ExclusionRange': ['Plages exclues', 'Get-DhcpServerv4ExclusionRange -ScopeId 10.10.20.0'],
   'Add-DhcpServerv4ExclusionRange': ['Ajoute une plage exclue', 'Add-DhcpServerv4ExclusionRange'], 'Remove-DhcpServerv4ExclusionRange': ['Retire une plage exclue', 'Remove-DhcpServerv4ExclusionRange'], 'Get-DhcpServerv4OptionValue': ['Options distribuées (routeur, DNS…)', 'Get-DhcpServerv4OptionValue -ScopeId 10.10.20.0'], 'Set-DhcpServerv4OptionValue': ['Modifie une option', 'Set-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -Router 10.10.20.1'],
   'Get-DhcpServerv4Lease': ['Baux en cours', 'Get-DhcpServerv4Lease -ScopeId 10.10.20.0'], 'Get-DhcpServerv4Reservation': ['Réservations', 'Get-DhcpServerv4Reservation -ScopeId 10.10.20.0'], 'Set-DhcpServerv4Reservation': ['Modifie une réservation', 'Set-DhcpServerv4Reservation'] });
@@ -12391,6 +12597,117 @@ add({ id: 'ipv4_dns_rv', level: 1, title: 'Serveur DNS erroné sur un poste du l
   optimal: ['Ping par adresse : OK ; par nom : échec', 'nslookup : le serveur interrogé ne répond pas', 'Corriger le DNS de la carte', 'ipconfig /flushdns puis retester'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
+/* ===== content/30c-faults-privilege.js ===== */
+/* ============================================================================
+   Pannes — chapitre « Le moindre privilège » : délégation de contrôle, quota de jonction, conteneur des ordinateurs (redircmp),
+   stratégies de mot de passe affinées (PSO), AdminSDHolder. Moteur : src/engine/36-ad-priv.js.
+   Sources : TP1 « Sécurisation AD » (26/11/2026) de la formation, sauf adp_adminsdholder et adp_deleg_user (pannes classiques en entreprise).
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM; const add = f => SIM.faults.push(f);
+const DOM = 'toulouse.local';
+const dn = ou => (ou ? 'OU=' + ou + ',' : '') + 'DC=toulouse,DC=local';
+const AD = 'SRV-DC1.win.ad';
+const tk = (from, subject, body) => ({ from, subject, body, site: 'toulouse' });
+const NORA = 'Nora Petit (support informatique, niveau 2)', SAMIR = 'Samir Haddad (support informatique, niveau 1)';
+const joinProbe = actor => ({ t: 'adjoin', domain: DOM, dev: 'PC-ADM', actor, name: 'PC-NEUF' });
+
+/* ---------------------------------------------------------------- jonction refusée au support N2 */
+add({ id: 'adp_join_provisioning', level: 3, title: 'Jonction refusée au support N2 : les nouveaux ordinateurs arrivent hors de sa délégation', skills: ['ad-delegation', 'ad-ou'],
+  vary: { m: [
+    { key: 'acl', inj: [{ do: 'ad.acl.del', domain: DOM, ou: dn('PROVISIONING'), who: 'GG_IT_Support_2' }],
+      fix: [{ do: 'ad.acl.add', domain: DOM, ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'createComputer' }, { do: 'ad.acl.add', domain: DOM, ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'joinComputer' }],
+      label: 'la délégation de GG_IT_Support_2 n’existe que sur l’OU Postes ; elle manque sur PROVISIONING, où redircmp envoie pourtant les nouveaux ordinateurs' },
+    { key: 'redircmp', inj: [{ do: 'ad.redircmp', domain: DOM, dn: 'CN=Computers,DC=toulouse,DC=local' }],
+      fix: [{ do: 'ad.redircmp', domain: DOM, dn: dn('PROVISIONING') }],
+      label: 'le conteneur par défaut des ordinateurs est revenu sur CN=Computers (redircmp), où le support N2 n’a aucune délégation' }
+  ] },
+  ticket: tk(NORA, 'Je ne peux plus joindre de poste au domaine', 'Bonjour, je prépare le nouveau poste de l’accueil. Avec mon compte adm-n.petit, la jonction au domaine échoue : « Le nombre maximal d’ordinateurs que vous êtes autorisé à créer dans ce domaine a été dépassé ». Je n’ai pourtant joint aucun poste ce mois-ci. La semaine dernière ça marchait.'),
+  cause: 'Le quota de jonction (ms-DS-MachineAccountQuota) est à 0, comme il se doit : seul un compte délégué peut créer un objet ordinateur. Or {{m.label}}. Sans droit de création sur le conteneur de destination, Windows se rabat sur le quota, et le quota est épuisé d’avance (erreur 0x216D).',
+  solution: 'Donner à GG_IT_Support_2 le droit de créer et de joindre des ordinateurs dans le conteneur où arrivent les nouveaux postes (assistant « Délégation de contrôle » sur l’OU PROVISIONING), ou remettre redircmp sur l’OU PROVISIONING. Ne pas remonter le quota.',
+  hints: ['Le message parle de quota, mais le quota à 0 est voulu : la vraie question est « où l’objet ordinateur est-il créé, et le support N2 a-t-il le droit d’y créer des objets ? ».', 'Cherchez le conteneur par défaut des ordinateurs (Get-ADDomain, propriété ComputersContainer) et comparez-le aux OU où GG_IT_Support_2 a une délégation.', 'Déléguez la création et la jonction d’ordinateurs à GG_IT_Support_2 sur le conteneur par défaut (ou remettez redircmp sur PROVISIONING), puis refaites tester la jonction.'],
+  inject: '{{m.inj}}',
+  probes: [joinProbe('adm-n.petit')],
+  roots: [{ probe: joinProbe('adm-n.petit') }, { path: AD + '.machineQuota', eq: 0 }],
+  fix: '{{m.fix}}',
+  verify: ['adcheck:*:join'],
+  traps: ['Remonter ms-DS-MachineAccountQuota à 10 « débloque » la jonction, mais tout utilisateur du domaine peut alors joindre 10 machines : fausse résolution.', 'Ajouter adm-n.petit aux Admins du domaine pour joindre un poste détruit tout le modèle de délégation.'],
+  optimal: ['Lire le message d’erreur exact (0x216D)', 'Get-ADDomain : ComputersContainer', 'Comparer avec les délégations de GG_IT_Support_2', 'Déléguer sur le bon conteneur (ou corriger redircmp)', 'Refaire tester la jonction avec adm-n.petit'] });
+
+/* ---------------------------------------------------------------- quota rouvert : le support N1 joint des postes */
+add({ id: 'adp_quota_n1', level: 2, title: 'Quota de jonction rouvert : le support N1 crée des comptes ordinateur', skills: ['ad-delegation', 'ad-ou'],
+  vary: { q: [{ v: 10 }, { v: 5 }] },
+  ticket: tk('Admin TSSR (informatique)', 'Audit : des ordinateurs créés par le support niveau 1', 'Bonjour, en relisant l’annuaire j’ai trouvé des comptes ordinateur créés par adm-s.haddad dans PROVISIONING. Le support niveau 1 n’est pas censé joindre de postes : seul le niveau 2 a cette délégation. Peux-tu trouver comment c’est possible et le fermer ?'),
+  cause: 'L’attribut ms-DS-MachineAccountQuota du domaine a été remis à {{q.v}} (valeur par défaut : 10). Tout utilisateur authentifié, donc aussi le support N1, peut joindre jusqu’à {{q.v}} machines sans aucune délégation.',
+  solution: 'Remettre ms-DS-MachineAccountQuota à 0 (ADSI Edit sur la racine du domaine, ou Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}). Seuls les comptes délégués pourront alors créer des objets ordinateur.',
+  hints: ['Le support N1 n’a aucune délégation sur les ordinateurs : il existe donc un droit accordé à tous les utilisateurs.', 'Regardez l’attribut ms-DS-MachineAccountQuota de la racine du domaine (ADSI Edit ou Get-ADDomain).', 'Remettez-le à 0, puis vérifiez qu’adm-s.haddad ne peut plus joindre de poste et qu’adm-n.petit le peut toujours.'],
+  inject: [{ do: 'ad.quota', domain: DOM, value: '{{q.v}}' }, { do: 'push', path: AD + '.computers', item: { name: 'PC-TEST-N1', ou: dn('PROVISIONING'), enabled: true, creator: 'adm-s.haddad' } }],
+  probes: [Object.assign(joinProbe('adm-s.haddad'), { not: true }), joinProbe('adm-n.petit')],
+  roots: [{ path: AD + '.machineQuota', eq: 0 }],
+  fix: [{ do: 'ad.quota', domain: DOM, value: 0 }],
+  verify: ['adcheck:*:quota', 'adcheck:*:join'],
+  traps: ['Supprimer les comptes ordinateur créés ne ferme pas la porte : le quota permet d’en recréer.', 'Retirer adm-s.haddad d’un groupe ne change rien : le droit vient des « Utilisateurs authentifiés ».'],
+  optimal: ['Constater que le N1 n’a pas de délégation', 'Lire ms-DS-MachineAccountQuota', 'Le remettre à 0', 'Vérifier : N1 refusé, N2 accepté'] });
+
+/* ---------------------------------------------------------------- la PSO des administrateurs ne s'applique pas */
+add({ id: 'adp_pso_admin', level: 3, title: 'La stratégie de mot de passe des administrateurs ne s’applique pas', skills: ['ad-pso', 'gpo-compte'],
+  vary: { m: [
+    { key: 'domaine-local', inj: [{ do: 'push', path: AD + '.groups', item: { name: 'DL_IT_Admin', scope: 'DomainLocal', ou: dn('ADMINISTRATION'), members: ['GG_IT_Admin'] } }, { do: 'set', path: AD + '.psos[name=PSO-Admins].appliesTo', value: ['DL_IT_Admin'] }],
+      fix: [{ do: 'set', path: AD + '.psos[name=PSO-Admins].appliesTo', value: ['GG_IT_Admin'] }],
+      label: 'PSO-Admins a été liée au groupe de domaine local DL_IT_Admin (« pour respecter AGDLP »). Une PSO ne s’applique qu’aux utilisateurs et aux groupes GLOBAUX : le lien est ignoré' },
+    { key: 'lien-direct', inj: [{ do: 'push', path: AD + '.psos', item: { name: 'PSO-Test', precedence: 50, appliesTo: ['adm-tssr'], minPwdLen: 8, complexity: true, maxPwdAgeDays: 0, minPwdAgeDays: 0, history: 0, lockoutThreshold: 0, lockoutDurationMin: 30, lockoutWindowMin: 30 } }],
+      fix: [{ do: 'set', path: AD + '.psos[name=PSO-Test].appliesTo', value: [] }],
+      label: 'une PSO de test (PSO-Test, précédence 50) est liée DIRECTEMENT au compte adm-tssr. Une PSO liée à l’utilisateur l’emporte toujours sur celles de ses groupes, quelle que soit la précédence' },
+    { key: 'precedence', inj: [{ do: 'set', path: AD + '.psos[name=PSO-Admins].precedence', value: 25 }, { do: 'ad.member.add', domain: DOM, group: 'GG_IT_Support_2', member: 'adm-tssr' }],
+      fix: [{ do: 'set', path: AD + '.psos[name=PSO-Admins].precedence', value: 10 }],
+      label: 'adm-tssr a été ajouté à GG_IT_Support_2 et la précédence de PSO-Admins a été passée à 25. Deux PSO s’appliquent : PSO-Support (20) gagne, car la plus petite précédence l’emporte' }
+  ] },
+  ticket: tk('Admin TSSR (informatique)', 'Mon compte adm- accepte un mot de passe de 10 caractères', 'Bonjour, en changeant le mot de passe de mon compte adm-tssr, j’ai pu mettre un mot de passe de 10 caractères. Normalement les comptes d’administration doivent en avoir 15 minimum (PSO-Admins). La PSO existe bien dans le Centre d’administration. Peux-tu regarder ?'),
+  cause: 'La stratégie résultante d’adm-tssr n’est pas PSO-Admins : {{m.label}}.',
+  solution: 'Get-ADUserResultantPasswordPolicy adm-tssr pour voir la PSO gagnante, puis corriger le lien ou la précédence pour que PSO-Admins s’applique (lien vers le groupe global GG_IT_Admin, aucune autre PSO liée directement au compte, précédence la plus basse).',
+  hints: ['La PSO existe : la question est « quelle PSO gagne pour ce compte ? ».', 'Get-ADUserResultantPasswordPolicy -Identity adm-tssr donne la PSO effective ; comparez avec les liens et la précédence de chaque PSO (Get-ADFineGrainedPasswordPolicy -Filter *).', 'Règles : groupe global ou utilisateur seulement ; un lien direct gagne toujours ; sinon la plus petite précédence gagne.'],
+  inject: '{{m.inj}}',
+  probes: [{ t: 'pwdpol', domain: DOM, user: 'adm-tssr', source: 'PSO-Admins' }],
+  roots: [{ probe: { t: 'pwdpol', domain: DOM, user: 'adm-tssr', source: 'PSO-Admins' } }],
+  fix: '{{m.fix}}',
+  verify: ['adcheck:*:pso'],
+  traps: ['Durcir la Default Domain Policy (15 caractères pour tout le monde) masque le problème et impose la règle des admins aux utilisateurs.', 'Une PSO ne s’applique pas à une OU : la lier à OU=ADMINISTRATION est impossible.'],
+  optimal: ['Get-ADUserResultantPasswordPolicy adm-tssr', 'Lister les PSO, leurs liens et leur précédence', 'Corriger le lien ou la précédence', 'Revérifier la stratégie résultante'] });
+
+/* ---------------------------------------------------------------- AdminSDHolder : ancien admin, délégation sans effet */
+add({ id: 'adp_adminsdholder', level: 3, title: 'Délégation sans effet sur un ancien membre des Admins du domaine (AdminSDHolder)', skills: ['ad-delegation', 'ad-compte'],
+  vary: { u: [{ sam: 'l.fontaine', name: 'Liam Fontaine' }, { sam: 'c.lefevre', name: 'Claire Lefèvre' }] },
+  ticket: tk(SAMIR, 'Accès refusé sur un seul compte', 'Bonjour, {{u.name}} a oublié son mot de passe. Avec adm-s.haddad, je le réinitialise sans problème pour les autres utilisateurs, mais pour ce compte j’ai « Accès refusé ». Il me semble qu’il avait été mis administrateur pendant le déménagement du serveur, puis retiré.'),
+  cause: 'Pendant son passage dans les Admins du domaine, le compte {{u.sam}} a été protégé par AdminSDHolder : adminCount = 1 et héritage des autorisations désactivé. Le retirer du groupe ne rétablit rien : la délégation posée sur l’OU Utilisateurs ne descend plus jusqu’à lui.',
+  solution: 'Sur le compte : onglet Sécurité → Avancé → « Activer l’héritage » (et vider adminCount, ex. Set-ADUser {{u.sam}} -Clear adminCount). La délégation du support N1 s’applique de nouveau.',
+  hints: ['Le droit fonctionne sur les autres comptes de la même OU : ce compte a quelque chose de particulier.', 'Regardez l’attribut adminCount du compte et l’héritage de ses autorisations (onglet Sécurité, Avancé).', 'Réactivez l’héritage sur le compte et videz adminCount, puis refaites tester la réinitialisation.'],
+  inject: [{ do: 'set', path: AD + '.users[sam={{u.sam}}].adminCount', value: 1 }, { do: 'set', path: AD + '.users[sam={{u.sam}}].noInherit', value: true }],
+  probes: [{ t: 'adright', domain: DOM, actor: 'adm-s.haddad', right: 'resetPassword', user: '{{u.sam}}' }],
+  roots: [{ path: AD + '.users[sam={{u.sam}}].noInherit', ne: true }],
+  fix: [{ do: 'set', path: AD + '.users[sam={{u.sam}}].noInherit', value: false }, { do: 'set', path: AD + '.users[sam={{u.sam}}].adminCount', value: 0 }],
+  verify: ['adcheck:*:right'],
+  traps: ['Réinitialiser le mot de passe soi-même avec un compte Admins du domaine dépanne l’utilisateur mais laisse le support N1 bloqué : la cause reste.', 'Ajouter adm-s.haddad aux Admins du domaine « pour ce compte » est une escalade de privilèges.'],
+  optimal: ['Constater que le refus ne touche qu’un compte', 'Lire adminCount et l’héritage du compte', 'Réactiver l’héritage, vider adminCount', 'Refaire tester la réinitialisation par le support N1'] });
+
+/* ---------------------------------------------------------------- délégation donnée à une personne, pas à un groupe */
+add({ id: 'adp_deleg_user', level: 2, title: 'Délégation donnée à un technicien parti au lieu du groupe du support', skills: ['ad-delegation', 'agdlp'],
+  ticket: tk(SAMIR, 'Je ne peux réinitialiser aucun mot de passe', 'Bonjour, depuis ce matin je ne peux plus réinitialiser le mot de passe de personne : « Accès refusé ». Mon prédécesseur Yanis le faisait sans problème. J’utilise bien mon compte adm-s.haddad.'),
+  cause: 'La délégation « Réinitialiser les mots de passe » sur l’OU Utilisateurs a été refaite au nom du compte adm-y.bernard (le technicien parti) au lieu du groupe GG_IT_Support_1. Le nouveau technicien, membre du groupe, n’a donc aucun droit.',
+  solution: 'Relancer l’assistant « Délégation de contrôle » sur l’OU Utilisateurs pour le groupe GG_IT_Support_1, et retirer l’ACE nominative d’adm-y.bernard (compte désactivé).',
+  hints: ['Le problème touche tous les comptes : ce n’est pas un compte particulier, c’est la délégation elle-même.', 'Regardez à qui est donnée la délégation sur l’OU Utilisateurs (onglet Sécurité, Avancé, ou dsacls).', 'Une délégation se donne à un groupe, jamais à une personne : déléguez à GG_IT_Support_1, puis retirez l’entrée nominative.'],
+  inject: [{ do: 'push', path: AD + '.users', item: { sam: 'adm-y.bernard', name: 'ADM Yanis Bernard', ou: dn('ADMINISTRATION'), enabled: false, pwd: 'Parti#2026xx!', pwdSetDays: 200 } },
+    { do: 'ad.acl.del', domain: DOM, ou: dn('Utilisateurs'), who: 'GG_IT_Support_1', right: 'resetPassword' },
+    { do: 'ad.acl.add', domain: DOM, ou: dn('Utilisateurs'), who: 'adm-y.bernard', right: 'resetPassword' }],
+  probes: [{ t: 'adright', domain: DOM, actor: 'adm-s.haddad', right: 'resetPassword', user: 'a.martin' }, { t: 'adright', domain: DOM, actor: 'adm-s.haddad', right: 'resetPassword', user: 'b.durand' }],
+  roots: [{ probe: { t: 'adace', domain: DOM, ou: dn('Utilisateurs'), who: 'GG_IT_Support_1', right: 'resetPassword' } }],
+  workarounds: { nominatif: [{ do: 'ad.acl.add', domain: DOM, ou: dn('Utilisateurs'), who: 'adm-s.haddad', right: 'resetPassword' }] },
+  fix: [{ do: 'ad.acl.add', domain: DOM, ou: dn('Utilisateurs'), who: 'GG_IT_Support_1', right: 'resetPassword' }, { do: 'ad.acl.del', domain: DOM, ou: dn('Utilisateurs'), who: 'adm-y.bernard', right: 'resetPassword' }],
+  verify: ['adcheck:*:right'],
+  traps: ['Refaire la délégation au nom d’adm-s.haddad règle le ticket et recrée le même problème au prochain départ.'],
+  optimal: ['Constater que tous les comptes sont touchés', 'Lire les délégations de l’OU Utilisateurs', 'Déléguer au groupe GG_IT_Support_1', 'Retirer l’entrée nominative', 'Refaire tester'] });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
 /* ===== content/31-chapters.js ===== */
 /* ============================================================================
    Campagne : les chapitres. Chaque chapitre élargit le périmètre d'intervention du joueur (équipements visibles sur
@@ -12444,7 +12761,11 @@ SIM.CHAPTERS = [
     story: 'Labège et Colomiers sont conçus pour survivre à une coupure : anneau OSPF, liens agrégés, Spanning Tree. Le piège : le réseau continue de marcher alors que la redondance est déjà perdue.',
     learn: ['OSPF : voisinages, zones, route par défaut', 'EtherChannel : négociation, membres, VLAN', 'Spanning Tree : racine et boucles'],
     devices: ['R-LB1', 'R-LB2', 'R-LB3', 'R-LB4', 'R-LB5', 'R-LB6', 'PC-LB2', 'PC-LB4', 'PC-LB6', 'SW-CA', 'SW-CB', 'SW-CC', 'PC-C1', 'PC-C2', 'PC-C3', 'PC-C4'], sites: ['labege', 'colomiers'], need: 4 },
-  { n: 11, id: 'astreinte', title: 'Astreinte', kicker: 'Seul aux commandes',
+  { n: 11, id: 'privilege', title: 'Le moindre privilège', kicker: 'Chacun ses clés',
+    story: 'Jusqu’ici, tout le monde à l’informatique était administrateur du domaine. C’est fini : chaque technicien a un compte adm- séparé, le support ne reçoit que les droits dont il a besoin, et les comptes d’administration ont leur propre stratégie de mot de passe. Un droit de trop est une faille, un droit en moins bloque le support.',
+    learn: ['Comptes d’administration séparés (adm-)', 'Délégation de contrôle sur les OU, à des groupes', 'Quota de jonction et conteneur des nouveaux ordinateurs (redircmp)', 'Stratégies de mot de passe affinées (PSO) : cible et précédence', 'AdminSDHolder : les comptes protégés n’héritent plus'],
+    devices: [], sites: [], need: 3 },
+  { n: 12, id: 'astreinte', title: 'Astreinte', kicker: 'Seul aux commandes',
     story: 'Tu connais toute l’infrastructure. Ce soir, c’est toi qui es d’astreinte : les pannes s’enchaînent, se masquent entre elles, et personne ne te dira où regarder.',
     learn: ['Incidents à causes multiples', 'Une panne peut en cacher une autre', 'Prioriser et vérifier chaque correction'],
     devices: [], sites: [], need: 3, examParts: 3 }
@@ -12460,10 +12781,11 @@ SIM.CHAPTER_RULES = {
     'nginx': 6, 'pfsense': 6, 'pare-feu-etats': 6, 'portfwd': 6, 'segmentation': 6, 'nat-pat': 6, 'openvpn': 6,
     'proxy': 7, 'snort': 7,
     'ipsec': 8, 'ad-trust': 8,
-    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10
+    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10,
+    'ad-delegation': 11, 'ad-pso': 11
   },
   /* préfixe d'identifiant → chapitre imposé (chaînes multi-causes scriptées : fin de campagne) */
-  prefix: { 'multi_': 11 }
+  prefix: { 'multi_': 12 }
 };
 /* Comptes du coffre : chapitre à partir duquel ils servent (la fiche de l'infra ne montre en campagne que les comptes au programme). */
 (SIM.VAULT || []).forEach(c => { c.ch = /bordeaux/i.test(c.scope) ? 8 : /SRV-RV|Ramonville/i.test(c.scope) ? 9 : /Debian/i.test(c.scope) ? 5 : /Cisco/i.test(c.scope) ? 4 : /pfSense/i.test(c.scope) ? 6 : 1; });
@@ -12894,6 +13216,7 @@ function WinShell(env, devId, opts) {
   this.kind = 'cmd'; this.mode = opts.mode || 'cmd';
   this.elevated = !!opts.elevated;
   this.user = opts.user || W_.sessionUser(d) || 'tech';
+  this.runas = opts.runas || null;       // console lancée par runas : l'identité est celle du compte, pas celle de la session
   this.cwd = opts.cwd || ('C:\\Users\\' + this.user);
   this.vars = {}; this.echoOff = false;
   this.sub = null;                       // sous-mode interactif (nslookup)
@@ -13199,7 +13522,7 @@ C.timeout = (s, a, o) => { const n = +(a.find(x => /^\d+$/.test(x)) || 0); s.env
 C.cmd = (s, a, o, r) => { if (a.some(x => /^\/c$/i.test(x))) { const rest = a.slice(a.findIndex(x => /^\/c$/i.test(x)) + 1).join(' '); const q = s.runPipeline(rest); r.mutated = q.mutated; Object.assign(r, q); return; } o.add(s.banner()); };
 C.powershell = (s, a, o, r) => {
   if (a.some(x => /^-command$|^-c$/i.test(x))) { const i = a.findIndex(x => /^-command$|^-c$/i.test(x)); const sub = new WinShell(s.env, s.devId, { mode: 'ps', elevated: s.elevated, user: s.user, cwd: s.cwd }); const q = sub.runPipeline(a.slice(i + 1).join(' ')); Object.assign(r, q); return; }
-  r.push = new WinShell(s.env, s.devId, { mode: 'ps', elevated: s.elevated, user: s.user, cwd: s.cwd }); r.out = r.push.banner();
+  r.push = new WinShell(s.env, s.devId, { mode: 'ps', elevated: s.elevated, user: s.user, cwd: s.cwd, runas: s.runas }); r.out = r.push.banner();
 };
 C.pwsh = C.powershell;
 C.shutdown = (s, a, o, r) => {
@@ -14396,6 +14719,8 @@ const wild = (pat, v) => U.globToRe(lc(pat)).test(lc(v));
 const hasRole = (d, role) => role === 'ad' ? !!(d.win && d.win.ad) : role === 'dhcp' ? !!(d.win && d.win.dhcp) : role === 'dns' ? !!(d.win && d.win.dns) : true;
 const needRole = (ctx, role, cmdName, text) => { if (hasRole(ctx.d, role) || (role === 'ad' && ctx.d.id === 'PC-ADM')) return null; return psError(ctx.name, 'Le terme «' + ctx.name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + ctx.name + ':String) [], CommandNotFoundException', 'CommandNotFoundException', text); };
 const adDev = (ctx) => { const d = ctx.d; if (d.win.ad) return { dev: d }; const dc = AD.locateDC(ctx.W, d.id, d.win.domain); return dc.ok ? { dev: dc.dev } : null; };
+/* pleins pouvoirs AD : console d'un contrôleur de domaine, ou compte (de la console, ou lancé par runas) membre des Admins du domaine */
+const adFull = (ctx, A) => { if (ctx.d.win.ad && !ctx.s.runas) return true; const tok = ctx.s.runas ? AD.token(ctx.W, A.domain, ctx.s.user) : W_.token(ctx.W, ctx.d); return !!(tok.has && (tok.has(lc(A.netbios) + '\\admins du domaine') || tok.has('builtin\\administrateurs'))); };
 const adErrServer = (ctx) => psError(ctx.name, 'Impossible de trouver un contrôleur de domaine Active Directory Web Services (ADWS) qui exécute le service.', 'ResourceUnavailable: (:) [' + ctx.name + '], ADServerDownException', 'ActiveDirectoryServer:1355,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace('-', '') + 'Command', ctx.text);
 
 /* --- services --- */
@@ -14604,7 +14929,7 @@ function adExtra(ctx, A, u, o, props) {
   const age = AD.pwdAgeDays(W, u); const exp = !u.pwdNeverExpires && pol.maxPwdAgeDays > 0 && age > pol.maxPwdAgeDays;
   if (has('LockedOut')) o.LockedOut = !!u.locked; if (has('PasswordExpired')) o.PasswordExpired = !!(exp || u.mustChange); if (has('PasswordNeverExpires')) o.PasswordNeverExpires = !!u.pwdNeverExpires; if (has('PasswordLastSet')) o.PasswordLastSet = new Date(W.clock.base - age * 86400000);
   if (has('AccountExpirationDate')) o.AccountExpirationDate = u.expires ? new Date(Date.parse(u.expires)) : null; if (has('MemberOf')) { const tok = AD.token(W, A.domain, u.sam); o.MemberOf = A.groups.filter(g2 => tok.has(lc(A.netbios) + '\\' + lc(g2.name)) && g2.members.some(m => lc(m) === lc(u.sam))).map(g2 => 'CN=' + g2.name + ',' + g2.ou); }
-  if (has('LogonWorkstations')) o.LogonWorkstations = (u.allowedWorkstations || []).join(','); if (has('Description')) o.Description = ''; if (has('LastLogonDate')) o.LastLogonDate = new Date(W.clock.base - 3600000); if (has('mail')) o.mail = u.sam + '@' + A.domain; if (has('LogonHours')) o.LogonHours = u.logonHours ? 'restreint' : null;
+  if (has('LogonWorkstations')) o.LogonWorkstations = (u.allowedWorkstations || []).join(','); if (has('Description')) o.Description = ''; if (has('LastLogonDate')) o.LastLogonDate = new Date(W.clock.base - 3600000); if (has('mail')) o.mail = u.sam + '@' + A.domain; if (has('LogonHours')) o.LogonHours = u.logonHours ? 'restreint' : null; if (has('adminCount')) o.adminCount = u.adminCount ? 1 : null;
 }
 def('get-aduser', { p: ['identity', 'filter', 'properties', 'searchbase', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
   const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad;
@@ -14616,9 +14941,14 @@ def('get-aduser', { p: ['identity', 'filter', 'properties', 'searchbase', 'serve
 });
 function adAct(fn, needAdmin) { return (ctx, P) => {
   const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad;
-  const tok = W_.token(ctx.W, ctx.d); if (!ctx.d.win.ad && !(tok.has && tok.has(lc(A.netbios) + '\\admins du domaine'))) return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + (P.identity || '') + ':ADUser) [' + ctx.name + '], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace('-', ''), ctx.text) };
   const idv = P.identity !== undefined ? P.identity : ctx.input[0]; const id = typeof idv === 'object' && idv ? idv.SamAccountName || idv.Name : idv;
   const u = AD.userOf(A, id); if (!u) return { err: psError(ctx.name, 'Impossible de trouver un objet avec l’identité : « ' + id + ' ».', 'ObjectNotFound: (' + id + ':ADUser) [' + ctx.name + '], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace('-', ''), ctx.text) };
+  /* droits : console du contrôleur ou Admins du domaine ; sinon délégation (réinitialisation de mot de passe, déverrouillage) sur l'OU du compte */
+  if (!adFull(ctx, A)) {
+    const del = (ctx.name === 'Set-ADAccountPassword' || ctx.name === 'Unlock-ADAccount') && AD.priv ? AD.priv.can(ctx.W, A, ctx.s.user, 'resetPassword', u.ou, u) : { ok: false };
+    if (ctx.name === 'Set-ADAccountPassword') ctx.s.env.obs('adcheck:' + ctx.d.id + ':right', del.ok);
+    if (!del.ok) return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + id + ':ADUser) [' + ctx.name + '], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace('-', ''), ctx.text) };
+  }
   const r = fn(ctx, P, A, u); ctx.s.env.touch('aduser'); return Object.assign({ objs: [], mutated: true }, r || {});
 }; }
 def('unlock-adaccount', { p: ['identity', 'server'], pos: ['identity'], sw: [] }, adAct((ctx, P, A, u) => { u.locked = false; u._bad = 0; }));
@@ -14632,12 +14962,13 @@ def('set-adaccountpassword', { p: ['identity', 'newpassword', 'oldpassword', 'se
   AD.setPassword(ctx.W, ctx.d.win.domain || A.domain, u.sam, pw, false);
 }));
 def('set-aduser', { p: ['identity', 'accountexpirationdate', 'clear', 'changepasswordatlogon', 'passwordneverexpires', 'logonworkstations', 'server'], pos: ['identity'], sw: [] }, adAct((ctx, P, A, u) => {
-  if (P.clear && lc(String(P.clear)).indexOf('accountexpirationdate') >= 0) u.expires = null; if (P.accountexpirationdate === null && /-AccountExpirationDate\s+\$null/i.test(ctx.text)) u.expires = null;
+  if (P.clear && lc(String(P.clear)).indexOf('accountexpirationdate') >= 0) u.expires = null; if (P.clear && lc(String(P.clear)).indexOf('admincount') >= 0) u.adminCount = 0; if (P.accountexpirationdate === null && /-AccountExpirationDate\s+\$null/i.test(ctx.text)) u.expires = null;
   if (P.changepasswordatlogon !== undefined) u.mustChange = !!P.changepasswordatlogon; if (P.passwordneverexpires !== undefined) u.pwdNeverExpires = !!P.passwordneverexpires; if (P.logonworkstations !== undefined) u.allowedWorkstations = String(P.logonworkstations || '').split(',').filter(Boolean);
 }));
 def('add-adgroupmember', { p: ['identity', 'members', 'server'], pos: ['identity', 'members'], sw: [] }, (ctx, P) => {
   const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad;
-  const tok = W_.token(ctx.W, ctx.d); if (!ctx.d.win.ad && !(tok.has && tok.has(lc(A.netbios) + '\\admins du domaine'))) return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (:) [Add-ADGroupMember], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.AddADGroupMember', ctx.text) };
+  const grp0 = A.groups.find(x => lc(x.name) === lc(typeof P.identity === 'object' ? P.identity.Name : P.identity));
+  if (!adFull(ctx, A) && !(grp0 && AD.priv && AD.priv.can(ctx.W, A, ctx.s.user, 'groupMembers', grp0.ou).ok)) return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (:) [Add-ADGroupMember], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.AddADGroupMember', ctx.text) };
   const grp = A.groups.find(x => lc(x.name) === lc(typeof P.identity === 'object' ? P.identity.Name : P.identity)); if (!grp) return { err: psError(ctx.name, 'Impossible de trouver un objet avec l’identité : « ' + P.identity + ' ».', 'ObjectNotFound: (' + P.identity + ':ADGroup) [Add-ADGroupMember], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.AddADGroupMember', ctx.text) };
   for (const m of listOf(P.members)) { const nm = typeof m === 'object' ? m.SamAccountName || m.Name : m; if (!AD.userOf(A, nm) && !A.groups.find(x => lc(x.name) === lc(nm))) return { err: psError(ctx.name, 'Impossible de trouver un objet avec l’identité : « ' + nm + ' ».', 'ObjectNotFound: (' + nm + ':ADPrincipal) [Add-ADGroupMember], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.AddADGroupMember', ctx.text) }; if (grp.members.map(lc).indexOf(lc(nm)) < 0) grp.members.push(nm); }
   ctx.s.env.touch('member'); return { objs: [], mutated: true };
@@ -14661,6 +14992,91 @@ def('move-adobject', { p: ['identity', 'targetpath'], pos: ['identity'], sw: [] 
   o.ou = tgt; ctx.s.env.touch('adou'); return { objs: [], mutated: true };
 });
 def('get-adorganizationalunit', { p: ['filter', 'identity'], sw: [] }, (ctx, P) => { const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; return { objs: dd.dev.win.ad.ous.map(o => ({ __t: 'ou', DistinguishedName: o.dn, Name: o.dn.split(',')[0].replace(/^OU=/, '') })) }; });
+
+/* --- moindre privilège : domaine, quota de jonction, comptes ordinateur, PSO (moteur : src/engine/36-ad-priv.js) --- */
+U.av('ps-addomain-format', 'Get-ADDomain : sous-ensemble des propriétés (ComputersContainer, DistinguishedName, DNSRoot, NetBIOSName, PDCEmulator, UsersContainer) ; ordre et libellés reconstitués de mémoire, à valider par capture.');
+U.av('ps-pso-format', 'Get-ADFineGrainedPasswordPolicy / Get-ADUserResultantPasswordPolicy : sous-ensemble des propriétés, durées affichées au format jours.heures:minutes:secondes ; à valider par capture.');
+U.av('ps-newadcomputer-quota', 'New-ADComputer sans délégation : création permise dans la limite de ms-DS-MachineAccountQuota (droit des utilisateurs authentifiés), refus au-delà avec le message du quota ; comportement et message à confirmer par un essai réel.');
+const adDomainDn = A => 'DC=' + A.domain.split('.').join(',DC=');
+const adGuard = ctx => { const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; return { A: dd.dev.win.ad, dc: dd.dev }; };
+const denied = (ctx, what) => ({ err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + (what || '') + ':ADObject) [' + ctx.name + '], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace(/-/g, ''), ctx.text) });
+const notFound = (ctx, id, kind) => ({ err: psError(ctx.name, 'Impossible de trouver un objet avec l’identité : « ' + id + ' ».', 'ObjectNotFound: (' + id + ':' + kind + ') [' + ctx.name + '], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace(/-/g, ''), ctx.text) });
+def('get-addomain', { p: ['identity', 'server'], pos: ['identity'], sw: [] }, (ctx) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; const root = adDomainDn(A);
+  ctx.s.env.obs('adcheck:' + ctx.d.id + ':domain', true);
+  return { objs: [{ __t: 'addomain', ComputersContainer: AD.priv.computersContainer(A), DistinguishedName: root, DNSRoot: A.domain, DomainMode: 'Windows2016Domain', Forest: A.domain, InfrastructureMaster: g2.dc.name + '.' + A.domain, NetBIOSName: A.netbios, PDCEmulator: g2.dc.name + '.' + A.domain, RIDMaster: g2.dc.name + '.' + A.domain, UsersContainer: 'CN=Users,' + root }], list: true };
+});
+/* Get-ADObject : seulement la racine du domaine et l'attribut ms-DS-MachineAccountQuota */
+def('get-adobject', { p: ['identity', 'properties', 'filter', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; const root = adDomainDn(A);
+  const id = typeof P.identity === 'object' && P.identity ? P.identity.DistinguishedName : String(P.identity || '');
+  if (lc(id) !== lc(root)) return notFound(ctx, id, 'ADObject');
+  const o = { __t: 'adobject', DistinguishedName: root, Name: A.domain.split('.')[0], ObjectClass: 'domainDNS' };
+  if (listOf(P.properties).some(x => /machineaccountquota|^\*$/i.test(String(x)))) { o['ms-DS-MachineAccountQuota'] = AD.priv.quota(A); ctx.s.env.obs('adcheck:' + ctx.d.id + ':quota', true); }
+  return { objs: [o], list: true };
+});
+def('set-addomain', { p: ['identity', 'replace', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; if (!adFull(ctx, A)) return denied(ctx, A.domain);
+  const rep = P.replace || {}; const k = Object.keys(rep).find(x => /^["']?ms-ds-machineaccountquota["']?$/i.test(x));
+  if (!k) return { objs: [], mutated: false };
+  const v = parseInt(rep[k], 10); if (!(v >= 0)) return { err: psError(ctx.name, 'Valeur non valide pour ms-DS-MachineAccountQuota.', 'InvalidArgument: (:) [Set-ADDomain], ArgumentException', 'ActiveDirectoryCmdlet:System.ArgumentException,Microsoft.ActiveDirectory.Management.Commands.SetADDomain', ctx.text) };
+  A.machineQuota = v; ctx.s.env.touch('adquota'); return { objs: [], mutated: true };
+});
+/* New-ADComputer : création d'un compte ordinateur sous l'identité de la console (ou du compte lancé par runas) ; -Path, sinon le conteneur par défaut (redircmp) */
+def('new-adcomputer', { p: ['name', 'path', 'samaccountname', 'server'], pos: ['name'], sw: [] }, (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; const nm = String(P.name || '').toUpperCase(); const W = ctx.W;
+  if (!nm) return { err: psError(ctx.name, 'Impossible de lier l’argument au paramètre « Name », car il s’agit d’une chaîne vide.', 'InvalidData: (:) [New-ADComputer], ParameterBindingValidationException', 'ParameterArgumentValidationErrorEmptyStringNotAllowed,Microsoft.ActiveDirectory.Management.Commands.NewADComputer', ctx.text) };
+  if (AD.compOf(A, nm)) return { err: psError(ctx.name, 'Le nom du compte spécifié existe déjà', 'NotSpecified: (CN=' + nm + ':String) [New-ADComputer], ADException', 'ActiveDirectoryServer:1316,Microsoft.ActiveDirectory.Management.Commands.NewADComputer', ctx.text) };
+  const ou = P.path ? String(P.path) : AD.priv.computersContainer(A); const actor = ctx.s.user;
+  const known = lc(ou) === lc(AD.priv.defaultComputers(A)) || A.ous.some(o => lc(o.dn) === lc(ou));
+  if (!known) return { err: psError(ctx.name, 'Le répertoire est introuvable', 'ObjectNotFound: (CN=' + nm + ',' + ou + ':String) [New-ADComputer], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.NewADComputer', ctx.text) };
+  let creator;
+  if (!adFull(ctx, A) && !AD.priv.can(W, A, actor, 'createComputer', ou).ok) {
+    const used = A.computers.filter(c => c.creator && lc(c.creator) === lc(actor)).length;
+    if (P.path && lc(ou) !== lc(AD.priv.computersContainer(A))) { ctx.s.env.obs('adcheck:' + ctx.d.id + ':join', false); return denied(ctx, 'CN=' + nm + ',' + ou); }
+    if (used >= AD.priv.quota(A)) { ctx.s.env.obs('adcheck:' + ctx.d.id + ':join', false); return { err: psError(ctx.name, 'Le nombre maximal d’ordinateurs que vous êtes autorisé à créer dans ce domaine a été dépassé. Contactez votre administrateur système pour que cette limite soit réinitialisée ou augmentée.', 'NotSpecified: (CN=' + nm + ',' + ou + ':String) [New-ADComputer], ADException', 'ActiveDirectoryServer:8557,Microsoft.ActiveDirectory.Management.Commands.NewADComputer', ctx.text) }; }
+    creator = actor;
+  }
+  A.computers.push({ name: nm, ou, enabled: true, creator }); ctx.s.env.touch('adcomputer'); ctx.s.env.obs('adcheck:' + ctx.d.id + ':join', true);
+  return { objs: [], mutated: true };
+});
+function psoObj(p, A) {
+  const span = d => (d ? d + '.00:00:00' : '00:00:00'); const mn = m => '00:' + String(m).padStart(2, '0') + ':00';
+  return { __t: 'pso', AppliesTo: (p.appliesTo || []).map(n => { const g3 = A.groups.find(x => lc(x.name) === lc(n)); const u = AD.userOf(A, n); return g3 ? 'CN=' + g3.name + ',' + g3.ou : u ? 'CN=' + u.name + ',' + u.ou : n; }), ComplexityEnabled: !!p.complexity, DistinguishedName: 'CN=' + p.name + ',CN=Password Settings Container,CN=System,' + adDomainDn(A),
+    LockoutDuration: mn(p.lockoutDurationMin || 0), LockoutObservationWindow: mn(p.lockoutWindowMin || 0), LockoutThreshold: p.lockoutThreshold || 0, MaxPasswordAge: span(p.maxPwdAgeDays), MinPasswordAge: span(p.minPwdAgeDays), MinPasswordLength: p.minPwdLen || 0, Name: p.name, ObjectClass: 'msDS-PasswordSettings', PasswordHistoryCount: p.history || 0, Precedence: p.precedence, ReversibleEncryptionEnabled: false };
+}
+const psoOf = (A, idv) => { const id = typeof idv === 'object' && idv ? idv.Name : String(idv || ''); return (A.psos || []).find(x => lc(x.name) === lc(id)) || null; };
+def('get-adfinegrainedpasswordpolicy', { p: ['identity', 'filter', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A;
+  if (P.identity !== undefined) { const p2 = psoOf(A, P.identity); if (!p2) return notFound(ctx, P.identity, 'ADFineGrainedPasswordPolicy'); return { objs: [psoObj(p2, A)], list: true }; }
+  if (!P.filter) return { err: psError(ctx.name, 'Impossible de lier le paramètre « Filter » ou « Identity ».', 'InvalidArgument: (:) [Get-ADFineGrainedPasswordPolicy], ParameterBindingException', 'MissingParameter', ctx.text) };
+  ctx.s.env.obs('adcheck:' + ctx.d.id + ':psolist', true);
+  return { objs: (A.psos || []).map(p2 => psoObj(p2, A)), list: true };
+});
+def('set-adfinegrainedpasswordpolicy', { p: ['identity', 'precedence', 'minpasswordlength', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; if (!adFull(ctx, A)) return denied(ctx, P.identity);
+  const p2 = psoOf(A, P.identity); if (!p2) return notFound(ctx, P.identity, 'ADFineGrainedPasswordPolicy');
+  if (P.precedence !== undefined) p2.precedence = parseInt(P.precedence, 10); if (P.minpasswordlength !== undefined) p2.minPwdLen = parseInt(P.minpasswordlength, 10);
+  ctx.s.env.touch('pso'); return { objs: [], mutated: true };
+});
+function psoSubjects(add) { return (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; if (!adFull(ctx, A)) return denied(ctx, P.identity);
+  const p2 = psoOf(A, P.identity); if (!p2) return notFound(ctx, P.identity, 'ADFineGrainedPasswordPolicy');
+  for (const sj of listOf(P.subjects)) {
+    const nm = typeof sj === 'object' && sj ? sj.SamAccountName || sj.Name : String(sj);
+    const g3 = A.groups.find(x => lc(x.name) === lc(nm)); const u = AD.userOf(A, nm); if (!g3 && !u) return notFound(ctx, nm, 'ADPrincipal');
+    const real = g3 ? g3.name : u.sam; p2.appliesTo = (p2.appliesTo || []).filter(x => lc(x) !== lc(real)); if (add) p2.appliesTo.push(real);
+  }
+  ctx.s.env.touch('pso'); return { objs: [], mutated: true };
+}; }
+def('add-adfinegrainedpasswordpolicysubject', { p: ['identity', 'subjects', 'server'], pos: ['identity', 'subjects'], sw: [] }, psoSubjects(true));
+def('remove-adfinegrainedpasswordpolicysubject', { p: ['identity', 'subjects', 'server'], pos: ['identity', 'subjects'], sw: ['confirm'] }, psoSubjects(false));
+def('get-aduserresultantpasswordpolicy', { p: ['identity', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
+  const g2 = adGuard(ctx); if (g2.err) return g2; const A = g2.A; const id = typeof P.identity === 'object' && P.identity ? P.identity.SamAccountName : String(P.identity || '');
+  const u = AD.userOf(A, id); if (!u) return notFound(ctx, id, 'ADUser');
+  ctx.s.env.obs('adcheck:' + ctx.d.id + ':pso', true);
+  const p2 = AD.priv.resultantPSO(ctx.W, A, u.sam); return { objs: p2 ? [psoObj(p2, A)] : [], list: true };
+});
 def('get-addomaincontroller', { p: ['filter', 'discover'], sw: ['discover'] }, ctx => { const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const dc = dd.dev; return { objs: [{ __t: 'adcomputer', Name: dc.name, HostName: W_.fqdn(dc), IPv4Address: N.l3up(ctx.W, dc)[0].ip, Domain: dc.win.ad.domain, Forest: dc.win.ad.domain, Site: 'Default-First-Site-Name', IsGlobalCatalog: true }] }; });
 /* --- DHCP --- */
 const durFmt = sec => { const d = Math.floor(sec / 86400); const h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return d + '.' + U.pad2(h) + ':' + U.pad2(m) + ':' + U.pad2(s); };
@@ -14790,7 +15206,7 @@ def('restart-computer', { p: ['computername'], sw: ['force', 'wait'] }, (ctx, P)
 def('get-help', { p: [], sw: [] }, ctx => ({ objs: [], raw: ['', 'NOM', '    ' + (ctx.args0 || ''), '', 'SYNOPSIS', '    L’aide en ligne n’est pas disponible dans cette simulation.', ''] }));
 /* module d'origine (Source) et version (colonnes de Get-Command) : noms de modules exacts ; versions à vérifier */
 U.av('ps-get-command-modules', 'Get-Command : colonne Source (module) et Version affichées par le simulateur selon le nom de l’applet de commande (ActiveDirectory 1.0.1.0, DhcpServer / DnsServer / NetSecurity / SmbShare / NetAdapter 2.0.0.0, NetTCPIP / DnsClient 1.0.0.0, WebAdministration 1.0.0.0, IISAdministration 1.1.0.0, Management / Utility 3.1.0.0) : à comparer avec un Windows Server réel.');
-const CMD_MODULE = [[/^(get|set|add|move|unlock|enable|disable)-ad/, 'ActiveDirectory', '1.0.1.0'], [/-dhcpserver/, 'DhcpServer', '2.0.0.0'], [/-dnsserver/, 'DnsServer', '2.0.0.0'], [/^(get|enable|disable|new|set)-netfirewall/, 'NetSecurity', '2.0.0.0'], [/-smbshare/, 'SmbShare', '2.0.0.0'],
+const CMD_MODULE = [[/^(get|set|add|move|unlock|enable|disable|new|remove)-ad/, 'ActiveDirectory', '1.0.1.0'], [/-dhcpserver/, 'DhcpServer', '2.0.0.0'], [/-dnsserver/, 'DnsServer', '2.0.0.0'], [/^(get|enable|disable|new|set)-netfirewall/, 'NetSecurity', '2.0.0.0'], [/-smbshare/, 'SmbShare', '2.0.0.0'],
   [/-netadapter$/, 'NetAdapter', '2.0.0.0'], [/^(get|new|set)-netip|^test-netconnection/, 'NetTCPIP', '1.0.0.0'], [/-dnsclient|^resolve-dnsname|^register-dnsclient/, 'DnsClient', '1.0.0.0'], [/-iissite$/, 'IISAdministration', '1.1.0.0'], [/-website$|-webbinding$/, 'WebAdministration', '1.0.0.0'],
   [/^(write-|get-date|invoke-webrequest|convertto|select-|format-)/, 'Microsoft.PowerShell.Utility', '3.1.0.0']];
 const cmdModule = k => { const m = CMD_MODULE.find(x => x[0].test(k)); return m ? [m[1], m[2]] : ['Microsoft.PowerShell.Management', '3.1.0.0']; };
@@ -14844,7 +15260,7 @@ function runStatement(text, ctx, input) {
   }
   return null;
 }
-function nameCase(cn) { const special = { 'get-netconnectionprofile': 'Get-NetConnectionProfile', 'get-childitem': 'Get-ChildItem', 'get-eventlog': 'Get-EventLog', 'get-aduser': 'Get-ADUser', 'unlock-adaccount': 'Unlock-ADAccount', 'enable-adaccount': 'Enable-ADAccount', 'disable-adaccount': 'Disable-ADAccount', 'set-adaccountpassword': 'Set-ADAccountPassword', 'set-aduser': 'Set-ADUser', 'add-adgroupmember': 'Add-ADGroupMember', 'get-adgroupmember': 'Get-ADGroupMember', 'get-adgroup': 'Get-ADGroup', 'get-adcomputer': 'Get-ADComputer', 'move-adobject': 'Move-ADObject', 'get-adorganizationalunit': 'Get-ADOrganizationalUnit', 'get-addomaincontroller': 'Get-ADDomainController', 'get-dhcpserverv4scope': 'Get-DhcpServerv4Scope', 'set-dhcpserverv4scope': 'Set-DhcpServerv4Scope', 'get-dhcpserverv4exclusionrange': 'Get-DhcpServerv4ExclusionRange', 'remove-dhcpserverv4exclusionrange': 'Remove-DhcpServerv4ExclusionRange', 'add-dhcpserverv4exclusionrange': 'Add-DhcpServerv4ExclusionRange', 'get-dhcpserverv4optionvalue': 'Get-DhcpServerv4OptionValue', 'set-dhcpserverv4optionvalue': 'Set-DhcpServerv4OptionValue', 'get-dhcpserverv4lease': 'Get-DhcpServerv4Lease', 'get-dhcpserverv4reservation': 'Get-DhcpServerv4Reservation', 'set-dhcpserverv4reservation': 'Set-DhcpServerv4Reservation', 'get-dnsserverzone': 'Get-DnsServerZone', 'get-dnsserverresourcerecord': 'Get-DnsServerResourceRecord', 'add-dnsserverresourcerecorda': 'Add-DnsServerResourceRecordA', 'remove-dnsserverresourcerecord': 'Remove-DnsServerResourceRecord', 'get-dnsserverforwarder': 'Get-DnsServerForwarder', 'set-dnsserverforwarder': 'Set-DnsServerForwarder', 'clear-dnsservercache': 'Clear-DnsServerCache', 'get-netipconfiguration': 'Get-NetIPConfiguration', 'get-netipaddress': 'Get-NetIPAddress', 'new-netipaddress': 'New-NetIPAddress', 'set-netipinterface': 'Set-NetIPInterface', 'get-dnsclientserveraddress': 'Get-DnsClientServerAddress', 'set-dnsclientserveraddress': 'Set-DnsClientServerAddress', 'clear-dnsclientcache': 'Clear-DnsClientCache', 'get-dnsclientcache': 'Get-DnsClientCache', 'register-dnsclient': 'Register-DnsClient', 'test-netconnection': 'Test-NetConnection', 'resolve-dnsname': 'Resolve-DnsName', 'get-netfirewallrule': 'Get-NetFirewallRule', 'enable-netfirewallrule': 'Enable-NetFirewallRule', 'disable-netfirewallrule': 'Disable-NetFirewallRule', 'get-netfirewallprofile': 'Get-NetFirewallProfile', 'set-netfirewallprofile': 'Set-NetFirewallProfile', 'new-netfirewallrule': 'New-NetFirewallRule', 'get-winevent': 'Get-WinEvent', 'get-eventlog': 'Get-EventLog', 'get-smbshare': 'Get-SmbShare', 'get-smbshareaccess': 'Get-SmbShareAccess', 'new-smbshare': 'New-SmbShare', 'remove-smbshare': 'Remove-SmbShare', 'grant-smbshareaccess': 'Grant-SmbShareAccess', 'revoke-smbshareaccess': 'Revoke-SmbShareAccess', 'enable-netadapter': 'Enable-NetAdapter', 'disable-netadapter': 'Disable-NetAdapter', 'get-netadapter': 'Get-NetAdapter', 'get-website': 'Get-Website', 'start-website': 'Start-Website', 'stop-website': 'Stop-Website', 'get-iissite': 'Get-IISSite', 'start-iissite': 'Start-IISSite', 'stop-iissite': 'Stop-IISSite', 'get-webbinding': 'Get-WebBinding', 'set-webbinding': 'Set-WebBinding', 'invoke-webrequest': 'Invoke-WebRequest', 'convertto-securestring': 'ConvertTo-SecureString' }; return special[cn] || cn.split('-').map(x => x[0].toUpperCase() + x.slice(1)).join('-'); }
+function nameCase(cn) { const special = { 'get-netconnectionprofile': 'Get-NetConnectionProfile', 'get-childitem': 'Get-ChildItem', 'get-eventlog': 'Get-EventLog', 'get-aduser': 'Get-ADUser', 'unlock-adaccount': 'Unlock-ADAccount', 'enable-adaccount': 'Enable-ADAccount', 'disable-adaccount': 'Disable-ADAccount', 'set-adaccountpassword': 'Set-ADAccountPassword', 'set-aduser': 'Set-ADUser', 'add-adgroupmember': 'Add-ADGroupMember', 'get-adgroupmember': 'Get-ADGroupMember', 'get-adgroup': 'Get-ADGroup', 'get-adcomputer': 'Get-ADComputer', 'move-adobject': 'Move-ADObject', 'get-adorganizationalunit': 'Get-ADOrganizationalUnit', 'get-addomaincontroller': 'Get-ADDomainController', 'get-dhcpserverv4scope': 'Get-DhcpServerv4Scope', 'set-dhcpserverv4scope': 'Set-DhcpServerv4Scope', 'get-dhcpserverv4exclusionrange': 'Get-DhcpServerv4ExclusionRange', 'remove-dhcpserverv4exclusionrange': 'Remove-DhcpServerv4ExclusionRange', 'add-dhcpserverv4exclusionrange': 'Add-DhcpServerv4ExclusionRange', 'get-dhcpserverv4optionvalue': 'Get-DhcpServerv4OptionValue', 'set-dhcpserverv4optionvalue': 'Set-DhcpServerv4OptionValue', 'get-dhcpserverv4lease': 'Get-DhcpServerv4Lease', 'get-dhcpserverv4reservation': 'Get-DhcpServerv4Reservation', 'set-dhcpserverv4reservation': 'Set-DhcpServerv4Reservation', 'get-dnsserverzone': 'Get-DnsServerZone', 'get-dnsserverresourcerecord': 'Get-DnsServerResourceRecord', 'add-dnsserverresourcerecorda': 'Add-DnsServerResourceRecordA', 'remove-dnsserverresourcerecord': 'Remove-DnsServerResourceRecord', 'get-dnsserverforwarder': 'Get-DnsServerForwarder', 'set-dnsserverforwarder': 'Set-DnsServerForwarder', 'clear-dnsservercache': 'Clear-DnsServerCache', 'get-netipconfiguration': 'Get-NetIPConfiguration', 'get-netipaddress': 'Get-NetIPAddress', 'new-netipaddress': 'New-NetIPAddress', 'set-netipinterface': 'Set-NetIPInterface', 'get-dnsclientserveraddress': 'Get-DnsClientServerAddress', 'set-dnsclientserveraddress': 'Set-DnsClientServerAddress', 'clear-dnsclientcache': 'Clear-DnsClientCache', 'get-dnsclientcache': 'Get-DnsClientCache', 'register-dnsclient': 'Register-DnsClient', 'test-netconnection': 'Test-NetConnection', 'resolve-dnsname': 'Resolve-DnsName', 'get-netfirewallrule': 'Get-NetFirewallRule', 'enable-netfirewallrule': 'Enable-NetFirewallRule', 'disable-netfirewallrule': 'Disable-NetFirewallRule', 'get-netfirewallprofile': 'Get-NetFirewallProfile', 'set-netfirewallprofile': 'Set-NetFirewallProfile', 'new-netfirewallrule': 'New-NetFirewallRule', 'get-winevent': 'Get-WinEvent', 'get-eventlog': 'Get-EventLog', 'get-smbshare': 'Get-SmbShare', 'get-smbshareaccess': 'Get-SmbShareAccess', 'new-smbshare': 'New-SmbShare', 'remove-smbshare': 'Remove-SmbShare', 'grant-smbshareaccess': 'Grant-SmbShareAccess', 'revoke-smbshareaccess': 'Revoke-SmbShareAccess', 'enable-netadapter': 'Enable-NetAdapter', 'disable-netadapter': 'Disable-NetAdapter', 'get-netadapter': 'Get-NetAdapter', 'get-website': 'Get-Website', 'start-website': 'Start-Website', 'stop-website': 'Stop-Website', 'get-iissite': 'Get-IISSite', 'start-iissite': 'Start-IISSite', 'stop-iissite': 'Stop-IISSite', 'get-webbinding': 'Get-WebBinding', 'set-webbinding': 'Set-WebBinding', 'invoke-webrequest': 'Invoke-WebRequest', 'convertto-securestring': 'ConvertTo-SecureString', 'get-addomain': 'Get-ADDomain', 'get-adobject': 'Get-ADObject', 'set-addomain': 'Set-ADDomain', 'new-adcomputer': 'New-ADComputer', 'get-adfinegrainedpasswordpolicy': 'Get-ADFineGrainedPasswordPolicy', 'set-adfinegrainedpasswordpolicy': 'Set-ADFineGrainedPasswordPolicy', 'add-adfinegrainedpasswordpolicysubject': 'Add-ADFineGrainedPasswordPolicySubject', 'remove-adfinegrainedpasswordpolicysubject': 'Remove-ADFineGrainedPasswordPolicySubject', 'get-aduserresultantpasswordpolicy': 'Get-ADUserResultantPasswordPolicy' }; return special[cn] || cn.split('-').map(x => x[0].toUpperCase() + x.slice(1)).join('-'); }
 
 /* Affichage d'un résultat de cmdlet */
 function render(res, fmt) {
@@ -14992,6 +15408,91 @@ W_.psPipeline = function (s, text) {
 /* point d'entrée pour une commande native en mode PowerShell (renvoie null → table cmd) */
 W_.runPs = function (s, text, args) { return null; };
 W_.psCmdlets = Object.keys(CMD);
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* ===== emu/14-wincmd-adpriv.js ===== */
+/* ============================================================================
+   Commandes du moindre privilège : runas (console sous l'identité d'un compte d'administration), redircmp, dsacls.
+   Moteur : src/engine/36-ad-priv.js. Les sorties sont calculées depuis l'état ; leurs libellés exacts sont à valider par capture (U.av).
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM, U = SIM.U, AD = SIM.ad; const E = SIM.emu; const W_ = E.win; const C = W_.cmds;
+const lc = s => String(s == null ? '' : s).toLowerCase();
+U.av('runas-format', 'runas : invite « Entrez le mot de passe de … : » et message « Tentative de démarrage de … en tant qu’utilisateur … » reconstitués de mémoire ; le vrai runas ouvre une NOUVELLE fenêtre, ici la console change d’identité jusqu’à « exit ».');
+U.av('redircmp-format', 'redircmp : message de réussite « La redirection a réussi. » traduit de mémoire (« Redirection was successful. »), à valider par capture.');
+U.av('dsacls-format', 'dsacls : liste simplifiée (seulement les délégations du jeu et la protection contre l’héritage), libellés reconstitués ; syntaxe des droits /G limitée à CC;computer (création d’ordinateurs), CA;Reset Password;user et WP;member;group.');
+const unq = x => String(x || '').replace(/^"(.*)"$/, '$1');
+const domOf = (W, d) => { const dom = d.win.ad ? d.win.ad.domain : d.win.domain; const dc = dom ? AD.byDomain(W, dom) : null; return dc ? dc.win.ad : null; };
+const fullRights = (s, A) => { if (s.d.win.ad && !s.runas) return true; return AD.priv.isDomainAdmin(s.W, A, s.user); };
+
+/* runas /user:DOMAINE\compte programme */
+C.runas = (s, a, o, r) => {
+  const W = s.W, d = s.d;
+  const ua = a.find(x => /^\/user:/i.test(x)); const prog = unq(a.filter(x => !/^\//.test(x)).join(' ')).trim();
+  if (!ua || !prog) { o.l('UTILISATION DE RUNAS :'); o.blank(); o.l('RUNAS [ [/noprofile | /profile] [/env] [/savecred | /netonly] ]'); o.l('        /user:<NomUtilisateur> programme'); o.blank(); o.l('   /user       <NomUtilisateur> doit être de la forme UTILISATEUR@DOMAINE ou DOMAINE\\UTILISATEUR'); o.l('   programme   ligne de commande pour EXE. Voir les exemples ci-dessous'); return; }
+  const who = ua.slice(6); const m = who.match(/^([^\\@]+)\\(.+)$/) || who.match(/^(.+)@(.+)$/);
+  const sam = m ? (who.indexOf('@') > 0 ? m[1] : m[2]) : who; const dname = m ? (who.indexOf('@') > 0 ? m[2] : m[1]) : null;
+  const exe = lc(prog).replace(/\.exe$/, '');
+  r.ask = { prompt: 'Entrez le mot de passe de ' + who + ' : ', echo: false, cb: pw => {
+    const out = new E.Out();
+    const res = d.win.domain || d.win.ad ? AD.logon(W, d.id, sam, pw) : { ok: false, code: 'badpwd' };
+    if (dname && d.win.domain && lc(dname) !== lc(W_.netbios(W, d)) && lc(dname) !== lc(d.win.domain)) res.ok = false;
+    if (!res.ok) { out.l('Tentative de démarrage de ' + prog + ' en tant qu’utilisateur « ' + who + ' »...'); out.l('ERREUR RUNAS : Impossible d’exécuter - ' + prog, 'e'); out.l(res.code === 'badpwd' ? '1326 : Le nom d’utilisateur ou le mot de passe est incorrect.' : '1327 : ' + (res.msg || 'Restriction de compte.'), 'e'); return { out: out.lines }; }
+    if (['powershell', 'cmd', 'pwsh'].indexOf(exe) < 0) { out.l('Tentative de démarrage de ' + prog + ' en tant qu’utilisateur « ' + who + ' »...'); out.l('ERREUR RUNAS : Impossible d’exécuter - ' + prog, 'e'); out.l('2 : Le fichier spécifié est introuvable.', 'e'); return { out: out.lines }; }
+    out.l('Tentative de démarrage de ' + prog + ' en tant qu’utilisateur « ' + who + ' »...');
+    const sh = new E.WinShell(s.env, s.devId, { mode: exe === 'cmd' ? 'cmd' : 'ps', elevated: false, user: res.user || sam, cwd: 'C:\\Windows\\system32', runas: { domain: d.win.domain } });
+    s.env.obs('runas:' + d.id + ':' + lc(sam), true);
+    return { out: out.lines.concat(sh.banner ? sh.banner() : []), push: sh };
+  } };
+};
+
+/* redircmp <DN de l'OU> : conteneur par défaut des nouveaux ordinateurs (contrôleur de domaine, administrateur) */
+C.redircmp = (s, a, o, r) => {
+  const W = s.W; const A = s.d.win.ad; if (!A) { o.l('« redircmp » n’est pas reconnu en tant que commande interne', 'e'); o.l('ou externe, un programme exécutable ou un fichier de commandes.', 'e'); r.ok = false; return; }
+  const dn = unq(a.join(' ')).trim(); if (!dn) { o.l('Utilisation : redircmp container-dn'); return; }
+  if (!s.elevated || !fullRights(s, A)) { o.l('Erreur, impossible de modifier l’attribut wellKnownObjects. Accès refusé.', 'e'); r.ok = false; return; }
+  if (!A.ous.some(x => lc(x.dn) === lc(dn)) && lc(dn) !== lc(AD.priv.defaultComputers(A))) { o.l('Erreur, impossible de trouver l’objet « ' + dn + ' ».', 'e'); r.ok = false; return; }
+  const real = A.ous.find(x => lc(x.dn) === lc(dn)); A.computersContainer = lc(dn) === lc(AD.priv.defaultComputers(A)) ? undefined : real.dn;
+  s.env.touch('redircmp'); r.mutated = true; o.l('La redirection a réussi.');
+};
+
+/* dsacls <DN> [/G compte:droits] [/R compte] [/P:Y|N] [/I:T|S|P] */
+const GRANTS = [[/^cc(dc)?;computer$/i, 'createComputer'], [/^ca;reset password;user$/i, 'resetPassword'], [/^wp;member;group$/i, 'groupMembers']];
+C.dsacls = (s, a, o, r) => {
+  const W = s.W; const A = domOf(W, s.d); if (!A || !(s.d.win.ad || s.d.id === 'PC-ADM')) { o.l('« dsacls » n’est pas reconnu en tant que commande interne', 'e'); o.l('ou externe, un programme exécutable ou un fichier de commandes.', 'e'); r.ok = false; return; }
+  /* les jetons arrivent avec ou sans guillemets selon l'interpréteur : on regroupe tout ce qui suit un commutateur jusqu'au suivant */
+  const toks = a.map(x => unq(x)).join(' ').split(/\s+(?=\/[a-z](?::|\s|$))/i); const args = [];
+  toks.forEach(tk0 => { const tk = tk0.trim().replace(/"/g, ''); const m = tk.match(/^(\/[a-z])\s+(.*)$/i); if (m) { args.push(m[1]); args.push(m[2]); } else if (tk) args.push(tk); });
+  const dn = args.find(x => !/^\//.test(x)); if (!dn) { o.l('Utilisation : dsacls [\\\\ordinateur\\]objet [/A] [/D {utilisateur | groupe}:autorisations [...]] [/G {utilisateur | groupe}:autorisations [...]] [/I:{T | S | P}] [/N] [/P:{Y | N}] [/R {utilisateur | groupe} [...]] [/S [/T]]'); return; }
+  const ou = A.ous.find(x => lc(x.dn) === lc(dn)); const cn = (dn.match(/^CN=([^,]+),(.*)$/i) || []);
+  const user = cn[1] ? A.users.find(u => lc(u.name) === lc(cn[1]) && lc(u.ou) === lc(cn[2])) : null;
+  if (!ou && !user) { o.l('Échec de l’opération en raison d’une erreur d’annuaire : Il n’existe pas d’objet tel sur le serveur.', 'e'); r.ok = false; return; }
+  const writes = args.filter(x => /^\/(g|r|p:)/i.test(x));
+  if (writes.length) {
+    if (!fullRights(s, A)) { o.l('Échec de l’opération : Accès refusé.', 'e'); r.ok = false; return; }
+    for (let i = 0; i < args.length; i++) {
+      const x = args[i];
+      if (/^\/p:[yn]$/i.test(x)) { if (!user) { o.l('/P : objet non pris en charge par le simulateur (seulement un compte utilisateur).', 'e'); r.ok = false; return; } user.noInherit = /y$/i.test(x); }
+      if (/^\/g$/i.test(x)) { const gr = args[++i] || ''; const k = gr.indexOf(':'); const who = gr.slice(0, k).replace(/^[^\\]+\\/, ''); const right = (GRANTS.find(([re]) => re.test(gr.slice(k + 1))) || [])[1];
+        if (!ou || !right || !who) { o.l('Paramètre non valide : ' + gr, 'e'); r.ok = false; return; }
+        if (!A.groups.some(g2 => lc(g2.name) === lc(who)) && !AD.userOf(A, who)) { o.l('Nom de compte non valide : ' + who, 'e'); r.ok = false; return; }
+        A.acl = A.acl || []; if (!A.acl.some(e => lc(e.ou) === lc(ou.dn) && lc(e.who) === lc(who) && e.right === right)) A.acl.push({ ou: ou.dn, who, right }); }
+      if (/^\/r$/i.test(x)) { const who = (args[++i] || '').replace(/^[^\\]+\\/, ''); if (ou) A.acl = (A.acl || []).filter(e => !(lc(e.ou) === lc(ou.dn) && lc(e.who) === lc(who))); }
+    }
+    s.env.touch('adacl'); r.mutated = true; o.l('La commande s’est terminée correctement.'); return;
+  }
+  const nbn = A.netbios.toUpperCase();
+  o.l('Propriétaire : ' + nbn + '\\Admins du domaine'); o.l('Groupe : ' + nbn + '\\Admins du domaine'); o.blank();
+  if (user && user.noInherit) { o.l('L’objet est protégé contre l’héritage des autorisations.'); o.blank(); }
+  o.l('Liste des contrôles d’accès :');
+  o.l(E.padR('Autoriser ' + nbn + '\\Admins du domaine', 50) + 'CONTRÔLE TOTAL');
+  const label = { createComputer: 'ACCÈS SPÉCIAL pour computer\n' + ' '.repeat(50) + 'CRÉER UN ENFANT', resetPassword: 'Réinitialiser le mot de passe', groupMembers: 'ÉCRITURE DE PROPRIÉTÉ pour member', joinComputer: 'ACCÈS SPÉCIAL pour computer (jonction)', manageUsers: 'ACCÈS SPÉCIAL pour user' };
+  const chain = ou ? AD.priv.chain(ou.dn) : user.noInherit ? [] : AD.priv.chain(user.ou);
+  (A.acl || []).filter(e => chain.map(lc).indexOf(lc(e.ou)) >= 0).forEach(e => { const inh = !ou || lc(e.ou) !== lc(ou.dn); o.l(E.padR('Autoriser ' + nbn + '\\' + e.who, 50) + label[e.right] + (inh ? '   <hérité de ' + e.ou + '>' : '')); });
+  o.blank(); o.l('La commande s’est terminée correctement.');
+  s.env.obs('adcheck:' + s.d.id + ':acl', true);
+};
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* ===== emu/20-bash.js ===== */
@@ -26169,7 +26670,7 @@ P.themeModal = function () {
 P.vaultModal = function () { UI.infra.modal(this, 'creds'); };
 P.planModal = function () { UI.infra.modal(this, 'plan'); };
 P.aboutModal = function () {
-  UI.modal('À propos et limites connues', h('div', UI.paras('Version 3 : campagne en 11 chapitres (le périmètre s’élargit à chaque examen réussi), fiche d’intervention après chaque ticket résolu, bac à sable inchangé.\n\nLes consoles reproduisent les interfaces d’origine (invite de commandes, PowerShell, bash, Cisco IOS, consoles MMC, interface pfSense). Chaque sortie est calculée depuis l’état du réseau simulé : aucun symptôme n’est écrit à l’avance.\n\nLes détails techniques non confirmés par une capture (Event ID, libellés, formats) sont listés dans le registre « à vérifier » livré avec le jeu (docs/A-VERIFIER.md).\n\nLimites : horloges en UTC ; polices système ; certaines commandes de diagnostic sont approximatives (voir docs/LIMITES.md).')), [{ label: 'Fermer', primary: true }]);
+  UI.modal('À propos et limites connues', h('div', UI.paras('Version 3 : campagne en 12 chapitres (le périmètre s’élargit à chaque examen réussi), fiche d’intervention après chaque ticket résolu, bac à sable inchangé.\n\nLes consoles reproduisent les interfaces d’origine (invite de commandes, PowerShell, bash, Cisco IOS, consoles MMC, interface pfSense). Chaque sortie est calculée depuis l’état du réseau simulé : aucun symptôme n’est écrit à l’avance.\n\nLes détails techniques non confirmés par une capture (Event ID, libellés, formats) sont listés dans le registre « à vérifier » livré avec le jeu (docs/A-VERIFIER.md).\n\nLimites : horloges en UTC ; polices système ; certaines commandes de diagnostic sont approximatives (voir docs/LIMITES.md).')), [{ label: 'Fermer', primary: true }]);
 };
 
 /* ------------------------------------------------------------------ scénarios formateur (JSON déclaratif, sans code) */

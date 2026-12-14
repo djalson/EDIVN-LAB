@@ -14,7 +14,7 @@ const SHOTS = process.env.SHOTS || '';
   chk('profil antérieur remis à zéro', await p.evaluate(() => { const q = SIM.game.profile(); return q.xp === 0 && q.history.length === 0 && SIM.game.store.get('gen') === 3; }));
   chk('trois entrées, Campagne ouverte par défaut', (await p.$$('.cnavb')).length === 3 && (await p.innerText('.cnavb.on b')).toUpperCase() === 'CAMPAGNE');
   chk('carte du chapitre 1', /Le bureau/.test(await p.innerText('.ccard .ctitle')) && /0 \/ 5/.test(await p.innerText('.ccard .cprogt')));
-  chk('11 chapitres au parcours, 10 verrouillés', (await p.$$('.cnode')).length === 11 && (await p.$$('.cnode.lock')).length === 10);
+  chk('12 chapitres au parcours, 11 verrouillés', (await p.$$('.cnode')).length === 12 && (await p.$$('.cnode.lock')).length === 11);
   chk('examen fermé tant que les tickets ne sont pas validés', await p.$eval('.ccard [data-act=exam]', e => e.disabled));
   await shot('01-accueil');
   /* bac à sable et astreinte restent accessibles */

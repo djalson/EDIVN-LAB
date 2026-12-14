@@ -20,7 +20,7 @@ const idxB = E.cmdIndex('bash', W.d('SRV-LNX')); const notes = {}; idxB.groups.f
 ok(notes.netstat && notes.ifconfig && notes.traceroute && /apt install net-tools/.test(notes.netstat), 'les commandes non installées par défaut portent la note « apt install … »');
 Object.keys(H.bash).forEach(nm => { const ex = H.bash[nm][2]; if (!ex || SKIP.has(nm) || notes[nm]) return; const o = txt(lx.exec(ex)); ok(!FAIL.test(o), 'bash « ' + ex + ' » : ' + o.split('\n')[0]); });
 const winSh = dev => E.openWinShell(env, dev, { elevated: true, user: 'Administrateur' });
-const cmdSh = winSh('PC-01'); Object.keys(H.cmd).forEach(nm => { const ex = H.cmd[nm][2]; if (!ex || SKIP.has(nm)) return; const o1 = txt(cmdSh.exec(ex)); const o = FAIL.test(o1) ? txt(winSh('SRV-FIC').exec(ex)) : o1; ok(!FAIL.test(o), 'cmd « ' + ex + ' » : ' + o.split('\n')[0]); });
+const cmdSh = winSh('PC-01'); Object.keys(H.cmd).forEach(nm => { const ex = H.cmd[nm][2]; if (!ex || SKIP.has(nm)) return; const o1 = txt(cmdSh.exec(ex)); let o = FAIL.test(o1) ? txt(winSh('SRV-FIC').exec(ex)) : o1; if (FAIL.test(o)) o = txt(winSh('SRV-DC1').exec(ex));   /* outils du contrôleur de domaine (redircmp, dsacls) */ ok(!FAIL.test(o), 'cmd « ' + ex + ' » : ' + o.split('\n')[0]); });
 const psDC = winSh('SRV-DC1').exec('powershell').push, psFIC = winSh('SRV-FIC').exec('powershell').push;
 Object.keys(H.ps).forEach(nm => { const ex = H.ps[nm][2]; if (!ex || SKIP.has(nm)) return; const o1 = txt(psDC.exec(ex)); const o = FAIL.test(o1) ? txt(psFIC.exec(ex)) : o1; ok(!FAIL.test(o), 'ps « ' + ex + ' » : ' + o.split('\n')[0]); });
 /* D-95 — INVARIANT : la liste de l'aide-mémoire ne dépend jamais du scénario. Même équipement, même mode → listes identiques sur le monde sain et sur chaque monde en panne

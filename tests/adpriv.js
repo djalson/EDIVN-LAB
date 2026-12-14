@@ -1,0 +1,52 @@
+/* Chapitre « Le moindre privilège » : chaque panne × variante est réparée AU CLAVIER (runas, Set-ADDomain, dsacls, redircmp, cmdlets PSO),
+   comme le ferait un joueur, puis vérifiée par la commande qui échouait. Statut attendu : « resolved ». Les fausses résolutions restent refusées. */
+const SIM = require('./load.js')(); const T = require('./term.js')(SIM); const F = SIM.fault;
+let fails = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fails++; console.log('  ✗ ' + m); } else console.log('  ✓ ' + m); };
+const PW = { 'adm-s.haddad': 'Adm-Haddad#2026!', 'adm-n.petit': 'Adm-Petit#2026!' };
+const DOM = 'DC=toulouse,DC=local';
+function play(id, combo, steps) {
+  const def = SIM.faults.find(d => d.id === id); const W = SIM.buildHealthyWorld({ seed: 1 }); const base = W.sem();
+  const inst = F.instantiate(def, 7, combo); F.runSteps(W, inst.inject, { inst });
+  const env = T.mk(W); const shells = {}; const out = [];
+  const sh = (dev, who) => { const k = dev + '/' + (who || ''); if (shells[k]) return shells[k];
+    let s = SIM.emu.openWinShell(env, dev, { elevated: true, user: dev === 'SRV-DC1' ? 'Administrateur' : 'tssr' });
+    if (who) { s.exec('runas /user:TOULOUSE\\' + who + ' powershell'); s = s.exec(PW[who]).push; } else s = s.exec('powershell').push;
+    return (shells[k] = s); };
+  const before = F.evaluate(W, inst, base).status;
+  for (const [dev, who, cmd] of steps) { const r = sh(dev, who).exec(cmd); (r.out || []).forEach(l => out.push(typeof l === 'string' ? l : l.t)); F.evaluate(W, inst, base); }   /* le jeu évalue après chaque commande */
+  const rt = F.evaluate(W, inst, base);
+  return { before, after: rt.status, out: out.join('\n') };
+}
+const t = (id, combo, steps, want, label) => { const r = play(id, combo, steps); ok(r.before === 'active' && r.after === (want || 'resolved'), id + ' ' + JSON.stringify(combo) + ' ' + (label || '') + ' : ' + r.before + ' → ' + r.after); if (process.env.V) console.log(r.out); };
+const N2JOIN = ['PC-ADM', 'adm-n.petit', 'New-ADComputer PC-ACCUEIL'];
+
+console.log('Jonction refusée au support N2');
+t('adp_join_provisioning', { m: 0 }, [['SRV-DC1', null, 'dsacls "OU=PROVISIONING,' + DOM + '" /I:T /G "TOULOUSE\\GG_IT_Support_2:CC;computer"'], N2JOIN]);
+t('adp_join_provisioning', { m: 1 }, [['SRV-DC1', null, 'redircmp "OU=PROVISIONING,' + DOM + '"'], N2JOIN]);
+t('adp_join_provisioning', { m: 0 }, [['SRV-DC1', null, 'Set-ADDomain toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="10"}'], N2JOIN], 'workaround', '(quota remonté = contournement)');
+
+console.log('Quota rouvert');
+for (const q of [0, 1]) t('adp_quota_n1', { q }, [['SRV-DC1', null, 'Set-ADDomain toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'], ['SRV-DC1', null, 'Get-ADObject "' + DOM + '" -Properties ms-DS-MachineAccountQuota']]);
+
+console.log('PSO des administrateurs');
+t('adp_pso_admin', { m: 0 }, [['SRV-DC1', null, 'Remove-ADFineGrainedPasswordPolicySubject PSO-Admins DL_IT_Admin'], ['SRV-DC1', null, 'Add-ADFineGrainedPasswordPolicySubject PSO-Admins GG_IT_Admin'], ['SRV-DC1', null, 'Get-ADUserResultantPasswordPolicy adm-tssr']]);
+t('adp_pso_admin', { m: 1 }, [['SRV-DC1', null, 'Remove-ADFineGrainedPasswordPolicySubject PSO-Test adm-tssr'], ['SRV-DC1', null, 'Get-ADUserResultantPasswordPolicy adm-tssr']]);
+t('adp_pso_admin', { m: 2 }, [['SRV-DC1', null, 'Set-ADFineGrainedPasswordPolicy PSO-Admins -Precedence 10'], ['SRV-DC1', null, 'Get-ADUserResultantPasswordPolicy adm-tssr']]);
+
+console.log('AdminSDHolder');
+for (const u of [0, 1]) { const sam = ['l.fontaine', 'c.lefevre'][u], cn = ['Liam Fontaine', 'Claire Lefèvre'][u], ou = ['Direction', 'Direction'][u];
+  t('adp_adminsdholder', { u }, [['SRV-DC1', null, 'dsacls "CN=' + cn + ',OU=' + ou + ',OU=Utilisateurs,' + DOM + '" /P:N'], ['SRV-DC1', null, 'Set-ADUser ' + sam + ' -Clear adminCount'], ['PC-ADM', 'adm-s.haddad', 'Set-ADAccountPassword ' + sam + ' -Reset -NewPassword (ConvertTo-SecureString "Provisoire#2026" -AsPlainText -Force)']]); }
+
+console.log('Délégation nominative');
+t('adp_deleg_user', {}, [['SRV-DC1', null, 'dsacls "OU=Utilisateurs,' + DOM + '" /I:T /G "TOULOUSE\\GG_IT_Support_1:CA;Reset Password;user"'], ['SRV-DC1', null, 'dsacls "OU=Utilisateurs,' + DOM + '" /R TOULOUSE\\adm-y.bernard'], ['PC-ADM', 'adm-s.haddad', 'Set-ADAccountPassword a.martin -Reset -NewPassword (ConvertTo-SecureString "Provisoire#2026" -AsPlainText -Force)']]);
+t('adp_deleg_user', {}, [['SRV-DC1', null, 'dsacls "OU=Utilisateurs,' + DOM + '" /I:T /G "TOULOUSE\\adm-s.haddad:CA;Reset Password;user"'], ['PC-ADM', 'adm-s.haddad', 'Set-ADAccountPassword a.martin -Reset -NewPassword (ConvertTo-SecureString "Provisoire#2026" -AsPlainText -Force)']], 'workaround', '(délégation nominative = contournement)');
+
+/* monde sain : le support N1 ne peut rien sur les comptes protégés ni joindre de poste ; le N2 le peut */
+console.log('Monde sain');
+{ const W = SIM.buildHealthyWorld({ seed: 1 }); const P = SIM.probes;
+  ok(P.adjoin(W, { domain: 'toulouse.local', dev: 'PC-ADM', actor: 'adm-n.petit', name: 'PC-X' }).ok, 'N2 peut créer un ordinateur');
+  ok(!P.adjoin(W, { domain: 'toulouse.local', dev: 'PC-ADM', actor: 'adm-s.haddad', name: 'PC-X' }).ok, 'N1 ne peut pas (quota 0)');
+  ok(!P.adright(W, { domain: 'toulouse.local', actor: 'adm-s.haddad', right: 'resetPassword', user: 'adm-tssr' }).ok, 'N1 refusé sur un compte protégé (AdminSDHolder)');
+  ok(P.pwdpol(W, { domain: 'toulouse.local', user: 'adm-tssr', source: 'PSO-Admins' }).ok, 'adm-tssr sous PSO-Admins'); }
+console.log((n - fails) + '/' + n + ' contrôles' + (fails ? ', ' + fails + ' échec(s)' : ''));
+process.exit(fails ? 1 : 0);
