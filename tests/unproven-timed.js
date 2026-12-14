@@ -22,7 +22,7 @@ ok(errs === 0, 'aucune erreur de tirage (' + total + ' pannes tirées sur ' + le
 ok(hits === 0, 'multi_vitrine jamais tirée, ni en chronométré, ni en libre, ni en guidé');
 ok(pxTimed > 0, 'les pannes proxy sont de nouveau tirées en chronométré (' + pxTimed + ')');
 { let n = 0; for (let s = 0; s < 400; s++) if (G.pick(4, 'p' + s, prof(), {}).id === 'multi_vitrine') n++; ok(n === 0, 'tirage direct au niveau 4 : jamais (400 graines)'); }
-ok(!C.pool(11).some(d => d.id === 'multi_vitrine') && C.pool(11).length >= C.chapter(11).need, 'campagne : absente du chapitre 11, qui garde assez de pannes (' + C.pool(11).length + ')');
+ok(!C.pool(12).some(d => d.id === 'multi_vitrine') && C.pool(12).length >= C.chapter(12).need, 'campagne : absente du chapitre 12, qui garde assez de pannes (' + C.pool(12).length + ')');
 console.log('== panne choisie explicitement');
 { const m = G.create({ seed: 'u1', level: 'cyber', mode: 'free', clock: () => 0, faultId: 'multi_vitrine', profile: prof() }); ok(m.fault.id === 'multi_vitrine', 'faultId explicite (formateur) : toujours servie'); }
 console.log('== neutralisation');

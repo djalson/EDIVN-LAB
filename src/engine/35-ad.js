@@ -104,7 +104,7 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
     if ((w.cachedLogons || []).some(x => lc(x) === lc(sam))) return { ok: true, code: 'cached', user: sam, cached: true, note: 'Ouverture avec les informations d’identification en cache : ressources réseau indisponibles.' };
     return { ok: false, code: 'nologon', msg: MSG.nologon, why: dc.err };
   }
-  const dcdev = dc.dev; const A = dcdev.win.ad; const pol = AD.passwordPolicy(W, A);
+  const dcdev = dc.dev; const A = dcdev.win.ad; let pol = AD.passwordPolicy(W, A);
   const dcId = dcdev.id; const kerbOk = WIN.svcRunning(dcdev, 'Kdc') && WIN.svcRunning(dcdev, 'Netlogon') && WIN.svcRunning(dcdev, 'NTDS');
   if (!kerbOk) return { ok: false, code: 'nologon', msg: MSG.nologon, why: 'services-dc' };
   /* canal sécurisé de l'ordinateur */
@@ -120,6 +120,7 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
   const u = AD.userOf(A, sam);
   const fail = (code, status, text) => { AD.evSec(W, dcId, 4625, 'Audit des échecs', 'Échec d’ouverture de session d’un compte.\n\nCompte : ' + sam + '\nStation de travail : ' + host.name + '\nÉtat : 0xC000006D\nSous-état : ' + status + (text ? '\n' + text : '')); return { ok: false, code, msg: MSG[code] }; };
   if (!u) return fail('badpwd', '0xC0000064');
+  if (AD.priv) pol = AD.priv.userPolicy(W, A, u.sam);          /* PSO éventuelle (36-ad-priv.js) */
   if (u.locked && u.lockedAt != null && pol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= pol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; }
   if (u.locked) return fail('locked', '0xC0000234');
   if (u.enabled === false) return fail('disabled', '0xC0000072');

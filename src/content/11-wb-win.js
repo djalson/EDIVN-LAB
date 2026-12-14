@@ -35,7 +35,9 @@ WB.adToulouse = function () {
     policy: { minPwdLen: 8, complexity: true, maxPwdAgeDays: 90, minPwdAgeDays: 1, history: 12, lockoutThreshold: 5, lockoutDurationMin: 15, lockoutWindowMin: 15, kerberosSkewMin: 5 },
     ous: [
       { dn: dn('Postes'), block: false }, { dn: dn('Serveurs'), block: false }, { dn: dn('Utilisateurs'), block: false }, { dn: 'OU=Compta,' + dn('Utilisateurs'), block: false }, { dn: 'OU=RH,' + dn('Utilisateurs'), block: false },
-      { dn: 'OU=Direction,' + dn('Utilisateurs'), block: false }, { dn: 'OU=Informatique,' + dn('Utilisateurs'), block: false }, { dn: dn('Groupes'), block: false }, { dn: 'OU=Domain Controllers,' + dn(), block: false }
+      { dn: 'OU=Direction,' + dn('Utilisateurs'), block: false }, { dn: 'OU=Informatique,' + dn('Utilisateurs'), block: false }, { dn: dn('Groupes'), block: false }, { dn: 'OU=Domain Controllers,' + dn(), block: false },
+      /* chapitre « Le moindre privilège » : comptes d'administration séparés, ordinateurs neufs dans une OU de transit */
+      { dn: dn('ADMINISTRATION'), block: false }, { dn: dn('PROVISIONING'), block: false }
     ],
     users: [
       { sam: 'Administrateur', name: 'Administrateur', ou: 'CN=Users,' + dn(), enabled: true, pwd: 'Adm!n2026', pwdSetDays: 40 },
@@ -49,15 +51,24 @@ WB.adToulouse = function () {
       { sam: 'm.caron', name: 'Mathis Caron', ou: 'OU=RH,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Caron#2026', pwdSetDays: 14 },
       { sam: 'j.lambert', name: 'Jenny Lambert', ou: 'OU=Compta,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Lambert#2026', pwdSetDays: 44 },
       { sam: 'l.fontaine', name: 'Liam Fontaine', ou: 'OU=Direction,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Fontaine#2026', pwdSetDays: 8 },
-      { sam: 'svc-backup', name: 'Compte de service sauvegarde', ou: 'CN=Users,' + dn(), enabled: true, pwd: 'Svc-B@ckup1', pwdNeverExpires: true, pwdSetDays: 300 }
+      { sam: 'svc-backup', name: 'Compte de service sauvegarde', ou: 'CN=Users,' + dn(), enabled: true, pwd: 'Svc-B@ckup1', pwdNeverExpires: true, pwdSetDays: 300 },
+      /* techniciens du support : un compte nominatif pour le quotidien, un compte adm- pour l'administration (jamais l'inverse) */
+      { sam: 's.haddad', name: 'Samir Haddad', ou: 'OU=Informatique,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Haddad#2026', pwdSetDays: 12 },
+      { sam: 'n.petit', name: 'Nora Petit', ou: 'OU=Informatique,OU=Utilisateurs,' + dn(), enabled: true, pwd: 'Petit#2026', pwdSetDays: 26 },
+      { sam: 'adm-s.haddad', name: 'ADM Samir Haddad', ou: dn('ADMINISTRATION'), enabled: true, pwd: 'Adm-Haddad#2026!', pwdSetDays: 12 },
+      { sam: 'adm-n.petit', name: 'ADM Nora Petit', ou: dn('ADMINISTRATION'), enabled: true, pwd: 'Adm-Petit#2026!', pwdSetDays: 26 },
+      { sam: 'adm-tssr', name: 'ADM TSSR', ou: dn('ADMINISTRATION'), enabled: true, pwd: 'Adm-Tssr#2026!x', pwdSetDays: 20, adminCount: 1, noInherit: true }
     ],
     groups: [
-      { name: 'Admins du domaine', scope: 'Global', ou: 'CN=Users,' + dn(), members: ['Administrateur', 'tssr'] },
+      { name: 'Admins du domaine', scope: 'Global', ou: 'CN=Users,' + dn(), members: ['Administrateur', 'tssr', 'adm-tssr'] },
       { name: 'Administrateurs', scope: 'DomainLocal', builtin: true, ou: 'CN=Builtin,' + dn(), members: ['Admins du domaine', 'Administrateur'] },
       { name: 'GG_Compta', scope: 'Global', ou: dn('Groupes'), members: ['a.martin', 'd.moreau', 'j.ribeiro', 'j.lambert'] },
       { name: 'GG_RH', scope: 'Global', ou: dn('Groupes'), members: ['b.durand', 'l.berger', 'm.caron'] },
       { name: 'GG_Direction', scope: 'Global', ou: dn('Groupes'), members: ['c.lefevre', 'l.fontaine'] },
-      { name: 'GG_IT', scope: 'Global', ou: dn('Groupes'), members: ['tssr'] },
+      { name: 'GG_IT', scope: 'Global', ou: dn('Groupes'), members: ['tssr', 's.haddad', 'n.petit'] },
+      { name: 'GG_IT_Support_1', scope: 'Global', ou: dn('ADMINISTRATION'), members: ['adm-s.haddad'] },
+      { name: 'GG_IT_Support_2', scope: 'Global', ou: dn('ADMINISTRATION'), members: ['adm-n.petit'] },
+      { name: 'GG_IT_Admin', scope: 'Global', ou: dn('ADMINISTRATION'), members: ['adm-tssr'] },
       { name: 'DL_Compta_RW', scope: 'DomainLocal', ou: dn('Groupes'), members: ['GG_Compta'] },
       { name: 'DL_RH_RW', scope: 'DomainLocal', ou: dn('Groupes'), members: ['GG_RH'] },
       { name: 'DL_Direction_RW', scope: 'DomainLocal', ou: dn('Groupes'), members: ['GG_Direction'] },
@@ -79,7 +90,20 @@ WB.adToulouse = function () {
         settings: [{ scope: 'user', id: 'wallpaper', value: '\\\\SRV-FIC\\Commun\\fond.png' }] }
     ],
     trusts: [{ target: 'bordeaux.local', direction: 'bidirectional', type: 'external', transitive: false, state: 'ok' }],
-    sites: [{ name: 'Default-First-Site-Name', subnets: ['10.10.0.0/16'] }]
+    sites: [{ name: 'Default-First-Site-Name', subnets: ['10.10.0.0/16'] }],
+    /* moindre privilège (src/engine/36-ad-priv.js) : personne ne joint un poste grâce au quota ; les nouveaux ordinateurs arrivent dans PROVISIONING */
+    machineQuota: 0, computersContainer: dn('PROVISIONING'),
+    acl: [
+      { ou: dn('Utilisateurs'), who: 'GG_IT_Support_1', right: 'resetPassword' },
+      { ou: dn('Utilisateurs'), who: 'GG_IT_Support_2', right: 'resetPassword' },
+      { ou: dn('Groupes'), who: 'GG_IT_Support_2', right: 'groupMembers' },
+      { ou: dn('Postes'), who: 'GG_IT_Support_2', right: 'createComputer' }, { ou: dn('Postes'), who: 'GG_IT_Support_2', right: 'joinComputer' },
+      { ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'createComputer' }, { ou: dn('PROVISIONING'), who: 'GG_IT_Support_2', right: 'joinComputer' }
+    ],
+    psos: [
+      { name: 'PSO-Admins', precedence: 10, appliesTo: ['GG_IT_Admin'], minPwdLen: 15, complexity: true, maxPwdAgeDays: 60, minPwdAgeDays: 1, history: 24, lockoutThreshold: 3, lockoutDurationMin: 30, lockoutWindowMin: 30 },
+      { name: 'PSO-Support', precedence: 20, appliesTo: ['GG_IT_Support_1', 'GG_IT_Support_2'], minPwdLen: 12, complexity: true, maxPwdAgeDays: 90, minPwdAgeDays: 1, history: 12, lockoutThreshold: 5, lockoutDurationMin: 30, lockoutWindowMin: 30 }
+    ]
   };
 };
 WB.adBordeaux = function () {

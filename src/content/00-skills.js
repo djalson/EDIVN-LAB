@@ -24,6 +24,8 @@ add('gpo', 'Windows', 'GPO : application, ordre, liaison', 'Active Directory —
 add('gpo-heritage', 'Windows', 'GPO : héritage, blocage, « Appliqué », ordre de liaison', 'GPO — héritage, blocage et « Appliqué »');
 add('gpo-filtrage', 'Windows', 'GPO : filtrage de sécurité (MS16-072)', 'GPO — filtrage de sécurité et ciblage');
 add('gpo-compte', 'Windows', 'GPO : stratégies de compte (niveau domaine)', 'GPO — stratégies de compte');
+add('ad-delegation', 'Windows', 'Active Directory : délégation de contrôle, moindre privilège, quota de jonction', 'Durcissement AD — délégation et moindre privilège');
+add('ad-pso', 'Windows', 'Active Directory : stratégies de mot de passe affinées (PSO)', 'Durcissement AD — stratégies de mot de passe affinées');
 add('ad-trust', 'Windows', 'Active Directory : approbation entre domaines', 'Active Directory — approbation (TP Toulouse/Bordeaux)');
 add('ad-compte', 'Windows', 'Active Directory : comptes (verrouillage, expiration, horaires)', 'Active Directory — comptes utilisateurs', 'jaune');
 

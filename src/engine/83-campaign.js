@@ -65,7 +65,7 @@ C.seedInScope = function (def, seed, n) {
 };
 
 /* ------------------------------------------------------------------ état de la campagne (lu sur le profil) */
-C.blank = () => ({ ok: {}, exams: {}, seen: {}, review: [], n: 0, examTk: {}, examLast: {}, ev: 2 });
+C.blank = () => ({ ok: {}, exams: {}, seen: {}, review: [], n: 0, examTk: {}, examLast: {}, ev: 2, cv: 2 });
 C.clean = function (c) {
   const out = C.blank(); if (!c || typeof c !== 'object' || Array.isArray(c)) return out;
   const okKey = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
@@ -84,6 +84,8 @@ C.clean = function (c) {
     Object.keys(out.examTk).forEach(i => { const set = C.examSet(+i); const row = {}; Object.keys(out.examTk[i]).forEach(j => { const t = set.find(x => x.sk === +j); if (t) row[t.k] = out.examTk[i][j]; }); out.examTk[i] = row; });
     Object.keys(out.examLast).forEach(i => { const t = C.examSet(+i).find(x => x.sk === out.examLast[i]); if (t) out.examLast[i] = t.k; else delete out.examLast[i]; });
   }
+  /* profils d'avant l'insertion du chapitre « Le moindre privilège » (cv absent) : l'Astreinte était le chapitre 11, elle devient le 12 */
+  if (c.cv !== 2) ['exams', 'seen', 'examTk', 'examLast'].forEach(f => { const o = out[f]; Object.keys(o).map(Number).filter(i => i >= 11).sort((a, b) => b - a).forEach(i => { o[i + 1] = o[i]; delete o[i]; }); });
   return out;
 };
 const campOf = p => (p.camp = p.camp || C.blank());

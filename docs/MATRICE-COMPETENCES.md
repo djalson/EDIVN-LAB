@@ -8,15 +8,17 @@
 | `dns` DNS : zones, enregistrements A/PTR/CNAME, redirecteurs | 3 | 12 | 4 | 1 | 20 | `ipv4_dns` `dhcp_dns_opt` `dns_rec_missing` `dns_rec_wrong` `dns_hosts` `dns_svc` `dns_fwd` `dns_cache` `dns_ptr` `fw_53` `web_hostheader` `ad_srv_missing` `dhcp_suffix` `lx_bind_ptr` `px_safesearch` `px_dns_upstream` `lx_net_dns` `multi_postes_rh` `dns_svc_bdx` `ipv4_dns_rv` |
 | `iis` IIS : sites, bindings, hébergement | 1 | 8 | 3 | 0 | 12 | `fw_80` `fw_443` `iis_stopped` `iis_binding` `web_site_stopped` `web_hostheader` `sh_svc` `web_default_doc` `web_pool` `web_ntfs` `web_cert_expired` `web_cert_cn` |
 | `ad-install` Active Directory : installation, DNS et domaine | 0 | 0 | 3 | 1 | 4 | `ad_dc_svc` `ad_srv_missing` `gpo_sysvol` `multi_postes_rh` |
-| `agdlp` Active Directory : modèle AGDLP | 0 | 1 | 2 | 1 | 4 | `ad_agdlp_member` `ad_agdlp_dl` `sh_ntfs_deny` `multi_share` |
+| `agdlp` Active Directory : modèle AGDLP | 0 | 2 | 2 | 1 | 5 | `ad_agdlp_member` `ad_agdlp_dl` `sh_ntfs_deny` `multi_share` `adp_deleg_user` |
 | `ntfs-partage` Droits NTFS et de partage : portée et combinaison | 0 | 5 | 6 | 1 | 12 | `ad_trust` `ad_agdlp_member` `sh_svc` `sh_perm_share` `sh_missing` `fw_smb` `ad_agdlp_dl` `sh_ntfs_deny` `sh_ntfs_inherit` `web_ntfs` `ad_trust_dir` `multi_share` |
-| `ad-ou` Active Directory : OU et objets | 1 | 0 | 2 | 0 | 3 | `ad_disabled` `ad_secure_channel` `ad_ou_move` |
+| `ad-ou` Active Directory : OU et objets | 1 | 1 | 3 | 0 | 5 | `ad_disabled` `ad_secure_channel` `ad_ou_move` `adp_join_provisioning` `adp_quota_n1` |
 | `gpo` GPO : application, ordre, liaison | 0 | 1 | 2 | 0 | 3 | `gpo_link` `gpo_sysvol` `ad_ou_move` |
 | `gpo-heritage` GPO : héritage, blocage, « Appliqué », ordre de liaison | 0 | 0 | 2 | 1 | 3 | `gpo_block` `gpo_order` `gpo_enforced` |
 | `gpo-filtrage` GPO : filtrage de sécurité (MS16-072) | 0 | 0 | 1 | 1 | 2 | `gpo_secfilter` `gpo_ms16072` |
-| `gpo-compte` GPO : stratégies de compte (niveau domaine) | 0 | 1 | 0 | 1 | 2 | `ad_pwd_expired` `gpo_compte` |
+| `gpo-compte` GPO : stratégies de compte (niveau domaine) | 0 | 1 | 1 | 1 | 3 | `ad_pwd_expired` `gpo_compte` `adp_pso_admin` |
+| `ad-delegation` Active Directory : délégation de contrôle, moindre privilège, quota de jonction | 0 | 2 | 2 | 0 | 4 | `adp_join_provisioning` `adp_quota_n1` `adp_adminsdholder` `adp_deleg_user` |
+| `ad-pso` Active Directory : stratégies de mot de passe affinées (PSO) | 0 | 0 | 1 | 0 | 1 | `adp_pso_admin` |
 | `ad-trust` Active Directory : approbation entre domaines | 0 | 0 | 2 | 0 | 2 | `ad_trust` `ad_trust_dir` |
-| `ad-compte` Active Directory : comptes (verrouillage, expiration, horaires) | 3 | 4 | 4 | 4 | 15 | `ad_locked` `ad_disabled` `ad_pwd_expired` `ad_acct_expired` `ad_restrict` `ad_time` `ad_time_dc` `ad_secure_channel` `ad_dc_svc` `ad_srv_missing` `ad_agdlp_member` `gpo_compte` `multi_share` `multi_postes_rh` `ad_locked_bdx` |
+| `ad-compte` Active Directory : comptes (verrouillage, expiration, horaires) | 3 | 4 | 5 | 4 | 16 | `ad_locked` `ad_disabled` `ad_pwd_expired` `ad_acct_expired` `ad_restrict` `ad_time` `ad_time_dc` `ad_secure_channel` `ad_dc_svc` `ad_srv_missing` `ad_agdlp_member` `gpo_compte` `multi_share` `multi_postes_rh` `ad_locked_bdx` `adp_adminsdholder` |
 | `subnetting` Adressage IPv4, masques, passerelle | 8 | 3 | 6 | 3 | 20 | `nic_disabled` `ipv4_static` `ipv4_gw` `ipv4_mask` `ipv4_dns` `dhcp_gw_bad` `dhcp_conflict` `c_svi` `c_nat_acl` `c_sw_gw` `c_dhcp_router` `pf_gateway` `pf_ipsec_p2` `multi_site_bdx` `ospf_lan_network` `snort_homenet` `snort_cascade` `nic_disabled_bdx` `ipv4_gw_rv` `ipv4_dns_rv` |
 | `vlan` VLAN : affectation des ports d’accès | 0 | 3 | 7 | 1 | 11 | `phys_patch` `c_shutdown` `c_vlan_port` `c_vlan_missing` `c_portsec` `c_trunk_allowed` `c_trunk_native` `c_svi` `c_roas` `c_portsec_imp` `ec_allowed_vlan` |
 | `trunk` Trunk 802.1Q : VLAN autorisés, VLAN natif | 0 | 0 | 3 | 2 | 5 | `c_trunk_allowed` `c_trunk_native` `c_roas` `ec_member_mismatch` `ec_allowed_vlan` |

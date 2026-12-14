@@ -14,7 +14,7 @@ const play = (p, spec, o) => { o = o || {}; now = 0; const m = G.create(Object.a
 
 /* --- chapitres et rattachement --- */
 const chs = C.chapters();
-ok(chs.length === 11 && chs.every((c, i) => c.n === i + 1), '11 chapitres numérotés de 1 à 11');
+ok(chs.length === 12 && chs.every((c, i) => c.n === i + 1), '12 chapitres numérotés de 1 à 12');
 const world = Object.keys(SIM.buildHealthyWorld().dev);
 const declared = [].concat.apply([], chs.map(c => c.devices));
 ok(world.every(d => declared.indexOf(d) >= 0), 'chaque équipement du monde appartient à un chapitre : manquants ' + world.filter(d => declared.indexOf(d) < 0).join(','));
@@ -24,7 +24,7 @@ let total = 0; chs.forEach(c => { const pool = C.pool(c.n); total += pool.length
 const retiredN = SIM.faults.filter(d => SIM.isRetiredFault(d.id)).length;
 ok(total === SIM.faults.length - retiredN, 'toute panne réparable du catalogue a un chapitre (' + total + ' / ' + SIM.faults.length + ', dont ' + retiredN + ' retirée du tirage)');
 Object.keys(SIM.CHAPTER_RULES.skills).forEach(s => ok(!!SIM.skills[s], 'règle de chapitre sur une compétence existante : ' + s));
-ok(C.faultChapter(SIM.faults.find(d => d.id === 'phys_eth')) === 1 && C.faultChapter(SIM.faults.find(d => d.id === 'ospf_timers')) === 10 && C.faultChapter(SIM.faults.find(d => d.id === 'multi_share')) === 11, 'rattachements témoins');
+ok(C.faultChapter(SIM.faults.find(d => d.id === 'phys_eth')) === 1 && C.faultChapter(SIM.faults.find(d => d.id === 'ospf_timers')) === 10 && C.faultChapter(SIM.faults.find(d => d.id === 'multi_share')) === 12 && C.faultChapter(SIM.faults.find(d => d.id === 'adp_quota_n1')) === 11, 'rattachements témoins');
 /* une panne n'exige jamais un équipement hors du périmètre de son chapitre (graine dérivée) */
 let out = 0; SIM.faults.forEach(d => { const ch = C.faultChapter(d); const s = C.seedInScope(d, 'x', ch); const scope = C.scope(ch); if (!C.devsOf(F.instantiate(d, s)).every(x => scope.indexOf(x) >= 0)) out++; });
 ok(out === 0, 'toute panne a une variante jouable dans le périmètre de son chapitre (hors périmètre : ' + out + ')');

@@ -50,7 +50,11 @@ SIM.CHAPTERS = [
     story: 'Labège et Colomiers sont conçus pour survivre à une coupure : anneau OSPF, liens agrégés, Spanning Tree. Le piège : le réseau continue de marcher alors que la redondance est déjà perdue.',
     learn: ['OSPF : voisinages, zones, route par défaut', 'EtherChannel : négociation, membres, VLAN', 'Spanning Tree : racine et boucles'],
     devices: ['R-LB1', 'R-LB2', 'R-LB3', 'R-LB4', 'R-LB5', 'R-LB6', 'PC-LB2', 'PC-LB4', 'PC-LB6', 'SW-CA', 'SW-CB', 'SW-CC', 'PC-C1', 'PC-C2', 'PC-C3', 'PC-C4'], sites: ['labege', 'colomiers'], need: 4 },
-  { n: 11, id: 'astreinte', title: 'Astreinte', kicker: 'Seul aux commandes',
+  { n: 11, id: 'privilege', title: 'Le moindre privilège', kicker: 'Chacun ses clés',
+    story: 'Jusqu’ici, tout le monde à l’informatique était administrateur du domaine. C’est fini : chaque technicien a un compte adm- séparé, le support ne reçoit que les droits dont il a besoin, et les comptes d’administration ont leur propre stratégie de mot de passe. Un droit de trop est une faille, un droit en moins bloque le support.',
+    learn: ['Comptes d’administration séparés (adm-)', 'Délégation de contrôle sur les OU, à des groupes', 'Quota de jonction et conteneur des nouveaux ordinateurs (redircmp)', 'Stratégies de mot de passe affinées (PSO) : cible et précédence', 'AdminSDHolder : les comptes protégés n’héritent plus'],
+    devices: [], sites: [], need: 3 },
+  { n: 12, id: 'astreinte', title: 'Astreinte', kicker: 'Seul aux commandes',
     story: 'Tu connais toute l’infrastructure. Ce soir, c’est toi qui es d’astreinte : les pannes s’enchaînent, se masquent entre elles, et personne ne te dira où regarder.',
     learn: ['Incidents à causes multiples', 'Une panne peut en cacher une autre', 'Prioriser et vérifier chaque correction'],
     devices: [], sites: [], need: 3, examParts: 3 }
@@ -66,10 +70,11 @@ SIM.CHAPTER_RULES = {
     'nginx': 6, 'pfsense': 6, 'pare-feu-etats': 6, 'portfwd': 6, 'segmentation': 6, 'nat-pat': 6, 'openvpn': 6,
     'proxy': 7, 'snort': 7,
     'ipsec': 8, 'ad-trust': 8,
-    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10
+    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10,
+    'ad-delegation': 11, 'ad-pso': 11
   },
   /* préfixe d'identifiant → chapitre imposé (chaînes multi-causes scriptées : fin de campagne) */
-  prefix: { 'multi_': 11 }
+  prefix: { 'multi_': 12 }
 };
 /* Comptes du coffre : chapitre à partir duquel ils servent (la fiche de l'infra ne montre en campagne que les comptes au programme). */
 (SIM.VAULT || []).forEach(c => { c.ch = /bordeaux/i.test(c.scope) ? 8 : /SRV-RV|Ramonville/i.test(c.scope) ? 9 : /Debian/i.test(c.scope) ? 5 : /Cisco/i.test(c.scope) ? 4 : /pfSense/i.test(c.scope) ? 6 : 1; });

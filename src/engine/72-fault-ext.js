@@ -34,7 +34,7 @@ P.login = (W, p) => {
   if (r.ok && r.cached && !p.allowCached) return { ok: false, why: 'ouverture avec informations en cache uniquement (contrôleur de domaine injoignable)' };
   if (!r.ok && r.code === 'pwdexp') {
     const d = W.d(p.host); const A = d.win.domain ? AD.byDomain(W, d.win.domain) : null; const u = A && AD.userOf(A.win.ad, p.user);
-    const pol = A ? AD.passwordPolicy(W, A.win.ad) : {};
+    const pol = A ? (AD.priv ? AD.priv.userPolicy(W, A.win.ad, p.user) : AD.passwordPolicy(W, A.win.ad)) : {};
     if (u && u.mustChange && !(!u.pwdNeverExpires && pol.maxPwdAgeDays > 0 && AD.pwdAgeDays(W, u) > pol.maxPwdAgeDays)) return { ok: true, why: 'changement de mot de passe demandé à l’ouverture' };
   }
   return { ok: r.ok, why: r.ok ? (r.cached ? 'cache' : 'ouverture de session réussie') : r.code + ' : ' + r.msg };
