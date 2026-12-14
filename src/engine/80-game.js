@@ -152,7 +152,7 @@ Game.pick = function (level, seed, profile, opts) {
   /* pannes irréparables par le joueur (SIM.isRetiredFault) : jamais tirées, quel que soit le mode ; une panne demandée par son identifiant reste servie */
   if (!opts.faultId && SIM.isRetiredFault) { const ok = pool.filter(d => !SIM.isRetiredFault(d.id)); if (ok.length) pool = ok; }
   if (opts.skill) { const sp = pool.filter(d => d.skills.indexOf(opts.skill) >= 0); if (sp.length) pool = sp; }
-  if (opts.faultId) { const f = SIM.faults.find(d => d.id === opts.faultId); if (f) return f; }
+  if (opts.faultId) { const f = SIM.faultById(opts.faultId); if (f) return f; }
   const done = (profile && profile.done) || {};
   const min = Math.min.apply(null, pool.map(d => (done[d.id] || {}).count || 0));
   const fresh = pool.filter(d => ((done[d.id] || {}).count || 0) === min);
@@ -268,7 +268,7 @@ Mission.prototype.check = function () {
   if (st.solved === st.total && this.firstFixedAtSec === null) this.firstFixedAtSec = this.elapsedSec();
   /* L'échéance prime : une résolution constatée après l'heure limite du mode chronométré est un temps écoulé. */
   if (this.deadlineSec !== null && this.elapsedSec() >= this.deadlineSec) this._finish('timeout', st);
-  else if (st.status === 'resolved') { this.resolvedAtSec = this.elapsedSec(); this._finish('resolved', st); }
+  else if (st.status === 'resolved' && !this.fault.explain) { this.resolvedAtSec = this.elapsedSec(); this._finish('resolved', st); }
   return st;
 };
 /* Aides consultées (D-94, D-95) : plan d'adressage, aide-mémoire. Tracées pour le débrief (« aide consultée »), SANS effet sur la note,
@@ -285,6 +285,10 @@ Mission.prototype.hint = function (partIdx) {
 /* Clôture explicite du ticket par le joueur */
 Mission.prototype.close = function () {
   if (this.state !== 'running') return { already: true };
+  if (this.fault.explain) {   /* ticket « rien à corriger » : clôturer comme une réparation est une clôture à tort */
+    this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close' });
+    return { ok: false, why: 'explain', message: 'Qu’as-tu réparé ? Avant de clôturer, établis ce qui se passe vraiment : soit tu trouves la cause et tu la corriges, soit tu montres que tout fonctionne comme prévu et tu choisis « Rien à corriger ».' };
+  }
   const st = this.check(); if (this.state !== 'running') return { ok: true, result: this.result };
   if (st.status === 'workaround') { this.falseRes++; this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture sur un contournement', cls: 'false-close' }); /* explication : la note propre à la panne, sinon ses pièges déclarés (ils décrivent justement les fausses bonnes idées) */
     const wn = this.parts.filter(p => p.rt && p.rt.status === 'workaround').map(p => p.workaroundNote || (p.traps || []).slice(0, 2).join(' ')).filter(Boolean); return { ok: false, why: 'workaround', message: 'Le service remarche pour l’utilisateur, mais tu as contourné la cause au lieu de la corriger' + (wn.length ? '. ' + wn.join(' ') + ' Le ticket est rouvert.' : ' : la panne reviendra. Le ticket est rouvert.') }; }
@@ -293,6 +297,21 @@ Mission.prototype.close = function () {
   this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close', note: notes.length ? notes.join(' ') : undefined });
   const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
+};
+/* « Rien à corriger » : le joueur conclut que le comportement signalé est normal.
+   Ticket explain : accepté si l'état attendu tient toujours (sondes), si rien d'essentiel n'a été modifié (racines) et si le joueur a vérifié (verify).
+   Autre ticket : il y a bien une panne → clôture à tort (−5), le ticket continue. */
+Mission.prototype.closeNothing = function () {
+  if (this.state !== 'running') return { already: true };
+  const f = this.fault;
+  if (!f.explain) { this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: '« Rien à corriger » à tort', cls: 'wrong-close' }); return { ok: false, why: 'fault', message: 'Il y a bien quelque chose à corriger : le problème est réel pour l’utilisateur. Le ticket reste ouvert.' }; }
+  const rt = F.evaluate(this.W, f, this.base);
+  if (!rt.allOk || !rt.rootsFixed) { this.falseRes++; this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: '« Rien à corriger » après avoir modifié la configuration', cls: 'false-close' }); return { ok: false, why: 'changed', message: 'Tu as modifié la configuration en cours de route : elle ne correspond plus à ce qui était prévu. Remets-la en état avant de conclure.' }; }
+  const pats = f.verify || []; const seen = pats.some(pt => this.W.observedOk(pt, 0));
+  if (!seen) { this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: '« Rien à corriger » sans vérification', cls: 'wrong-close' }); return { ok: false, why: 'unverified', message: 'Conclusion peut-être juste, mais pas prouvée : vérifie d’abord avec la commande ou la console adaptée.' }; }
+  this.resolvedAtSec = this.elapsedSec(); this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Rien à corriger : comportement normal expliqué', cls: 'progress' });
+  this._finish('resolved', { status: 'resolved', parts: [{ id: f.id, rt }], solved: 1, total: 1 });
+  return { ok: true, result: this.result };
 };
 Mission.prototype.giveUp = function () { if (this.state === 'running') this._finish('abandoned', this.status()); return this.result; };
 Mission.prototype.guideSteps = function () { return (this.fault.optimal || []).map((s, i) => ({ n: i + 1, text: s })); };

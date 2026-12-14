@@ -8,6 +8,8 @@
 const SIM = g.SIM, U = SIM.U, N = SIM.net;
 SIM.faults = SIM.faults || [];
 SIM.probes = SIM.probes || {};
+SIM.explainFaults = SIM.explainFaults || [];
+SIM.faultById = id => (SIM.faults || []).find(d => d.id === id) || SIM.explainFaults.find(d => d.id === id) || null;
 SIM.steps = SIM.steps || {};
 const F = SIM.fault = {};
 

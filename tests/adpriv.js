@@ -48,5 +48,19 @@ console.log('Monde sain');
   ok(!P.adjoin(W, { domain: 'toulouse.local', dev: 'PC-ADM', actor: 'adm-s.haddad', name: 'PC-X' }).ok, 'N1 ne peut pas (quota 0)');
   ok(!P.adright(W, { domain: 'toulouse.local', actor: 'adm-s.haddad', right: 'resetPassword', user: 'adm-tssr' }).ok, 'N1 refusé sur un compte protégé (AdminSDHolder)');
   ok(P.pwdpol(W, { domain: 'toulouse.local', user: 'adm-tssr', source: 'PSO-Admins' }).ok, 'adm-tssr sous PSO-Admins'); }
+/* « Rien à corriger » */
+console.log('Rien à corriger');
+{ const Game = SIM.game, C = SIM.camp;
+  const mk = id => { const m = Game.create({ faultId: id, level: SIM.faultById(id).level, seed: 's1', mode: 'guided' }); const env = T.mk(m.W); const sh = SIM.emu.openWinShell(env, 'SRV-DC1', { elevated: true, user: 'Administrateur' }).exec('powershell').push; return { m, run: c => { sh.exec(c); m.act({ kind: 'cmd', dev: 'SRV-DC1', text: c }); } }; };
+  ok(C.ticketPool(11).some(d => d.id === 'adp_pso_normal') && !C.pool(11).some(d => d.id === 'adp_pso_normal') && !SIM.faults.some(d => d.explain), 'ticket explicatif : au tirage du chapitre 11, hors catalogue (ni examen, ni assemblage, ni bac à sable)');
+  let a = mk('adp_pso_normal'); ok(a.m.state === 'running', 'le ticket ne se clôt pas tout seul (tout fonctionne déjà)');
+  let r = a.m.closeNothing(); ok(!r.ok && r.why === 'unverified' && a.m.state === 'running', '« Rien à corriger » sans vérifier : refusé');
+  a.run('Get-ADUserResultantPasswordPolicy adm-tssr'); ok(a.m.state === 'running', 'vérifier ne clôt pas non plus');
+  r = a.m.close(); ok(!r.ok && r.why === 'explain', 'clôturer « comme une réparation » : refusé (clôture à tort)');
+  r = a.m.closeNothing(); ok(r.ok && a.m.result.kind === 'resolved' && a.m.result.note === 90, '« Rien à corriger » après vérification : résolu ; les deux clôtures à tort coûtent 5 chacune (note ' + (a.m.result && a.m.result.note) + ')');
+  a = mk('adp_pso_normal'); a.run('Set-ADFineGrainedPasswordPolicy PSO-Admins -MinPasswordLength 8'); a.run('Get-ADUserResultantPasswordPolicy adm-tssr');
+  r = a.m.closeNothing(); ok(!r.ok && r.why === 'changed', 'configuration modifiée pour rien : refusé');
+  const b = mk('adp_quota_n1'); r = b.m.closeNothing(); ok(!r.ok && r.why === 'fault' && b.m.state === 'running' && b.m.wrongCloses === 1, 'vraie panne : « Rien à corriger » refusé et compté');
+  const f = mk('adp_pso_normal'); f.run('Get-ADUserResultantPasswordPolicy adm-tssr'); f.m.closeNothing(); const rep = f.m.reportSpec(); ok(rep && rep.questions && rep.questions.length >= 1, 'la fiche d’intervention se construit pour un ticket explicatif'); }
 console.log((n - fails) + '/' + n + ' contrôles' + (fails ? ', ' + fails + ' échec(s)' : ''));
 process.exit(fails ? 1 : 0);

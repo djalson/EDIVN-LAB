@@ -107,3 +107,24 @@ add({ id: 'adp_deleg_user', level: 2, title: 'Délégation donnée à un technic
   traps: ['Refaire la délégation au nom d’adm-s.haddad règle le ticket et recrée le même problème au prochain départ.'],
   optimal: ['Constater que tous les comptes sont touchés', 'Lire les délégations de l’OU Utilisateurs', 'Déléguer au groupe GG_IT_Support_1', 'Retirer l’entrée nominative', 'Refaire tester'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* ============================================================================
+   Tickets « rien à corriger » : le comportement signalé est normal. Le joueur le prouve (verify) puis clôt avec « Rien à corriger ».
+   Hors du catalogue des pannes (SIM.explainFaults) : jamais assemblés, jamais en examen, jamais en bac à sable (src/engine/83-campaign.js).
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM; const AD = 'SRV-DC1.win.ad'; const DOM = 'toulouse.local';
+SIM.explainFaults.push({ id: 'adp_pso_normal', explain: true, level: 2, title: 'Rien à corriger : une PSO ne force pas le changement d’un mot de passe existant', skills: ['ad-pso'],
+  ticket: { from: 'Admin TSSR (informatique)', subject: 'La PSO-Admins ne marche pas ?', body: 'Bonjour, hier soir j’ai créé la PSO-Admins (15 caractères minimum) et je l’ai liée au groupe GG_IT_Admin. Ce matin je me suis connecté avec adm-tssr : aucune demande de changement de mot de passe, rien. Est-ce que la PSO est cassée ? Il faut la refaire ?', site: 'toulouse' },
+  cause: 'Rien n’est en panne. Une PSO, comme la stratégie de mot de passe du domaine, s’applique au moment où le mot de passe est CHANGÉ. Le mot de passe actuel reste valable jusqu’à son prochain changement ou son expiration. La PSO-Admins s’applique bien à adm-tssr.',
+  solution: 'Vérifier la stratégie résultante (Get-ADUserResultantPasswordPolicy adm-tssr), expliquer le fonctionnement et clore avec « Rien à corriger ». Pour appliquer la règle tout de suite, on peut cocher « L’utilisateur doit changer le mot de passe à la prochaine ouverture de session ».',
+  hints: ['Avant de corriger, vérifiez si quelque chose est vraiment cassé.', 'Get-ADUserResultantPasswordPolicy -Identity adm-tssr montre quelle PSO s’applique au compte.', 'Une stratégie de mot de passe agit au changement du mot de passe, pas à l’ouverture de session : si la bonne PSO s’applique, il n’y a rien à corriger.'],
+  inject: [],
+  probes: [{ t: 'pwdpol', domain: DOM, user: 'adm-tssr', source: 'PSO-Admins', expect: { minPwdLen: 15 } }],
+  roots: [{ path: AD + '.psos[name=PSO-Admins].minPwdLen', eq: 15 }, { path: AD + '.psos[name=PSO-Admins].appliesTo', eq: ['GG_IT_Admin'] }],
+  fix: [],
+  verify: ['adcheck:*:pso'], verifyText: 'Établis ce qui se passe vraiment avant de conclure.',
+  traps: ['Supprimer et recréer la PSO ne change rien : elle fonctionnait déjà.', 'Durcir la stratégie du domaine pour « forcer » la règle l’imposerait à tous les utilisateurs.'],
+  optimal: ['Get-ADUserResultantPasswordPolicy adm-tssr', 'Constater que PSO-Admins s’applique', 'Expliquer : la règle agit au prochain changement', 'Clore avec « Rien à corriger »'] });
+})(typeof globalThis !== 'undefined' ? globalThis : window);

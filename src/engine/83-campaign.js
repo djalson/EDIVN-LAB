@@ -53,6 +53,10 @@ C.faultChapter = function (def) {
 };
 C.isBase = def => !SIM.BASE_FAULT_IDS || SIM.BASE_FAULT_IDS.indexOf(def.id) >= 0;
 /* la campagne ne propose que des pannes qu'un joueur peut réparer */
+/* Tickets « rien à corriger » (SIM.explainFaults, hors du catalogue des pannes : jamais assemblés, jamais en examen ni en bac à sable).
+   Ils s'ajoutent au tirage et aux tickets à valider de leur chapitre. */
+C.explainPool = function (n) { return (SIM.explainFaults || []).filter(d => C.faultChapter(d) === n); };
+C.ticketPool = function (n) { return C.pool(n).concat(C.explainPool(n)); };
 C.pool = function (n) { return SIM.faults.filter(d => C.isBase(d) && C.faultChapter(d) === n && !(SIM.isRetiredFault && SIM.isRetiredFault(d.id))); };
 C.resetCache = function () { faultCh = null; devCh = null; devRe = null; };
 
@@ -94,7 +98,7 @@ C.examPassed = (p, n) => (campOf(p).exams[n] || 0) >= Game.PASS;
 C.unlocked = function (p) { let n = 1; while (n < C.last() && C.examPassed(p, n)) n++; return n; };
 C.finished = p => C.examPassed(p, C.last());
 C.chapterState = function (p, n) {
-  const ch = C.chapter(n), pool = C.pool(n), c = campOf(p);
+  const ch = C.chapter(n), pool = C.ticketPool(n), c = campOf(p);
   const validated = pool.filter(d => (c.ok[d.id] || 0) >= Game.PASS).length;
   const need = Math.min(ch.need, pool.length);
   const unlocked = n <= C.unlocked(p);
@@ -104,7 +108,7 @@ C.state = function (p) { const cur = C.unlocked(p); return { current: cur, finis
 C.markSeen = function (p, n) { campOf(p).seen[n] = 1; };
 
 /* ------------------------------------------------------------------ tirage du prochain ticket */
-C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faults.find(d => d.id === r.id)).filter(d => d && C.faultChapter(d) <= cur); };
+C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faultById(r.id)).filter(d => d && C.faultChapter(d) <= cur); };
 /* Prochain ticket du chapitre n : d'abord une panne à revoir arrivée à échéance, sinon une panne pas encore validée
    (les plus simples d'abord), sinon la moins bien réussie. Renvoie de quoi créer la mission. */
 C.next = function (p, n, seed, opts) {
@@ -112,7 +116,7 @@ C.next = function (p, n, seed, opts) {
   let def = null, review = false;
   if (!opts.noReview) { const due = C.dueReviews(p).filter(d => C.faultChapter(d) === n || opts.anyChapter); if (due.length) { def = due[0]; review = true; } }
   if (!def) {
-    const pool = C.pool(n); if (!pool.length) return null;
+    const pool = C.ticketPool(n); if (!pool.length) return null;
     const todo = pool.filter(d => (c.ok[d.id] || 0) < Game.PASS);
     if (todo.length) { const lv = Math.min.apply(null, todo.map(d => d.level)); const played = d => ((p.done || {})[d.id] || {}).count || 0; const easy = todo.filter(d => d.level === lv); const min = Math.min.apply(null, easy.map(played)); def = rng.pick(easy.filter(d => played(d) === min)); }
     else { const worst = Math.min.apply(null, pool.map(d => c.ok[d.id] || 0)); def = rng.pick(pool.filter(d => (c.ok[d.id] || 0) === worst)); }

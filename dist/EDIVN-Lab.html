@@ -5597,6 +5597,8 @@ SSH.credsFor = function (W, fromId, targetDevId, user, method) {
 const SIM = g.SIM, U = SIM.U, N = SIM.net;
 SIM.faults = SIM.faults || [];
 SIM.probes = SIM.probes || {};
+SIM.explainFaults = SIM.explainFaults || [];
+SIM.faultById = id => (SIM.faults || []).find(d => d.id === id) || SIM.explainFaults.find(d => d.id === id) || null;
 SIM.steps = SIM.steps || {};
 const F = SIM.fault = {};
 
@@ -6883,7 +6885,7 @@ Game.pick = function (level, seed, profile, opts) {
   /* pannes irréparables par le joueur (SIM.isRetiredFault) : jamais tirées, quel que soit le mode ; une panne demandée par son identifiant reste servie */
   if (!opts.faultId && SIM.isRetiredFault) { const ok = pool.filter(d => !SIM.isRetiredFault(d.id)); if (ok.length) pool = ok; }
   if (opts.skill) { const sp = pool.filter(d => d.skills.indexOf(opts.skill) >= 0); if (sp.length) pool = sp; }
-  if (opts.faultId) { const f = SIM.faults.find(d => d.id === opts.faultId); if (f) return f; }
+  if (opts.faultId) { const f = SIM.faultById(opts.faultId); if (f) return f; }
   const done = (profile && profile.done) || {};
   const min = Math.min.apply(null, pool.map(d => (done[d.id] || {}).count || 0));
   const fresh = pool.filter(d => ((done[d.id] || {}).count || 0) === min);
@@ -6999,7 +7001,7 @@ Mission.prototype.check = function () {
   if (st.solved === st.total && this.firstFixedAtSec === null) this.firstFixedAtSec = this.elapsedSec();
   /* L'échéance prime : une résolution constatée après l'heure limite du mode chronométré est un temps écoulé. */
   if (this.deadlineSec !== null && this.elapsedSec() >= this.deadlineSec) this._finish('timeout', st);
-  else if (st.status === 'resolved') { this.resolvedAtSec = this.elapsedSec(); this._finish('resolved', st); }
+  else if (st.status === 'resolved' && !this.fault.explain) { this.resolvedAtSec = this.elapsedSec(); this._finish('resolved', st); }
   return st;
 };
 /* Aides consultées (D-94, D-95) : plan d'adressage, aide-mémoire. Tracées pour le débrief (« aide consultée »), SANS effet sur la note,
@@ -7016,6 +7018,10 @@ Mission.prototype.hint = function (partIdx) {
 /* Clôture explicite du ticket par le joueur */
 Mission.prototype.close = function () {
   if (this.state !== 'running') return { already: true };
+  if (this.fault.explain) {   /* ticket « rien à corriger » : clôturer comme une réparation est une clôture à tort */
+    this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close' });
+    return { ok: false, why: 'explain', message: 'Qu’as-tu réparé ? Avant de clôturer, établis ce qui se passe vraiment : soit tu trouves la cause et tu la corriges, soit tu montres que tout fonctionne comme prévu et tu choisis « Rien à corriger ».' };
+  }
   const st = this.check(); if (this.state !== 'running') return { ok: true, result: this.result };
   if (st.status === 'workaround') { this.falseRes++; this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture sur un contournement', cls: 'false-close' }); /* explication : la note propre à la panne, sinon ses pièges déclarés (ils décrivent justement les fausses bonnes idées) */
     const wn = this.parts.filter(p => p.rt && p.rt.status === 'workaround').map(p => p.workaroundNote || (p.traps || []).slice(0, 2).join(' ')).filter(Boolean); return { ok: false, why: 'workaround', message: 'Le service remarche pour l’utilisateur, mais tu as contourné la cause au lieu de la corriger' + (wn.length ? '. ' + wn.join(' ') + ' Le ticket est rouvert.' : ' : la panne reviendra. Le ticket est rouvert.') }; }
@@ -7024,6 +7030,21 @@ Mission.prototype.close = function () {
   this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close', note: notes.length ? notes.join(' ') : undefined });
   const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
+};
+/* « Rien à corriger » : le joueur conclut que le comportement signalé est normal.
+   Ticket explain : accepté si l'état attendu tient toujours (sondes), si rien d'essentiel n'a été modifié (racines) et si le joueur a vérifié (verify).
+   Autre ticket : il y a bien une panne → clôture à tort (−5), le ticket continue. */
+Mission.prototype.closeNothing = function () {
+  if (this.state !== 'running') return { already: true };
+  const f = this.fault;
+  if (!f.explain) { this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: '« Rien à corriger » à tort', cls: 'wrong-close' }); return { ok: false, why: 'fault', message: 'Il y a bien quelque chose à corriger : le problème est réel pour l’utilisateur. Le ticket reste ouvert.' }; }
+  const rt = F.evaluate(this.W, f, this.base);
+  if (!rt.allOk || !rt.rootsFixed) { this.falseRes++; this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: '« Rien à corriger » après avoir modifié la configuration', cls: 'false-close' }); return { ok: false, why: 'changed', message: 'Tu as modifié la configuration en cours de route : elle ne correspond plus à ce qui était prévu. Remets-la en état avant de conclure.' }; }
+  const pats = f.verify || []; const seen = pats.some(pt => this.W.observedOk(pt, 0));
+  if (!seen) { this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: '« Rien à corriger » sans vérification', cls: 'wrong-close' }); return { ok: false, why: 'unverified', message: 'Conclusion peut-être juste, mais pas prouvée : vérifie d’abord avec la commande ou la console adaptée.' }; }
+  this.resolvedAtSec = this.elapsedSec(); this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Rien à corriger : comportement normal expliqué', cls: 'progress' });
+  this._finish('resolved', { status: 'resolved', parts: [{ id: f.id, rt }], solved: 1, total: 1 });
+  return { ok: true, result: this.result };
 };
 Mission.prototype.giveUp = function () { if (this.state === 'running') this._finish('abandoned', this.status()); return this.result; };
 Mission.prototype.guideSteps = function () { return (this.fault.optimal || []).map((s, i) => ({ n: i + 1, text: s })); };
@@ -7543,6 +7564,10 @@ C.faultChapter = function (def) {
 };
 C.isBase = def => !SIM.BASE_FAULT_IDS || SIM.BASE_FAULT_IDS.indexOf(def.id) >= 0;
 /* la campagne ne propose que des pannes qu'un joueur peut réparer */
+/* Tickets « rien à corriger » (SIM.explainFaults, hors du catalogue des pannes : jamais assemblés, jamais en examen ni en bac à sable).
+   Ils s'ajoutent au tirage et aux tickets à valider de leur chapitre. */
+C.explainPool = function (n) { return (SIM.explainFaults || []).filter(d => C.faultChapter(d) === n); };
+C.ticketPool = function (n) { return C.pool(n).concat(C.explainPool(n)); };
 C.pool = function (n) { return SIM.faults.filter(d => C.isBase(d) && C.faultChapter(d) === n && !(SIM.isRetiredFault && SIM.isRetiredFault(d.id))); };
 C.resetCache = function () { faultCh = null; devCh = null; devRe = null; };
 
@@ -7584,7 +7609,7 @@ C.examPassed = (p, n) => (campOf(p).exams[n] || 0) >= Game.PASS;
 C.unlocked = function (p) { let n = 1; while (n < C.last() && C.examPassed(p, n)) n++; return n; };
 C.finished = p => C.examPassed(p, C.last());
 C.chapterState = function (p, n) {
-  const ch = C.chapter(n), pool = C.pool(n), c = campOf(p);
+  const ch = C.chapter(n), pool = C.ticketPool(n), c = campOf(p);
   const validated = pool.filter(d => (c.ok[d.id] || 0) >= Game.PASS).length;
   const need = Math.min(ch.need, pool.length);
   const unlocked = n <= C.unlocked(p);
@@ -7594,7 +7619,7 @@ C.state = function (p) { const cur = C.unlocked(p); return { current: cur, finis
 C.markSeen = function (p, n) { campOf(p).seen[n] = 1; };
 
 /* ------------------------------------------------------------------ tirage du prochain ticket */
-C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faults.find(d => d.id === r.id)).filter(d => d && C.faultChapter(d) <= cur); };
+C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faultById(r.id)).filter(d => d && C.faultChapter(d) <= cur); };
 /* Prochain ticket du chapitre n : d'abord une panne à revoir arrivée à échéance, sinon une panne pas encore validée
    (les plus simples d'abord), sinon la moins bien réussie. Renvoie de quoi créer la mission. */
 C.next = function (p, n, seed, opts) {
@@ -7602,7 +7627,7 @@ C.next = function (p, n, seed, opts) {
   let def = null, review = false;
   if (!opts.noReview) { const due = C.dueReviews(p).filter(d => C.faultChapter(d) === n || opts.anyChapter); if (due.length) { def = due[0]; review = true; } }
   if (!def) {
-    const pool = C.pool(n); if (!pool.length) return null;
+    const pool = C.ticketPool(n); if (!pool.length) return null;
     const todo = pool.filter(d => (c.ok[d.id] || 0) < Game.PASS);
     if (todo.length) { const lv = Math.min.apply(null, todo.map(d => d.level)); const played = d => ((p.done || {})[d.id] || {}).count || 0; const easy = todo.filter(d => d.level === lv); const min = Math.min.apply(null, easy.map(played)); def = rng.pick(easy.filter(d => played(d) === min)); }
     else { const worst = Math.min.apply(null, pool.map(d => c.ok[d.id] || 0)); def = rng.pick(pool.filter(d => (c.ok[d.id] || 0) === worst)); }
@@ -12713,6 +12738,27 @@ add({ id: 'adp_deleg_user', level: 2, title: 'Délégation donnée à un technic
   verify: ['adcheck:*:right'],
   traps: ['Refaire la délégation au nom d’adm-s.haddad règle le ticket et recrée le même problème au prochain départ.'],
   optimal: ['Constater que tous les comptes sont touchés', 'Lire les délégations de l’OU Utilisateurs', 'Déléguer au groupe GG_IT_Support_1', 'Retirer l’entrée nominative', 'Refaire tester'] });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* ============================================================================
+   Tickets « rien à corriger » : le comportement signalé est normal. Le joueur le prouve (verify) puis clôt avec « Rien à corriger ».
+   Hors du catalogue des pannes (SIM.explainFaults) : jamais assemblés, jamais en examen, jamais en bac à sable (src/engine/83-campaign.js).
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM; const AD = 'SRV-DC1.win.ad'; const DOM = 'toulouse.local';
+SIM.explainFaults.push({ id: 'adp_pso_normal', explain: true, level: 2, title: 'Rien à corriger : une PSO ne force pas le changement d’un mot de passe existant', skills: ['ad-pso'],
+  ticket: { from: 'Admin TSSR (informatique)', subject: 'La PSO-Admins ne marche pas ?', body: 'Bonjour, hier soir j’ai créé la PSO-Admins (15 caractères minimum) et je l’ai liée au groupe GG_IT_Admin. Ce matin je me suis connecté avec adm-tssr : aucune demande de changement de mot de passe, rien. Est-ce que la PSO est cassée ? Il faut la refaire ?', site: 'toulouse' },
+  cause: 'Rien n’est en panne. Une PSO, comme la stratégie de mot de passe du domaine, s’applique au moment où le mot de passe est CHANGÉ. Le mot de passe actuel reste valable jusqu’à son prochain changement ou son expiration. La PSO-Admins s’applique bien à adm-tssr.',
+  solution: 'Vérifier la stratégie résultante (Get-ADUserResultantPasswordPolicy adm-tssr), expliquer le fonctionnement et clore avec « Rien à corriger ». Pour appliquer la règle tout de suite, on peut cocher « L’utilisateur doit changer le mot de passe à la prochaine ouverture de session ».',
+  hints: ['Avant de corriger, vérifiez si quelque chose est vraiment cassé.', 'Get-ADUserResultantPasswordPolicy -Identity adm-tssr montre quelle PSO s’applique au compte.', 'Une stratégie de mot de passe agit au changement du mot de passe, pas à l’ouverture de session : si la bonne PSO s’applique, il n’y a rien à corriger.'],
+  inject: [],
+  probes: [{ t: 'pwdpol', domain: DOM, user: 'adm-tssr', source: 'PSO-Admins', expect: { minPwdLen: 15 } }],
+  roots: [{ path: AD + '.psos[name=PSO-Admins].minPwdLen', eq: 15 }, { path: AD + '.psos[name=PSO-Admins].appliesTo', eq: ['GG_IT_Admin'] }],
+  fix: [],
+  verify: ['adcheck:*:pso'], verifyText: 'Établis ce qui se passe vraiment avant de conclure.',
+  traps: ['Supprimer et recréer la PSO ne change rien : elle fonctionnait déjà.', 'Durcir la stratégie du domaine pour « forcer » la règle l’imposerait à tous les utilisateurs.'],
+  optimal: ['Get-ADUserResultantPasswordPolicy adm-tssr', 'Constater que PSO-Admins s’applique', 'Expliquer : la règle agit au prochain changement', 'Clore avec « Rien à corriger »'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* ===== content/31-chapters.js ===== */
@@ -26733,8 +26779,10 @@ P.begin = function (opts) {
   const timer = h('span.timer', '00:00'); const pillSite = h('span.pill', '');
   const btnHint = h('button.btn.small', { on: { click: () => self.hint() } }, 'Indice');
   const btnClose = h('button.btn.small.primary.gclose', { on: { click: () => self.closeTicket() } }, UI.icon('check', 16), ' Clôturer le ticket');
+  /* « Rien à corriger » : en campagne seulement (hors examen), où existent des tickets dont le comportement signalé est normal */
+  const btnNothing = m.camp && !m.camp.exam ? h('button.btn.small.gnothing', { title: 'Le comportement signalé est normal : rien n’est en panne', on: { click: () => self.closeNothing() } }, 'Rien à corriger') : null;
   const btnGive = h('button.btn.small.danger.ggive', { on: { click: () => UI.modal('Abandonner ?', h('p', 'Le ticket sera clos sans résolution et le débrief affichera la cause.'), [{ label: 'Continuer à chercher' }, { label: 'Abandonner', danger: true, fn: () => { m.giveUp(); run.finish(); } }]) } }, 'Abandonner');
-  const bar = h('div.gbar', h('div.brand', UI.svg(UI.iconSvg('network'), 22), 'EDIVN Lab'), h('span.pill', h('b', run.id)), m.camp ? h('span.pill.campill', 'Chapitre ', h('b', String(m.camp.ch)), m.camp.exam ? ' · examen' : m.camp.review ? ' · révision' : '') : h('span.pill', 'Niveau ', h('b', m.lv.label)), h('span.pill', h('b', m.mode.label)), UI.rewards.contractPills(m), h('div.grow'), timer, btnHint, btnClose, btnGive, UI.prog.notesAvailable(run) ? h('button.btn.small', { title: 'Carnet de bord de ce ticket', on: { click: () => UI.prog.notesModal(run) } }, UI.icon('note', 14), ' Carnet') : null, h('button.btn.small', { on: { click: () => self.vaultModal() } }, 'Identifiants'), h('button.btn.small', { title: 'Plan d’adressage attendu (IP, masques, passerelles, DNS)', on: { click: () => self.planModal() } }, 'Adressage'), UI.bugreport ? UI.bugreport.button(run) : null);
+  const bar = h('div.gbar', h('div.brand', UI.svg(UI.iconSvg('network'), 22), 'EDIVN Lab'), h('span.pill', h('b', run.id)), m.camp ? h('span.pill.campill', 'Chapitre ', h('b', String(m.camp.ch)), m.camp.exam ? ' · examen' : m.camp.review ? ' · révision' : '') : h('span.pill', 'Niveau ', h('b', m.lv.label)), h('span.pill', h('b', m.mode.label)), UI.rewards.contractPills(m), h('div.grow'), timer, btnHint, btnClose, btnNothing, btnGive, UI.prog.notesAvailable(run) ? h('button.btn.small', { title: 'Carnet de bord de ce ticket', on: { click: () => UI.prog.notesModal(run) } }, UI.icon('note', 14), ' Carnet') : null, h('button.btn.small', { on: { click: () => self.vaultModal() } }, 'Identifiants'), h('button.btn.small', { title: 'Plan d’adressage attendu (IP, masques, passerelles, DNS)', on: { click: () => self.planModal() } }, 'Adressage'), UI.bugreport ? UI.bugreport.button(run) : null);
   const t = m.fault.ticket;
   const ticket = h('div.card.ticket', h('h3', 'Ticket ' + run.id + (m.daily ? ' · ticket du jour' : '')), h('div.from', 'De : ' + t.from), h('div.subject', t.subject), h('div.body', UI.rewards.ticketBody(m, t.body)), UI.camp.verifBox(m), this.legacy ? UI.prog.goalsBox(run) : UI.simple.goalsFold(run));
   const hintsBox = h('div'); const guide = h('div'); const log = h('div.actlog');
@@ -26823,6 +26871,13 @@ P.hint = function () {
   if (r.none) { UI.toast('Plus d’indice disponible.', 'warn'); return; }
   if (r.cost) UI.toast('Indice ' + r.n + ' : −' + r.cost + ' points', 'warn', 3500);
   this.drawHints();
+};
+P.closeNothing = function () {
+  const run = this.run, m = run.m;
+  UI.modal('Rien à corriger ?', h('p', 'Tu conclus que rien n’est en panne : le comportement signalé est normal. Si une panne existe bien, la clôture est refusée et coûte des points.'), [{ label: 'Continuer à chercher' }, { label: 'Rien à corriger', primary: true, fn: () => {
+    const r = m.closeNothing(); if (r.ok || r.already) { run.finish(); return; }
+    UI.modal('Le ticket reste ouvert', h('p', r.message), [{ label: 'Reprendre', primary: true }]); run.emit('act', { text: 'Clôture refusée' }, null);
+  } }]);
 };
 P.closeTicket = function () {
   const run = this.run, m = run.m; const r = m.close();
