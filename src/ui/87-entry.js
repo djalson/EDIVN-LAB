@@ -15,9 +15,11 @@ const E = UI.entry = {};
 const FLAG = 'edivn-entree-vue';
 const AMP = 26;               /* amplitude de la parallaxe, en pixels de la trame, pour depth = 1 */
 const OVERSCAN = 1.03;        /* la trame déborde un peu : la parallaxe ne découvre jamais le bord du fond */
-const MIN_PX = 11;            /* texte projeté sur l'écran 3D : en dessous de ce corps à l'écran, on bascule sur la carte plate */
-const MAP_MINFONT = 12;       /* plus petit corps de la page d'écran, en pixels virtuels (voir 34-entry.css) */
-const SCR_W = 520;            /* largeur virtuelle de l'écran principal (16:9) */
+const MIN_PX = 10;            /* texte principal projeté sur l'écran 3D : en dessous de ce corps à l'écran, on bascule sur la carte plate */
+const MAP_MINFONT = 18;       /* corps du texte principal de la page d'écran (accroche), en pixels virtuels (voir 34-entry.css) ; le reste est à 14 px virtuels ou plus */
+const SCR_W = 640;            /* repère virtuel de l'écran principal : 640 x 360 (16:9) */
+const MOB_W = 1000;           /* mobile portrait : largeur de la trame montrée (avatar entier + début de l'écran), en pixels de la trame */
+const MOB_X = 240;            /* … à partir de cette abscisse de la trame (le crops.mobile du manifeste n'est pas utilisé : il est calculé ici d'après la hauteur de la carte) */
 const CMDS = ['ping 192.168.1.1', 'ipconfig /all', 'nslookup intranet'];   /* commandes seulement : jamais de sortie */
 
 const hash = () => String((g.location && g.location.hash) || '');
@@ -102,46 +104,58 @@ E.show = function (app) {
   /* carte plate : mêmes textes, toujours utilisable (mobile, écran 3D trop petit, images indisponibles) */
   const card = h('section.en-card', title('.en-title'), hook(), h('p.en-sub', SUB), list(), h('div.en-actions', goBtn(), tourBtn()));
   const foot = h('footer.en-foot', FOOT);
+  /* barre des trois repères chiffrés : en HTML net sous l'écran projeté (la carte plate, elle, les porte déjà) */
+  const bar = h('ul.en-bar3', marks.map(t => h('li', t)));
 
-  /* page de l'écran principal : décor (ticket, terminal) + textes projetés quand l'écran est assez grand pour qu'on les lise */
+  /* page de l'écran principal, dessinée dans un repère de 640x360 (corps ≥ 14 px, titre 52 px, bouton 50 px de haut) puis plaquée en perspective */
   const typed = h('span.en-typed'), prompt = h('span.en-prompt', 'C:\\Users\\poste14>');
+  const sHook = hook(); sHook.lastChild.appendChild(h('i.en-cur.en-cur-h'));
+  const dots = () => [h('i'), h('i'), h('i')];
   const mainScr = h('div.en-scr.en-scr-main', { 'aria-hidden': 'true' },
     h('div.en-scr-grid',
-      h('div.en-scr-l', title('.en-stitle'), h('div.en-deco', h('i'), h('i'), h('i'), h('i')), h('div.en-map', hook(), h('p.en-sub', SUB), list(), h('div.en-actions', goBtn(), tourBtn()))),
+      h('div.en-scr-l', title('.en-stitle'), sHook, h('p.en-sub', SUB), h('div.en-actions', goBtn(), tourBtn())),
       h('div.en-scr-r',
-        h('div.en-win.en-ticket', h('div.en-bar', h('i'), h('i'), h('i'), h('span', 'Ticket 0412 — Plus d’internet depuis ce matin')), h('div.en-wbody', h('p', 'Demandeur : utilisateur du poste 14'))),
-        h('div.en-win.en-term', h('div.en-bar', h('i'), h('i'), h('i'), h('span', 'Invite de commandes')), h('div.en-wbody', h('div.en-line', prompt, typed, h('i.en-cur')))))));
+        h('div.en-win.en-ticket', h('div.en-bar', dots(), h('span', 'Ticket 0412 — Plus d’internet depuis ce matin')), h('div.en-wbody', h('p', 'Demandeur : utilisateur du poste 14'))),
+        h('div.en-win.en-term', h('div.en-bar', dots(), h('span', 'Invite de commandes')), h('div.en-wbody', h('div.en-line', prompt, typed, h('i.en-cur')))))),
+    h('div.en-task', h('i.en-start'), h('i'), h('i'), h('i'), h('b'), h('em')));
   const sideCv = h('canvas', { width: 360, height: 270 });
   const sideScr = h('div.en-scr.en-scr-side', { 'aria-hidden': 'true' }, sideCv);
 
   /* pile de calques */
   const stage = h('div.en-stage', { style: { width: fr.w + 'px', height: fr.h + 'px' } }); const parts = []; const vig = h('div.en-vig');
-  const el = h('main.en-root', { 'aria-label': 'EDIVN Lab, écran d’entrée' }, h('div.en-scene', stage), vig, card, foot);
+  const el = h('main.en-root', { 'aria-label': 'EDIVN Lab, écran d’entrée' }, h('div.en-scene', stage), vig, card, bar, foot);
   doc.body.appendChild(el);
 
   /* ---- disposition : cadrage « cover », bascule carte plate / écran projeté ---- */
   let sc = 1, ox = 0, oy = 0, mapped = false, vw = 0, vh = 0, portrait = false;
   const layout = () => {
     vw = el.clientWidth || g.innerWidth; vh = el.clientHeight || g.innerHeight;
-    portrait = vw / vh < 0.9;
-    const c = portrait && M && M.crops && M.crops.mobile ? M.crops.mobile : { x: 0, y: 0, w: fr.w, h: fr.h };
-    sc = Math.max(vw / c.w, vh / c.h) * OVERSCAN;
-    /* centré ; en paysage on garde plutôt le haut de la trame (mur vide en haut : c'est là que se pose le texte), le sol en bas est sacrifié en premier */
-    ox = vw / 2 - (c.x + c.w / 2) * sc; oy = portrait ? vh / 2 - (c.y + c.h / 2) * sc : -(fr.h * sc - vh) * 0.3;
-    ox = clamp(ox, vw - fr.w * sc, 0); oy = clamp(oy, vh - fr.h * sc, 0);
+    portrait = vw / vh < 0.9; el.classList.toggle('en-portrait', portrait); el.classList.toggle('en-short', vh < 560 && !portrait);
+    if (portrait) {
+      /* mobile : l'avatar (tête, épaules, chaise) et le début de l'écran occupent le haut, la carte plate la moitié basse sur un voile ; l'image est calée en bas sur la zone libre au-dessus de la carte */
+      const ct = card.offsetTop, hs = clamp(ct + 0.09 * vh, 0.34 * vh, 0.7 * vh);
+      sc = Math.min(vw / MOB_W * OVERSCAN, 0.64);
+      ox = clamp(-MOB_X * sc, vw - fr.w * sc, 0); oy = Math.min(0, hs - fr.h * sc);
+      el.style.setProperty('--ct', ct + 'px'); el.style.setProperty('--hs', Math.round(Math.min(hs, oy + fr.h * sc)) + 'px');
+    } else {
+      sc = Math.max(vw / fr.w, vh / fr.h) * OVERSCAN;
+      /* centré ; on garde plutôt le haut de la trame (mur vide en haut : c'est là que se pose le texte), le sol en bas est sacrifié en premier */
+      ox = clamp(vw / 2 - fr.w / 2 * sc, vw - fr.w * sc, 0); oy = clamp(-(fr.h * sc - vh) * (vh < 560 ? 0.45 : 0.3), vh - fr.h * sc, 0);
+    }
     stage.style.transform = 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
     const q = M && M.screens && M.screens.find(s => s.id === 'main');
-    const px = q ? quadWidth(q.quad) * sc / SCR_W * MAP_MINFONT : 0;      /* corps du plus petit texte projeté, tel qu'il sera vu */
-    const m = !!scene && !portrait && vw >= 900 && px >= MIN_PX;
-    if (m !== mapped || !el.classList.contains('en-ready')) { mapped = m; el.classList.toggle('en-mapped', m); el.classList.toggle('en-flat', !m); mainScr.setAttribute('aria-hidden', m ? 'false' : 'true'); }
-    el.classList.toggle('en-portrait', portrait); el.classList.toggle('en-short', vh < 560 && !portrait);
+    const px = q ? quadWidth(q.quad) * sc / SCR_W * MAP_MINFONT : 0;      /* corps du texte principal (l'accroche), tel qu'il sera vu sur l'écran 3D */
+    const inView = !!q && q.quad.every(p => { const X = ox + p[0] * sc, Y = oy + p[1] * sc; return X >= 6 && X <= vw - 6 && Y >= 6 && Y <= vh - 6; });
+    const m = !!scene && !portrait && vw >= 900 && px >= MIN_PX && inView;
+    if (m !== mapped || !el.classList.contains('en-ready')) { mapped = m; el.classList.toggle('en-mapped', m); el.classList.toggle('en-flat', !m); mainScr.setAttribute('aria-hidden', m ? 'false' : 'true'); mainScr.inert = !m; }
     el.classList.add('en-ready');
     E.minTextPx = px;
   };
   layout();
   let rt = 0; const onResize = () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { layout(); focusGo(); }); };
   g.addEventListener('resize', onResize);
-  const focusGo = () => { const b = el.querySelector(mapped ? '.en-scr-main .en-go' : '.en-card .en-go'); if (b && !el.contains(doc.activeElement)) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } };
+  /* le focus va au bouton « Entrer » visible ; s'il est déjà dans la partie affichée (écran projeté ou carte plate), on n'y touche pas */
+  const focusGo = () => { const part = mapped ? '.en-scr-main' : '.en-card', a = doc.activeElement; if (a && a !== doc.body && a.closest && a.closest(part) && el.contains(a)) return; const b = el.querySelector(part + ' .en-go'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } };
   focusGo();
 
   /* ---- sortie : zoom léger + fondu de 400 ms, l'accueil se construit dessous ---- */
@@ -242,8 +256,8 @@ E.show = function (app) {
       /* respiration : léger scale du corps et de la tête autour du pivot */
       const bs = 1 + (br.scale || 0.006) * (0.5 + 0.5 * Math.sin(2 * Math.PI * t / (br.period_s || 4.5)));
       const b = 'scale(' + bs.toFixed(5) + ')'; if (b !== S.bLast) { S.brG.style.transform = b; S.bLast = b; }
-      /* tête : oscillation de quelques degrés autour du pivot (deux périodes mêlées, pas de mouvement mécanique) */
-      const per = hd.period_s || 7, rot = (hd.rot_deg || 3) * (0.65 * Math.sin(2 * Math.PI * t / per) + 0.35 * Math.sin(2 * Math.PI * t / (per * 0.43) + 1.3));
+      /* tête : oscillation de quelques degrés autour du pivot (deux périodes mêlées, pas de mouvement mécanique) ; à 70 % de rot_deg du manifeste : à +3° un filet sombre de 1 px apparaît entre la capuche de la tête et celle du corps */
+      const per = hd.period_s || 7, rot = (hd.rot_deg || 3) * 0.7 * (0.65 * Math.sin(2 * Math.PI * t / per) + 0.35 * Math.sin(2 * Math.PI * t / (per * 0.43) + 1.3));
       const r = 'rotate(' + rot.toFixed(3) + 'deg)'; if (r !== S.rLast) { S.headG.style.transform = r; S.rLast = r; }
       /* de temps en temps la tête se tourne vers la caméra (si le calque existe) */
       if (S.lookImg && t > lookState.until) { lookState.on = !lookState.on; lookState.until = t + (lookState.on ? 2.2 : 9 + Math.random() * 9); S.lookImg.classList.toggle('on', lookState.on); S.headG.firstChild.style.opacity = lookState.on ? '0' : '1'; }
@@ -271,17 +285,26 @@ E.show = function (app) {
 /* ------------------------------------------------------------------ bandeau de l'accueil : recadrage `crops.banner` du même décor */
 /* Remplit `band` d'un composite canvas des calques recadrés (fond, bureau, avatar, avant-plan) et de zones cliquables pour les chats cachés.
    Retourne false si les calques ne sont pas embarqués. `wire(el)` branche les chats, `fallback()` est appelé si le décodage échoue. */
+/* Recadrage du bandeau : calculé ici d'après l'écran et l'avatar (le `crops.banner` du manifeste est ignoré : il coupait le haut de l'écran).
+   Toute la largeur de la trame, depuis un peu sous le haut de l'écran principal : mur vide en haut (le titre de l'accueil s'y pose), tête, épaules et écran dessous. */
+const BANNER_RATIO = 0.1943;   /* hauteur / largeur du recadrage (≈ 5,15:1) ; la hauteur du bandeau suit (35-home.css : 19,4 vw) */
+E.bannerCrop = M => {
+  const fr = M.frame || { w: 1920, h: 1080 }, q = (M.screens || []).find(s => s.id === 'main');
+  const top = q ? Math.min.apply(null, q.quad.map(p => p[1])) : 224, h = Math.round(fr.w * BANNER_RATIO);
+  return { x: 0, y: clamp(Math.round(top + 30), 0, fr.h - h), w: fr.w, h };
+};
 E.banner = function (band, wire, fallback) {
   if (!E.hasAssets()) return false;
-  const M = UI.ENTRY.manifest, c = M.crops.banner, A = M.avatar || {}, hd = (A.head || {}).pivot || [c.x + c.w * 0.35, c.y];
+  const M = UI.ENTRY.manifest, c = E.bannerCrop(M), A = M.avatar || {}, hd = (A.head || {}).pivot || [c.x + c.w * 0.35, c.y];
   const main = (M.screens || []).find(s => s.id === 'main'); const mx = main ? main.quad.reduce((a, p) => a + p[0], 0) / 4 : hd[0];
-  const focusMid = clamp(((hd[0] + mx) / 2 - c.x) / c.w, 0, 1), focusHead = clamp((hd[0] + 40 - c.x) / c.w, 0, 1), focusY = 0.42;
+  const focusMid = clamp(((hd[0] + mx) / 2 - c.x) / c.w, 0, 1), focusHead = clamp((hd[0] + 40 - c.x) / c.w, 0, 1), focusY = 0.55;   /* bandeau plus court que le recadrage (écrans larges) : on sacrifie le haut de l'écran avant les épaules */
   const inner = h('div.hb3-in', { style: { aspectRatio: c.w + ' / ' + c.h } });
   const cv = h('canvas.hb3-cv', { width: c.w, height: c.h, 'aria-hidden': 'true' }); inner.appendChild(cv);
-  /* chats cachés : positions du manifeste (`cats.c1`, `cats.c2`, en pixels de la trame) ou, à défaut, deux endroits discrets du bandeau */
-  const spots = [['c1', 'Chat caché sur le bureau', 0.72, 0.7], ['c2', 'Chat caché derrière l’écran', 0.955, 0.22]];
+  /* chats cachés : positions du manifeste (`cats.c1`, `cats.c2`, en pixels de la trame) ou, à défaut, deux endroits discrets du décor : sous l'écran principal, et derrière l'écran secondaire (hors du bloc « Technicien » à droite) */
+  const spots = [['c1', 'Chat caché sur le bureau', 860, 585], ['c2', 'Chat caché derrière l’écran', 1590, 452]];
   spots.forEach(([id, label, fx, fy]) => {
-    const p = M.cats && M.cats[id] ? [clamp((M.cats[id].x - c.x) / c.w, 0.03, 0.8), clamp((M.cats[id].y - c.y) / c.h, 0.06, 0.78)] : [fx, fy];   /* la zone reste dans la partie visible du bandeau, hors du bloc « Technicien » à droite */
+    const P = M.cats && M.cats[id] ? M.cats[id] : { x: fx, y: fy };
+    const p = [clamp((P.x - c.x) / c.w, 0.03, 0.97), clamp((P.y - c.y) / c.h, 0.06, 0.9)];
     inner.appendChild(h('button.hcatg.hspot', { type: 'button', 'data-cat': id, 'aria-label': label, style: { left: (p[0] * 100).toFixed(2) + '%', top: (p[1] * 100).toFixed(2) + '%' } }, UI.pixel('cat', 2)));
   });
   band.classList.add('hb3'); band.appendChild(inner);
@@ -290,7 +313,7 @@ E.banner = function (band, wire, fallback) {
     const bw = band.clientWidth, bh = band.clientHeight; if (!bw || !bh) return;
     const s = Math.max(bw / c.w, bh / c.h), W = c.w * s, H = c.h * s, focusX = W > bw * 2 ? focusHead : focusMid;   /* bandeau étroit (mobile) : on garde l'avatar plutôt que le milieu */
     inner.style.width = W + 'px'; inner.style.height = H + 'px';
-    inner.style.left = clamp(bw / 2 - focusX * W, bw - W, 0) + 'px'; inner.style.top = clamp(bh * 0.5 - focusY * H, bh - H, 0) + 'px';
+    inner.style.left = clamp(W > bw * 2 ? -(hd[0] - c.x - 260) * s : bw / 2 - focusX * W, bw - W, 0) + 'px';   /* bandeau étroit : l'avatar entier à gauche, le début de l'écran à droite */ inner.style.top = clamp(bh * 0.5 - focusY * H, bh - H, 0) + 'px';
   };
   fit(); if (g.ResizeObserver) { const ro = new g.ResizeObserver(fit); ro.observe(band); } else g.addEventListener('resize', fit);
   wire(band);
@@ -302,12 +325,12 @@ E.banner = function (band, wire, fallback) {
     /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
     const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
       ctx.setTransform((Q[1][0] - Q[0][0]) / w, (Q[1][1] - Q[0][1]) / w, (Q[3][0] - Q[0][0]) / hh, (Q[3][1] - Q[0][1]) / hh, Q[0][0] - c.x, Q[0][1] - c.y); paint(w, hh); ctx.restore(); };
-    scr('main', 520, 293, (w, hh) => {
-      const gr = ctx.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, '#2a1a7a'); gr.addColorStop(1, '#120c38'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, hh);
-      ctx.font = '800 34px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; ctx.fillStyle = 'rgba(34,211,238,.7)'; ctx.fillText('EDIVN_LAB', 16, 56); ctx.fillStyle = 'rgba(168,85,247,.85)'; ctx.fillText('EDIVN_LAB', 12, 56); ctx.fillStyle = '#f3efff'; ctx.fillText('EDIVN_LAB', 14, 56);
-      [[16, 84, 220], [16, 100, 170], [16, 116, 196]].forEach(r => { ctx.fillStyle = 'rgba(168,85,247,.55)'; ctx.fillRect(r[0], r[1], r[2], 6); });
-      ctx.fillStyle = '#251a66'; ctx.fillRect(300, 20, 200, 64); ctx.fillStyle = '#07051a'; ctx.fillRect(300, 100, 200, 170); ctx.fillStyle = '#3b2c8e'; ctx.fillRect(300, 20, 200, 14); ctx.fillRect(300, 100, 200, 14);
-      ctx.font = '12px ui-monospace, Consolas, monospace'; ctx.fillStyle = '#86efac'; ctx.fillText('C:\\Users\\poste14> ipconfig /all', 306, 134);
+    scr('main', SCR_W, 360, (w, hh) => {   /* même repère 640x360 que la page de l'entrée ; ici sans le titre (celui de l'accueil est à côté) : barres d'accroche, fenêtres du ticket et du terminal */
+      const gr = ctx.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, '#1b1155'); gr.addColorStop(1, '#0a0722'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, hh);
+      [[28, 120, 250, 12, .26], [28, 146, 200, 10, .18], [28, 170, 226, 10, .18], [28, 216, 118, 34, .32]].forEach(r => { ctx.fillStyle = 'rgba(168,85,247,' + r[4] + ')'; ctx.fillRect(r[0], r[1], r[2], r[3]); });
+      ctx.fillStyle = '#1d1456'; ctx.fillRect(392, 56, 224, 76); ctx.fillStyle = '#31267a'; ctx.fillRect(392, 56, 224, 20); ctx.fillStyle = 'rgba(230,224,255,.55)'; ctx.fillRect(402, 94, 170, 7); ctx.fillRect(402, 110, 120, 7);
+      ctx.fillStyle = '#07051a'; ctx.fillRect(392, 150, 224, 120); ctx.fillStyle = '#31267a'; ctx.fillRect(392, 150, 224, 20);
+      ctx.font = '14px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; ctx.fillStyle = '#86efac'; ctx.fillText('C:\\Users\\poste14>', 400, 194); ctx.fillStyle = '#c9f5ff'; ctx.fillText('ipconfig /all', 400, 212);
     });
     scr('side', 360, 270, (w, hh) => { ctx.fillStyle = '#0d0a24'; ctx.fillRect(0, 0, w, hh); ['#22d3ee', '#a855f7', '#f0abfc'].forEach((col, k) => { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); for (let x = 0; x <= w; x += 6) { const u = x / w * 6.2 + k * 2; const y = hh * (0.28 + 0.2 * k) + Math.sin(u) * hh * 0.1; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }); });
     (M.leds || []).forEach(l => { if (l.x >= c.x && l.x <= c.x + c.w && l.y >= c.y && l.y <= c.y + c.h) { ctx.fillStyle = l.color; ctx.shadowColor = l.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(l.x - c.x, l.y - c.y, l.r || 2.5, 0, 6.2832); ctx.fill(); } });
