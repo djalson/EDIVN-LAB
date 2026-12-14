@@ -8,6 +8,7 @@ const solve = m => {
   m.parts.forEach(p => { F.runSteps(m.W, p.fix || p.fixes[Object.keys(p.fixes)[0]], { inst: p }); now += 5000; m.act({ kind: 'ui', dev: 'x', text: 'correction ' + p.id, mutates: true }); });
   m.parts.forEach(p => { const pats = ((p.verify && p.verify.length) ? p.verify : F.defaultVerify(p)); m.W.observe(pats[0].replace(/\*/g, 'test'), true); });
   m.act({ kind: 'cmd', dev: 'PC-ADM', text: 'test client' });
+  if (m.fault.explain) m.closeNothing();   /* ticket « rien à corriger » : vérifié ci-dessus, clos par le joueur */
 };
 const good = m => { const a = {}; m.reportSpec().questions.forEach(q => { a[q.id] = q.answer; }); return a; };
 const play = (p, spec, o) => { o = o || {}; now = 0; const m = G.create(Object.assign({ clock, profile: p, mode: 'free' }, spec)); if (o.giveUp) m.giveUp(); else { solve(m); if (m.state !== 'done') throw new Error('non résolue : ' + m.fault.id); m.fileReport(o.wrong ? {} : good(m)); } return { m, rec: G.record(m, p) }; };
