@@ -1,40 +1,79 @@
 /* ============================================================================
-   Écran d'entrée : « le bureau de l'administrateur, la nuit », affiché une fois au démarrage, avant l'accueil.
-   Calques WebP (assets/entry/, embarqués en data: URI dans UI.ENTRY par build.js) empilés dans une trame 1920x1080 mise à l'échelle « cover » à la main,
-   parallaxe douce (souris, ou inclinaison de l'appareil sans demande de permission), avatar animé par pièces (tête, respiration, avant-bras),
-   LED du manifeste, vapeur de la tasse (CSS). Les écrans sont du vrai HTML plaqué sur les quadrilatères du manifeste (CSS matrix3d).
-   Le terminal de l'écran TAPE seulement des commandes puis les efface : aucune sortie n'y est écrite à l'avance (règle du dépôt).
-   Repli : la page s'affiche tout de suite (fond + carte HTML) ; si les images échouent ou si l'écran 3D est trop petit pour être lu, la carte plate suffit.
-   Ne s'affiche pas : navigator.webdriver (tests automatisés), #legacy, #sans-entree, ou déjà vue dans cette session (sessionStorage). #entree la force.
-   Le même module fournit le recadrage `crops.banner` du manifeste au bandeau de l'accueil (UI.entry.banner).
+   Écran d'entrée : « le bureau de l'administrateur, la nuit », avant l'accueil. Trois parcours :
+   - première visite (aucun look enregistré) : écran « Commencer » par-dessus la scène (pseudo, « Jouer », « Personnaliser » : sweat, teint, cheveux avec aperçu en direct), puis cinématique complète (~5 s) ;
+   - visites suivantes (une fois par session de navigation) : cinématique raccourcie (~2,5 s) avec le look et le pseudo enregistrés ; mouvement réduit : accueil direct ;
+   - depuis l'accueil, « Changer d'avatar » rouvre le sélecteur (mode `edit`), sans cinématique.
+   « Passer » est un vrai bouton visible dès le premier affichage (avant même le décodage des images) ; Échap fait de même. Passer mémorise le look par défaut.
+   Cinématique : le conteneur de trame est translaté et mis à l'échelle pour que le quadrilatère de l'écran principal remplisse la fenêtre ; chaque calque reçoit en plus un facteur d'échelle
+   propre selon sa profondeur (les calques proches grandissent plus vite : parallaxe de travelling). La page de l'écran (« Session de <pseudo> », barre de progression, aucun texte de commande)
+   grossit avec lui ; l'accueil réel, construit dessous, apparaît en fondu quand l'écran couvre la fenêtre.
+   Calques : assets/entry/ (embarqués en data: URI dans UI.ENTRY par build.js). Les variantes d'avatar (`av/`, manifest.looks) ne sont décodées qu'au choix de l'utilisateur (Image.decode()).
+   Les écrans sont du vrai HTML plaqué sur les quadrilatères du manifeste (CSS matrix3d). Aucune sortie de commande n'est écrite à l'avance (règle du dépôt).
+   Ne s'affiche pas : navigator.webdriver (tests automatisés), #legacy, #sans-entree, déjà vue dans cette session (sessionStorage). #entree la force.
+   Le même module fournit le recadrage du bandeau de l'accueil (UI.entry.banner), qui montre le look choisi.
    ============================================================================ */
 (function (g) {
 'use strict';
-const SIM = g.SIM, UI = SIM.ui = SIM.ui || {}, h = UI.h; const doc = g.document;
+const SIM = g.SIM, UI = SIM.ui = SIM.ui || {}, h = UI.h, Game = SIM.game; const doc = g.document;
 const E = UI.entry = {};
 const FLAG = 'edivn-entree-vue';
+const LOOK_KEY = 'look';
 const AMP = 26;               /* amplitude de la parallaxe, en pixels de la trame, pour depth = 1 */
 const OVERSCAN = 1.03;        /* la trame déborde un peu : la parallaxe ne découvre jamais le bord du fond */
-const MIN_PX = 10;            /* texte principal projeté sur l'écran 3D : en dessous de ce corps à l'écran, on bascule sur la carte plate */
-const MAP_MINFONT = 18;       /* corps du texte principal de la page d'écran (accroche), en pixels virtuels (voir 34-entry.css) ; le reste est à 14 px virtuels ou plus */
 const SCR_W = 640;            /* repère virtuel de l'écran principal : 640 x 360 (16:9) */
 const MOB_W = 1000;           /* mobile portrait : largeur de la trame montrée (avatar entier + début de l'écran), en pixels de la trame */
-const MOB_X = 240;            /* … à partir de cette abscisse de la trame (le crops.mobile du manifeste n'est pas utilisé : il est calculé ici d'après la hauteur de la carte) */
-const CMDS = ['ping 192.168.1.1', 'ipconfig /all', 'nslookup intranet'];   /* commandes seulement : jamais de sortie */
+const MOB_X = 240;            /* … à partir de cette abscisse de la trame */
+const NAME_MAX = 24, NAME_DEFAULT = 'Technicien';
+/* chronologie de la cinématique, en secondes : écran allumé (on), barre de connexion (b0→b1), zoom (z0→z1), construction de l'accueil (home), fondu vers l'accueil (f0→end) */
+const TL_FULL = { on: 0.55, b0: 0.9, b1: 2.7, z0: 0.7, z1: 4.4, home: 0.25, f0: 4.0, end: 5.0 };
+const TL_SHORT = { on: 0.05, b0: 0.1, b1: 1.0, z0: 0.15, z1: 1.95, home: 0.2, f0: 1.7, end: 2.45 };
+const HAIR_HEX = { noir: '#1a1620', brun: '#5a3a28', blond: '#d8b36a', roux: '#b5532a', gris: '#aaa6b4' };
 
 const hash = () => String((g.location && g.location.hash) || '');
 const reduced = () => { try { return !!g.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 const seen = () => { try { return g.sessionStorage.getItem(FLAG) === '1'; } catch (e) { return false; } };
 const markSeen = () => { try { g.sessionStorage.setItem(FLAG, '1'); } catch (e) { /* stockage indisponible : l'entrée se remontrera au prochain démarrage */ } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = x => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };   /* smootherstep */
 
-/* #legacy et #sans-entree : jamais. #entree : toujours. Sinon : pas pour un navigateur piloté (tests), pas deux fois dans la session. */
+/* ------------------------------------------------------------------ identité : look (sweat, teint, cheveux) et pseudo */
+const LOOKS = () => (UI.ENTRY && UI.ENTRY.manifest && UI.ENTRY.manifest.looks && UI.ENTRY.av) ? UI.ENTRY.manifest.looks : null;
+E.hasLooks = () => !!LOOKS();
+const KEYS = ['hoodie', 'skin', 'hair'];
+E.defaultLook = () => { const L = LOOKS(); return L ? { hoodie: L.default.hoodie, skin: L.default.skin, hair: L.default.hair } : null; };
+/* look reconstruit champ par champ : un identifiant inconnu (stockage édité, anciennes variantes) retombe sur le défaut */
+E.cleanLook = raw => { const L = LOOKS(); if (!L) return null; const d = E.defaultLook(), o = {}; KEYS.forEach(k => { o[k] = raw && typeof raw === 'object' && L[k].some(x => x.id === raw[k]) ? raw[k] : d[k]; }); return o; };
+/* look enregistré (clé `look` du stockage du jeu) ; null = première visite */
+E.savedLook = () => { if (!LOOKS()) return null; const r = Game.store.get(LOOK_KEY); return r && typeof r === 'object' && !Array.isArray(r) ? E.cleanLook(r) : null; };
+E.currentLook = () => E.savedLook() || E.defaultLook();
+const cleanName = v => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) || NAME_DEFAULT;
+const saveIdentity = (name, look) => {
+  const p = Game.profile(); p.name = cleanName(name); Game.saveProfile(p);
+  if (look && LOOKS()) Game.store.set(LOOK_KEY, E.cleanLook(look));
+};
+E.saveIdentity = saveIdentity;
+const labelOf = (k, id) => { const L = LOOKS(), e = L && L[k].find(x => x.id === id); return e ? String(e.label) : id; };
+/* coiffures : « court », « boucle », « rase » (sans couleur) ; chaque coiffure liste ses couleurs (identifiants de looks.hair) */
+function hairModel() {
+  const L = LOOKS(), styles = [], by = {};
+  L.hair.forEach(e => {
+    const p = String(e.id).split('-'), st = e.style || p[0], col = e.color || (p.length > 1 ? p[1] : null);
+    if (!by[st]) { by[st] = { id: st, label: String(e.label).split(',')[0].trim(), colors: [] }; styles.push(by[st]); }
+    if (col) by[st].colors.push({ id: e.id, color: col, label: col.charAt(0).toUpperCase() + col.slice(1), hex: HAIR_HEX[col] || e.hex || '#888' }); else by[st].solo = e.id;
+  });
+  return styles;
+}
+
+/* #legacy et #sans-entree : jamais. #entree : toujours. Sinon : pas pour un navigateur piloté (tests), pas deux fois dans la session,
+   et pas du tout pour un visiteur connu qui demande moins de mouvement (la cinématique serait le seul contenu de l'entrée). */
 E.shouldShow = () => {
   if (!doc) return false;
   if (/legacy|sans-entree/.test(hash())) return false;
   if (/^#entree/.test(hash())) return true;
   if (g.navigator && g.navigator.webdriver) return false;
-  return !seen();
+  if (seen()) return false;
+  if (reduced() && E.savedLook()) return false;
+  return true;
 };
 
 /* ------------------------------------------------------------------ géométrie : quadrilatère → rectangle (homographie) */
@@ -61,17 +100,29 @@ E.quadToMatrix3d = quadToMatrix3d;
 const quadWidth = q => (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) + Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1])) / 2;
 
 /* ------------------------------------------------------------------ calques : chargement asynchrone, mis en cache */
-let loading = null;
+const baseName = f => String(f).replace(/^.*\//, '').replace(/\.webp$/, '');
 E.hasAssets = () => !!(UI.ENTRY && UI.ENTRY.manifest && UI.ENTRY.layers);
+const dataOf = name => (UI.ENTRY.av && UI.ENTRY.av[name]) || UI.ENTRY.layers[name];
+const decoded = {};   /* nom → promesse d'Image décodée (une seule fois par calque) */
+E.img = name => decoded[name] || (decoded[name] = new Promise((ok, ko) => {
+  const src = E.hasAssets() && dataOf(name); if (!src) { ko(new Error('calque absent : ' + name)); return; }
+  const im = new Image(); im.decoding = 'async'; im.src = src;
+  (typeof im.decode === 'function' ? im.decode() : new Promise((res, rej) => { im.onload = res; im.onerror = () => rej(new Error('image')); })).then(() => ok(im), e => { delete decoded[name]; ko(e); });
+}));
+/* calques communs (fond, bureau, avant-plan ; avec des variantes d'avatar, l'avatar n'en fait pas partie) */
+let loading = null;
 E.load = () => loading || (loading = new Promise((ok, ko) => {
   if (!E.hasAssets()) { ko(new Error('calques absents')); return; }
-  const D = UI.ENTRY, imgs = {};
-  Promise.all(Object.keys(D.layers).map(n => {
-    const im = new Image(); im.decoding = 'async'; im.src = D.layers[n]; imgs[n] = im;
-    return typeof im.decode === 'function' ? im.decode() : new Promise((res, rej) => { im.onload = res; im.onerror = () => rej(new Error('image')); });
-  })).then(() => ok(imgs), e => { loading = null; ko(e); });
+  const names = Object.keys(UI.ENTRY.layers), out = {};
+  Promise.all(names.map(n => E.img(n).then(im => { out[n] = im; }))).then(() => ok(out), e => { loading = null; ko(e); });
 }));
-const baseName = f => String(f).replace(/^.*\//, '').replace(/\.webp$/, '');
+/* pièces de l'avatar pour un look : identifiants de calques, boîtes (trame 1920x1080) ; sans variantes, les calques d'origine */
+function partsOf(look) {
+  const M = UI.ENTRY.manifest, A = M.avatar || {}, by = {}; M.layers.forEach(l => { by[l.id] = l; });
+  if (look && LOOKS()) { const b = M.av_boxes; return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b }; }
+  return { body: 'avatar_body', head: 'avatar_head', arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
+}
+E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head)].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], arms: r.slice(2), boxes: P.boxes })); };
 
 /* ------------------------------------------------------------------ textes */
 const facts = () => {
@@ -85,94 +136,216 @@ const facts = () => {
   return [n + ' pannes de base, dont ' + comb + ' se combinent aux niveaux avancés', ch + ' chapitres de campagne', 'Jouable dans le navigateur, sans installation'];
 };
 const HOOK = ['Le ticket est flou, la panne est réelle. ', 'À toi de la trouver.'];
-const SUB = 'Simulateur de pannes d’infrastructure pour la formation TSSR';
 const FOOT = 'Projet personnel conçu pendant une formation TSSR option cybersécurité';
 
 /* ------------------------------------------------------------------ écran d'entrée */
-E.show = function (app) {
+/* opts.edit : sélecteur rouvert depuis l'accueil (pas de cinématique : « Enregistrer » reconstruit l'accueil avec le nouveau look, « Annuler » le laisse tel quel) */
+E.show = function (app, opts) {
+  opts = opts || {};
   const D = UI.ENTRY, M = D && D.manifest, fr = (M && M.frame) || { w: 1920, h: 1080 };
-  const still = reduced(); let done = false, raf = 0, imgs = null, scene = null;
+  const edit = !!opts.edit, still = reduced(), hasLooks = E.hasLooks();
+  const saved = E.savedLook(), first = !edit && !saved;     /* première visite : écran « Commencer » */
+  const prof = Game.profile();
+  let look = edit ? E.currentLook() : (saved || E.defaultLook()), phase = first || edit ? 'start' : 'cine';
+  let done = false, raf = 0, scene = null, imgsBase = null, homeBuilt = false, tl = TL_FULL, cine = null, custom = edit && hasLooks;
   const marks = facts();
-  const title = cls => h('h1' + (cls || ''), h('span.en-glitch', { 'data-t': 'EDIVN_LAB' }, 'EDIVN_LAB'));
-  const hook = () => h('p.en-hook', HOOK[0], h('b', HOOK[1]));
-  const list = () => h('ul.en-marks', marks.map(t => h('li', t)));
-  const go = () => leave(() => app.home());
-  const tour = () => leave(() => app.startTour());
-  const goBtn = () => h('button.en-go', { type: 'button', on: { click: go } }, h('span', 'Entrer'), h('i', { 'aria-hidden': 'true' }, '▶'));
-  const tourBtn = () => h('button.en-tour', { type: 'button', on: { click: tour } }, 'Revoir le tutoriel');
+  const quick = !!opts.quick;
 
-  /* carte plate : mêmes textes, toujours utilisable (mobile, écran 3D trop petit, images indisponibles) */
-  const card = h('section.en-card', title('.en-title'), hook(), h('p.en-sub', SUB), list(), h('div.en-actions', goBtn(), tourBtn()));
-  const foot = h('footer.en-foot', FOOT);
-  /* barre des trois repères chiffrés : en HTML net sous l'écran projeté (la carte plate, elle, les porte déjà) */
+  /* ---------- carte « Commencer » ---------- */
+  const nameIn = h('input.en-name#en-name', { type: 'text', value: prof.name, maxlength: NAME_MAX, autocomplete: 'off', spellcheck: false, enterkeyhint: 'go' });
+  const goBtn = h('button.en-go', { type: 'button', on: { click: e => { e.stopPropagation(); play(); } } }, h('span', edit ? 'Enregistrer' : 'Jouer'), h('i', { 'aria-hidden': 'true' }, '▶'));
+  const custBtn = h('button.en-cust', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'en-panel', on: { click: () => setCustom(!custom, true) } }, 'Personnaliser');
+  const cancelBtn = h('button.en-cust.en-cancel', { type: 'button', on: { click: () => cancel() } }, 'Annuler');
+  const live = h('p.en-live', { 'aria-live': 'polite' });
+  const panel = h('div.en-panel#en-panel', { hidden: true });
+  const mainCol = h('div.en-main',
+    h('h1.en-title#en-t', h('span.en-glitch', { 'data-t': edit ? 'AVATAR' : 'EDIVN_LAB' }, edit ? 'AVATAR' : 'EDIVN_LAB')),
+    edit ? null : h('p.en-hook', HOOK[0], h('b', HOOK[1])),
+    h('div.en-field', h('label', { htmlFor: 'en-name' }, 'Pseudo'), nameIn),
+    h('div.en-actions', goBtn, hasLooks && !edit ? custBtn : null, edit ? cancelBtn : null),
+    edit ? null : h('ul.en-marks', marks.map(t => h('li', t))));
+  const card = h('section.en-card', { 'aria-labelledby': 'en-t' }, mainCol, hasLooks ? panel : null);
   const bar = h('ul.en-bar3', marks.map(t => h('li', t)));
+  const foot = h('footer.en-foot', FOOT);
+  const skipBtn = h('button.en-skip', { type: 'button', on: { click: () => skip() } }, 'Passer');
 
-  /* page de l'écran principal, dessinée dans un repère de 640x360 (corps ≥ 14 px, titre 52 px, bouton 50 px de haut) puis plaquée en perspective */
-  const typed = h('span.en-typed'), prompt = h('span.en-prompt', 'C:\\Users\\poste14>');
-  const sHook = hook(); sHook.lastChild.appendChild(h('i.en-cur.en-cur-h'));
-  const dots = () => [h('i'), h('i'), h('i')];
-  const mainScr = h('div.en-scr.en-scr-main', { 'aria-hidden': 'true' },
-    h('div.en-scr-grid',
-      h('div.en-scr-l', title('.en-stitle'), sHook, h('p.en-sub', SUB), h('div.en-actions', goBtn(), tourBtn())),
-      h('div.en-scr-r',
-        h('div.en-win.en-ticket', h('div.en-bar', dots(), h('span', 'Ticket 0412 — Plus d’internet depuis ce matin')), h('div.en-wbody', h('p', 'Demandeur : utilisateur du poste 14'))),
-        h('div.en-win.en-term', h('div.en-bar', dots(), h('span', 'Invite de commandes')), h('div.en-wbody', h('div.en-line', prompt, typed, h('i.en-cur')))))),
-    h('div.en-task', h('i.en-start'), h('i'), h('i'), h('i'), h('b'), h('em')));
+  /* ---------- page de l'écran principal (repère 640x360) : session de <pseudo> et barre de connexion ---------- */
+  const who = h('b.en-who', prof.name), barFill = h('i'), status = h('p.en-lg-st', 'Connexion en cours');
+  const lg = h('div.en-lg', h('div.en-lg-logo', h('span.en-glitch', { 'data-t': 'EDIVN_LAB' }, 'EDIVN_LAB')), h('p.en-lg-who', 'Session de ', who), h('div.en-lg-bar', barFill), status);
+  const mainScr = h('div.en-scr.en-scr-main', { 'aria-hidden': 'true' }, lg, h('div.en-task', h('i.en-start'), h('i'), h('i'), h('i'), h('b'), h('em')));
   const sideCv = h('canvas', { width: 360, height: 270 });
   const sideScr = h('div.en-scr.en-scr-side', { 'aria-hidden': 'true' }, sideCv);
+  const setWho = () => { who.textContent = cleanName(nameIn.value); };
+  nameIn.addEventListener('input', setWho);
 
-  /* pile de calques */
+  /* ---------- pile de calques ---------- */
   const stage = h('div.en-stage', { style: { width: fr.w + 'px', height: fr.h + 'px' } }); const parts = []; const vig = h('div.en-vig');
-  const el = h('main.en-root', { 'aria-label': 'EDIVN Lab, écran d’entrée' }, h('div.en-scene', stage), vig, card, bar, foot);
+  const el = h('main.en-root', { role: 'dialog', 'aria-modal': 'true', 'aria-label': edit ? 'Changer d’avatar' : 'EDIVN Lab, écran d’entrée' }, h('div.en-scene', stage), vig, card, edit ? null : bar, edit ? null : foot, edit ? null : skipBtn);
+  el.classList.add(phase === 'start' ? 'en-start' : 'en-cine'); if (first) el.classList.add('en-first'); if (edit) el.classList.add('en-edit'); if (still) el.classList.add('en-still');
+  el.classList.toggle('en-hasp', hasLooks);
   doc.body.appendChild(el);
+  if (app && app.root) app.root.inert = true;   /* le jeu dessous (construit pendant la cinématique) n'est ni focalisable ni lu tant que l'entrée est ouverte */
 
-  /* ---- disposition : cadrage « cover », bascule carte plate / écran projeté ---- */
-  let sc = 1, ox = 0, oy = 0, mapped = false, vw = 0, vh = 0, portrait = false;
+  /* ---------- panneau de personnalisation : groupes radio (sweat, teint, cheveux), pastilles et vignettes ---------- */
+  const radios = [];   /* { k, value, input } */
+  const radio = (name, value, label, cls, style, onPick) => {
+    const inp = h('input', { type: 'radio', name, value, 'aria-label': label, checked: false, on: { change: () => onPick(value) } });
+    radios.push({ name, value, input: inp });
+    const sty = /en-sty/.test(cls || ''), dot = h('span.en-dot', { style: style || {} });
+    if (sty) dot.appendChild(hairIcon(value));
+    return h('label.en-opt' + (cls || ''), { title: label }, inp, dot, sty ? h('em', label) : null);
+  };
+  /* pictogramme d'une coiffure (SVG tracé ici) : tête et cheveux */
+  const hairIcon = st => {
+    const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const n = doc.createElementNS(NS, t); Object.keys(a).forEach(k => n.setAttribute(k, a[k])); return n; };
+    const sv = mk('svg', { viewBox: '0 0 40 28', 'aria-hidden': 'true', focusable: 'false' }); sv.appendChild(mk('circle', { cx: 20, cy: 16, r: 10.5, fill: '#8f84c9' }));
+    const hair = '#efeaff';
+    if (st === 'court') sv.appendChild(mk('path', { d: 'M9 15.5 A11 11 0 0 1 31 15.5 Q20 10 9 15.5 Z', fill: hair }));
+    else if (st === 'rase') [[15, 8.5], [20, 6.5], [25, 8.5], [12, 12], [28, 12], [20, 10.5]].forEach(c => sv.appendChild(mk('circle', { cx: c[0], cy: c[1], r: 1.2, fill: hair })));
+    else [[11.5, 13], [14.5, 8], [20, 5.5], [25.5, 8], [28.5, 13]].forEach(c => sv.appendChild(mk('circle', { cx: c[0], cy: c[1], r: 5, fill: hair })));
+    return sv;
+  };
+  let gid = 0;
+  const group = (title, name, kids, cls, aria) => { const id = 'en-g' + (++gid); return h('div.en-set' + (cls || ''), { role: 'radiogroup', 'aria-labelledby': aria ? null : id, 'aria-label': aria || null }, h('span.en-leg', { id, 'aria-hidden': aria ? 'true' : null }, title), h('div.en-row', kids)); };
+  let hairStyles = null, colorGroup = null;
+  const pick = (k, id) => { const n = Object.assign({}, look); n[k] = id; setLook(n); };
+  const hairStyleOf = id => hairStyles.find(s => s.solo === id || s.colors.some(c => c.id === id)) || hairStyles[0];
+  function buildPanel() {
+    const L = LOOKS(); hairStyles = hairModel();
+    const sw = k => L[k].map(o => radio(k, o.id, o.label, '.en-sw', { background: o.hex }, v => pick(k, v)));
+    const styleRadios = hairStyles.map(s => radio('hstyle', s.id, s.label, '.en-sty.en-st-' + s.id, null, v => {
+      const st = hairStyles.find(x => x.id === v), cur = hairStyleOf(look.hair), col = cur.colors.find(c => c.id === look.hair);
+      pick('hair', st.solo || (st.colors.find(c => col && c.color === col.color) || st.colors.find(c => c.color === 'brun') || st.colors[0]).id);
+    }));
+    const colorRadios = (hairStyles.find(s => s.colors.length) || { colors: [] }).colors.map(c => radio('hcolor', c.color, c.label, '.en-sw', { background: c.hex }, v => {
+      const st = hairStyleOf(look.hair); const t = st.colors.length ? st : hairStyles.find(s => s.colors.length); pick('hair', (t.colors.find(x => x.color === v) || t.colors[0]).id);
+    }));
+    colorGroup = group('Couleur', 'hcolor', colorRadios, '', 'Couleur des cheveux');
+    panel.append(group('Sweat', 'hoodie', sw('hoodie')), group('Teint', 'skin', sw('skin')), group('Cheveux', 'hstyle', styleRadios, '.en-hair'), colorGroup, live);
+    syncPanel();
+  }
+  function syncPanel() {
+    if (!hairStyles) return; const st = hairStyleOf(look.hair), col = st.colors.find(c => c.id === look.hair);
+    radios.forEach(r => { r.input.checked = r.name === 'hoodie' ? r.value === look.hoodie : r.name === 'skin' ? r.value === look.skin : r.name === 'hstyle' ? r.value === st.id : (col ? r.value === col.color : false); if (r.name === 'hcolor') r.input.disabled = !st.colors.length; });
+    colorGroup.classList.toggle('off', !st.colors.length);
+  }
+  const summary = () => 'Aperçu : sweat ' + labelOf('hoodie', look.hoodie).toLowerCase() + ', teint ' + labelOf('skin', look.skin).toLowerCase() + ', cheveux ' + labelOf('hair', look.hair).toLowerCase() + '.';
+  if (hasLooks) buildPanel();
+
+  /* ---------- disposition : cadrage « cover », mobile dédié, caméra de la personnalisation ---------- */
+  let sc = 1, ox = 0, oy = 0, vw = 0, vh = 0, portrait = false, hs0 = 0, ctLast = 0, C = { x: 0, y: 0 }, Zend = 1;
   const layout = () => {
     vw = el.clientWidth || g.innerWidth; vh = el.clientHeight || g.innerHeight;
     portrait = vw / vh < 0.9; el.classList.toggle('en-portrait', portrait); el.classList.toggle('en-short', vh < 560 && !portrait);
     if (portrait) {
-      /* mobile : l'avatar (tête, épaules, chaise) et le début de l'écran occupent le haut, la carte plate la moitié basse sur un voile ; l'image est calée en bas sur la zone libre au-dessus de la carte */
-      const ct = card.offsetTop, hs = clamp(ct + 0.09 * vh, 0.34 * vh, 0.7 * vh);
-      sc = Math.min(vw / MOB_W * OVERSCAN, 0.64);
-      ox = clamp(-MOB_X * sc, vw - fr.w * sc, 0); oy = Math.min(0, hs - fr.h * sc);
-      el.style.setProperty('--ct', ct + 'px'); el.style.setProperty('--hs', Math.round(Math.min(hs, oy + fr.h * sc)) + 'px');
+      /* mobile : l'avatar (tête, épaules, chaise) et le début de l'écran occupent le haut, la carte la moitié basse sur un voile ; l'image est calée sur la zone libre au-dessus de la carte */
+      const ct = card.offsetHeight ? (ctLast = card.offsetTop) : ctLast, hs = clamp(ct + 0.09 * vh, 0.3 * vh, 0.7 * vh);
+      if (custom && (phase === 'start' || cine)) {
+        /* personnalisation : cadrage serré sur l'avatar (tête, sweat, bras) dans la zone au-dessus de la feuille */
+        const A = (M.av_boxes || {}), hb = A.head || { x: 418, y: 423, w: 170, h: 151 }, bb = A.body || { x: 290, y: 547, w: 474, h: 533 };
+        const top = hb.y - 12, span = Math.min(bb.y + bb.h, hb.y + 470) - top, free = Math.max(120, ct - 12);
+        sc = Math.min(vw * 0.95 / bb.w, free / span, 0.9);
+        ox = clamp(vw / 2 - (bb.x + bb.w * 0.52) * sc, vw - fr.w * sc, 0); oy = Math.min(0, 6 - top * sc);
+        hs0 = Math.min(ct + 20, oy + fr.h * sc);
+      } else {
+        sc = Math.min(vw / MOB_W * OVERSCAN, 0.64);
+        ox = clamp(-MOB_X * sc, vw - fr.w * sc, 0); oy = Math.min(0, hs - fr.h * sc); hs0 = Math.min(hs, oy + fr.h * sc);
+      }
+      el.style.setProperty('--ct', ct + 'px'); el.style.setProperty('--hs', Math.round(hs0) + 'px');
     } else {
       sc = Math.max(vw / fr.w, vh / fr.h) * OVERSCAN;
-      /* centré ; on garde plutôt le haut de la trame (mur vide en haut : c'est là que se pose le texte), le sol en bas est sacrifié en premier */
+      /* centré ; on garde plutôt le haut de la trame (mur vide en haut), le sol en bas est sacrifié en premier */
       ox = clamp(vw / 2 - fr.w / 2 * sc, vw - fr.w * sc, 0); oy = clamp(-(fr.h * sc - vh) * (vh < 560 ? 0.45 : 0.3), vh - fr.h * sc, 0);
     }
-    stage.style.transform = 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
+    /* cible de la cinématique : centre du quadrilatère de l'écran principal, échelle pour qu'il couvre la fenêtre */
     const q = M && M.screens && M.screens.find(s => s.id === 'main');
-    const px = q ? quadWidth(q.quad) * sc / SCR_W * MAP_MINFONT : 0;      /* corps du texte principal (l'accroche), tel qu'il sera vu sur l'écran 3D */
-    const inView = !!q && q.quad.every(p => { const X = ox + p[0] * sc, Y = oy + p[1] * sc; return X >= 6 && X <= vw - 6 && Y >= 6 && Y <= vh - 6; });
-    const m = !!scene && !portrait && vw >= 900 && px >= MIN_PX && inView;
-    if (m !== mapped || !el.classList.contains('en-ready')) { mapped = m; el.classList.toggle('en-mapped', m); el.classList.toggle('en-flat', !m); mainScr.setAttribute('aria-hidden', m ? 'false' : 'true'); mainScr.inert = !m; }
+    if (q) {
+      const Q = q.quad; C = { x: (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4, y: (Q[0][1] + Q[1][1] + Q[2][1] + Q[3][1]) / 4 };
+      const qw = (Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) + Math.hypot(Q[2][0] - Q[3][0], Q[2][1] - Q[3][1])) / 2, qh = (Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) + Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1])) / 2;
+      Zend = Math.max(vw / (qw * sc), vh / (qh * sc)) * 1.04;
+    }
+    if (phase !== 'cine' || !cine) stage.style.transform = 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
     el.classList.add('en-ready');
-    E.minTextPx = px;
   };
   layout();
-  let rt = 0; const onResize = () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { layout(); focusGo(); }); };
+  let rt = 0; const onResize = () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { layout(); }); };
   g.addEventListener('resize', onResize);
-  /* le focus va au bouton « Entrer » visible ; s'il est déjà dans la partie affichée (écran projeté ou carte plate), on n'y touche pas */
-  const focusGo = () => { const part = mapped ? '.en-scr-main' : '.en-card', a = doc.activeElement; if (a && a !== doc.body && a.closest && a.closest(part) && el.contains(a)) return; const b = el.querySelector(part + ' .en-go'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } };
-  focusGo();
 
-  /* ---- sortie : zoom léger + fondu de 400 ms, l'accueil se construit dessous ---- */
-  function leave(then) {
-    if (done) return; done = true; markSeen(); cleanup();
-    try { then(); } catch (e) { if (typeof console !== 'undefined') console.error(e); }
-    if (still) { el.remove(); return; }
-    el.classList.add('en-leaving'); setTimeout(() => el.remove(), 440);
+  /* ---------- panneau ouvert / fermé ---------- */
+  function setCustom(on, focus) {
+    if (!hasLooks) return; custom = on; el.classList.toggle('en-custom', on); panel.hidden = !on; custBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    custBtn.textContent = on ? 'Terminer' : 'Personnaliser';
+    layout(); if (on && focus) { const c = panel.querySelector('input:checked') || panel.querySelector('input'); if (c) c.focus(); }
   }
-  function cleanup() { cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey); }
-  const onKey = e => { if (done || (e.key !== 'Enter' && e.key !== ' ') || e.target !== doc.body) return; e.preventDefault(); go(); };
-  g.addEventListener('keydown', onKey);
-  E.leave = () => leave(() => app.home());   /* pour les tests */
-  E.el = el;
+  if (custom) { el.classList.add('en-custom'); panel.hidden = false; layout(); }
 
-  /* ---- images : décodage asynchrone, apparition en fondu ; en cas d'échec la carte plate reste ---- */
-  E.load().then(L => { if (done) return; imgs = L; build(); }, () => { el.classList.add('en-nopic'); });
+  /* ---------- sortie ---------- */
+  const home = () => { if (homeBuilt) return; homeBuilt = true; if (app && app.root) app.root.inert = false; try { app.home(); } catch (e) { if (typeof console !== 'undefined') console.error(e); } };
+  function cleanup() { cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey, true); }
+  /* fast : fondu court (Passer, images indisponibles, mouvement réduit) ; sinon : le fondu a déjà eu lieu pendant la cinématique */
+  function leave(o) {
+    if (done) return; done = true; phase = 'out'; markSeen(); cleanup(); home();
+    if (app && app.root) app.root.inert = false;
+    el.classList.remove('en-cine'); el.classList.add('en-leaving');
+    const ms = o && o.instant ? 0 : 220; el.style.transition = 'opacity ' + ms + 'ms ease'; el.style.opacity = '0'; el.style.pointerEvents = 'none';
+    setTimeout(() => el.remove(), ms + 30);
+  }
+  function cancel() { if (done) return; done = true; cleanup(); if (app && app.root) app.root.inert = false; el.remove(); }
+  /* « Passer » : mémorise le look (par défaut ou déjà choisi) et le pseudo, va à l'accueil sans cinématique */
+  function skip() {
+    if (edit) { cancel(); return; }
+    if (phase === 'start') saveIdentity(nameIn.value, look); leave({});
+  }
+  /* « Jouer » : enregistre l'identité puis lance la cinématique (complète à la première visite) ; sans images, ou mouvement réduit : fondu direct vers l'accueil */
+  function play() {
+    if (done || phase !== 'start') return;
+    saveIdentity(nameIn.value, look);
+    if (edit) { done = true; cleanup(); if (app && app.root) app.root.inert = false; home(); el.style.transition = 'opacity .2s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 230); return; }
+    if (still || !scene) { leave({}); return; }
+    startCine(false);
+  }
+  function startCine(short) {
+    tl = short ? TL_SHORT : TL_FULL; phase = 'cine'; cine = { t0: 0 }; stage.style.transition = 'none';
+    el.classList.remove('en-start'); el.classList.add('en-cine'); parts.forEach(p => { p.el.style.willChange = 'auto'; });
+    setWho(); layout();
+    if (doc.activeElement && doc.activeElement !== skipBtn && el.contains(doc.activeElement)) skipBtn.focus({ preventScroll: true });
+    if (!raf && !done) raf = requestAnimationFrame(tick);
+  }
+  const focusables = () => Array.prototype.filter.call(el.querySelectorAll('button, input'), n => !n.disabled && !n.hidden && !n.closest('[hidden]') && n.getClientRects().length && g.getComputedStyle(n).visibility !== 'hidden');
+  function onKey(e) {
+    if (done) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skip(); return; }
+    if (e.key === 'Tab') {   /* focus piégé dans l'entrée */
+      const f = focusables(); if (!f.length) { e.preventDefault(); return; }
+      const a = doc.activeElement, i = f.indexOf(a);
+      if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
+    if (e.key === 'Enter' && phase === 'start' && (e.target === doc.body || e.target === nameIn)) { e.preventDefault(); play(); }
+  }
+  g.addEventListener('keydown', onKey, true);
+  el.addEventListener('click', e => { if (phase === 'cine' && !done && e.target !== skipBtn) skip(); });
+  E.skip = skip; E.play = play; E.leave = () => leave({}); E.el = el; E.state = () => ({ phase, look: Object.assign({}, look), custom });
+  { const b = phase === 'start' ? goBtn : skipBtn; try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }   /* « Jouer » (ou « Enregistrer ») au clavier d'emblée ; pas le champ : le clavier tactile ne s'ouvre pas tout seul */
+
+  /* ---------- aperçu en direct : le look choisi est décodé à la demande, puis les pièces de l'avatar sont remplacées ---------- */
+  let lookTok = 0;
+  function setLook(next) {
+    look = E.cleanLook(next); syncPanel(); live.textContent = summary();
+    const tok = ++lookTok;
+    E.lookImages(look).then(I => { if (tok !== lookTok || done || !scene) return; applyLook(I); }, () => { /* décodage impossible : on garde l'avatar affiché */ });
+  }
+  const mkImg = (im, b, cls) => { const n = im.cloneNode(); n.alt = ''; n.draggable = false; Object.assign(n.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); n.className = 'en-img' + (cls ? ' ' + cls : ''); return n; };
+  function applyLook(I) {
+    const S = scene, b = I.boxes;
+    const body = mkImg(I.body, b.body); S.body.replaceWith(body); S.body = body;
+    const head = mkImg(I.head, b.head); S.head.replaceWith(head); S.head = head;
+    I.arms.forEach((im, i) => { const n = mkImg(im, b.arm, 'en-arm'); n.style.visibility = S.armImgs[i].style.visibility; S.armImgs[i].replaceWith(n); S.armImgs[i] = n; });
+  }
+
+  /* ---------- construction de la scène quand les calques sont décodés ; sinon la carte seule reste utilisable ---------- */
+  const fail = () => { el.classList.add('en-nopic'); if (phase === 'cine') leave({}); };
+  Promise.all([E.load(), E.lookImages(look)]).then(r => { if (done) return; imgsBase = r[0]; build(r[1]); }, fail);
 
   /* parallaxe : cible (souris ou inclinaison), valeur lissée */
   const tgt = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
@@ -180,16 +353,17 @@ E.show = function (app) {
   function onTilt(e) { if (e.gamma === null || e.gamma === undefined) return; tgt.x = clamp(e.gamma / 22, -1, 1); tgt.y = clamp(((e.beta || 45) - 45) / 22, -1, 1); }
   const frames = { n: 0, avg: 0, max: 0 }; E.stats = frames;
   let t0 = 0, last = 0, visible = !doc.hidden;
-  function onVis() { visible = !doc.hidden; if (visible && !raf && !still && !done && scene) raf = requestAnimationFrame(tick); }
+  function onVis() { visible = !doc.hidden; if (visible && !raf && !done && (scene && (!still || cine))) raf = requestAnimationFrame(tick); }
   doc.addEventListener('visibilitychange', onVis);
 
-  function build() {
+  function build(I) {
     const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
-    const mk = (l, extra) => { const im = imgs[baseName(l.file)].cloneNode(); im.alt = ''; im.draggable = false; Object.assign(im.style, { left: l.x + 'px', top: l.y + 'px', width: l.w + 'px', height: l.h + 'px' }); im.className = 'en-img' + (extra ? ' ' + extra : ''); return im; };
-    const grp = (depth, ...kids) => { const d = h('div.en-grp', ...kids); stage.appendChild(d); const p = { el: d, depth, last: '' }; parts.push(p); return d; };
+    const mk = l => { const im = imgsBase[baseName(l.file)].cloneNode(); im.alt = ''; im.draggable = false; Object.assign(im.style, { left: l.x + 'px', top: l.y + 'px', width: l.w + 'px', height: l.h + 'px' }); im.className = 'en-img'; return im; };
+    const dDesk = (byId.desk && byId.desk.depth) || 0.45;
+    const grp = depth => { const d = h('div.en-grp', { style: { transformOrigin: C.x + 'px ' + C.y + 'px' } }); stage.appendChild(d); parts.push({ el: d, depth, k: clamp(Math.pow(depth / dDesk, 0.7), 0.55, 2.2), last: '' }); return d; };
     const A = M.avatar || {}, ad = (byId.avatar_body && byId.avatar_body.depth) || 0.55;
     /* fond + LED du fond ; bureau + écrans + vapeur ; avatar ; avant-plan. Une LED suit le calque qui la porte (champ « layer » du manifeste, sinon : le bureau si elle est dans sa boîte, sinon le fond). */
-    const bgG = grp(byId.bg.depth), deskG = grp(byId.desk.depth), avG = grp(ad), fgG = grp(byId.fg.depth);
+    const bgG = grp(byId.bg.depth), deskG = grp(dDesk), avG = grp(ad), fgG = grp(byId.fg.depth);
     bgG.appendChild(mk(byId.bg)); deskG.appendChild(mk(byId.desk));
     const inBox = (l, p) => p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h;
     (M.leds || []).forEach(L => {
@@ -201,28 +375,51 @@ E.show = function (app) {
     const place = (id, node, w, hh) => { const s = M.screens.find(x => x.id === id); if (!s) return; node.style.width = w + 'px'; node.style.height = hh + 'px'; node.style.transform = quadToMatrix3d(s.quad, w, hh); deskG.appendChild(node); };
     const asp = id => { const s = M.screens.find(x => x.id === id); return s && s.aspect ? s.aspect[1] / s.aspect[0] : 9 / 16; };
     place('main', mainScr, SCR_W, Math.round(SCR_W * asp('main'))); place('side', sideScr, 360, Math.round(360 * asp('side')));
-    /* avatar par pièces : corps, tête (+ tête tournée), avant-bras ; la respiration porte les calques listés dans breathe.layers */
+    /* avatar par pièces : corps, tête, avant-bras ; la respiration porte les calques listés dans breathe.layers */
     const br = A.breathe || {}; const brIds = br.layers || ['avatar_body', 'avatar_head'];
     const brG = h('div.en-grp.en-fill', { style: { transformOrigin: ((br.pivot || [0, 0])[0]) + 'px ' + ((br.pivot || [0, 0])[1]) + 'px' } }); avG.appendChild(brG);
     const hostFor = id => (brIds.indexOf(id) >= 0 ? brG : avG);
-    hostFor('avatar_body').appendChild(mk(byId.avatar_body));
+    const body = mkImg(I.body, I.boxes.body); hostFor('avatar_body').appendChild(body);
     const hd = A.head || {}; const hp = hd.pivot || [0, 0];
     const headG = h('div.en-grp.en-fill', { style: { transformOrigin: hp[0] + 'px ' + hp[1] + 'px' } }); hostFor('avatar_head').appendChild(headG);
-    headG.appendChild(mk(byId.avatar_head)); let lookImg = null;
-    const lk = byId.avatar_head_look || (imgs.avatar_head_look && Object.assign({ file: 'avatar_head_look.webp' }, byId.avatar_head));
-    if (lk && imgs[baseName(lk.file)]) { lookImg = mk(lk, 'en-look'); headG.appendChild(lookImg); }
-    const ar = A.arm || { frames: [] }; const armImgs = ar.frames.map(f => mk({ file: f, x: ar.x, y: ar.y, w: ar.w, h: ar.h }, 'en-arm'));
-    const armHost = hostFor('avatar_arm'); armImgs.forEach((im, i) => { im.style.visibility = i ? 'hidden' : 'visible'; armHost.appendChild(im); });
+    const head = mkImg(I.head, I.boxes.head); headG.appendChild(head);
+    const ar = A.arm || { frames: [] }; const armImgs = I.arms.map((im, i) => { const n = mkImg(im, I.boxes.arm, 'en-arm'); n.style.visibility = i ? 'hidden' : 'visible'; return n; });
+    const armHost = hostFor('avatar_arm'); armImgs.forEach(n => armHost.appendChild(n));
     fgG.appendChild(mk(byId.fg));
     parts.forEach(p => { p.el.style.willChange = 'transform'; });
-    scene = { brG, headG, lookImg, armImgs, hd, br, ar };
-    layout(); focusGo();
+    scene = { brG, headG, body, head, armImgs, hd, br, ar };
+    layout();
     requestAnimationFrame(() => el.classList.add('en-pic'));
     drawSide(0);
-    if (still) { typed.textContent = CMDS[1]; return; }
+    if (phase === 'cine') { if (still) { leave({}); return; } startCine(true); return; }   /* visite suivante : la cinématique raccourcie démarre dès que tout est décodé */
+    if (still) return;
     g.addEventListener('pointermove', onMove, { passive: true });
     if ('DeviceOrientationEvent' in g && typeof g.DeviceOrientationEvent.requestPermission !== 'function') g.addEventListener('deviceorientation', onTilt, { passive: true });
     raf = requestAnimationFrame(tick);
+  }
+
+  /* ---- cinématique : le conteneur de trame est translaté / mis à l'échelle pour que le quadrilatère de l'écran principal remplisse la fenêtre ;
+     chaque calque reçoit en plus Z^(k-1) autour du centre de l'écran (k selon la profondeur : les proches grandissent plus vite, les lointains moins) ---- */
+  function zoomTo(u, par) {
+    const z = Math.exp(Math.log(Zend) * u), s = sc * z;
+    const cx0 = ox + C.x * sc, cy0 = oy + C.y * sc, wx = cx0 + (vw / 2 - cx0) * u, wy = cy0 + (vh / 2 - cy0) * u;
+    stage.style.transform = 'translate(' + (wx - s * C.x).toFixed(1) + 'px,' + (wy - s * C.y).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
+    parts.forEach(p => { const r = Math.pow(z, p.k - 1); p.el.style.transform = 'translate3d(' + (-cur.x * AMP * p.depth * par).toFixed(2) + 'px,' + (-cur.y * AMP * 0.6 * p.depth * par).toFixed(2) + 'px,0) scale(' + r.toFixed(4) + ')'; });
+    if (portrait) el.style.setProperty('--hs', Math.round(hs0 + (vh * 1.6 - hs0) * Math.min(1, u * 2.5)) + 'px');
+    vig.style.opacity = (1 - Math.min(1, u * 1.6)).toFixed(3);
+  }
+  let lastSt = '';
+  function stepCine(ct) {
+    const T = tl, u = ease((ct - T.z0) / (T.z1 - T.z0));
+    lg.style.opacity = ((0.3 + 0.7 * ease((ct - T.on) / 0.45)) * (1 - ease((ct - T.f0) / ((T.end - T.f0) * 0.5)))).toFixed(3);   /* le texte de la page s'efface d'abord : pas de double texte avec l'accueil */
+    const p = clamp((ct - T.b0) / (T.b1 - T.b0), 0, 1); barFill.style.width = (p * 100).toFixed(1) + '%';
+    const st = p >= 1 ? 'Session ouverte' : 'Connexion en cours'; if (st !== lastSt) { status.textContent = st; lastSt = st; }
+    if (!homeBuilt && ct >= T.home) home();
+    zoomTo(u, 1 - u);
+    el.style.opacity = (1 - ease((ct - T.f0) / (T.end - T.f0))).toFixed(3);
+    E.cineT = ct; E.cineU = u;
+    if (ct >= T.end) leave({ instant: true });
+    return 1 - u;
   }
 
   /* ---- courbes de l'écran secondaire : dessinées, sans chiffres ni légendes ---- */
@@ -241,26 +438,26 @@ E.show = function (app) {
     cx.shadowBlur = 0;
   }
 
-  /* ---- boucle d'animation (< 4 ms par image, en pause quand l'onglet est caché) ---- */
-  let armState = { mode: 'rest', until: 1.2, frame: 0, nextFrame: 0 }, lookState = { on: false, until: 6 + Math.random() * 6 }, cmd = { i: 0, t: 0 };
-  let lastType = '', lastSide = 0;
+
+  /* ---- boucle d'animation (< 4 ms par image, en pause quand l'onglet est caché) : avatar, courbes, parallaxe ou cinématique ---- */
+  let armState = { mode: 'rest', until: 1.2, frame: 0, nextFrame: 0 };
+  let lastSide = 0;
   function tick(now) {
     raf = 0; if (done || !visible) return;
     const s0 = performance.now(); if (!t0) { t0 = now; last = now; }
     const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000); last = now;
-    /* parallaxe lissée */
+    /* parallaxe lissée (souris / inclinaison) */
     const k = 1 - Math.exp(-dt * 5); cur.x += (tgt.x - cur.x) * k; cur.y += (tgt.y - cur.y) * k;
-    parts.forEach(p => { const v = 'translate3d(' + (-cur.x * AMP * p.depth).toFixed(2) + 'px,' + (-cur.y * AMP * 0.6 * p.depth).toFixed(2) + 'px,0)'; if (v !== p.last) { p.el.style.transform = v; p.last = v; } });
+    if (cine) { if (!cine.t0) cine.t0 = now; stepCine((now - cine.t0) / 1000); if (done) return; }
+    else parts.forEach(p => { const v = 'translate3d(' + (-cur.x * AMP * p.depth).toFixed(2) + 'px,' + (-cur.y * AMP * 0.6 * p.depth).toFixed(2) + 'px,0)'; if (v !== p.last) { p.el.style.transform = v; p.last = v; } });
     if (scene) {
       const S = scene, br = S.br, hd = S.hd;
       /* respiration : léger scale du corps et de la tête autour du pivot */
       const bs = 1 + (br.scale || 0.006) * (0.5 + 0.5 * Math.sin(2 * Math.PI * t / (br.period_s || 4.5)));
       const b = 'scale(' + bs.toFixed(5) + ')'; if (b !== S.bLast) { S.brG.style.transform = b; S.bLast = b; }
-      /* tête : oscillation de quelques degrés autour du pivot (deux périodes mêlées, pas de mouvement mécanique) ; à 70 % de rot_deg du manifeste : à +3° un filet sombre de 1 px apparaît entre la capuche de la tête et celle du corps */
+      /* tête : oscillation de quelques degrés autour du pivot (deux périodes mêlées) ; à 70 % de rot_deg du manifeste : à +3° un filet sombre de 1 px apparaît entre la capuche de la tête et celle du corps */
       const per = hd.period_s || 7, rot = (hd.rot_deg || 3) * 0.7 * (0.65 * Math.sin(2 * Math.PI * t / per) + 0.35 * Math.sin(2 * Math.PI * t / (per * 0.43) + 1.3));
       const r = 'rotate(' + rot.toFixed(3) + 'deg)'; if (r !== S.rLast) { S.headG.style.transform = r; S.rLast = r; }
-      /* de temps en temps la tête se tourne vers la caméra (si le calque existe) */
-      if (S.lookImg && t > lookState.until) { lookState.on = !lookState.on; lookState.until = t + (lookState.on ? 2.2 : 9 + Math.random() * 9); S.lookImg.classList.toggle('on', lookState.on); S.headG.firstChild.style.opacity = lookState.on ? '0' : '1'; }
       /* avant-bras : 4 poses à ~6 images/s, par rafales irrégulières séparées de pauses */
       const A = armState;
       if (t > A.until) {
@@ -268,22 +465,17 @@ E.show = function (app) {
       }
       if (A.mode === 'type' && t >= A.nextFrame) { let f; do { f = 1 + Math.floor(Math.random() * (S.armImgs.length - 1 || 1)); } while (f === A.frame && S.armImgs.length > 2); if (Math.random() < 0.18) f = 0; setArm(S, f); A.nextFrame = t + (1 / (S.ar.fps || 6)) * (0.8 + Math.random() * 0.5); }
     }
-    /* terminal : tape une commande, attend, l'efface, passe à la suivante */
-    const c = CMDS[cmd.i % CMDS.length]; const tt = t - cmd.t; const typeT = c.length * 0.085, hold = 1.7, eraseT = c.length * 0.03;
-    let txt; if (tt < typeT) txt = c.slice(0, Math.floor(tt / 0.085)); else if (tt < typeT + hold) txt = c; else if (tt < typeT + hold + eraseT) txt = c.slice(0, c.length - Math.floor((tt - typeT - hold) / 0.03)); else if (tt < typeT + hold + eraseT + 0.6) txt = ''; else { cmd.i++; cmd.t = t; txt = ''; }
-    if (txt !== lastType) { typed.textContent = txt; lastType = txt; }
     /* courbes : ~5 images/s */
     if (t - lastSide > 0.2) { lastSide = t; drawSide(t); }
     const ms = performance.now() - s0; frames.n++; frames.avg += (ms - frames.avg) * 0.05; if (ms > frames.max) frames.max = ms;
     raf = requestAnimationFrame(tick);
   }
   function setArm(S, f) { if (armState.frame === f) return; S.armImgs[armState.frame].style.visibility = 'hidden'; S.armImgs[f].style.visibility = 'visible'; armState.frame = f; }
-  if (still) typed.textContent = CMDS[1];
   return el;
 };
 
 /* ------------------------------------------------------------------ bandeau de l'accueil : recadrage `crops.banner` du même décor */
-/* Remplit `band` d'un composite canvas des calques recadrés (fond, bureau, avatar, avant-plan) et de zones cliquables pour les chats cachés.
+/* Remplit `band` d'un composite canvas des calques recadrés (fond, bureau, avatar du look choisi, avant-plan) et de zones cliquables pour les chats cachés.
    Retourne false si les calques ne sont pas embarqués. `wire(el)` branche les chats, `fallback()` est appelé si le décodage échoue. */
 /* Recadrage du bandeau : calculé ici d'après l'écran et l'avatar (le `crops.banner` du manifeste est ignoré : il coupait le haut de l'écran).
    Toute la largeur de la trame, depuis un peu sous le haut de l'écran principal : mur vide en haut (le titre de l'accueil s'y pose), tête, épaules et écran dessous. */
@@ -317,11 +509,13 @@ E.banner = function (band, wire, fallback) {
   };
   fit(); if (g.ResizeObserver) { const ro = new g.ResizeObserver(fit); ro.observe(band); } else g.addEventListener('resize', fit);
   wire(band);
-  E.load().then(L => {
-    const ctx = cv.getContext('2d'); const order = ['bg', 'desk', 'avatar_body', 'avatar_head']; const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
-    order.forEach(id => { const l = byId[id]; if (l && L[baseName(l.file)]) ctx.drawImage(L[baseName(l.file)], l.x - c.x, l.y - c.y, l.w, l.h); });
-    if (A.arm && A.arm.frames && L[baseName(A.arm.frames[0])]) ctx.drawImage(L[baseName(A.arm.frames[0])], A.arm.x - c.x, A.arm.y - c.y, A.arm.w, A.arm.h);
-    if (byId.fg && L[baseName(byId.fg.file)]) ctx.drawImage(L[baseName(byId.fg.file)], byId.fg.x - c.x, byId.fg.y - c.y, byId.fg.w, byId.fg.h);
+  Promise.all([E.load(), E.lookImages(E.currentLook())]).then(R => {
+    const L = R[0], I = R[1], B = I.boxes;
+    const ctx = cv.getContext('2d'); const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
+    const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
+    ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
+    put(I.body, B.body); put(I.head, B.head); put(I.arms[0], B.arm);
+    if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
     /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
     const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
       ctx.setTransform((Q[1][0] - Q[0][0]) / w, (Q[1][1] - Q[0][1]) / w, (Q[3][0] - Q[0][0]) / hh, (Q[3][1] - Q[0][1]) / hh, Q[0][0] - c.x, Q[0][1] - c.y); paint(w, hh); ctx.restore(); };
