@@ -174,10 +174,10 @@ N.svlanHasActivePort = function (W, sw, v) {
 N.l3up = (W, d) => N.l3(W, d).filter(x => x.up && x.ip && x.ip !== '0.0.0.0' && x.mask);
 N.ownsIp = (W, d, ip) => {
   if (d.kind === 'isp') { if (d.pub && d.pub[ip]) return { name: 'pub', pub: true }; }
-  return N.l3up(W, d).find(x => x.ip === ip) || null;
+  return N.l3up(W, d).find(x => x.ip === ip) || (SIM.hsrp ? SIM.hsrp.ownsVip(W, d, ip) : null) || null;   // adresse virtuelle HSRP : portée par le routeur Active
 };
 N.findOwner = function (W, ip) {
-  for (const id of Object.keys(W.dev)) { const d = W.dev[id]; const o = N.ownsIp(W, d, ip); if (o) return { dev: d, iface: o.name }; }
+  for (const id of Object.keys(W.dev)) { const d = W.dev[id]; const o = N.ownsIp(W, d, ip); if (o) return o.vip ? { dev: d, iface: o.name, mac: o.mac } : { dev: d, iface: o.name }; }
   return null;
 };
 
@@ -301,7 +301,7 @@ N.walk = function (W, srcId, dstIp, pkt, opts) {
     // --- ARP / voisin
     const ends = N.l2Endpoints(W, node, outIf);
     let tgt = null;
-    for (const e of ends) { const dd = W.dev[e.dev]; const l = N.l3up(W, dd).find(x => x.name === e.iface && x.ip === nhIp); if (l) { tgt = e; break; } }
+    for (const e of ends) { const dd = W.dev[e.dev]; const l = N.l3up(W, dd).find(x => x.name === e.iface && x.ip === nhIp) || (SIM.hsrp && SIM.hsrp.answers(W, dd, e.iface, nhIp)); if (l) { tgt = e; break; } }
     if (!tgt) {
       // l'ISP porte l'ensemble des IP publiques derrière son interface
       for (const e of ends) { const dd = W.dev[e.dev]; if (dd.kind === 'isp' && dd.pub && dd.pub[nhIp]) { tgt = e; break; } }

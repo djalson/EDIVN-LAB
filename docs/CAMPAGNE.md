@@ -32,10 +32,10 @@ Le bac à sable est donc strictement le jeu d'origine, et tous les tests antéri
 | 7 | Filtrer et surveiller | (aucun : Squid et Snort sur le pare-feu) | 29 | 6 |
 | 8 | Deuxième site : Bordeaux | pfsense-bdx, R-B1, SW-B1, SRV-DC2, PC-B1 | 12 | 4 |
 | 9 | Le labo de Ramonville | R-RV1, SW-RVA, SW-RVB, SRV-RV, PC-RV1, PC-RV2 | 9 | 4 |
-| 10 | Haute disponibilité | Labège (anneau OSPF) et Colomiers (EtherChannel, STP) | 12 | 4 |
+| 10 | Haute disponibilité | Labège (anneau OSPF) et Colomiers (EtherChannel, STP, passerelle HSRP R-CA1 / R-CA2) | 16 | 4 |
 | 11 | Astreinte | (tout) | 4 | 3 |
 
-Total : 186 pannes jouables (187 au catalogue, dont `multi_vitrine` retirée du tirage : voir plus bas), 55 tickets à valider et 11 examens pour terminer la campagne.
+Total : 190 pannes jouables (191 au catalogue, dont `multi_vitrine` retirée du tirage : voir plus bas), 55 tickets à valider et 11 examens pour terminer la campagne.
 
 ### Rattachement d'une panne à un chapitre (calculé, jamais écrit à la main)
 

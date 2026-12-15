@@ -47,9 +47,9 @@ SIM.CHAPTERS = [
     learn: ['NAT / PAT sur routeur Cisco', 'ACL étendues : ordre et sens', 'DHCP porté par le routeur'],
     devices: ['R-RV1', 'SW-RVA', 'SW-RVB', 'SRV-RV', 'PC-RV1', 'PC-RV2'], sites: ['ramonville'], need: 4 },
   { n: 10, id: 'ha', title: 'Haute disponibilité', kicker: 'Quand ça ne doit jamais tomber',
-    story: 'Labège et Colomiers sont conçus pour survivre à une coupure : anneau OSPF, liens agrégés, Spanning Tree. Le piège : le réseau continue de marcher alors que la redondance est déjà perdue.',
-    learn: ['OSPF : voisinages, zones, route par défaut', 'EtherChannel : négociation, membres, VLAN', 'Spanning Tree : racine et boucles'],
-    devices: ['R-LB1', 'R-LB2', 'R-LB3', 'R-LB4', 'R-LB5', 'R-LB6', 'PC-LB2', 'PC-LB4', 'PC-LB6', 'SW-CA', 'SW-CB', 'SW-CC', 'PC-C1', 'PC-C2', 'PC-C3', 'PC-C4'], sites: ['labege', 'colomiers'], need: 4 },
+    story: 'Labège et Colomiers sont conçus pour survivre à une coupure : anneau OSPF, liens agrégés, Spanning Tree, passerelle doublée par HSRP. Le piège : le réseau continue de marcher alors que la redondance est déjà perdue.',
+    learn: ['OSPF : voisinages, zones, route par défaut', 'EtherChannel : négociation, membres, VLAN', 'Spanning Tree : racine et boucles', 'HSRP : mettre en place la passerelle redondante, priorité, préemption'],
+    devices: ['R-LB1', 'R-LB2', 'R-LB3', 'R-LB4', 'R-LB5', 'R-LB6', 'PC-LB2', 'PC-LB4', 'PC-LB6', 'SW-CA', 'SW-CB', 'SW-CC', 'R-CA1', 'R-CA2', 'PC-C1', 'PC-C2', 'PC-C3', 'PC-C4'], sites: ['labege', 'colomiers'], need: 4 },
   { n: 11, id: 'astreinte', title: 'Astreinte', kicker: 'Seul aux commandes',
     story: 'Tu connais toute l’infrastructure. Ce soir, c’est toi qui es d’astreinte : les pannes s’enchaînent, se masquent entre elles, et personne ne te dira où regarder.',
     learn: ['Incidents à causes multiples', 'Une panne peut en cacher une autre', 'Prioriser et vérifier chaque correction'],
@@ -66,7 +66,7 @@ SIM.CHAPTER_RULES = {
     'nginx': 6, 'pfsense': 6, 'pare-feu-etats': 6, 'portfwd': 6, 'segmentation': 6, 'nat-pat': 6, 'openvpn': 6,
     'proxy': 7, 'snort': 7,
     'ipsec': 8, 'ad-trust': 8,
-    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10
+    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10, 'hsrp': 10
   },
   /* préfixe d'identifiant → chapitre imposé (chaînes multi-causes scriptées : fin de campagne) */
   prefix: { 'multi_': 11 }

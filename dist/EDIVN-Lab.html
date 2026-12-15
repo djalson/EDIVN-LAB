@@ -1775,10 +1775,10 @@ N.svlanHasActivePort = function (W, sw, v) {
 N.l3up = (W, d) => N.l3(W, d).filter(x => x.up && x.ip && x.ip !== '0.0.0.0' && x.mask);
 N.ownsIp = (W, d, ip) => {
   if (d.kind === 'isp') { if (d.pub && d.pub[ip]) return { name: 'pub', pub: true }; }
-  return N.l3up(W, d).find(x => x.ip === ip) || null;
+  return N.l3up(W, d).find(x => x.ip === ip) || (SIM.hsrp ? SIM.hsrp.ownsVip(W, d, ip) : null) || null;   // adresse virtuelle HSRP : portée par le routeur Active
 };
 N.findOwner = function (W, ip) {
-  for (const id of Object.keys(W.dev)) { const d = W.dev[id]; const o = N.ownsIp(W, d, ip); if (o) return { dev: d, iface: o.name }; }
+  for (const id of Object.keys(W.dev)) { const d = W.dev[id]; const o = N.ownsIp(W, d, ip); if (o) return o.vip ? { dev: d, iface: o.name, mac: o.mac } : { dev: d, iface: o.name }; }
   return null;
 };
 
@@ -1902,7 +1902,7 @@ N.walk = function (W, srcId, dstIp, pkt, opts) {
     // --- ARP / voisin
     const ends = N.l2Endpoints(W, node, outIf);
     let tgt = null;
-    for (const e of ends) { const dd = W.dev[e.dev]; const l = N.l3up(W, dd).find(x => x.name === e.iface && x.ip === nhIp); if (l) { tgt = e; break; } }
+    for (const e of ends) { const dd = W.dev[e.dev]; const l = N.l3up(W, dd).find(x => x.name === e.iface && x.ip === nhIp) || (SIM.hsrp && SIM.hsrp.answers(W, dd, e.iface, nhIp)); if (l) { tgt = e; break; } }
     if (!tgt) {
       // l'ISP porte l'ensemble des IP publiques derrière son interface
       for (const e of ends) { const dd = W.dev[e.dev]; if (dd.kind === 'isp' && dd.pub && dd.pub[nhIp]) { tgt = e; break; } }
@@ -3609,6 +3609,180 @@ L2.fwd = (W, d, port, v) => { if (!isIosSw(d)) return true; return L2.stpState(W
 L2.storm = (W, d, v) => { const s = L2.state(W).stp[v]; return !!s && s.storm.has(d.id); };
 L2.bridge = (W, d, v) => { const s = L2.state(W).stp[v]; return s && s.br[d.id] || null; };
 L2.vlansOf = (W, d) => Object.keys(L2.state(W).stp).map(Number).filter(v => L2.bridge(W, d, v)).sort((a, b) => a - b);
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* ===== engine/43-hsrp.js ===== */
+/* ============================================================================
+   HSRP (version 1) — redondance de passerelle. Calcul DÉRIVÉ de la configuration et de l'état du câblage.
+
+   Modèle de configuration (routeurs ios-rt, sur l'interface ou la sous-interface) :
+     i.hsrp = { '<groupe>': { ip?: 'a.b.c.d', prio?: 0..255 (100 par défaut), preempt?: bool } }
+
+   Calcul :
+     • un membre est une (interface, groupe) d'un routeur alimenté dont l'interface est active et adressée ;
+     • deux membres appartiennent au même groupe s'ils portent le même numéro et se voient dans le même domaine de diffusion ;
+     • l'adresse virtuelle est celle configurée (un membre sans « standby N ip » l'apprend des autres) ;
+     • élection : le routeur Active reste Active tant qu'il est présent, sauf si un autre membre a « preempt » et une
+       priorité plus forte (à égalité : la plus haute adresse réelle). Sans Active précédent, la plus forte priorité l'emporte.
+       Le Standby est le meilleur des autres membres ; les autres sont en Listen ;
+     • le routeur Active répond à l'ARP de l'adresse virtuelle avec l'adresse MAC virtuelle 0000.0c07.acXX (XX = groupe).
+   L'élection garde la mémoire du routeur Active (d._rt.hsrp) : c'est ce qui rend « preempt » observable.
+
+   Écarts assumés (voir docs/LIMITES.md) : bascule instantanée (pas de minuteurs hello / hold rejoués), pas d'états
+   intermédiaires Speak, pas de suivi d'interface (track), pas d'authentification, pas de HSRP version 2, HSRP sur
+   routeur uniquement (pas sur les SVI d'un commutateur de niveau 3).
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM, U = SIM.U, N = SIM.net;
+const H = SIM.hsrp = {};
+
+U.av('hsrp-show-brief', 'Mise en page de « show standby brief » (ligne « P indicates configured to preempt. », colonnes Interface / Grp / Pri / P / State / Active / Standby / Virtual IP, mots local et unknown) : reconstituée de mémoire pour IOS 15.x (2911), à comparer à la capture D1.');
+U.av('hsrp-syslog', 'Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire ; le simulateur ne montre pas les états intermédiaires Listen / Speak. À comparer à la capture D3.');
+U.av('hsrp-runcfg', 'Place des lignes « standby » dans « show running-config » (après l’adresse IP de l’interface) et absence de « standby version 1 » : à comparer à une capture.');
+U.av('hsrp-novip', 'Groupe sans adresse virtuelle connue (aucun membre n’a « standby N ip ») : le simulateur le laisse en Init ; comportement exact d’IOS à confirmer.');
+
+const DEF_PRIO = 100;
+H.prioOf = c => (c && c.prio !== undefined ? c.prio : DEF_PRIO);
+H.vmac = grp => '00-00-0C-07-AC-' + (grp & 255).toString(16).toUpperCase().padStart(2, '0');
+H.vmacDotted = grp => '0000.0c07.ac' + (grp & 255).toString(16).padStart(2, '0');
+const better = (a, b) => (H.prioOf(a.cfg) - H.prioOf(b.cfg)) || (U.ip2n(a.ip) - U.ip2n(b.ip));   // > 0 : a l'emporte sur b
+const mkey = m => m.dev + '|' + m.iface + '|' + m.grp;
+const rtKey = (iface, grp) => iface + '#' + grp;
+
+/* Interfaces configurées pour HSRP sur un appareil : [{iface, grp, cfg}] */
+H.configured = function (d) {
+  const out = [];
+  if (!d || d.kind !== 'ios-rt') return out;
+  for (const n of Object.keys(d.ifaces || {})) {
+    const hs = d.ifaces[n].hsrp; if (!hs) continue;
+    for (const k of Object.keys(hs)) out.push({ iface: n, grp: +k, cfg: hs[k] });
+  }
+  return out;
+};
+
+/* Calcul pur (aucun effet de bord) : prev = rôles précédents {mkey: 'Active'|…} */
+function compute(W, prevOf) {
+  const members = [];
+  const byDev = {};
+  for (const id of Object.keys(W.dev)) {
+    const d = W.dev[id]; const conf = H.configured(d); if (!conf.length) continue;
+    byDev[id] = conf;
+    if (!N.powered(d)) continue;
+    const up = N.l3up(W, d);
+    for (const c of conf) {
+      const l = up.find(x => x.name === c.iface); if (!l) continue;
+      members.push({ dev: id, iface: c.iface, grp: c.grp, cfg: c.cfg, ip: l.ip, mask: l.mask });
+    }
+  }
+  /* regroupement : même numéro de groupe et même domaine de diffusion */
+  const parent = members.map((m, i) => i);
+  const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  members.forEach((m, i) => {
+    const ends = N.l2Endpoints(W, W.dev[m.dev], m.iface);
+    const seen = new Set(ends.map(e => e.dev + '|' + e.iface));
+    members.forEach((o, j) => { if (j > i && o.grp === m.grp && seen.has(o.dev + '|' + o.iface)) parent[find(j)] = find(i); });
+  });
+  const clusters = {};
+  members.forEach((m, i) => { (clusters[find(i)] = clusters[find(i)] || []).push(m); });
+  const roles = {};          // mkey → { state, active: membre|null, standby: membre|null, vip, member }
+  const vips = {};           // dev|iface → [{ vip, grp }] (seul l'Active répond)
+  Object.keys(clusters).forEach(k => {
+    const ms = clusters[k];
+    const withVip = ms.filter(m => m.cfg.ip);
+    const vip = withVip.length ? withVip.slice().sort(better).reverse()[0].cfg.ip : null;
+    if (!vip) { ms.forEach(m => { roles[mkey(m)] = { state: 'Init', active: null, standby: null, vip: null, member: m }; }); return; }
+    const ranked = ms.slice().sort((a, b) => better(b, a));
+    const prevActs = ms.filter(m => prevOf(m) === 'Active').sort((a, b) => better(b, a));
+    let act;
+    if (prevActs.length) {
+      act = prevActs[0];
+      const challenger = ranked.find(m => m !== act && m.cfg.preempt && better(m, act) > 0);
+      if (challenger) act = challenger;
+    } else act = ranked[0];
+    const sby = ranked.find(m => m !== act) || null;
+    ms.forEach(m => {
+      const state = m === act ? 'Active' : m === sby ? 'Standby' : 'Listen';
+      roles[mkey(m)] = { state, active: act, standby: sby, vip, member: m };
+    });
+    const vk = act.dev + '|' + act.iface; (vips[vk] = vips[vk] || []).push({ vip, grp: act.grp });
+  });
+  /* membres configurés mais inactifs (interface coupée, appareil éteint) */
+  Object.keys(byDev).forEach(id => byDev[id].forEach(c => {
+    const k = id + '|' + c.iface + '|' + c.grp;
+    if (!roles[k]) roles[k] = { state: 'Init', active: null, standby: null, vip: c.cfg.ip || null, member: { dev: id, iface: c.iface, grp: c.grp, cfg: c.cfg, ip: null } };
+  }));
+  return { roles, vips, devs: byDev };
+}
+
+/* ------------------------------------------------------------------ état mis en cache + journalisation */
+H.emit = function (W, devId, msg) {
+  W.log(devId, 'syslog', { msg, sev: 5 });
+  const d = W.dev[devId]; (d._rt.hsrpOut = d._rt.hsrpOut || []).push({ msg, t: W.nowOf(devId).getTime() });
+};
+const prevFromRt = W => m => { const d = W.dev[m.dev]; const r = d && d._rt && d._rt.hsrp && d._rt.hsrp[rtKey(m.iface, m.grp)]; return r ? r.state : null; };
+
+H.state = function (W) {
+  if (W._hsrpHypo) return W._hsrpHypo;
+  if (W._hsrp && W._hsrp.ver === W.ver) return W._hsrp;
+  if (W._hsrpBusy) return W._hsrp || { ver: -1, roles: {}, vips: {}, devs: {} };
+  W._hsrpBusy = true;
+  try {
+    const st = compute(W, prevFromRt(W));
+    st.ver = W.ver;
+    /* mémoire des rôles (sur l'appareil, sauvegardée avec le monde) et journal des changements */
+    const first = !W._hsrp;
+    Object.keys(st.roles).forEach(k => {
+      const r = st.roles[k]; const m = r.member; const d = W.dev[m.dev];
+      d._rt.hsrp = d._rt.hsrp || {};
+      const rk = rtKey(m.iface, m.grp); const old = d._rt.hsrp[rk];
+      if (!old) { d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed - (first ? 3600 * 26 : 0), changes: r.state === 'Init' ? 0 : 1 }; return; }
+      if (old.state === r.state) return;
+      d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed, changes: (old.changes || 0) + 1 };
+      if (N.powered(d)) H.emit(W, m.dev, '%HSRP-5-STATECHANGE: ' + m.iface + ' Grp ' + m.grp + ' state ' + old.state + ' -> ' + r.state);
+    });
+    W._hsrp = st;
+    return st;
+  } finally { W._hsrpBusy = false; }
+};
+
+/* Calcul « et si cet appareil tombait ? » : sans effet sur le monde, ni sur la mémoire des rôles, ni sur les journaux.
+   fn est appelée pendant que l'hypothèse est en place ; son résultat est renvoyé. */
+H.whatIf = function (W, downId, fn) {
+  const d = W.d(downId); const had = Object.prototype.hasOwnProperty.call(d, 'phys'); const ph = d.phys; const saved = W._hsrpHypo;
+  H.state(W);                                              // rôles courants à jour avant l'hypothèse
+  d.phys = Object.assign({}, ph || {}, { on: false });
+  try {
+    W._hsrpHypo = null;
+    const st = compute(W, prevFromRt(W)); st.ver = -1; W._hsrpHypo = st;
+    return fn();
+  } finally { if (had) d.phys = ph; else delete d.phys; W._hsrpHypo = saved; }
+};
+
+/* ------------------------------------------------------------------ vues utilisées par le moteur réseau et la console */
+/* L'appareil est-il Active pour l'adresse virtuelle `ip` (sur l'interface `iface` si elle est donnée) ? → {name, vip, mac} | null */
+H.answers = function (W, d, iface, ip) {
+  if (!d || d.kind !== 'ios-rt') return null;
+  const st = H.state(W); if (!st.devs[d.id]) return null;
+  for (const k of Object.keys(st.vips)) {
+    const bar = k.indexOf('|'); if (k.slice(0, bar) !== d.id) continue;
+    const ifn = k.slice(bar + 1); if (iface && ifn !== iface) continue;
+    const v = st.vips[k].find(x => x.vip === ip); if (v) return { name: ifn, ip, vip: true, mac: H.vmac(v.grp) };
+  }
+  return null;
+};
+H.ownsVip = (W, d, ip) => H.answers(W, d, null, ip);
+H.role = function (W, devId, iface, grp) { return H.state(W).roles[devId + '|' + iface + '|' + grp] || null; };
+H.rolesOf = function (W, d) {
+  const st = H.state(W); return H.configured(d).map(c => st.roles[d.id + '|' + c.iface + '|' + c.grp]).filter(Boolean);
+};
+
+/* Surveillance des changements : le calcul est relancé à chaque mutation pour que l'élection garde son historique. */
+H.attach = function (W) {
+  if (W._hsrpAttached) return; W._hsrpAttached = true;
+  H.state(W);
+  W.onChange(() => { H.state(W); });
+};
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* ===== engine/50-pf.js ===== */
@@ -6555,6 +6729,45 @@ P.stpnoblock = (W, p) => {
 P.stpnostorm = (W, p) => { const st = L2.storm(W, W.d(p.dev), p.vlan); return { ok: !st, why: st ? 'tempête de diffusion' : 'pas de boucle' }; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
+/* ===== engine/79-fault-hsrp.js ===== */
+/* ============================================================================
+   HSRP — sondes de validation des pannes et étape d'injection « redémarrage ».
+   Les sondes lisent l'état DÉRIVÉ du moteur (src/engine/43-hsrp.js) : jamais d'état figé par un scénario.
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM, N = SIM.net;
+const P = SIM.probes = SIM.probes || {};
+const S = SIM.steps = SIM.steps || {};
+const H = SIM.hsrp;
+
+/* rôle HSRP de (dev, iface, grp) : Active par défaut */
+P.hsrprole = (W, p) => {
+  const r = H.role(W, p.dev, p.iface, p.grp); const want = p.state || 'Active';
+  return { ok: !!r && r.state === want, why: r ? r.state : 'groupe ' + p.grp + ' non configuré' };
+};
+/* `better` a une priorité HSRP strictement plus forte que `than` dans le groupe `grp` (même nom d'interface) */
+P.hsrpprio = (W, p) => {
+  const c = d => { const i = W.d(d).ifaces[p.iface]; return i && i.hsrp && i.hsrp[p.grp]; };
+  const a = c(p.better), b = c(p.than);
+  if (!a || !b) return { ok: false, why: 'groupe ' + p.grp + ' absent' };
+  const pa = H.prioOf(a), pb = H.prioOf(b);
+  return { ok: pa > pb, why: p.better + ' ' + pa + ' / ' + p.than + ' ' + pb };
+};
+/* Test de bascule : si `down` tombait maintenant, `from` joindrait-il encore `to` ? (hypothèse sans effet sur le monde) */
+P.failover = (W, p) => {
+  const r = H.whatIf(W, p.down, () => N.ping(W, p.from, p.to));
+  return { ok: r.ok, why: r.ok ? 'bascule OK' : 'sans ' + p.down + ' : ' + N.describeFail(r.trace) };
+};
+
+/* Redémarrage d'un routeur (coupure puis remise sous tension) : l'élection HSRP voit les deux changements. */
+S['hsrp.reload'] = (W, s) => {
+  const d = W.d(s.dev); d.phys = d.phys || {};
+  d.phys.on = false; W.touch('hsrp.reload');
+  d.phys.on = true; W.touch('hsrp.reload');
+};
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
 /* ===== engine/80-game.js ===== */
 /* ============================================================================
    Couche jeu : niveaux, modes, missions, score, actions dangereuses, indices, clôture,
@@ -7915,6 +8128,7 @@ add('switch-secu', 'Réseau', 'Sécurité des ports de commutateur', 'Switch sec
 add('ospf', 'Réseau', 'OSPF une area : voisinages, router-id, network, passive-interface, route par défaut', 'Routage dynamique OSPF — une seule area');
 add('ospf-multi', 'Réseau', 'OSPF plusieurs areas : ABR, zone 0 et zones périphériques, routes O et O IA', 'OSPF — plusieurs areas', 'jaune');
 add('etherchannel', 'Réseau', 'EtherChannel (LACP) et Spanning Tree : agrégation de liens, négociation, racine, ports bloqués, tempête', 'Agrégation de liens — EtherChannel (LACP) et STP', 'jaune');
+add('hsrp', 'Réseau', 'HSRP : redondance de passerelle, adresse virtuelle, priorité, préemption, passerelle des postes', 'Redondance de passerelle — HSRP');
 add('phys', 'Réseau', 'Couche physique : câbles, prises, alimentation, écran', 'Diagnostic de couche 1');
 
 /* --- Linux / Debian --- */
@@ -7970,6 +8184,7 @@ const NV = 'non-verifie';
 add('ios:%EC-5-BUNDLE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%EC-5-CANNOT_BUNDLE2', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%EC-5-UNBUNDLE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
+add('ios:%HSRP-5-STATECHANGE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%LINEPROTO-5-UPDOWN', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%LINK-3-UPDOWN', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%LINK-5-CHANGED', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
@@ -8461,6 +8676,28 @@ WB.buildNet = function (W) {
   WB.link(dev, 'SW-CA:GigabitEthernet0/2', 'SW-CB:GigabitEthernet0/2');
   WB.link(dev, 'SW-CA:FastEthernet0/23', 'SW-CC:FastEthernet0/23');
 
+  /* ===== Colomiers : passerelle redondante HSRP (routage entre VLAN 10 et 20, routeur sur un bâton ×2) =====
+     R-CA1 (principal, priorité 110, preempt) et R-CA2 (secours, priorité 100), reliés en trunk à SW-CA (Fa0/1, Fa0/2).
+     Adresses réelles .252 (R-CA1) et .253 (R-CA2), adresse virtuelle .254 (passerelle des postes) ; groupe HSRP = numéro de VLAN. */
+  const caSub = (vlan, last, prio, desc) => ({ encap: vlan, parent: 'GigabitEthernet0/0', ip: '10.40.' + vlan + '.' + last, mask: '255.255.255.0', desc,
+    hsrp: { [vlan]: Object.assign({ ip: '10.40.' + vlan + '.254' }, prio === 100 ? {} : { prio }, prio > 100 ? { preempt: true } : {}) } });
+  [['R-CA1', 252, 110, 'principal'], ['R-CA2', 253, 100, 'secours']].forEach(([id, last, prio, role], k) => {
+    dev[id] = {
+      kind: 'ios-rt', name: id, hostname: id, model: 'Cisco 2911', domain: 'colomiers.local',
+      ifaces: {
+        'GigabitEthernet0/0': { ip: '', mask: '', cable: null, desc: 'trunk vers SW-CA (passerelle ' + role + ')' },
+        'GigabitEthernet0/0.10': caSub(10, last, prio, 'BUREAUX'),
+        'GigabitEthernet0/0.20': caSub(20, last, prio, 'ATELIER'),
+        'GigabitEthernet0/1': { ip: '', mask: '', cable: null, adminDown: true },
+        'GigabitEthernet0/2': { ip: '', mask: '', cable: null, adminDown: true }
+      },
+      routes: [], acls: {}, phys: { on: true }, enableSecret: true, users: [{ name: 'admin', priv: 15 }]
+    };
+    Object.assign(dev[id], WB.sshCfg());
+    Object.assign(cA['FastEthernet0/' + (k + 1)], { mode: 'trunk', allowed: [10, 20], native: 1, desc: 'trunk vers ' + id });
+    WB.link(dev, 'SW-CA:FastEthernet0/' + (k + 1), id + ':GigabitEthernet0/0');
+  });
+
   /* walls Toulouse */
   W.walls['T-114'] = 'SW-T2:FastEthernet0/2'; W.walls['T-115'] = null;
   b2['FastEthernet0/2'].cable = WB.cableObj('patch:T-114');
@@ -8710,9 +8947,9 @@ WB.buildWin = function (W) {
   const pcl6 = WB.winClient('PC-LB6', { domain: null, dhcp: false, ip: '10.30.106.10', mask: '255.255.255.0', gw: '10.30.106.1', dns: ['8.8.8.8'], workgroup: 'LABEGE', roles: [] }); pcl6.user = 'tech';
   dev['PC-LB2'] = pcl2; dev['PC-LB4'] = pcl4; dev['PC-LB6'] = pcl6;
 
-  /* ===== Colomiers : postes de la maquette EtherChannel / Spanning Tree (adresses statiques, pas de passerelle : réseau de couche 2) ===== */
+  /* ===== Colomiers : postes de la maquette EtherChannel / Spanning Tree (adresses statiques) ; passerelle = adresse virtuelle HSRP .254 de leur VLAN ===== */
   [['PC-C1', '10.40.10.11'], ['PC-C2', '10.40.10.12'], ['PC-C3', '10.40.20.11'], ['PC-C4', '10.40.20.12']].forEach(([id, ip]) => {
-    const pc = WB.winClient(id, { domain: null, dhcp: false, ip, mask: '255.255.255.0', gw: '', dns: [], workgroup: 'COLOMIERS', roles: [] }); pc.user = 'tech'; dev[id] = pc;
+    const pc = WB.winClient(id, { domain: null, dhcp: false, ip, mask: '255.255.255.0', gw: ip.replace(/\.\d+$/, '.254'), dns: [], workgroup: 'COLOMIERS', roles: [] }); pc.user = 'tech'; dev[id] = pc;
   });
 
   /* ===== poste distant (télétravailleur) sur « Internet » ===== */
@@ -9118,6 +9355,7 @@ SIM.buildHealthyWorld = function (opts) {
   W.ver = 0;
   SIM.ospf.attach(W);
   SIM.l2.attach(W);
+  SIM.hsrp.attach(W);
   return W;
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -11929,6 +12167,7 @@ S('lx-stockage', [c('/linux-disques', 'Linux : disques'), P('/procedure-linux-lv
 S('bash', [c('/linux-bash', 'Linux : bash'), P('/procedure-cron-journaux', 'Cron et journaux'), c('/linux-cron-logs', 'Cron et logs')]);
 S('lx-secu', [c('/durcissement-linux', 'Durcissement Linux'), T('/tp-ssh-securisation', 'TP : sécuriser SSH')]);
 S('etherchannel', [T('/tp-etherchannel-hsrp', 'TP Agrégation de liens et FHRP : EtherChannel et HSRP (corrigé)'), c('/le-switch', 'Le switch'), c('/les-vlan', 'Les VLAN')]);
+S('hsrp', [T('/tp-etherchannel-hsrp', 'TP Agrégation de liens et FHRP : EtherChannel et HSRP (corrigé)'), c('/les-vlan', 'Les VLAN')]);
 /* Sécurité et pare-feu */
 S('snort', [c('/opnsense-vpn-ids', 'Détection d’intrusion (IDS) sous OPNsense : le plus proche, pas de cours Snort sur le site'), c('/le-pare-feu', 'Le pare-feu')]);
 S('pare-feu-win', [P('/procedure-pare-feu-windows', 'Pare-feu Windows'), c('/astuce-pare-feu-ping', 'Astuce : pare-feu et ping')]);
@@ -12391,6 +12630,125 @@ add({ id: 'ipv4_dns_rv', level: 1, title: 'Serveur DNS erroné sur un poste du l
   optimal: ['Ping par adresse : OK ; par nom : échec', 'nslookup : le serveur interrogé ne répond pas', 'Corriger le DNS de la carte', 'ipconfig /flushdns puis retester'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
+/* ===== content/30c-faults-hsrp.js ===== */
+/* ============================================================================
+   Pannes — lot J : redondance de passerelle HSRP, site de Colomiers (R-CA1 principal, R-CA2 secours, sous-interfaces
+   Gi0/0.10 et Gi0/0.20, groupes 10 et 20, adresses virtuelles 10.40.10.254 et 10.40.20.254).
+   Données pures : rôles Active / Standby et adresse virtuelle sont DÉRIVÉS de la configuration (src/engine/43-hsrp.js).
+   Compétence de la fiche v21 : « Redondance de passerelle — HSRP » (id : hsrp).
+   Ordre du chapitre : d'abord la MISE EN PLACE (hsrp_setup, seule panne HSRP de niveau 2 : le tirage de campagne la propose
+   avant les autres), puis les pannes associées (niveau 3).
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM; const add = f => SIM.faults.push(f);
+const tk = (from, subject, body) => ({ from, subject, body, site: 'colomiers' });
+const SUB = { 10: 'GigabitEthernet0/0.10', 20: 'GigabitEthernet0/0.20' };
+const HS = (dev, v) => dev + ".ifaces['" + SUB[v] + "'].hsrp";
+const VIP = v => '10.40.' + v + '.254';
+const GOOD = { 'R-CA1': v => ({ [v]: { ip: VIP(v), prio: 110, preempt: true } }), 'R-CA2': v => ({ [v]: { ip: VIP(v) } }) };
+const setHs = (dev, v) => ({ do: 'set', path: HS(dev, v), value: GOOD[dev](v) });
+const delHs = (dev, v) => ({ do: 'del', path: HS(dev, v) });
+const GW = pc => pc + '.ifaces.Ethernet0.gw';
+const role = (dev, v, state, hidden) => Object.assign({ t: 'hsrprole', dev, iface: SUB[v], grp: v, state: state || 'Active' }, hidden ? { hidden: true } : {});
+const FAIL1 = { t: 'failover', down: 'R-CA1', from: 'PC-C1', to: '10.40.20.11' };   /* bureaux (VLAN 10) → atelier (VLAN 20) si R-CA1 tombe */
+const FAIL2 = { t: 'failover', down: 'R-CA1', from: 'PC-C2', to: '10.40.20.12', hidden: true };
+const VERIFY_SHOW = { verify: ['show:R-CA*:standby-brief'], verifyText: 'Une fois la correction faite, constater depuis la console de R-CA1 ou de R-CA2 l’état des groupes HSRP de Colomiers.' };
+
+/* ======================= MISE EN PLACE ======================= */
+add({ id: 'hsrp_setup', level: 2, title: 'HSRP : mettre en place la passerelle redondante de Colomiers', skills: ['hsrp', 'roas', 'diag'],
+  vary: { m: [
+    { key: 'vierge', ctx: 'Rien n’est encore configuré pour la redondance : les postes ont toujours pour passerelle l’adresse de R-CA1 (.252).',
+      inj: [delHs('R-CA1', 10), delHs('R-CA1', 20), delHs('R-CA2', 10), delHs('R-CA2', 20), { do: 'set', path: GW('PC-C1'), value: '10.40.10.252' }, { do: 'set', path: GW('PC-C2'), value: '10.40.10.252' }, { do: 'set', path: GW('PC-C3'), value: '10.40.20.252' }, { do: 'set', path: GW('PC-C4'), value: '10.40.20.252' }],
+      fix: [setHs('R-CA1', 10), setHs('R-CA1', 20), setHs('R-CA2', 10), setHs('R-CA2', 20), { do: 'set', path: GW('PC-C1'), value: VIP(10) }, { do: 'set', path: GW('PC-C2'), value: VIP(10) }, { do: 'set', path: GW('PC-C3'), value: VIP(20) }, { do: 'set', path: GW('PC-C4'), value: VIP(20) }] },
+    { key: 'moitie', ctx: 'Un collègue a commencé hier : R-CA1 est configuré et les postes pointent déjà sur .254, mais il a été appelé ailleurs avant de terminer.',
+      inj: [delHs('R-CA2', 10), delHs('R-CA2', 20)],
+      fix: [setHs('R-CA2', 10), setHs('R-CA2', 20)] }
+  ] },
+  ticket: tk('Karim Benali (technicien réseau)', 'Colomiers : mettre en service la passerelle de secours R-CA2', 'Bonjour, mardi R-CA1 a redémarré tout seul et les bureaux ont perdu l’accès aux machines de l’atelier pendant dix minutes. Nous avons installé un second routeur, R-CA2 : il est câblé en trunk sur SW-CA et déjà adressé en .253 sur les deux VLAN (R-CA1 est en .252). {{m.ctx}} Il faut que la prochaine panne de l’un des deux routeurs ne coupe plus rien, sans toucher aux postes ce jour-là. R-CA1 reste le routeur principal tant qu’il est en service. La passerelle prévue pour les postes est l’adresse .254 de chaque VLAN.'),
+  cause: 'La redondance de passerelle n’était pas en place : {{m.ctx}} Si R-CA1 tombe, aucun autre routeur ne reprend l’adresse que les postes utilisent comme passerelle.',
+  solution: 'Sur les sous-interfaces Gi0/0.10 et Gi0/0.20 des deux routeurs : standby <VLAN> ip 10.40.<VLAN>.254 ; sur R-CA1 en plus : standby <VLAN> priority 110 et standby <VLAN> preempt. Les postes ont pour passerelle l’adresse virtuelle .254. Vérifier avec show standby brief : R-CA1 Active, R-CA2 Standby dans les deux groupes.',
+  hints: ['Le besoin n’est pas une panne visible : c’est la bascule. Commencez par voir ce qui existe déjà sur chaque routeur et sur les postes.', 'show standby brief sur R-CA1 et R-CA2, show running-config sur les sous-interfaces Gi0/0.10 et Gi0/0.20, ipconfig /all sur un poste : quelle passerelle utilisent-ils ?', 'HSRP partage une adresse virtuelle entre les deux routeurs : standby 10 ip 10.40.10.254 sur Gi0/0.10 (et le groupe 20 sur Gi0/0.20). Pour que R-CA1 reste principal, il lui faut une priorité plus forte ET preempt.'],
+  inject: '{{m.inj}}',
+  probes: [Object.assign({}, FAIL1), FAIL2, role('R-CA1', 10, 'Active', true), role('R-CA1', 20, 'Active', true), { t: 'ping', from: 'PC-C1', to: '10.40.20.11', hidden: true }],
+  roots: [{ probe: FAIL1 }, { probe: FAIL2 }, { probe: role('R-CA1', 10) }, { probe: role('R-CA1', 20) }, { probe: role('R-CA2', 10, 'Standby') }, { probe: role('R-CA2', 20, 'Standby') }],   /* R-CA2 Standby dans les MÊMES groupes : un numéro de groupe différent n'est pas une mise en place */
+  fix: '{{m.fix}}',
+  ...VERIFY_SHOW,
+  closeNote: 'Les postes se parlent déjà tant que R-CA1 fonctionne : un ping réussi ne prouve pas la bascule. La clôture exige d’avoir constaté l’état des groupes HSRP après la mise en place.',
+  traps: ['Donner aux postes l’adresse réelle de R-CA2 (.253) ne fait que déplacer le point unique de défaillance.', 'Sans « preempt », R-CA1 ne reprend pas son rôle après un redémarrage, même avec la plus forte priorité.', 'Les deux routeurs doivent annoncer la même adresse virtuelle dans le même groupe : un numéro de groupe différent crée deux groupes séparés.'],
+  optimal: ['show standby brief sur les deux routeurs', 'ipconfig /all sur un poste : passerelle utilisée', 'standby <VLAN> ip 10.40.<VLAN>.254 sur les deux routeurs, priorité 110 et preempt sur R-CA1', 'Passerelle .254 sur les postes si besoin', 'show standby brief : R-CA1 Active, R-CA2 Standby'] });
+
+/* ======================= PRIORITÉS INVERSÉES ======================= */
+add({ id: 'hsrp_priority', level: 3, title: 'HSRP : le routeur de secours est devenu le routeur actif', skills: ['hsrp', 'diag'],
+  vary: { m: [
+    { key: 'inverse', label: 'les priorités ont été inversées lors d’une reprise de configuration : R-CA1 est revenu à la priorité par défaut (100) et R-CA2 a reçu « standby <VLAN> priority 110 » et « standby <VLAN> preempt »',
+      inj: [10, 20].map(v => ({ do: 'set', path: HS('R-CA1', v) + '.' + v + '.prio', value: 100 })).concat([10, 20].map(v => ({ do: 'set', path: HS('R-CA2', v), value: { [v]: { ip: VIP(v), prio: 110, preempt: true } } }))),
+      fix: [10, 20].map(v => setHs('R-CA1', v)).concat([10, 20].map(v => setHs('R-CA2', v))) },
+    { key: 'test-120', label: 'R-CA2 a gardé « standby <VLAN> priority 120 » et « standby <VLAN> preempt », posés pour un test de bascule et jamais retirés',
+      inj: [10, 20].map(v => ({ do: 'set', path: HS('R-CA2', v), value: { [v]: { ip: VIP(v), prio: 120, preempt: true } } })),
+      fix: [10, 20].map(v => setHs('R-CA2', v)) }
+  ] },
+  ticket: tk('Supervision réseau (alerte automatique)', 'ALERTE — Colomiers : la passerelle de secours R-CA2 porte le trafic', 'Alerte reçue : depuis l’intervention d’hier soir, R-CA2, le routeur de secours de Colomiers, est le routeur actif des deux VLAN alors que R-CA1 est en service. Les postes fonctionnent. R-CA2 est un modèle d’entrée de gamme sans contrat de maintenance : il ne doit porter le trafic que si R-CA1 tombe.'),
+  cause: 'Sur la passerelle HSRP de Colomiers, {{m.label}}. Avec une priorité plus forte et « preempt », R-CA2 prend le rôle Active dès qu’il est en service.',
+  solution: 'Rendre à R-CA1 la priorité la plus forte (standby <VLAN> priority 110, avec preempt) et ramener R-CA2 à la priorité par défaut (no standby <VLAN> priority, no standby <VLAN> preempt), dans les deux groupes. Vérifier avec show standby brief : R-CA1 Active.',
+  hints: ['Les postes fonctionnent : la panne est dans le choix du routeur actif. C’est l’état HSRP qu’il faut lire.', 'show standby brief sur R-CA1 et sur R-CA2 : comparez les colonnes Pri, P et State dans les deux groupes.', 'Le routeur Active est celui qui a la plus forte priorité (si preempt est configuré). Corrigez les lignes « standby … priority » sur le ou les routeurs concernés.'],
+  inject: '{{m.inj}}',
+  probes: [role('R-CA1', 10), role('R-CA1', 20, 'Active', true), { t: 'ping', from: 'PC-C1', to: '10.40.20.11', hidden: true }],
+  roots: [{ probe: { t: 'hsrpprio', better: 'R-CA1', than: 'R-CA2', iface: SUB[10], grp: 10 } }, { probe: { t: 'hsrpprio', better: 'R-CA1', than: 'R-CA2', iface: SUB[20], grp: 20 } }, { probe: role('R-CA1', 10) }, { probe: role('R-CA1', 20) }],
+  fix: '{{m.fix}}',
+  ...VERIFY_SHOW,
+  closeNote: 'Les postes se parlent déjà : le trafic passe par R-CA2. Un ping réussi ne dit rien du routeur actif ; la clôture exige d’avoir constaté l’état des groupes HSRP après la correction.',
+  traps: ['Redémarrer R-CA2 ne règle rien : avec sa priorité plus forte et preempt, il reprend le rôle Active dès son retour.', 'Le ping entre les VLAN réussit : ne vous arrêtez pas à un test réussi, la panne est dans le rôle des routeurs.'],
+  optimal: ['show standby brief sur les deux routeurs : R-CA2 Active', 'Comparer les priorités (colonne Pri) et la préemption (colonne P)', 'Corriger les lignes standby priority / preempt', 'show standby brief : R-CA1 Active dans les deux groupes'] });
+
+/* ======================= PREEMPT ABSENT ======================= */
+add({ id: 'hsrp_preempt', level: 3, title: 'HSRP : R-CA1 est réparé, mais le trafic passe toujours par le secours', skills: ['hsrp', 'diag'],
+  vary: { m: [
+    { key: 'deux', label: 'les lignes « standby 10 preempt » et « standby 20 preempt » manquent sur R-CA1 (configuration restaurée depuis une sauvegarde antérieure à la mise en place)', vlans: [10, 20] },
+    { key: 'vlan10', label: 'la ligne « standby 10 preempt » manque sur la sous-interface Gi0/0.10 de R-CA1 (le groupe 20 l’a bien)', vlans: [10] }
+  ] },
+  ticket: tk('Karim Benali (technicien réseau)', 'Colomiers : R-CA1 est revenu, mais ne reprend pas la main', 'Bonjour, R-CA1 a été remis en service ce matin après le remplacement de son alimentation (configuration restaurée depuis notre sauvegarde). Pendant la panne, R-CA2 a bien pris le relais et personne n’a rien remarqué. Mais depuis le retour de R-CA1, la supervision montre que R-CA2 porte encore le trafic. Les priorités n’ont pas changé : 110 sur R-CA1, 100 sur R-CA2. Pouvez-vous regarder ?'),
+  cause: 'Sur R-CA1, {{m.label}}. Sans « preempt », un routeur HSRP qui revient ne reprend pas le rôle Active, même avec une priorité plus forte : R-CA2 reste Active.',
+  solution: 'Sur R-CA1, ajouter « standby <VLAN> preempt » sur la ou les sous-interfaces concernées. R-CA1 reprend aussitôt le rôle Active. Vérifier avec show standby brief.',
+  hints: ['Les postes fonctionnent : la panne est dans le rôle des routeurs après le retour de R-CA1. Lisez l’état HSRP.', 'show standby brief sur R-CA1 : la priorité est bien 110, mais regardez la colonne P et l’état (Standby). Comparez les deux groupes.', 'Une priorité plus forte ne suffit pas pour reprendre le rôle Active : il faut « standby <groupe> preempt » sur l’interface.'],
+  inject: '{{m.inj}}',
+  probes: [role('R-CA1', 10), role('R-CA1', 20, 'Active', true), { t: 'ping', from: 'PC-C1', to: '10.40.20.11', hidden: true }],
+  roots: '{{m.roots}}',
+  fix: '{{m.fix}}',
+  ...VERIFY_SHOW,
+  closeNote: 'Les postes se parlent déjà : le trafic passe par R-CA2. Un ping réussi ne dit rien du routeur actif ; la clôture exige d’avoir constaté l’état des groupes HSRP après la correction.',
+  workarounds: { 'redemarrer-r-ca2': [{ do: 'hsrp.reload', dev: 'R-CA2' }] },
+  traps: ['Redémarrer R-CA2 ou couper son interface rend la main à R-CA1 aujourd’hui, mais la prochaine panne de R-CA1 recréera la même situation : preempt manque toujours.', 'Augmenter encore la priorité de R-CA1 ne change rien sans preempt.'],
+  optimal: ['show standby brief sur R-CA1 : Standby malgré la priorité 110, pas de P', 'show running-config : ligne standby preempt absente', 'standby <VLAN> preempt sur la sous-interface', 'show standby brief : R-CA1 Active'] });
+/* variantes : injection (preempt retiré puis R-CA1 redémarré), racines et correction calculées par groupe */
+(function () {
+  const f = SIM.faults.find(x => x.id === 'hsrp_preempt');
+  f.vary.m.forEach(m => {
+    m.inj = m.vlans.map(v => ({ do: 'del', path: HS('R-CA1', v) + '.' + v + '.preempt' })).concat([{ do: 'hsrp.reload', dev: 'R-CA1' }]);
+    m.fix = m.vlans.map(v => ({ do: 'set', path: HS('R-CA1', v) + '.' + v + '.preempt', value: true }));
+    m.roots = [10, 20].map(v => ({ probe: role('R-CA1', v) })).concat(m.vlans.map(v => ({ path: HS('R-CA1', v) + '.' + v + '.preempt', eq: true })));
+  });
+})();
+
+/* ======================= POSTES SUR L'ADRESSE RÉELLE ======================= */
+add({ id: 'hsrp_gateway', level: 3, title: 'HSRP : un poste n’a pas basculé (passerelle réelle au lieu de virtuelle)', skills: ['hsrp', 'subnetting', 'diag'],
+  vary: { m: [
+    { key: 'c1', pc: 'PC-C1', ip: '10.40.10.11', vlan: 10, svc: 'les machines de l’atelier', other: '10.40.20.11', colleague: 'PC-C2', user: 'Sophie Marty (bureaux, Colomiers)' },
+    { key: 'c4', pc: 'PC-C4', ip: '10.40.20.12', vlan: 20, svc: 'les postes des bureaux', other: '10.40.10.12', colleague: 'PC-C3', user: 'Julien Faure (atelier, Colomiers)' }
+  ] },
+  ticket: tk('{{m.user}}', 'Plus d’accès à l’autre bâtiment depuis mon poste', 'Bonjour, depuis ce matin mon poste ({{m.pc}}) n’atteint plus {{m.svc}}. Mon collègue sur {{m.colleague}}, dans le même service, n’a aucun problème. On m’a dit qu’un routeur était en panne mais que le secours avait pris le relais. Je n’ai rien changé sur mon poste.'),
+  cause: 'La passerelle de {{m.pc}} est 10.40.{{m.vlan}}.252, l’adresse réelle de R-CA1, au lieu de l’adresse virtuelle HSRP 10.40.{{m.vlan}}.254 (saisie à la main lors d’un dépannage). R-CA1 est en panne : R-CA2 a bien pris l’adresse virtuelle, mais ce poste ne l’utilise pas.',
+  solution: 'Mettre l’adresse virtuelle 10.40.{{m.vlan}}.254 en passerelle par défaut de {{m.pc}}, puis retester l’accès à l’autre VLAN.',
+  hints: ['Un seul poste est touché alors que son voisin du même VLAN fonctionne : comparez leur configuration réseau.', 'ipconfig /all sur les deux postes : quelle passerelle chacun utilise-t-il ? Un ping de cette passerelle répond-il ? show standby brief sur R-CA2 donne l’adresse virtuelle.', 'Avec HSRP, les postes doivent avoir pour passerelle l’adresse virtuelle (.254) : c’est elle qui passe d’un routeur à l’autre, pas les adresses réelles (.252, .253).'],
+  inject: [{ do: 'set', path: '{{m.pc}}.ifaces.Ethernet0.gw', value: '10.40.{{m.vlan}}.252' }, { do: 'set', path: 'R-CA1.phys.on', value: false }],
+  probes: [{ t: 'ping', from: '{{m.pc}}', to: '{{m.other}}' }],
+  roots: [{ path: '{{m.pc}}.ifaces.Ethernet0.gw', eq: '10.40.{{m.vlan}}.254' }],
+  fix: [{ do: 'set', path: '{{m.pc}}.ifaces.Ethernet0.gw', value: '10.40.{{m.vlan}}.254' }],
+  workarounds: { 'rallumer-r-ca1': [{ do: 'set', path: 'R-CA1.phys.on', value: true }], 'passerelle-r-ca2': [{ do: 'set', path: '{{m.pc}}.ifaces.Ethernet0.gw', value: '10.40.{{m.vlan}}.253' }] },
+  traps: ['Mettre l’adresse réelle de R-CA2 (.253) rétablit l’accès aujourd’hui, mais le poste retombera en panne si R-CA2 s’arrête à son tour.', 'Rallumer R-CA1 masque le problème : le poste reste lié à un seul routeur.'],
+  optimal: ['ipconfig /all sur le poste et sur celui du collègue', 'Ping de la passerelle configurée : pas de réponse', 'show standby brief : adresse virtuelle .254', 'Passerelle = adresse virtuelle .254', 'Retester l’accès à l’autre VLAN'] });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
 /* ===== content/31-chapters.js ===== */
 /* ============================================================================
    Campagne : les chapitres. Chaque chapitre élargit le périmètre d'intervention du joueur (équipements visibles sur
@@ -12441,9 +12799,9 @@ SIM.CHAPTERS = [
     learn: ['NAT / PAT sur routeur Cisco', 'ACL étendues : ordre et sens', 'DHCP porté par le routeur'],
     devices: ['R-RV1', 'SW-RVA', 'SW-RVB', 'SRV-RV', 'PC-RV1', 'PC-RV2'], sites: ['ramonville'], need: 4 },
   { n: 10, id: 'ha', title: 'Haute disponibilité', kicker: 'Quand ça ne doit jamais tomber',
-    story: 'Labège et Colomiers sont conçus pour survivre à une coupure : anneau OSPF, liens agrégés, Spanning Tree. Le piège : le réseau continue de marcher alors que la redondance est déjà perdue.',
-    learn: ['OSPF : voisinages, zones, route par défaut', 'EtherChannel : négociation, membres, VLAN', 'Spanning Tree : racine et boucles'],
-    devices: ['R-LB1', 'R-LB2', 'R-LB3', 'R-LB4', 'R-LB5', 'R-LB6', 'PC-LB2', 'PC-LB4', 'PC-LB6', 'SW-CA', 'SW-CB', 'SW-CC', 'PC-C1', 'PC-C2', 'PC-C3', 'PC-C4'], sites: ['labege', 'colomiers'], need: 4 },
+    story: 'Labège et Colomiers sont conçus pour survivre à une coupure : anneau OSPF, liens agrégés, Spanning Tree, passerelle doublée par HSRP. Le piège : le réseau continue de marcher alors que la redondance est déjà perdue.',
+    learn: ['OSPF : voisinages, zones, route par défaut', 'EtherChannel : négociation, membres, VLAN', 'Spanning Tree : racine et boucles', 'HSRP : mettre en place la passerelle redondante, priorité, préemption'],
+    devices: ['R-LB1', 'R-LB2', 'R-LB3', 'R-LB4', 'R-LB5', 'R-LB6', 'PC-LB2', 'PC-LB4', 'PC-LB6', 'SW-CA', 'SW-CB', 'SW-CC', 'R-CA1', 'R-CA2', 'PC-C1', 'PC-C2', 'PC-C3', 'PC-C4'], sites: ['labege', 'colomiers'], need: 4 },
   { n: 11, id: 'astreinte', title: 'Astreinte', kicker: 'Seul aux commandes',
     story: 'Tu connais toute l’infrastructure. Ce soir, c’est toi qui es d’astreinte : les pannes s’enchaînent, se masquent entre elles, et personne ne te dira où regarder.',
     learn: ['Incidents à causes multiples', 'Une panne peut en cacher une autre', 'Prioriser et vérifier chaque correction'],
@@ -12460,7 +12818,7 @@ SIM.CHAPTER_RULES = {
     'nginx': 6, 'pfsense': 6, 'pare-feu-etats': 6, 'portfwd': 6, 'segmentation': 6, 'nat-pat': 6, 'openvpn': 6,
     'proxy': 7, 'snort': 7,
     'ipsec': 8, 'ad-trust': 8,
-    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10
+    'ospf': 10, 'ospf-multi': 10, 'etherchannel': 10, 'hsrp': 10
   },
   /* préfixe d'identifiant → chapitre imposé (chaînes multi-causes scriptées : fin de campagne) */
   prefix: { 'multi_': 11 }
@@ -13245,7 +13603,7 @@ W_.resolveHost = function (s, name) {
   if (!r.ok) s.env.advance(r.err === 'nxdomain' ? 0 : 4);
   return r;
 };
-W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
+W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
 W_.ptrName = function (s, ip) {
   const rev = ip.split('.').reverse().join('.') + '.in-addr.arpa';
   for (const sv of N.dnsServersOf(s.W, s.d)) {
@@ -16566,18 +16924,18 @@ I.def = def; I.D = D;
 const isParam = w => w[0] === '<';
 const PARAM_HELP = {
   ip: 'A.B.C.D', mask: 'A.B.C.D', wild: 'A.B.C.D', word: 'WORD', text: 'LINE', if: 'IFNAME', iflist: 'IFLIST', vlan: '<1-4094>', vlanlist: 'WORD', num: '<1-65535>',
-  name: 'WORD', port: '<0-65535>', acl: '<1-199>', seq: '<1-2147483647>', int: '<0-4294967295>', mac: 'H.H.H', minute: '<0-35791>', host: 'Hostname or A.B.C.D'
+  name: 'WORD', port: '<0-65535>', acl: '<1-199>', seq: '<1-2147483647>', int: '<0-4294967295>', mac: 'H.H.H', minute: '<0-35791>', host: 'Hostname or A.B.C.D', byte: '<0-255>'
 };
 function paramKind(w) { return w.slice(1, -1).split(':')[0]; }
 function paramLabel(w) { const k = paramKind(w); return PARAM_HELP[k] || k.toUpperCase(); }
-const RANGE_ALLOWED = { vlan: [1, 4094], acl: [1, 2699], num: [0, 65535], port: [0, 65535], int: [0, 4294967295], minute: [0, 35791], seq: [1, 2147483647] };
+const RANGE_ALLOWED = { vlan: [1, 4094], acl: [1, 2699], num: [0, 65535], port: [0, 65535], int: [0, 4294967295], minute: [0, 35791], seq: [1, 2147483647], byte: [0, 255] };
 function paramOk(sess, kind, tok, toks, i) {
   switch (kind) {
     case 'ip': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'mask': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'wild': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'host': return /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(tok) ? { used: 1, v: tok } : null;
-    case 'vlan': case 'acl': case 'num': case 'port': case 'int': case 'minute': case 'seq': {
+    case 'vlan': case 'acl': case 'num': case 'port': case 'int': case 'minute': case 'seq': case 'byte': {
       if (!/^\d+$/.test(tok)) return null; const r = RANGE_ALLOWED[kind]; const n = +tok; if (n < r[0] || n > r[1]) return null; return { used: 1, v: n };
     }
     case 'if': {
@@ -17650,6 +18008,7 @@ function cfgLines(d, v) {
       (i.helpers || []).forEach(h => push(' ip helper-address ' + h));
       if (i.aclIn) push(' ip access-group ' + i.aclIn + ' in'); if (i.aclOut) push(' ip access-group ' + i.aclOut + ' out');
       if (i.natSide) push(' ip nat ' + i.natSide);
+      (I.rcIfHooks || []).forEach(h => h(i, n, v).forEach(t => push(t)));      /* lignes ajoutées par d'autres modules (HSRP : « standby … ») */
       if (i.ospfCost) push(' ip ospf cost ' + i.ospfCost);
       if (i.ospfPriority !== undefined) push(' ip ospf priority ' + i.ospfPriority);
       if (i.ospfHello) push(' ip ospf hello-interval ' + i.ospfHello);
@@ -18779,6 +19138,83 @@ I.IosShell.prototype.flushPend = function (res) {
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
+/* ===== emu/35-ios-hsrp.js ===== */
+/* ============================================================================
+   Cisco IOS — HSRP : commandes d'interface « standby … », « show standby brief », lignes de « show running-config »
+   et messages %HSRP-5-STATECHANGE. Toute sortie est calculée depuis le moteur (src/engine/43-hsrp.js).
+   Non reproduits (volontairement, pour ne rien inventer) : « show standby » détaillé (minuteurs, compteurs),
+   « standby version 2 », « standby … track », « standby … authentication », « standby … timers » — voir docs/LIMITES.md.
+   ============================================================================ */
+(function (g) {
+'use strict';
+const SIM = g.SIM, U = SIM.U;
+const E = SIM.emu; const L = E.L; const I = E.ios; const def = I.def, D = I.D;
+const H = SIM.hsrp;
+const pad = E.padR;
+
+/* ------------------------------------------------------------------ configuration d'interface */
+const grpCfg = (i, grp, create) => { if (!i.hsrp) { if (!create) return null; i.hsrp = {}; } if (!i.hsrp[grp]) { if (!create) return null; i.hsrp[grp] = {}; } return i.hsrp[grp]; };
+const clean = (i, grp) => { if (i.hsrp && i.hsrp[grp] && !Object.keys(i.hsrp[grp]).length) delete i.hsrp[grp]; if (i.hsrp && !Object.keys(i.hsrp).length) delete i.hsrp; };
+const each = (s, r, fn) => { I.curIfs(s).forEach(x => fn(x.obj)); s.mut(r, 'hsrp'); };
+
+const setIp = (grp, ip) => function (a, rest, o, r) { each(this, r, i => { grpCfg(i, grp(a), true).ip = ip(a); }); };
+def('I', 'standby <byte> ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', setIp(a => a[0], a => a[1]), { rt: true });
+def('I', 'standby ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', setIp(() => 0, a => a[0]), { rt: true });
+def('I', 'standby <byte> priority <byte>', 'Priority level', function (a, rest, o, r) { each(this, r, i => { const c = grpCfg(i, a[0], true); if (a[1] === 100) delete c.prio; else c.prio = a[1]; clean(i, a[0]); }); }, { rt: true });
+def('I', 'standby <byte> preempt', 'Overthrow lower priority Active routers', function (a, rest, o, r) { each(this, r, i => { grpCfg(i, a[0], true).preempt = true; }); }, { rt: true });
+
+const unset = (field) => function (a, rest, o, r) { each(this, r, i => { const c = grpCfg(i, a[0], false); if (c) { delete c[field]; clean(i, a[0]); } }); };
+def('I', 'no standby <byte> ip', 'Enable HSRP IPv4 and set the virtual IP address', unset('ip'), { rt: true });
+def('I', 'no standby <byte> ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', unset('ip'), { rt: true });
+def('I', 'no standby <byte> priority', 'Priority level', unset('prio'), { rt: true });
+def('I', 'no standby <byte> priority <byte>', 'Priority level', unset('prio'), { rt: true });
+def('I', 'no standby <byte> preempt', 'Overthrow lower priority Active routers', unset('preempt'), { rt: true });
+def('I', 'no standby <byte>', 'group number', function (a, rest, o, r) { each(this, r, i => { if (i.hsrp) { delete i.hsrp[a[0]]; clean(i, a[0]); } }); }, { rt: true });
+D('standby', 'HSRP interface configuration commands'); D('no standby', 'HSRP interface configuration commands');
+
+/* lignes de « show running-config » (après l'adresse de l'interface) */
+I.rcIfHooks = I.rcIfHooks || [];
+I.rcIfHooks.push(function (i) {
+  const out = []; const hs = i.hsrp || {};
+  Object.keys(hs).map(Number).sort((x, y) => x - y).forEach(gp => {
+    const c = hs[gp]; const p = gp === 0 ? ' standby ' : ' standby ' + gp + ' ';
+    if (c.ip) out.push(p + 'ip ' + c.ip);
+    if (c.prio !== undefined && c.prio !== 100) out.push(p + 'priority ' + c.prio);
+    if (c.preempt) out.push(p + 'preempt');
+  });
+  return out;
+});
+
+/* ------------------------------------------------------------------ show standby brief */
+const shortIf = n => I.shortIf(n);
+def('UP', 'show standby brief', 'Brief output', function (a, rest, o) {
+  const d = this.d, W = this.W; this.env.obs('show:' + d.id + ':standby-brief', true);   /* la vérification d'une panne HSRP est la lecture de l'état, pas un ping */
+  const rows = H.rolesOf(W, d).sort((x, y) => I.portOrder(x.member.iface, y.member.iface) || x.member.grp - y.member.grp);
+  if (!rows.length) return;
+  o.l('                     P indicates configured to preempt.'); o.l('                     |');
+  o.l('Interface   Grp  Pri P State   Active          Standby         Virtual IP');
+  rows.forEach(r => {
+    const m = r.member; const c = m.cfg || {};
+    const who = x => !x ? 'unknown' : (x.dev === d.id && x.iface === m.iface ? 'local' : x.ip);
+    const act = r.state === 'Init' ? 'unknown' : who(r.active), sby = r.state === 'Init' ? 'unknown' : who(r.standby);
+    o.l(pad(shortIf(m.iface), 12) + pad(m.grp, 5) + pad(H.prioOf(c), 4) + (c.preempt ? 'P ' : '  ') + pad(r.state, 8) + pad(act, 16) + pad(sby, 16) + (r.vip || 'unknown'));
+  });
+}, { rt: true });
+D('show standby', 'HSRP information');
+def('UP', 'show standby', 'HSRP information', function (a, rest, o) { o.l(U.av('ios-standby-bare', 'Commande réelle non gérée par le simulateur : show standby (sortie détaillée). Utilise « show standby brief ».'), 'w'); o.l(''); }, { rt: true });
+
+/* ------------------------------------------------------------------ messages HSRP émis par le moteur → console */
+const flush0 = I.IosShell.prototype.flushPend;
+I.IosShell.prototype.flushPend = function (res) {
+  const q = this.d._rt.hsrpOut;
+  if (q && q.length) {
+    q.forEach(m => { const ts = new Date(m.t); this.pend.push(L('*' + E.syslogTs(ts) + '.' + String(ts.getUTCMilliseconds()).padStart(3, '0') + ': ' + m.msg, 'o')); });
+    this.d._rt.hsrpOut = [];
+  }
+  return flush0.call(this, res);
+};
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
 /* ===== emu/40-ssh.js ===== */
 /* ============================================================================
    Clients SSH / telnet des émulateurs : ssh (OpenSSH Linux et Windows), ssh -l / telnet (IOS).
@@ -19437,9 +19873,9 @@ const SITES = {
   },
   colomiers: {
     label: 'Colomiers', w: 900, h: 560,
-    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Colomiers (maquette EtherChannel / Spanning Tree : cœur SW-CA, Port-channel 1 vers SW-CB)' }],
-    nodes: [['SW-CA', 330, 80, 'switch', 'Cœur (racine STP)'], ['SW-CB', 150, 270, 'switch', 'Commutateur B (Po1 vers SW-CA)'], ['SW-CC', 560, 270, 'switch', 'Commutateur C (Fa0/23 vers SW-CA)'], ['PC-C1', 60, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C3', 250, 430, 'pc', 'Atelier (VLAN 20)'], ['PC-C2', 470, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C4', 660, 430, 'pc', 'Atelier (VLAN 20)']],
-    links: [['SW-CA', 'SW-CB'], ['SW-CA', 'SW-CC'], ['SW-CB', 'PC-C1'], ['SW-CB', 'PC-C3'], ['SW-CC', 'PC-C2'], ['SW-CC', 'PC-C4']]
+    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Colomiers (maquette EtherChannel / Spanning Tree / HSRP : cœur SW-CA, Port-channel 1 vers SW-CB, passerelle doublée)' }],
+    nodes: [['R-CA1', 90, 80, 'router', 'Passerelle principale (HSRP)'], ['R-CA2', 580, 80, 'router', 'Passerelle de secours (HSRP)'], ['SW-CA', 330, 80, 'switch', 'Cœur (racine STP)'], ['SW-CB', 150, 270, 'switch', 'Commutateur B (Po1 vers SW-CA)'], ['SW-CC', 560, 270, 'switch', 'Commutateur C (Fa0/23 vers SW-CA)'], ['PC-C1', 60, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C3', 250, 430, 'pc', 'Atelier (VLAN 20)'], ['PC-C2', 470, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C4', 660, 430, 'pc', 'Atelier (VLAN 20)']],
+    links: [['SW-CA', 'R-CA1'], ['SW-CA', 'R-CA2'], ['SW-CA', 'SW-CB'], ['SW-CA', 'SW-CC'], ['SW-CB', 'PC-C1'], ['SW-CB', 'PC-C3'], ['SW-CC', 'PC-C2'], ['SW-CC', 'PC-C4']]
   },
   exterieur: {
     label: 'Extérieur', w: 700, h: 420,

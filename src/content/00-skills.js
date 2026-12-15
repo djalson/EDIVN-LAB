@@ -41,6 +41,7 @@ add('switch-secu', 'Réseau', 'Sécurité des ports de commutateur', 'Switch sec
 add('ospf', 'Réseau', 'OSPF une area : voisinages, router-id, network, passive-interface, route par défaut', 'Routage dynamique OSPF — une seule area');
 add('ospf-multi', 'Réseau', 'OSPF plusieurs areas : ABR, zone 0 et zones périphériques, routes O et O IA', 'OSPF — plusieurs areas', 'jaune');
 add('etherchannel', 'Réseau', 'EtherChannel (LACP) et Spanning Tree : agrégation de liens, négociation, racine, ports bloqués, tempête', 'Agrégation de liens — EtherChannel (LACP) et STP', 'jaune');
+add('hsrp', 'Réseau', 'HSRP : redondance de passerelle, adresse virtuelle, priorité, préemption, passerelle des postes', 'Redondance de passerelle — HSRP');
 add('phys', 'Réseau', 'Couche physique : câbles, prises, alimentation, écran', 'Diagnostic de couche 1');
 
 /* --- Linux / Debian --- */

@@ -16,7 +16,7 @@ _Établi le 27/10/2026 en comparant la fiche v21 (123 lignes de compétences) à
 | 🟢 | Routage dynamique OSPF — une seule area | oui | **Livré (28/10/2026)** : voisinages, router-id, `network`, passive-interface, route par défaut propagée (4 pannes `ospf_*`) |
 | 🟡 | OSPF — plusieurs areas (ABR, routes O / O IA) | oui | **Livré (28/10/2026)** : R-LB6 en zone 1 derrière l'ABR R-LB3, routes `O IA`, panne `ospf_area_mismatch`, compétence `ospf-multi` |
 | 🟢 | Agrégation de liens — EtherChannel (LACP) et STP | oui | **Livré (28/10/2026)** : site de Colomiers, Port-channel, STP par VLAN, 7 pannes `ec_*` / `stp_*`, compétence `etherchannel` ; captures C1–C6 à comparer (mises en page reconstituées) |
-| 🟢 | Redondance de passerelle — HSRP | oui | Pas de modèle HSRP (`show standby brief`, priorités, preempt) |
+| 🟢 | Redondance de passerelle — HSRP | oui | **Livré (décembre 2026)** : R-CA1 / R-CA2 à Colomiers, adresse virtuelle .254, `show standby brief`, priorités, preempt ; mise en place + 3 pannes `hsrp_*`, compétence `hsrp` ; captures D1–D4 à comparer (mise en page reconstituée) |
 | 🟡 | IDS / IPS — Snort sur pfSense | oui | **Livré (28/10/2026)** : instances WAN/LAN, `custom.rules`, Alerts, Blocked, Pass Lists, 8 pannes `snort_*`, compétence `snort` ; captures E1–E6 à comparer (libellés reconstitués) |
 | 🟢 | Hyper-V (hyperviseur, VM, snapshots, commutateurs, ressources) | oui | Existait déjà en v19 ; classé « hors fiche » par erreur dans `CORRESPONDANCE-COURS.md` |
 | 🟢 | Supervision — Zabbix 7.4 | oui | Idem (en v19) |

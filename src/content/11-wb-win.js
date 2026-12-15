@@ -240,9 +240,9 @@ WB.buildWin = function (W) {
   const pcl6 = WB.winClient('PC-LB6', { domain: null, dhcp: false, ip: '10.30.106.10', mask: '255.255.255.0', gw: '10.30.106.1', dns: ['8.8.8.8'], workgroup: 'LABEGE', roles: [] }); pcl6.user = 'tech';
   dev['PC-LB2'] = pcl2; dev['PC-LB4'] = pcl4; dev['PC-LB6'] = pcl6;
 
-  /* ===== Colomiers : postes de la maquette EtherChannel / Spanning Tree (adresses statiques, pas de passerelle : réseau de couche 2) ===== */
+  /* ===== Colomiers : postes de la maquette EtherChannel / Spanning Tree (adresses statiques) ; passerelle = adresse virtuelle HSRP .254 de leur VLAN ===== */
   [['PC-C1', '10.40.10.11'], ['PC-C2', '10.40.10.12'], ['PC-C3', '10.40.20.11'], ['PC-C4', '10.40.20.12']].forEach(([id, ip]) => {
-    const pc = WB.winClient(id, { domain: null, dhcp: false, ip, mask: '255.255.255.0', gw: '', dns: [], workgroup: 'COLOMIERS', roles: [] }); pc.user = 'tech'; dev[id] = pc;
+    const pc = WB.winClient(id, { domain: null, dhcp: false, ip, mask: '255.255.255.0', gw: ip.replace(/\.\d+$/, '.254'), dns: [], workgroup: 'COLOMIERS', roles: [] }); pc.user = 'tech'; dev[id] = pc;
   });
 
   /* ===== poste distant (télétravailleur) sur « Internet » ===== */
