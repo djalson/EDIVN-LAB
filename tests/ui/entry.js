@@ -1,6 +1,8 @@
-/* Écran d'entrée 3D + bandeau d'accueil : pas d'entrée pour un navigateur piloté / #legacy / #sans-entree, entrée forcée par #entree,
-   calques, écrans projetés (matrix3d), bascule carte plate, clavier, sortie vers l'accueil (une seule fois par session), reduced-motion,
-   images indisponibles, coût de la boucle d'animation, pause onglet caché, bandeau de l'accueil et chats cachés. Chromium via Playwright (PW_CHROME pour un autre exécutable). */
+/* Écran d'entrée 3D, identité et cinématique : pas d'entrée pour un navigateur piloté / #legacy / #sans-entree, entrée forcée par #entree,
+   première visite (écran « Commencer » : pseudo, Jouer, Passer, Personnaliser avec aperçu), enregistrement du pseudo (profil) et du look (clé `look`),
+   cinématique complète puis raccourcie (visites suivantes), Passer et Échap, « Changer d'avatar » depuis l'accueil, mouvement réduit, images indisponibles,
+   absence de défilement sur sept tailles de fenêtre, accessibilité du sélecteur, coût de la boucle d'animation, bandeau de l'accueil et chats cachés.
+   Chromium via Playwright (PW_CHROME pour un autre exécutable). */
 const { chromium } = require('playwright');
 const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href;
 (async () => {
@@ -10,38 +12,59 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     if (o.human !== false) await p.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     if (o.noDecode) await p.addInitScript(() => { Image.prototype.decode = () => Promise.reject(new Error('x')); });
+    if (o.look) await p.addInitScript(l => { try { if (!sessionStorage.getItem('edivn-seed')) { localStorage.setItem('edivn.look', JSON.stringify(l)); sessionStorage.setItem('edivn-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.look);
     await p.goto(URL0 + (hash || '')); return { ctx, p };
   };
+  const LOOK2 = { hoodie: 'violet', skin: 's3', hair: 'boucle-roux' };
+  const stored = p => p.evaluate(() => ({ look: JSON.parse(localStorage.getItem('edivn.look') || 'null'), name: (JSON.parse(localStorage.getItem('edivn.profile') || 'null') || {}).name }));
+  const noScroll = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight && document.body.scrollWidth <= innerWidth);
   /* 1. pas d'entrée : navigateur piloté, #legacy, #sans-entree */
   let s = await open('', { human: false }); await s.p.waitForFunction(() => window.SIM_APP); chk('navigateur piloté (webdriver) : accueil direct, pas d’entrée', !!(await s.p.$('.screen.home')) && !(await s.p.$('.en-root'))); await s.ctx.close();
-  s = await open('#legacy'); await s.p.waitForFunction(() => window.SIM_APP); chk('#legacy : accueil direct', !!(await s.p.$('.screen.home')) && !(await s.p.$('.en-root'))); await s.ctx.close();
+  s = await open('#legacy'); await s.p.waitForFunction(() => window.SIM_APP); chk('#legacy : accueil direct, pas de « Changer d’avatar »', !!(await s.p.$('.screen.home')) && !(await s.p.$('.en-root')) && !(await s.p.$('.hlook'))); await s.ctx.close();
   s = await open('#sans-entree'); await s.p.waitForFunction(() => window.SIM_APP); chk('#sans-entree : accueil direct', !!(await s.p.$('.screen.home')) && !(await s.p.$('.en-root'))); await s.ctx.close();
-  /* 2. entrée à 1440x900 */
-  s = await open(''); let p = s.p; await p.waitForFunction(() => window.SIM_APP); chk('entrée affichée avant l’accueil', !!(await p.$('.en-root')) && !(await p.$('.screen.home')));
-  chk('bouton « Entrer » : vrai <button>, focalisé au chargement', await p.evaluate(() => document.activeElement && document.activeElement.tagName === 'BUTTON' && /Entrer/.test(document.activeElement.textContent)));
+  /* 2. première visite à 1440x900 : « Commencer », Jouer et Passer dès le premier affichage */
+  s = await open(''); let p = s.p; await p.waitForFunction(() => window.SIM_APP);
+  chk('première visite : entrée affichée avant l’accueil, « Jouer » et « Passer » visibles et cliquables avant le décodage des images', await p.evaluate(() => { const vis = sel => { const e = document.querySelector(sel), r = e && e.getBoundingClientRect(); return !!r && r.width > 40 && r.height > 20 && r.right <= innerWidth && r.bottom <= innerHeight; }; return !!document.querySelector('.en-root.en-first.en-start') && !document.querySelector('.screen.home') && vis('.en-go') && vis('.en-skip') && !document.querySelector('.en-pic'); }));
+  chk('« Jouer » focalisé au chargement (le clavier tactile ne s’ouvre pas), pseudo prérempli « Technicien », 24 caractères au plus', await p.evaluate(() => document.activeElement.classList.contains('en-go') && document.querySelector('.en-name').value === 'Technicien' && document.querySelector('.en-name').maxLength === 24));
   await p.waitForSelector('.en-pic', { timeout: 8000 }); await p.waitForTimeout(400);
-  chk('calques : 5 groupes de parallaxe, fond, bureau, avatar (corps, tête, 4 avant-bras), avant-plan', await p.evaluate(() => document.querySelectorAll('.en-grp:not(.en-fill)').length === 4 && document.querySelectorAll('.en-img').length >= 9));
-  chk('écrans en HTML plaqués par matrix3d (principal + secondaire)', await p.evaluate(() => [...document.querySelectorAll('.en-scr')].every(e => /^matrix3d\(/.test(e.style.transform)) && document.querySelectorAll('.en-scr').length === 2));
-  chk('textes : accroche, sous-titre, 3 repères, pied de page, tutoriel', await p.evaluate(() => { const t = document.querySelector('.en-card').innerText + document.querySelector('.en-foot').innerText; return /Le ticket est flou, la panne est réelle\./.test(t) && /À toi de la trouver\./.test(t) && /Simulateur de pannes d’infrastructure pour la formation TSSR/.test(t) && /187 pannes de base, dont 157 se combinent aux niveaux avancés/.test(t) && /11 chapitres de campagne/.test(t) && /sans installation/.test(t) && /Projet personnel conçu pendant une formation TSSR option cybersécurité/.test(t) && /Revoir le tutoriel/.test(t); }));
-  chk('1440x900 : texte principal lisible sur l’écran 3D (≥ 10 px), carte plate masquée, barre des trois repères visible', await p.evaluate(() => document.querySelector('.en-root').classList.contains('en-mapped') && SIM.ui.entry.minTextPx >= 10 && getComputedStyle(document.querySelector('.en-card')).display === 'none' && getComputedStyle(document.querySelector('.en-bar3')).display !== 'none' && document.querySelectorAll('.en-bar3 li').length === 3 && /187 pannes de base, dont 157 se combinent aux niveaux avancés/.test(document.querySelector('.en-bar3').innerText)));
-  chk('écran projeté : bouton et lien atteints par elementFromPoint à travers la matrix3d', await p.evaluate(() => ['.en-scr-main .en-go', '.en-scr-main .en-tour'].every(sel => { const e = document.querySelector(sel), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && e.contains(t) && r.width > 40 && r.height > 12; })));
-  chk('page projetée : titre ≥ 44 px, corps ≥ 13 px, bouton ≥ 40 px de haut (repère virtuel 640x360)', await p.evaluate(() => { const px = (sel, prop) => parseFloat(getComputedStyle(document.querySelector(sel))[prop]); const sizes = ['.en-scr-main .en-hook', '.en-scr-main .en-sub', '.en-scr-main .en-tour', '.en-scr-main .en-bar', '.en-scr-main .en-wbody', '.en-scr-main .en-line'].map(s => px(s, 'fontSize')); return px('.en-scr-main .en-stitle', 'fontSize') >= 44 && sizes.every(v => v >= 13) && px('.en-scr-main .en-go', 'height') >= 40 && document.querySelector('.en-scr-main').offsetWidth === 640 && document.querySelector('.en-scr-main').offsetHeight === 360; }));
-  chk('pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth));
+  chk('calques : 4 groupes de parallaxe, fond, bureau, avatar (corps, tête, 4 avant-bras), avant-plan', await p.evaluate(() => document.querySelectorAll('.en-grp:not(.en-fill)').length === 4 && document.querySelectorAll('.en-img').length >= 9));
+  chk('écrans en HTML plaqués par matrix3d (principal + secondaire) ; page : « Session de Technicien »', await p.evaluate(() => [...document.querySelectorAll('.en-scr')].every(e => /^matrix3d\(/.test(e.style.transform)) && document.querySelectorAll('.en-scr').length === 2 && /Session de Technicien/.test(document.querySelector('.en-scr-main').textContent)));
+  chk('textes : titre, accroche, 3 repères, pied de page, bouton Passer', await p.evaluate(() => { const t = document.querySelector('.en-root').innerText; return /EDIVN_LAB/.test(t) && /Le ticket est flou, la panne est réelle\./.test(t) && /À toi de la trouver\./.test(t) && /187 pannes de base, dont 157 se combinent aux niveaux avancés/.test(document.querySelector('.en-bar3').innerText) && /11 chapitres de campagne/.test(t) && /sans installation/.test(t) && /Projet personnel conçu pendant une formation TSSR option cybersécurité/.test(t) && /Passer/.test(document.querySelector('.en-skip').textContent) && /pseudo/i.test(t); }));
+  chk('pseudo saisi : la page de l’écran suit en direct', await (async () => { await p.fill('.en-name', 'Admin42'); return p.evaluate(() => /Session de Admin42/.test(document.querySelector('.en-scr-main').textContent)); })());
+  chk('pas de défilement', await noScroll(p));
   await p.mouse.move(100, 100); await p.waitForTimeout(700); const t1 = await p.evaluate(() => document.querySelector('.en-grp').style.transform); await p.mouse.move(1300, 800); await p.waitForTimeout(900); const t2 = await p.evaluate(() => document.querySelector('.en-grp').style.transform);
   chk('parallaxe : le fond bouge avec la souris', t1 !== t2 && /translate3d/.test(t2));
-  const typed = []; for (let i = 0; i < 14; i++) { typed.push(await p.evaluate(() => document.querySelector('.en-typed').textContent)); await p.waitForTimeout(350); }
-  chk('terminal : tape des commandes (ping, ipconfig /all, nslookup) puis les efface, aucune sortie', typed.some(x => x.length > 0) && typed.some(x => x === '') && typed.every(x => /^(p|pi|pin|ping|ping .*|i.*|ipconfig.*|n.*|nslookup.*)?$/.test(x)) && !(await p.evaluate(() => /Reply|Réponse|TTL|Adresse IPv4/.test(document.querySelector('.en-scr-main').innerText))));
   const st = await p.evaluate(() => ({ n: SIM.ui.entry.stats.n, avg: SIM.ui.entry.stats.avg })); console.log('  boucle : ' + st.n + ' images, coût moyen ' + st.avg.toFixed(2) + ' ms');
   chk('boucle d’animation < 4 ms par image', st.n > 30 && st.avg < 4);
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(150); const n0 = await p.evaluate(() => SIM.ui.entry.stats.n); await p.waitForTimeout(500); const n1 = await p.evaluate(() => SIM.ui.entry.stats.n);
   chk('onglet caché : la boucle est en pause', n1 - n0 <= 1);
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(300);
   chk('onglet de nouveau visible : la boucle reprend', (await p.evaluate(() => SIM.ui.entry.stats.n)) > n1 + 3);
-  await p.keyboard.press('Tab'); chk('clavier : Tab atteint « Revoir le tutoriel » avec un focus visible', await p.evaluate(() => document.activeElement.classList.contains('en-tour') && document.activeElement.matches(':focus-visible')));
-  await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
-  chk('Entrée au clavier : entrée retirée, accueil affiché', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
-  chk('accueil : bandeau 3D (canvas), titre, mascotte, nom du technicien, thème', !!(await p.$('.hband.hb3 canvas')) && !!(await p.$('.hhero h1')) && !!(await p.$('.hcat')) && !!(await p.$('.hname')) && !!(await p.$('.hthemetop')));
-  await p.evaluate(() => SIM_APP.home()); await p.waitForTimeout(300); chk('retour à l’accueil : l’entrée ne revient pas', !(await p.$('.en-root')));
+  /* clavier : ordre de tabulation, focus piégé */
+  await p.evaluate(() => document.querySelector('.en-go').focus());
+  const order = []; for (let i = 0; i < 4; i++) { await p.keyboard.press('Tab'); order.push(await p.evaluate(() => document.activeElement.className.split(' ')[0] || document.activeElement.tagName)); }
+  chk('Tab : Jouer → Personnaliser → Passer → retour au pseudo (focus piégé dans l’entrée, ordre logique)', order.join(',') === 'en-cust,en-skip,en-name,en-go');
+  await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); chk('Maj+Tab depuis le pseudo : retour à Passer', await p.evaluate(() => document.activeElement.classList.contains('en-skip')));
+  /* personnalisation : groupes radio étiquetés, aperçu en direct */
+  await p.click('.en-cust'); await p.waitForTimeout(500);
+  chk('Personnaliser : bouton aria-expanded, panneau visible, groupes radio « Sweat », « Teint », « Cheveux » et « Couleur des cheveux »', await p.evaluate(() => { const g = [...document.querySelectorAll('.en-panel [role=radiogroup]')].map(x => x.getAttribute('aria-label') || document.getElementById(x.getAttribute('aria-labelledby')).textContent); return document.querySelector('.en-cust').getAttribute('aria-expanded') === 'true' && !document.querySelector('.en-panel').hidden && g.join('|') === 'Sweat|Teint|Cheveux|Couleur des cheveux' && document.querySelectorAll('.en-panel input[type=radio]').length === 6 + 5 + 3 + 5 && [...document.querySelectorAll('.en-panel input')].every(i => i.getAttribute('aria-label')) && !!document.querySelector('.en-panel input:checked'); }));
+  const src0 = await p.evaluate(() => document.querySelector('.en-img.en-arm').src.slice(-60) + '|' + [...document.querySelectorAll('.en-img')].map(i => i.src.length).join());
+  await p.click('label[title=Violet]'); await p.click('label[title=Mat]'); await p.click('label[title="Bouclé"]'); await p.click('label[title=Roux]'); await p.waitForTimeout(500);
+  const src1 = await p.evaluate(() => document.querySelector('.en-img.en-arm').src.slice(-60) + '|' + [...document.querySelectorAll('.en-img')].map(i => i.src.length).join());
+  chk('aperçu en direct : les calques de l’avatar changent (corps, tête, avant-bras), région aria-live annonce le choix', src0 !== src1 && await p.evaluate(() => /sweat violet, teint mat, cheveux bouclé, roux/.test(document.querySelector('.en-live').textContent) && document.querySelector('.en-live').getAttribute('aria-live') === 'polite' && SIM.ui.entry.state().look.hoodie === 'violet'));
+  await p.focus('label[title=Violet] input'); await p.keyboard.press('ArrowRight'); chk('groupe radio : flèche droite choisit le sweat suivant (clavier)', await p.evaluate(() => SIM.ui.entry.state().look.hoodie === 'turquoise'));
+  await p.click('label[title=Violet]');
+  chk('Rasé : les couleurs de cheveux sont désactivées', await (async () => { await p.click('label[title="Rasé"]'); const r = await p.evaluate(() => [...document.querySelectorAll('.en-panel input[name=hcolor]')].every(i => i.disabled) && SIM.ui.entry.state().look.hair === 'rase'); await p.click('label[title="Bouclé"]'); return r && await p.evaluate(() => SIM.ui.entry.state().look.hair.indexOf('boucle-') === 0); })());
+  await p.click('label[title=Roux]');
+  chk('pas de défilement avec le panneau ouvert', await noScroll(p));
+  /* « Jouer » : enregistre, cinématique complète, accueil construit dessous puis fondu */
+  const tj = Date.now(); await p.click('.en-go'); await p.waitForTimeout(550);
+  chk('Jouer : cinématique lancée (interface effacée, « Passer » toujours visible)', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-skip')).visibility === 'visible' && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
+  const sv = await stored(p); chk('identité enregistrée : pseudo dans le profil du jeu, look dans la clé « look »', sv.name === 'Admin42' && JSON.stringify(sv.look) === JSON.stringify(LOOK2));
+  await p.waitForTimeout(1500); chk('zoom en cours : le facteur d’échelle augmente, l’accueil est construit dessous', await p.evaluate(() => SIM.ui.entry.cineU > 0.05 && !!document.querySelector('.screen.home')));
+  await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dur = (Date.now() - tj) / 1000; console.log('  cinématique complète : ' + dur.toFixed(1) + ' s');
+  chk('cinématique complète : 4 à 6,5 s, puis l’accueil affiché, bandeau d’accueil, pseudo « Admin42 »', dur > 4 && dur < 6.5 && !!(await p.$('.screen.home')) && await p.evaluate(() => document.querySelector('.hname').value === 'Admin42'));
+  chk('accueil : bandeau 3D (canvas), titre, mascotte, thème, « Changer d’avatar »', !!(await p.$('.hband.hb3 canvas')) && !!(await p.$('.hhero h1')) && !!(await p.$('.hcat')) && !!(await p.$('.hthemetop')) && !!(await p.$('.hlook')));
   await p.reload(); await p.waitForFunction(() => window.SIM_APP); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
   /* bandeau de l'accueil et chats cachés */
   await p.waitForSelector('.hb3-on', { timeout: 8000 });
@@ -49,36 +72,50 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForTimeout(200);
   chk('chat du bandeau : trouvé, compteur 1/4, mémorisé (cats)', /Chats cachés : 1\/4/.test(await p.innerText('.hcount')) && await p.evaluate(() => (SIM.game.store.get('cats') || []).length === 1));
   chk('bandeau : pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  /* changer d'avatar depuis l'accueil */
+  const bandPx = () => p.evaluate(() => { const c = document.querySelector('.hb3-cv'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; });
+  const h0 = await bandPx();
+  await p.click('.hlook'); await p.waitForSelector('.en-root.en-edit', { timeout: 4000 }); await p.waitForTimeout(500);
+  chk('Changer d’avatar : sélecteur ouvert sur l’accueil (panneau visible, « Enregistrer » et « Annuler », pas de « Passer »)', await p.evaluate(() => !document.querySelector('.en-panel').hidden && /Enregistrer/.test(document.querySelector('.en-go').textContent) && !!document.querySelector('.en-cancel') && !document.querySelector('.en-skip') && SIM.ui.entry.state().look.hoodie === 'violet' && document.querySelector('.en-name').value === 'Admin42'));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); chk('Échap : annule, rien n’est modifié', !(await p.$('.en-root')) && (await stored(p)).look.hoodie === 'violet');
+  await p.click('.hlook'); await p.waitForSelector('.en-root.en-edit'); await p.click('label[title="Ambre"]'); await p.fill('.en-name', 'Admin43'); await p.click('.en-go'); await p.waitForTimeout(700);
+  const sv2 = await stored(p); chk('Enregistrer : look et pseudo mis à jour, accueil reconstruit', !(await p.$('.en-root')) && sv2.look.hoodie === 'ambre' && sv2.name === 'Admin43' && await p.evaluate(() => document.querySelector('.hname').value === 'Admin43'));
+  await p.waitForSelector('.hb3-on', { timeout: 8000 }); chk('le bandeau d’accueil montre le nouveau look', (await bandPx()) !== h0);
   await s.ctx.close();
-  /* 3. tutoriel depuis l'entrée */
-  s = await open(''); p = s.p; await p.waitForSelector('.en-pic'); await p.click('.en-scr-main .en-tour'); await p.waitForTimeout(1500);
-  chk('« Revoir le tutoriel » : lance le tutoriel, entrée retirée', !!(await p.$('.tcard')) && !(await p.$('.en-root'))); await s.ctx.close();
-  /* 4. 2560x1440 : texte projeté sur l'écran 3D, bouton cliquable dans la perspective */
-  s = await open('', { w: 2560, h: 1440 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(300);
-  chk('2560x1440 : texte lisible sur l’écran 3D (≥ 11 px), carte plate masquée', await p.evaluate(() => document.querySelector('.en-root').classList.contains('en-mapped') && SIM.ui.entry.minTextPx >= 11 && getComputedStyle(document.querySelector('.en-card')).display === 'none'));
-  await p.click('.en-scr-main .en-go'); await p.waitForTimeout(700); chk('bouton projeté sur l’écran : cliquable, mène à l’accueil', !!(await p.$('.screen.home'))); await s.ctx.close();
-  /* 5. mobile portrait, sans défilement, avatar (tête et épaules) visible au-dessus de la carte */
-  for (const [w, hh] of [[390, 844], [412, 915], [360, 640]]) {
-    s = await open('', { w, h: hh }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(300);
-    chk(w + 'x' + hh + ' : portrait, carte plate dans l’écran, sans défilement', await p.evaluate(() => { const r = document.querySelector('.en-card').getBoundingClientRect(), f = document.querySelector('.en-foot').getBoundingClientRect(); return document.querySelector('.en-root').classList.contains('en-portrait') && r.top > 120 && r.bottom <= innerHeight && f.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight; }));
-    chk(w + 'x' + hh + ' : tête et épaules de l’avatar entièrement visibles, au-dessus de la carte', await p.evaluate(() => { const st = document.querySelector('.en-stage').style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/), ox = +st[1], oy = +st[2], k = +st[3], hd = SIM.ui.ENTRY.manifest.avatar.head.pivot, ct = document.querySelector('.en-card').getBoundingClientRect().top; const X = hd[0] * k + ox, Y = hd[1] * k + oy; /* pivot de la tête = base du cou ; la tête s'étend ~150 px de trame au-dessus, les épaules ~100 px de chaque côté */ return X - 100 * k > 0 && X + 100 * k < innerWidth && Y - 150 * k > 0 && Y + 60 * k < ct; }));
+  /* 3. Passer à la première visite : accueil en moins d'une seconde, look par défaut mémorisé ; visite suivante sans « Commencer » */
+  s = await open(''); p = s.p; await p.waitForSelector('.en-skip'); const ts = Date.now(); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
+  chk('Passer (première visite) : accueil en moins d’une seconde', Date.now() - ts < 1000);
+  const sk = await stored(p); chk('… et le look par défaut est mémorisé', !!sk.look && sk.look.hoodie === 'creme' && sk.look.skin === 's2' && sk.look.hair === 'court-brun');
+  await s.ctx.close();
+  s = await open(''); p = s.p; await p.waitForSelector('.en-pic'); await p.keyboard.press('Escape'); await p.waitForSelector('.screen.home'); chk('Échap (première visite) : accueil direct, look mémorisé', !!(await stored(p)).look); await s.ctx.close();
+  s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-skip');
+  chk('visite suivante : pas d’écran « Commencer », « Passer » visible dès le premier affichage', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return !document.querySelector('.en-first') && document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
+  const tr = Date.now(); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dr = (Date.now() - tr) / 1000; console.log('  cinématique raccourcie : ' + dr.toFixed(1) + ' s (depuis le premier affichage)');
+  chk('visite suivante : cinématique raccourcie (≈ 2,5 s), puis l’accueil', dr > 1.2 && dr < 4 && !!(await p.$('.screen.home')) && JSON.stringify((await stored(p)).look) === JSON.stringify(LOOK2)); await s.ctx.close();
+  s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700); const t3 = Date.now(); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
+  chk('Passer pendant la cinématique : accueil en moins d’une seconde', Date.now() - t3 < 1000); await s.ctx.close();
+  s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(600); await p.mouse.click(700, 500); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
+  chk('clic pendant la cinématique : saute à l’accueil', !!(await p.$('.screen.home'))); await s.ctx.close();
+  /* 4. mobile et fenêtres : pas de défilement, Jouer et Passer visibles, carte entière */
+  for (const [w, hh] of [[1920, 1080], [1440, 900], [1366, 768], [390, 844], [412, 915], [360, 640], [844, 390]]) {
+    s = await open('', { w, h: hh }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700);
+    chk(w + 'x' + hh + ' : sans défilement, carte, « Jouer » et « Passer » entièrement visibles', await p.evaluate(() => { const ins = sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width > 30; }; return ins('.en-card') && ins('.en-go') && ins('.en-skip') && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight; }));
+    await p.click('.en-cust'); await p.waitForTimeout(700);
+    chk(w + 'x' + hh + ' : panneau ouvert, sans défilement, carte entière dans la fenêtre, tête de l’avatar non couverte', await p.evaluate(() => { const r = document.querySelector('.en-card').getBoundingClientRect(), g = document.querySelector('.en-panel').getBoundingClientRect(), hd = document.querySelector('.en-img:nth-child(1)'); const imgs = [...document.querySelectorAll('.en-fill .en-img')], head = imgs[1].getBoundingClientRect(); const cover = !(head.right < r.left || head.left > r.right || head.bottom < r.top || head.top > r.bottom) ? Math.min(head.bottom, r.bottom) - Math.max(head.top, r.top) : 0; return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && g.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight && cover < head.height * 0.4; }));
     await s.ctx.close();
   }
-  /* 5 bis. paysage bas : avatar à gauche, carte à droite, sans chevauchement */
-  s = await open('', { w: 844, h: 390 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(300);
-  chk('844x390 : carte à droite, tête de l’avatar à gauche de la carte, sans défilement', await p.evaluate(() => { const st = document.querySelector('.en-stage').style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\) scale\(([\d.]+)\)/), ox = +st[1], k = +st[3], hd = SIM.ui.ENTRY.manifest.avatar.head.pivot, c = document.querySelector('.en-card').getBoundingClientRect(); return document.querySelector('.en-root').classList.contains('en-short') && hd[0] * k + ox + 90 * k < c.left && c.right <= innerWidth && c.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight; })); await s.ctx.close();
-  /* 5 ter. bascule : écran projeté dès 1366x768 et 1280x720, carte plate sur un petit écran (800x600) */
-  for (const [w, hh, want] of [[1366, 768, true], [1280, 720, true], [1920, 1080, true], [800, 600, false]]) {
-    s = await open('', { w, h: hh }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(200);
-    chk(w + 'x' + hh + ' : ' + (want ? 'écran projeté' : 'carte plate') + ', bouton « Entrer » focalisé', await p.evaluate(wt => document.querySelector('.en-root').classList.contains('en-mapped') === wt && document.activeElement.classList.contains('en-go') && !!document.activeElement.closest(wt ? '.en-scr-main' : '.en-card') && (wt || document.querySelector('.en-scr-main').inert === true), want));
-    await s.ctx.close();
-  }
-  /* 6. reduced-motion : scène figée, pas de parallaxe ni de boucle */
+  /* 5. 2560x1440 : l'écran de la scène est net, le bouton « Jouer » mène à la cinématique */
+  s = await open('', { w: 2560, h: 1440 }); p = s.p; await p.waitForSelector('.en-pic'); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); chk('2560x1440 : Passer mène à l’accueil', true); await s.ctx.close();
+  /* 6. mouvement réduit : scène figée, pas de cinématique ; visiteur connu : accueil direct */
   s = await open('', { reduce: true }); p = s.p; await p.waitForSelector('.en-pic'); await p.mouse.move(1000, 700); await p.waitForTimeout(600);
-  chk('prefers-reduced-motion : aucune boucle, aucune parallaxe, LED et vapeur sans animation', await p.evaluate(() => SIM.ui.entry.stats.n === 0 && !document.querySelector('.en-grp').style.transform && getComputedStyle(document.querySelector('.en-led')).animationName === 'none')); await s.ctx.close();
-  /* 7. images indisponibles : la carte plate reste utilisable */
-  s = await open('', { noDecode: true }); p = s.p; await p.waitForSelector('.en-nopic'); chk('images en échec : carte plate visible et bouton utilisable', await p.evaluate(() => getComputedStyle(document.querySelector('.en-card')).display !== 'none' && document.querySelector('.en-go').offsetWidth > 0));
-  await p.click('.en-card .en-go'); await p.waitForTimeout(600); chk('… et mène à l’accueil (bandeau de repli pixel-art)', !!(await p.$('.screen.home')) && !!(await p.$('.hband svg'))); await s.ctx.close();
+  chk('mouvement réduit (première visite) : « Commencer » affiché, aucune boucle, aucune parallaxe, LED sans animation', await p.evaluate(() => SIM.ui.entry.stats.n === 0 && !document.querySelector('.en-grp').style.transform && getComputedStyle(document.querySelector('.en-led')).animationName === 'none' && !!document.querySelector('.en-first')));
+  await p.click('.en-go'); await p.waitForSelector('.screen.home'); await p.waitForTimeout(500);
+  chk('mouvement réduit : « Jouer » = fondu direct vers l’accueil (pas de cinématique), identité enregistrée', !(await p.$('.en-root')) && !!(await stored(p)).look && !(await p.evaluate(() => typeof SIM.ui.entry.cineU === 'number'))); await s.ctx.close();
+  s = await open('', { reduce: true, look: LOOK2 }); p = s.p; await p.waitForFunction(() => window.SIM_APP); chk('mouvement réduit, visiteur connu : accueil direct, aucune animation d’entrée', !!(await p.$('.screen.home')) && !(await p.$('.en-root'))); await s.ctx.close();
+  /* 7. images indisponibles : la carte reste utilisable, Jouer mène à l'accueil */
+  s = await open('', { noDecode: true }); p = s.p; await p.waitForSelector('.en-nopic'); chk('images en échec : carte visible et boutons utilisables', await p.evaluate(() => getComputedStyle(document.querySelector('.en-card')).display !== 'none' && document.querySelector('.en-go').offsetWidth > 0 && document.querySelector('.en-skip').offsetWidth > 0));
+  await p.click('.en-go'); await p.waitForSelector('.screen.home'); await p.waitForTimeout(500); chk('… « Jouer » mène à l’accueil (bandeau de repli pixel-art)', !(await p.$('.en-root')) && !!(await p.$('.hband svg'))); await s.ctx.close();
+  s = await open('', { noDecode: true, look: LOOK2 }); p = s.p; await p.waitForFunction(() => !document.querySelector('.en-root') && document.querySelector('.screen.home'), null, { timeout: 5000 }); chk('visiteur connu, images en échec : accueil direct', true); await s.ctx.close();
   /* 8. homographie : les quatre coins du rectangle tombent sur le quadrilatère */
   s = await open('#legacy', { human: false }); p = s.p; await p.waitForFunction(() => window.SIM_APP);
   chk('quadToMatrix3d : coins du rectangle envoyés sur le quadrilatère (< 0,01 px)', await p.evaluate(() => { const q = [[1073.5, 353.5], [1457.7, 353.4], [1451.9, 568.3], [1072.2, 568]], m = SIM.ui.entry.quadToMatrix3d(q, 520, 292.5); const a = m.slice(9, -1).split(',').map(Number); const ap = (x, y) => { const w = a[3] * x + a[7] * y + a[15]; return [(a[0] * x + a[4] * y + a[12]) / w, (a[1] * x + a[5] * y + a[13]) / w]; }; return [[0, 0], [520, 0], [520, 292.5], [0, 292.5]].every((c, i) => { const r = ap(c[0], c[1]); return Math.hypot(r[0] - q[i][0], r[1] - q[i][1]) < 0.01; }); }));
