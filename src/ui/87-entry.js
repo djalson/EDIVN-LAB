@@ -53,16 +53,22 @@ const saveIdentity = (name, look) => {
 };
 E.saveIdentity = saveIdentity;
 const labelOf = (k, id) => { const L = LOOKS(), e = L && L[k].find(x => x.id === id); return e ? String(e.label) : id; };
-/* coiffures : « court », « boucle », « rase » (sans couleur) ; chaque coiffure liste ses couleurs (identifiants de looks.hair) */
+/* coiffures : l'ordre et les libellés viennent de looks.hair_styles, les couleurs de looks.hair_colors ; « rasé » n'a pas de couleur (solo).
+   Chaque coiffure liste ses variantes de couleur (identifiants de looks.hair). Repli : déduit des identifiants « style-couleur ». */
+const cap1 = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 function hairModel() {
-  const L = LOOKS(), styles = [], by = {};
+  const L = LOOKS(), styles = [], by = {}, cl = {};
+  const add = (id, label) => { if (!by[id]) { by[id] = { id, label, colors: [] }; styles.push(by[id]); } return by[id]; };
+  (L.hair_styles || []).forEach(x => { if (x && x.id) add(String(x.id), String(x.label || x.id)); });
+  (L.hair_colors || []).forEach(x => { if (x && x.id) cl[x.id] = x; });
   L.hair.forEach(e => {
-    const p = String(e.id).split('-'), st = e.style || p[0], col = e.color || (p.length > 1 ? p[1] : null);
-    if (!by[st]) { by[st] = { id: st, label: String(e.label).split(',')[0].trim(), colors: [] }; styles.push(by[st]); }
-    if (col) by[st].colors.push({ id: e.id, color: col, label: col.charAt(0).toUpperCase() + col.slice(1), hex: HAIR_HEX[col] || e.hex || '#888' }); else by[st].solo = e.id;
+    const p = String(e.id).split('-'), st = e.style || p[0], col = e.color || (p.length > 1 ? p[1] : null), S = add(st, String(e.label).split(',')[0].trim());
+    if (col) S.colors.push({ id: e.id, color: col, label: cap1((cl[col] && cl[col].label) || col), hex: HAIR_HEX[col] || (cl[col] && cl[col].hex) || e.hex || '#888' }); else S.solo = e.id;
   });
-  return styles;
+  return styles.filter(s => s.solo || s.colors.length);
 }
+/* style d'une coiffure (identifiant de looks.hair) : sert à choisir le calque d'ombre portée */
+const styleIdOf = id => { const L = LOOKS(), e = L && L.hair.find(x => x.id === id); return e ? (e.style || String(e.id).split('-')[0]) : null; };
 
 /* #legacy et #sans-entree : jamais. #entree : toujours. Sinon : pas pour un navigateur piloté (tests), pas deux fois dans la session,
    et pas du tout pour un visiteur connu qui demande moins de mouvement (la cinématique serait le seul contenu de l'entrée). */
@@ -119,10 +125,15 @@ E.load = () => loading || (loading = new Promise((ok, ko) => {
 /* pièces de l'avatar pour un look : identifiants de calques, boîtes (trame 1920x1080) ; sans variantes, les calques d'origine */
 function partsOf(look) {
   const M = UI.ENTRY.manifest, A = M.avatar || {}, by = {}; M.layers.forEach(l => { by[l.id] = l; });
-  if (look && LOOKS()) { const b = M.av_boxes; return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b }; }
-  return { body: 'avatar_body', head: 'avatar_head', arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
+  if (look && LOOKS()) {
+    const b = M.av_boxes, hbf = (M.av_hairback || {})[styleIdOf(look.hair)];   /* ombre de la coiffure sur la capuche : seulement pour les styles qui en ont une */
+    return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, hairback: hbf && b.hairback ? baseName(hbf) : null, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
+  }
+  return { body: 'avatar_body', head: 'avatar_head', hairback: null, arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
 }
-E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head)].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], arms: r.slice(2), boxes: P.boxes })); };
+/* seules les pièces du look demandé sont décodées (cache `decoded`) ; hairback : null pour les coiffures sans ombre portée */
+E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.hairback ? E.img(P.hairback) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], hairback: r[2], arms: r.slice(3), boxes: P.boxes })); };
+E.decodedCount = () => Object.keys(decoded).length;
 
 /* ------------------------------------------------------------------ textes */
 const facts = () => {
@@ -195,14 +206,20 @@ E.show = function (app, opts) {
     if (sty) dot.appendChild(hairIcon(value));
     return h('label.en-opt' + (cls || ''), { title: label }, inp, dot, sty ? h('em', label) : null);
   };
-  /* pictogramme d'une coiffure (SVG tracé ici) : tête et cheveux */
+  /* pictogramme d'une coiffure (SVG tracé ici) : tête vue de face et cheveux, sans aucun trait de genre ; viewBox 40x30, tête de centre (20, 17.5) */
+  const HAIR_ICON = {
+    court: [['path', { d: 'M9.6 17.5 A10.4 10.4 0 0 1 30.4 17.5 Q25 11.5 20 12.2 Q15 11.5 9.6 17.5 Z' }]],
+    rase: [[15, 12], [20, 9.8], [25, 12], [12.6, 15.6], [27.4, 15.6], [20, 13.6]].map(c => ['circle', { cx: c[0], cy: c[1], r: 1.25 }]),
+    boucle: [[11.5, 16.5], [13.8, 10.8], [20, 8], [26.2, 10.8], [28.5, 16.5], [17, 9], [23, 9]].map(c => ['circle', { cx: c[0], cy: c[1], r: 4.4 }]),
+    long: [['path', { d: 'M9.2 17.5 A10.8 10.8 0 0 1 30.8 17.5 L31.4 28.6 L26.2 28.6 L26 18.4 Q20 12 14 18.4 L13.8 28.6 L8.6 28.6 Z' }]],
+    queue: [['path', { d: 'M9.6 17.5 A10.4 10.4 0 0 1 30.4 17.5 Q25 11.5 20 12.2 Q15 11.5 9.6 17.5 Z' }], ['path', { d: 'M28.4 11.2 Q39.4 10.2 37.6 22 Q36.8 28 31.2 28.6 Q34.4 21.4 27.8 16.4 Z' }], ['rect', { x: 26.6, y: 10, width: 4.4, height: 3.8, rx: 1.4, fill: '#22d3ee' }]],
+    chignon: [['path', { d: 'M9.6 17.5 A10.4 10.4 0 0 1 30.4 17.5 Q25 11.5 20 12.2 Q15 11.5 9.6 17.5 Z' }], ['circle', { cx: 20, cy: 5.4, r: 4.5 }]],
+    carre: [['path', { d: 'M9.2 17.5 A10.8 10.8 0 0 1 30.8 17.5 L31.2 24 Q30.6 25.6 27.6 25.2 L26.2 18.6 Q20 12 13.8 18.6 L12.4 25.2 Q9.4 25.6 8.8 24 Z' }]]
+  };
   const hairIcon = st => {
     const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const n = doc.createElementNS(NS, t); Object.keys(a).forEach(k => n.setAttribute(k, a[k])); return n; };
-    const sv = mk('svg', { viewBox: '0 0 40 28', 'aria-hidden': 'true', focusable: 'false' }); sv.appendChild(mk('circle', { cx: 20, cy: 16, r: 10.5, fill: '#8f84c9' }));
-    const hair = '#efeaff';
-    if (st === 'court') sv.appendChild(mk('path', { d: 'M9 15.5 A11 11 0 0 1 31 15.5 Q20 10 9 15.5 Z', fill: hair }));
-    else if (st === 'rase') [[15, 8.5], [20, 6.5], [25, 8.5], [12, 12], [28, 12], [20, 10.5]].forEach(c => sv.appendChild(mk('circle', { cx: c[0], cy: c[1], r: 1.2, fill: hair })));
-    else [[11.5, 13], [14.5, 8], [20, 5.5], [25.5, 8], [28.5, 13]].forEach(c => sv.appendChild(mk('circle', { cx: c[0], cy: c[1], r: 5, fill: hair })));
+    const sv = mk('svg', { viewBox: '0 0 40 30', 'aria-hidden': 'true', focusable: 'false' }); sv.appendChild(mk('circle', { cx: 20, cy: 17.5, r: 9.6, fill: '#8f84c9' }));
+    (HAIR_ICON[st] || HAIR_ICON.boucle).forEach(d => { const a = Object.assign({ fill: '#efeaff' }, d[1]); sv.appendChild(mk(d[0], a)); });
     return sv;
   };
   let gid = 0;
@@ -242,7 +259,7 @@ E.show = function (app, opts) {
       const ct = card.offsetHeight ? (ctLast = card.offsetTop) : ctLast, hs = clamp(ct + 0.09 * vh, 0.3 * vh, 0.7 * vh);
       if (custom && (phase === 'start' || cine)) {
         /* personnalisation : cadrage serré sur l'avatar (tête, sweat, bras) dans la zone au-dessus de la feuille */
-        const A = (M.av_boxes || {}), hb = A.head || { x: 418, y: 423, w: 170, h: 151 }, bb = A.body || { x: 290, y: 547, w: 474, h: 533 };
+        const A = (M.av_boxes || {}), hb = A.head || { x: 360, y: 387, w: 231, h: 320 }, bb = A.body || { x: 290, y: 547, w: 474, h: 533 };
         const top = hb.y - 12, span = Math.min(bb.y + bb.h, hb.y + 470) - top, free = Math.max(120, ct - 12);
         sc = Math.min(vw * 0.95 / bb.w, free / span, 0.9);
         ox = clamp(vw / 2 - (bb.x + bb.w * 0.52) * sc, vw - fr.w * sc, 0); oy = Math.min(0, 6 - top * sc);
@@ -336,10 +353,17 @@ E.show = function (app, opts) {
     E.lookImages(look).then(I => { if (tok !== lookTok || done || !scene) return; applyLook(I); }, () => { /* décodage impossible : on garde l'avatar affiché */ });
   }
   const mkImg = (im, b, cls) => { const n = im.cloneNode(); n.alt = ''; n.draggable = false; Object.assign(n.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); n.className = 'en-img' + (cls ? ' ' + cls : ''); return n; };
+  /* ombre portée de la coiffure : entre le corps et la tête, immobile (elle ne suit que la respiration, portée par le même groupe que le corps) ; absente pour les styles sans ombre */
+  function setHairback(im, box) {
+    const S = scene, n = im && box ? mkImg(im, box, 'en-hairback') : null;
+    if (S.hairback && n) S.hairback.replaceWith(n); else if (S.hairback) S.hairback.remove(); else if (n) S.headG.parentNode.insertBefore(n, S.headG);
+    S.hairback = n;
+  }
   function applyLook(I) {
     const S = scene, b = I.boxes;
-    const body = mkImg(I.body, b.body); S.body.replaceWith(body); S.body = body;
-    const head = mkImg(I.head, b.head); S.head.replaceWith(head); S.head = head;
+    const body = mkImg(I.body, b.body, 'en-body'); S.body.replaceWith(body); S.body = body;
+    const head = mkImg(I.head, b.head, 'en-head'); S.head.replaceWith(head); S.head = head;
+    setHairback(I.hairback, b.hairback);
     I.arms.forEach((im, i) => { const n = mkImg(im, b.arm, 'en-arm'); n.style.visibility = S.armImgs[i].style.visibility; S.armImgs[i].replaceWith(n); S.armImgs[i] = n; });
   }
 
@@ -379,15 +403,16 @@ E.show = function (app, opts) {
     const br = A.breathe || {}; const brIds = br.layers || ['avatar_body', 'avatar_head'];
     const brG = h('div.en-grp.en-fill', { style: { transformOrigin: ((br.pivot || [0, 0])[0]) + 'px ' + ((br.pivot || [0, 0])[1]) + 'px' } }); avG.appendChild(brG);
     const hostFor = id => (brIds.indexOf(id) >= 0 ? brG : avG);
-    const body = mkImg(I.body, I.boxes.body); hostFor('avatar_body').appendChild(body);
+    const body = mkImg(I.body, I.boxes.body, 'en-body'); hostFor('avatar_body').appendChild(body);
+    const hairback = I.hairback && I.boxes.hairback ? mkImg(I.hairback, I.boxes.hairback, 'en-hairback') : null; if (hairback) hostFor('avatar_body').appendChild(hairback);   /* corps → ombre de la coiffure → tête */
     const hd = A.head || {}; const hp = hd.pivot || [0, 0];
     const headG = h('div.en-grp.en-fill', { style: { transformOrigin: hp[0] + 'px ' + hp[1] + 'px' } }); hostFor('avatar_head').appendChild(headG);
-    const head = mkImg(I.head, I.boxes.head); headG.appendChild(head);
+    const head = mkImg(I.head, I.boxes.head, 'en-head'); headG.appendChild(head);
     const ar = A.arm || { frames: [] }; const armImgs = I.arms.map((im, i) => { const n = mkImg(im, I.boxes.arm, 'en-arm'); n.style.visibility = i ? 'hidden' : 'visible'; return n; });
     const armHost = hostFor('avatar_arm'); armImgs.forEach(n => armHost.appendChild(n));
     fgG.appendChild(mk(byId.fg));
     parts.forEach(p => { p.el.style.willChange = 'transform'; });
-    scene = { brG, headG, body, head, armImgs, hd, br, ar };
+    scene = { brG, headG, body, head, hairback, armImgs, hd, br, ar };
     layout();
     requestAnimationFrame(() => el.classList.add('en-pic'));
     drawSide(0);
@@ -514,7 +539,7 @@ E.banner = function (band, wire, fallback) {
     const ctx = cv.getContext('2d'); const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
     const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
     ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
-    put(I.body, B.body); put(I.head, B.head); put(I.arms[0], B.arm);
+    put(I.body, B.body); put(I.hairback, B.hairback); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
     if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
     /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
     const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();

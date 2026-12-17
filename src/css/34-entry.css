@@ -47,7 +47,7 @@
 
 /* ---- carte « Commencer » : titre, accroche, pseudo, « Jouer », « Personnaliser » et le panneau (sweat, teint, cheveux) ---- */
 .en-card { position: absolute; z-index: 2; left: clamp(18px, 3.2vw, 60px); top: clamp(14px, 3.4vh, 44px); width: 410px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; padding: 16px 22px 20px; background: rgba(12, 8, 32, .82); border: 3px solid #1a1033; box-shadow: 5px 5px 0 #070412, 0 0 46px rgba(124, 58, 237, .28); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
-.en-hasp.en-custom:not(.en-portrait) .en-card { width: min(800px, calc(100vw - 36px)); display: grid; column-gap: 26px; row-gap: 10px; align-content: start; grid-template-columns: 330px minmax(0, 1fr); grid-template-areas: "t p" "k p" "f p" "a p"; }
+.en-hasp.en-custom:not(.en-portrait) .en-card { width: min(900px, calc(100vw - 36px)); display: grid; column-gap: 26px; row-gap: 10px; align-content: start; grid-template-columns: 330px minmax(0, 1fr); grid-template-areas: "t p" "k p" "f p" "a p"; }
 .en-title { grid-area: t; margin: 0; font: 800 clamp(30px, 3vw, 42px)/1 ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, monospace; letter-spacing: .08em; }
 .en-hook { grid-area: k; margin: 0; font-size: 16px; line-height: 1.3; color: #ded8f8; }
 .en-hook b { color: #22d3ee; font-weight: 700; display: block; }
@@ -84,19 +84,21 @@
 .en-opt input:checked + .en-dot { box-shadow: 0 0 0 3px #0c0820, 0 0 0 6px #22d3ee; }
 .en-sw input:checked + .en-dot::after { content: ""; position: absolute; left: 9px; top: 3px; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
 .en-opt input:focus-visible + .en-dot { outline: 3px solid #f0abfc; outline-offset: 8px; }
-.en-sty { width: 64px; gap: 3px; }
-.en-sty .en-dot { width: 46px; height: 32px; border-radius: 0; background: #150f3a; border-color: #4a3d8c; box-shadow: none; }
+/* coiffures : grille compacte (7 styles : une seule rangée sur la carte large, 4 + 3 quand la place manque), vignette sur le libellé ; le libellé peut passer sur deux lignes (« Queue de cheval ») */
+.en-hair { align-items: flex-start; }
+.en-hair .en-row { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); align-items: start; justify-items: center; gap: 8px 6px; }
+.en-sty { width: 100%; min-width: 0; gap: 3px; }
+.en-sty .en-dot { width: 46px; height: 34px; border-radius: 0; background: #150f3a; border-color: #4a3d8c; box-shadow: none; }
 .en-sty .en-dot svg { display: block; width: 100%; height: 100%; }
-.en-sty em { font-style: normal; font-size: 13px; color: #c4bbec; }
+.en-sty em { font-style: normal; font-size: 12px; line-height: 1.15; text-align: center; color: #c4bbec; overflow-wrap: break-word; width: calc(100% + 14px); flex: none; }   /* le libellé déborde un peu de sa case : « Queue de / cheval » sur deux lignes */
 .en-sty input:checked + .en-dot { border-color: #22d3ee; box-shadow: 0 0 0 2px #0c0820, 0 0 0 4px #22d3ee; }
-.en-sty input:checked ~ em { color: #fff; font-weight: 700; }
-.en-live { grid-area: auto; margin: 2px 0 0; min-height: 2.6em; font-size: 13px; line-height: 1.3; color: #c4bbec; }
+.en-sty input:checked ~ em { color: #fff; text-shadow: 0 0 .6px #fff; }
+.en-live { grid-area: auto; margin: 2px 0 0; min-height: 1.4em; font-size: 13px; line-height: 1.3; color: #c4bbec; }
 
 /* repères chiffrés et pied de page : sous la scène, en HTML net */
 .en-bar3 { position: absolute; z-index: 2; left: 50%; bottom: 36px; transform: translateX(-50%); width: min(1180px, calc(100vw - 32px)); margin: 0; padding: 9px 20px; list-style: none; display: none; flex-wrap: wrap; justify-content: center; gap: 4px 34px; font-size: clamp(13px, 1.05vw, 15px); color: #e4defb; background: linear-gradient(90deg, rgba(14, 9, 38, 0), rgba(14, 9, 38, .82) 12%, rgba(14, 9, 38, .82) 88%, rgba(14, 9, 38, 0)); border-top: 1px solid rgba(34, 211, 238, .28); }
 .en-start:not(.en-portrait):not(.en-short):not(.en-custom) .en-bar3 { display: flex; }
 .en-bar3 li { position: relative; padding-left: 18px; white-space: nowrap; }
-@media (max-width: 380px) { .en-portrait .en-sty em { display: none; } }
 @media (max-width: 1100px) { .en-bar3 li { white-space: normal; } }
 .en-foot { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 10px; text-align: center; font-size: 12px; color: #b7aedf; text-shadow: 0 1px 6px #07041a, 0 0 12px #07041a; }
 /* la cinématique : l'interface s'efface, « Passer » reste */
@@ -115,7 +117,8 @@
 .en-short .en-skip { top: 8px; right: auto; left: 10px; height: 34px; }
 .en-short.en-hasp.en-custom .en-card { width: min(640px, 76vw); row-gap: 4px; grid-template-columns: 250px minmax(0, 1fr); grid-template-areas: "t p" "f p" "a p"; column-gap: 14px; }
 .en-short .en-panel { gap: 3px; } .en-short .en-leg { flex-basis: 64px; font-size: 10.5px; } .en-short .en-row { gap: 6px; } .en-short .en-opt .en-dot { width: 24px; height: 24px; border-width: 2px; } .en-short .en-sw input:checked + .en-dot::after { left: 6px; top: 1px; width: 6px; height: 11px; border-width: 0 2px 2px 0; }
-.en-short .en-sty { width: auto; flex-direction: row; gap: 5px; } .en-short .en-sty .en-dot { width: 34px; height: 24px; } .en-short .en-sty em { font-size: 11px; }
+/* paysage bas : les sept coiffures tiennent sur une rangée, sans libellé visible (l'entrée garde son aria-label et son infobulle) : la carte reste au-dessus de la tête de l'avatar */
+.en-short .en-hair .en-row { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; } .en-short .en-sty .en-dot { width: 100%; max-width: 38px; height: 26px; } .en-short .en-sty em { display: none; }
 .en-short .en-live { display: none; }
 .en-short .en-foot { display: none; } .en-short .en-vig { background: linear-gradient(270deg, rgba(12, 8, 32, .9) 0, rgba(12, 8, 32, .6) 40%, rgba(12, 8, 32, 0) 68%), linear-gradient(0deg, rgba(12, 8, 32, .85) 0, rgba(12, 8, 32, 0) 18%); }
 .en-short.en-cine .en-vig { background: none; }
@@ -135,7 +138,7 @@
 .en-portrait.en-custom .en-card { bottom: 14px; gap: 7px; }
 /* le cadrage de la cinématique ne montre que le centre de la page : contenu étroit */
 .en-portrait .en-lg { gap: 9px; padding: 0 8px; } .en-portrait .en-lg-logo { font-size: 22px; } .en-portrait .en-lg-who { max-width: 150px; font-size: 15px; } .en-portrait .en-lg-bar { width: 130px; height: 10px; } .en-portrait .en-lg-st { font-size: 12px; }
-.en-portrait .en-panel { gap: 7px; } .en-portrait .en-leg { flex-basis: 66px; font-size: 10.5px; } .en-portrait .en-row { gap: 8px; } .en-portrait .en-opt .en-dot { width: 30px; height: 30px; } .en-portrait .en-sty { width: auto; flex-direction: row; gap: 5px; } .en-portrait .en-sty .en-dot { width: 38px; height: 26px; } .en-portrait .en-sty em { font-size: 12px; }
+.en-portrait .en-panel { gap: 7px; } .en-portrait .en-leg { flex-basis: 66px; font-size: 10.5px; } .en-portrait .en-row { gap: 8px; } .en-portrait .en-opt .en-dot { width: 30px; height: 30px; } .en-portrait .en-hair .en-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 4px; } .en-portrait .en-sty { gap: 1px; } .en-portrait .en-sty .en-dot { width: 40px; height: 30px; } .en-portrait .en-sty em { font-size: 11.5px; }
 .en-portrait .en-live { display: none; }
 .en-portrait .en-skip { top: 10px; right: 10px; height: 36px; }
 .en-portrait.en-cine .en-vig { background: none; }

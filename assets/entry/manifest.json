@@ -1,1 +1,864 @@
-{"frame": {"w": 1920, "h": 1080}, "layers": [{"id": "bg", "file": "bg.webp", "x": 0, "y": 0, "w": 1920, "h": 1080, "depth": 0.15}, {"id": "desk", "file": "desk.webp", "x": 214, "y": 194, "w": 1706, "h": 886, "depth": 0.45}, {"id": "avatar_body", "file": "avatar_body.webp", "x": 290, "y": 547, "w": 474, "h": 533, "depth": 0.55}, {"id": "avatar_head", "file": "avatar_head.webp", "x": 418, "y": 423, "w": 170, "h": 151, "depth": 0.55}, {"id": "fg", "file": "fg.webp", "x": 1304, "y": 507, "w": 616, "h": 573, "depth": 1.1}, {"id": "avatar_arm_0", "file": "avatar_arm_0.webp", "x": 649, "y": 683, "w": 70, "h": 70, "depth": 0.55}, {"id": "avatar_arm_1", "file": "avatar_arm_1.webp", "x": 649, "y": 683, "w": 70, "h": 70, "depth": 0.55}, {"id": "avatar_arm_2", "file": "avatar_arm_2.webp", "x": 649, "y": 683, "w": 70, "h": 70, "depth": 0.55}, {"id": "avatar_arm_3", "file": "avatar_arm_3.webp", "x": 649, "y": 683, "w": 70, "h": 70, "depth": 0.55}], "avatar": {"head": {"layer": "avatar_head", "pivot": [505.6, 580.0], "rot_deg": 3.0, "period_s": 7}, "arm": {"frames": ["avatar_arm_0.webp", "avatar_arm_1.webp", "avatar_arm_2.webp", "avatar_arm_3.webp"], "x": 649, "y": 683, "w": 70, "h": 70, "fps": 6}, "breathe": {"layers": ["avatar_body", "avatar_head"], "pivot": [484.9, 843.9], "scale": 0.006, "period_s": 4.5}}, "screens": [{"id": "main", "quad": [[957.1, 224.4], [1547.5, 226.6], [1540.3, 557.9], [957.1, 559.9]], "aspect": [16, 9]}, {"id": "side", "quad": [[1561.6, 416.0], [1813.3, 416.4], [1807.0, 612.9], [1557.3, 607.7]], "aspect": [4, 3]}], "leds": [{"x": 217.9, "y": 274.3, "color": "#f0a63a", "period_s": 2.41, "phase": 0.79, "r": 2.5}, {"x": 218.2, "y": 283.5, "color": "#f0a63a", "period_s": 1.45, "phase": 0.9, "r": 2.5}, {"x": 121.9, "y": 357.1, "color": "#f0a63a", "period_s": 2.47, "phase": 0.32, "r": 2.5}, {"x": 204.4, "y": 357.3, "color": "#2fbf71", "period_s": 2.64, "phase": 0.01, "r": 2.5}, {"x": 176.3, "y": 427.3, "color": "#2fbf71", "period_s": 2.43, "phase": 0.59, "r": 2.5}, {"x": 111.5, "y": 427.4, "color": "#f0a63a", "period_s": 2.76, "phase": 0.54, "r": 2.5}, {"x": 92.9, "y": 427.5, "color": "#2fbf71", "period_s": 1.21, "phase": 0.18, "r": 2.5}, {"x": 223.2, "y": 463.8, "color": "#2fbf71", "period_s": 2.65, "phase": 0.07, "r": 2.5}, {"x": 112.7, "y": 464.3, "color": "#2fbf71", "period_s": 2.73, "phase": 0.67, "r": 2.5}, {"x": 84.8, "y": 464.4, "color": "#2fbf71", "period_s": 1.73, "phase": 0.17, "r": 2.5}, {"x": 223.8, "y": 485.5, "color": "#f0a63a", "period_s": 1.84, "phase": 0.19, "r": 2.5}, {"x": 229.8, "y": 485.5, "color": "#2fbf71", "period_s": 2.39, "phase": 0.59, "r": 2.5}, {"x": 224.6, "y": 512.8, "color": "#a855f7", "period_s": 2.76, "phase": 0.08, "r": 2.5}, {"x": 224.8, "y": 521.8, "color": "#f0a63a", "period_s": 1.95, "phase": 0.62, "r": 2.5}, {"x": 97.1, "y": 556.1, "color": "#2fbf71", "period_s": 1.47, "phase": 0.23, "r": 2.5}, {"x": 156.8, "y": 595.4, "color": "#2fbf71", "period_s": 1.45, "phase": 0.96, "r": 2.5}, {"x": 102.0, "y": 596.2, "color": "#22d3ee", "period_s": 2.16, "phase": 0.79, "r": 2.5}, {"x": 227.6, "y": 621.4, "color": "#22d3ee", "period_s": 1.94, "phase": 0.61, "r": 2.5}, {"x": 191.8, "y": 645.7, "color": "#22d3ee", "period_s": 3.05, "phase": 0.09, "r": 2.5}, {"x": 155.3, "y": 646.3, "color": "#2fbf71", "period_s": 2.62, "phase": 0.55, "r": 2.5}, {"x": 100.0, "y": 647.3, "color": "#2fbf71", "period_s": 3.18, "phase": 0.99, "r": 2.5}, {"x": 234.8, "y": 666.3, "color": "#f0a63a", "period_s": 1.76, "phase": 0.78, "r": 2.5}, {"x": 228.8, "y": 666.4, "color": "#a855f7", "period_s": 1.8, "phase": 0.74, "r": 2.5}, {"x": 856.1, "y": 679.9, "color": "#2fbf71", "period_s": 1.28, "phase": 0.78, "r": 2.5}, {"x": 832.0, "y": 680.2, "color": "#2fbf71", "period_s": 2.51, "phase": 0.48, "r": 2.5}, {"x": 820.0, "y": 680.3, "color": "#22d3ee", "period_s": 2.54, "phase": 0.41, "r": 2.5}, {"x": 807.9, "y": 680.4, "color": "#2fbf71", "period_s": 2.34, "phase": 0.34, "r": 2.5}, {"x": 795.9, "y": 680.5, "color": "#2fbf71", "period_s": 2.22, "phase": 0.56, "r": 2.5}, {"x": 771.7, "y": 680.8, "color": "#2fbf71", "period_s": 2.41, "phase": 0.57, "r": 2.5}, {"x": 229.8, "y": 702.2, "color": "#f0a63a", "period_s": 1.83, "phase": 0.71, "r": 2.5}, {"x": 230.8, "y": 738.1, "color": "#a855f7", "period_s": 3.17, "phase": 0.78, "r": 2.5}, {"x": 213.1, "y": 753.0, "color": "#2fbf71", "period_s": 1.21, "phase": 0.83, "r": 2.5}, {"x": 232.3, "y": 791.6, "color": "#22d3ee", "period_s": 1.25, "phase": 0.44, "r": 2.5}, {"x": 217.7, "y": 827.8, "color": "#2fbf71", "period_s": 2.92, "phase": 0.92, "r": 2.5}, {"x": 190.8, "y": 828.6, "color": "#2fbf71", "period_s": 2.63, "phase": 0.92, "r": 2.5}, {"x": 109.6, "y": 831.1, "color": "#2fbf71", "period_s": 2.94, "phase": 0.29, "r": 2.5}], "steam": {"x": 936.0, "y": 649.4}, "crops": {"mobile": {"x": 498, "y": 0, "w": 810, "h": 1080}, "banner": {"x": 0, "y": 312, "w": 1920, "h": 384}}, "looks": {"hoodie": [{"id": "creme", "label": "Crème", "hex": "#d9d4ee"}, {"id": "violet", "label": "Violet", "hex": "#8b5cf6"}, {"id": "turquoise", "label": "Turquoise", "hex": "#2cc4c8"}, {"id": "noir", "label": "Noir", "hex": "#2a2638"}, {"id": "vert", "label": "Vert", "hex": "#4fa27a"}, {"id": "ambre", "label": "Ambre", "hex": "#d9993a"}], "skin": [{"id": "s1", "label": "Clair", "hex": "#f1cfb4"}, {"id": "s2", "label": "Hâlé", "hex": "#d9a47c"}, {"id": "s3", "label": "Mat", "hex": "#b9825a"}, {"id": "s4", "label": "Brun", "hex": "#8a5a3c"}, {"id": "s5", "label": "Foncé", "hex": "#5b3a28"}], "hair": [{"id": "rase", "label": "Rasé", "style": "rase"}, {"id": "court-noir", "label": "Court, noir", "style": "court", "color": "noir"}, {"id": "court-brun", "label": "Court, brun", "style": "court", "color": "brun"}, {"id": "court-blond", "label": "Court, blond", "style": "court", "color": "blond"}, {"id": "court-roux", "label": "Court, roux", "style": "court", "color": "roux"}, {"id": "court-gris", "label": "Court, gris", "style": "court", "color": "gris"}, {"id": "boucle-noir", "label": "Bouclé, noir", "style": "boucle", "color": "noir"}, {"id": "boucle-brun", "label": "Bouclé, brun", "style": "boucle", "color": "brun"}, {"id": "boucle-blond", "label": "Bouclé, blond", "style": "boucle", "color": "blond"}, {"id": "boucle-roux", "label": "Bouclé, roux", "style": "boucle", "color": "roux"}, {"id": "boucle-gris", "label": "Bouclé, gris", "style": "boucle", "color": "gris"}], "default": {"hoodie": "creme", "skin": "s2", "hair": "court-brun"}}, "av_boxes": {"body": {"x": 290, "y": 547, "w": 474, "h": 533}, "head": {"x": 418, "y": 423, "w": 170, "h": 151}, "arm": {"x": 649, "y": 683, "w": 70, "h": 70}}}
+{
+ "frame": {
+  "w": 1920,
+  "h": 1080
+ },
+ "layers": [
+  {
+   "id": "bg",
+   "file": "bg.webp",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "depth": 0.15
+  },
+  {
+   "id": "desk",
+   "file": "desk.webp",
+   "x": 214,
+   "y": 194,
+   "w": 1706,
+   "h": 886,
+   "depth": 0.45
+  },
+  {
+   "id": "avatar_body",
+   "file": "avatar_body.webp",
+   "x": 289,
+   "y": 538,
+   "w": 475,
+   "h": 542,
+   "depth": 0.55
+  },
+  {
+   "id": "avatar_head",
+   "file": "avatar_head.webp",
+   "x": 360,
+   "y": 387,
+   "w": 231,
+   "h": 320,
+   "depth": 0.55
+  },
+  {
+   "id": "fg",
+   "file": "fg.webp",
+   "x": 1304,
+   "y": 507,
+   "w": 616,
+   "h": 573,
+   "depth": 1.1
+  },
+  {
+   "id": "avatar_arm_0",
+   "file": "avatar_arm_0.webp",
+   "x": 648,
+   "y": 682,
+   "w": 72,
+   "h": 71,
+   "depth": 0.55
+  },
+  {
+   "id": "avatar_arm_1",
+   "file": "avatar_arm_1.webp",
+   "x": 648,
+   "y": 682,
+   "w": 72,
+   "h": 71,
+   "depth": 0.55
+  },
+  {
+   "id": "avatar_arm_2",
+   "file": "avatar_arm_2.webp",
+   "x": 648,
+   "y": 682,
+   "w": 72,
+   "h": 71,
+   "depth": 0.55
+  },
+  {
+   "id": "avatar_arm_3",
+   "file": "avatar_arm_3.webp",
+   "x": 648,
+   "y": 682,
+   "w": 72,
+   "h": 71,
+   "depth": 0.55
+  }
+ ],
+ "avatar": {
+  "head": {
+   "layer": "avatar_head",
+   "pivot": [
+    505.6,
+    580.0
+   ],
+   "rot_deg": 3.0,
+   "period_s": 7
+  },
+  "arm": {
+   "frames": [
+    "avatar_arm_0.webp",
+    "avatar_arm_1.webp",
+    "avatar_arm_2.webp",
+    "avatar_arm_3.webp"
+   ],
+   "x": 648,
+   "y": 682,
+   "w": 72,
+   "h": 71,
+   "fps": 6
+  },
+  "breathe": {
+   "layers": [
+    "avatar_body",
+    "avatar_head"
+   ],
+   "pivot": [
+    484.9,
+    843.9
+   ],
+   "scale": 0.006,
+   "period_s": 4.5
+  }
+ },
+ "screens": [
+  {
+   "id": "main",
+   "quad": [
+    [
+     957.1,
+     224.4
+    ],
+    [
+     1547.5,
+     226.6
+    ],
+    [
+     1540.3,
+     557.9
+    ],
+    [
+     957.1,
+     559.9
+    ]
+   ],
+   "aspect": [
+    16,
+    9
+   ]
+  },
+  {
+   "id": "side",
+   "quad": [
+    [
+     1561.6,
+     416.0
+    ],
+    [
+     1813.3,
+     416.4
+    ],
+    [
+     1807.0,
+     612.9
+    ],
+    [
+     1557.3,
+     607.7
+    ]
+   ],
+   "aspect": [
+    4,
+    3
+   ]
+  }
+ ],
+ "leds": [
+  {
+   "x": 217.9,
+   "y": 274.3,
+   "color": "#f0a63a",
+   "period_s": 2.41,
+   "phase": 0.79,
+   "r": 2.5
+  },
+  {
+   "x": 218.2,
+   "y": 283.5,
+   "color": "#f0a63a",
+   "period_s": 1.45,
+   "phase": 0.9,
+   "r": 2.5
+  },
+  {
+   "x": 121.9,
+   "y": 357.1,
+   "color": "#f0a63a",
+   "period_s": 2.47,
+   "phase": 0.32,
+   "r": 2.5
+  },
+  {
+   "x": 204.4,
+   "y": 357.3,
+   "color": "#2fbf71",
+   "period_s": 2.64,
+   "phase": 0.01,
+   "r": 2.5
+  },
+  {
+   "x": 176.3,
+   "y": 427.3,
+   "color": "#2fbf71",
+   "period_s": 2.43,
+   "phase": 0.59,
+   "r": 2.5
+  },
+  {
+   "x": 111.5,
+   "y": 427.4,
+   "color": "#f0a63a",
+   "period_s": 2.76,
+   "phase": 0.54,
+   "r": 2.5
+  },
+  {
+   "x": 92.9,
+   "y": 427.5,
+   "color": "#2fbf71",
+   "period_s": 1.21,
+   "phase": 0.18,
+   "r": 2.5
+  },
+  {
+   "x": 223.2,
+   "y": 463.8,
+   "color": "#2fbf71",
+   "period_s": 2.65,
+   "phase": 0.07,
+   "r": 2.5
+  },
+  {
+   "x": 112.7,
+   "y": 464.3,
+   "color": "#2fbf71",
+   "period_s": 2.73,
+   "phase": 0.67,
+   "r": 2.5
+  },
+  {
+   "x": 84.8,
+   "y": 464.4,
+   "color": "#2fbf71",
+   "period_s": 1.73,
+   "phase": 0.17,
+   "r": 2.5
+  },
+  {
+   "x": 223.8,
+   "y": 485.5,
+   "color": "#f0a63a",
+   "period_s": 1.84,
+   "phase": 0.19,
+   "r": 2.5
+  },
+  {
+   "x": 229.8,
+   "y": 485.5,
+   "color": "#2fbf71",
+   "period_s": 2.39,
+   "phase": 0.59,
+   "r": 2.5
+  },
+  {
+   "x": 224.6,
+   "y": 512.8,
+   "color": "#a855f7",
+   "period_s": 2.76,
+   "phase": 0.08,
+   "r": 2.5
+  },
+  {
+   "x": 224.8,
+   "y": 521.8,
+   "color": "#f0a63a",
+   "period_s": 1.95,
+   "phase": 0.62,
+   "r": 2.5
+  },
+  {
+   "x": 97.1,
+   "y": 556.1,
+   "color": "#2fbf71",
+   "period_s": 1.47,
+   "phase": 0.23,
+   "r": 2.5
+  },
+  {
+   "x": 156.8,
+   "y": 595.4,
+   "color": "#2fbf71",
+   "period_s": 1.45,
+   "phase": 0.96,
+   "r": 2.5
+  },
+  {
+   "x": 102.0,
+   "y": 596.2,
+   "color": "#22d3ee",
+   "period_s": 2.16,
+   "phase": 0.79,
+   "r": 2.5
+  },
+  {
+   "x": 227.6,
+   "y": 621.4,
+   "color": "#22d3ee",
+   "period_s": 1.94,
+   "phase": 0.61,
+   "r": 2.5
+  },
+  {
+   "x": 191.8,
+   "y": 645.7,
+   "color": "#22d3ee",
+   "period_s": 3.05,
+   "phase": 0.09,
+   "r": 2.5
+  },
+  {
+   "x": 155.3,
+   "y": 646.3,
+   "color": "#2fbf71",
+   "period_s": 2.62,
+   "phase": 0.55,
+   "r": 2.5
+  },
+  {
+   "x": 100.0,
+   "y": 647.3,
+   "color": "#2fbf71",
+   "period_s": 3.18,
+   "phase": 0.99,
+   "r": 2.5
+  },
+  {
+   "x": 234.8,
+   "y": 666.3,
+   "color": "#f0a63a",
+   "period_s": 1.76,
+   "phase": 0.78,
+   "r": 2.5
+  },
+  {
+   "x": 228.8,
+   "y": 666.4,
+   "color": "#a855f7",
+   "period_s": 1.8,
+   "phase": 0.74,
+   "r": 2.5
+  },
+  {
+   "x": 856.1,
+   "y": 679.9,
+   "color": "#2fbf71",
+   "period_s": 1.28,
+   "phase": 0.78,
+   "r": 2.5
+  },
+  {
+   "x": 832.0,
+   "y": 680.2,
+   "color": "#2fbf71",
+   "period_s": 2.51,
+   "phase": 0.48,
+   "r": 2.5
+  },
+  {
+   "x": 820.0,
+   "y": 680.3,
+   "color": "#22d3ee",
+   "period_s": 2.54,
+   "phase": 0.41,
+   "r": 2.5
+  },
+  {
+   "x": 807.9,
+   "y": 680.4,
+   "color": "#2fbf71",
+   "period_s": 2.34,
+   "phase": 0.34,
+   "r": 2.5
+  },
+  {
+   "x": 795.9,
+   "y": 680.5,
+   "color": "#2fbf71",
+   "period_s": 2.22,
+   "phase": 0.56,
+   "r": 2.5
+  },
+  {
+   "x": 771.7,
+   "y": 680.8,
+   "color": "#2fbf71",
+   "period_s": 2.41,
+   "phase": 0.57,
+   "r": 2.5
+  },
+  {
+   "x": 229.8,
+   "y": 702.2,
+   "color": "#f0a63a",
+   "period_s": 1.83,
+   "phase": 0.71,
+   "r": 2.5
+  },
+  {
+   "x": 230.8,
+   "y": 738.1,
+   "color": "#a855f7",
+   "period_s": 3.17,
+   "phase": 0.78,
+   "r": 2.5
+  },
+  {
+   "x": 213.1,
+   "y": 753.0,
+   "color": "#2fbf71",
+   "period_s": 1.21,
+   "phase": 0.83,
+   "r": 2.5
+  },
+  {
+   "x": 232.3,
+   "y": 791.6,
+   "color": "#22d3ee",
+   "period_s": 1.25,
+   "phase": 0.44,
+   "r": 2.5
+  },
+  {
+   "x": 217.7,
+   "y": 827.8,
+   "color": "#2fbf71",
+   "period_s": 2.92,
+   "phase": 0.92,
+   "r": 2.5
+  },
+  {
+   "x": 190.8,
+   "y": 828.6,
+   "color": "#2fbf71",
+   "period_s": 2.63,
+   "phase": 0.92,
+   "r": 2.5
+  },
+  {
+   "x": 109.6,
+   "y": 831.1,
+   "color": "#2fbf71",
+   "period_s": 2.94,
+   "phase": 0.29,
+   "r": 2.5
+  }
+ ],
+ "steam": {
+  "x": 936.0,
+  "y": 649.4
+ },
+ "crops": {
+  "mobile": {
+   "x": 498,
+   "y": 0,
+   "w": 810,
+   "h": 1080
+  },
+  "banner": {
+   "x": 0,
+   "y": 312,
+   "w": 1920,
+   "h": 384
+  }
+ },
+ "looks": {
+  "hoodie": [
+   {
+    "id": "creme",
+    "label": "Crème",
+    "hex": "#d9d4ee"
+   },
+   {
+    "id": "violet",
+    "label": "Violet",
+    "hex": "#a08ae3"
+   },
+   {
+    "id": "turquoise",
+    "label": "Turquoise",
+    "hex": "#6ccbd8"
+   },
+   {
+    "id": "noir",
+    "label": "Noir",
+    "hex": "#3d4260"
+   },
+   {
+    "id": "vert",
+    "label": "Vert",
+    "hex": "#8fc28f"
+   },
+   {
+    "id": "ambre",
+    "label": "Ambre",
+    "hex": "#d9a05a"
+   }
+  ],
+  "skin": [
+   {
+    "id": "s1",
+    "label": "Clair",
+    "hex": "#f0cdb7"
+   },
+   {
+    "id": "s2",
+    "label": "Hâlé",
+    "hex": "#cf9577"
+   },
+   {
+    "id": "s3",
+    "label": "Mat",
+    "hex": "#b27c5a"
+   },
+   {
+    "id": "s4",
+    "label": "Brun",
+    "hex": "#8a5a40"
+   },
+   {
+    "id": "s5",
+    "label": "Foncé",
+    "hex": "#5e3b2b"
+   }
+  ],
+  "hair": [
+   {
+    "id": "court-noir",
+    "label": "Court, noir",
+    "style": "court",
+    "color": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "court-brun",
+    "label": "Court, brun",
+    "style": "court",
+    "color": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "court-blond",
+    "label": "Court, blond",
+    "style": "court",
+    "color": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "court-roux",
+    "label": "Court, roux",
+    "style": "court",
+    "color": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "court-gris",
+    "label": "Court, gris",
+    "style": "court",
+    "color": "gris",
+    "hex": "#a3a1b2"
+   },
+   {
+    "id": "boucle-noir",
+    "label": "Bouclé, noir",
+    "style": "boucle",
+    "color": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "boucle-brun",
+    "label": "Bouclé, brun",
+    "style": "boucle",
+    "color": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "boucle-blond",
+    "label": "Bouclé, blond",
+    "style": "boucle",
+    "color": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "boucle-roux",
+    "label": "Bouclé, roux",
+    "style": "boucle",
+    "color": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "boucle-gris",
+    "label": "Bouclé, gris",
+    "style": "boucle",
+    "color": "gris",
+    "hex": "#a3a1b2"
+   },
+   {
+    "id": "long-noir",
+    "label": "Long, noir",
+    "style": "long",
+    "color": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "long-brun",
+    "label": "Long, brun",
+    "style": "long",
+    "color": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "long-blond",
+    "label": "Long, blond",
+    "style": "long",
+    "color": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "long-roux",
+    "label": "Long, roux",
+    "style": "long",
+    "color": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "long-gris",
+    "label": "Long, gris",
+    "style": "long",
+    "color": "gris",
+    "hex": "#a3a1b2"
+   },
+   {
+    "id": "queue-noir",
+    "label": "Queue de cheval, noir",
+    "style": "queue",
+    "color": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "queue-brun",
+    "label": "Queue de cheval, brun",
+    "style": "queue",
+    "color": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "queue-blond",
+    "label": "Queue de cheval, blond",
+    "style": "queue",
+    "color": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "queue-roux",
+    "label": "Queue de cheval, roux",
+    "style": "queue",
+    "color": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "queue-gris",
+    "label": "Queue de cheval, gris",
+    "style": "queue",
+    "color": "gris",
+    "hex": "#a3a1b2"
+   },
+   {
+    "id": "chignon-noir",
+    "label": "Chignon, noir",
+    "style": "chignon",
+    "color": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "chignon-brun",
+    "label": "Chignon, brun",
+    "style": "chignon",
+    "color": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "chignon-blond",
+    "label": "Chignon, blond",
+    "style": "chignon",
+    "color": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "chignon-roux",
+    "label": "Chignon, roux",
+    "style": "chignon",
+    "color": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "chignon-gris",
+    "label": "Chignon, gris",
+    "style": "chignon",
+    "color": "gris",
+    "hex": "#a3a1b2"
+   },
+   {
+    "id": "carre-noir",
+    "label": "Carré, noir",
+    "style": "carre",
+    "color": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "carre-brun",
+    "label": "Carré, brun",
+    "style": "carre",
+    "color": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "carre-blond",
+    "label": "Carré, blond",
+    "style": "carre",
+    "color": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "carre-roux",
+    "label": "Carré, roux",
+    "style": "carre",
+    "color": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "carre-gris",
+    "label": "Carré, gris",
+    "style": "carre",
+    "color": "gris",
+    "hex": "#a3a1b2"
+   },
+   {
+    "id": "rase",
+    "label": "Rasé",
+    "style": "rase",
+    "color": null,
+    "hex": null
+   }
+  ],
+  "default": {
+   "hoodie": "creme",
+   "skin": "s2",
+   "hair": "court-brun"
+  },
+  "hair_styles": [
+   {
+    "id": "court",
+    "label": "Court"
+   },
+   {
+    "id": "boucle",
+    "label": "Bouclé"
+   },
+   {
+    "id": "long",
+    "label": "Long"
+   },
+   {
+    "id": "queue",
+    "label": "Queue de cheval"
+   },
+   {
+    "id": "chignon",
+    "label": "Chignon"
+   },
+   {
+    "id": "carre",
+    "label": "Carré"
+   },
+   {
+    "id": "rase",
+    "label": "Rasé"
+   }
+  ],
+  "hair_colors": [
+   {
+    "id": "noir",
+    "label": "noir",
+    "hex": "#2a2430"
+   },
+   {
+    "id": "brun",
+    "label": "brun",
+    "hex": "#4a3730"
+   },
+   {
+    "id": "blond",
+    "label": "blond",
+    "hex": "#c4a56c"
+   },
+   {
+    "id": "roux",
+    "label": "roux",
+    "hex": "#a8512f"
+   },
+   {
+    "id": "gris",
+    "label": "gris",
+    "hex": "#a3a1b2"
+   }
+  ]
+ },
+ "av_boxes": {
+  "body": {
+   "x": 289,
+   "y": 538,
+   "w": 475,
+   "h": 542
+  },
+  "head": {
+   "x": 360,
+   "y": 387,
+   "w": 231,
+   "h": 320
+  },
+  "arm": {
+   "x": 648,
+   "y": 682,
+   "w": 72,
+   "h": 71
+  },
+  "hairback": {
+   "x": 366,
+   "y": 538,
+   "w": 189,
+   "h": 240
+  }
+ },
+ "av_files": {
+  "body": "av/body_{hoodie}.webp",
+  "head": "av/head_{hair}_{skin}.webp",
+  "arm": "av/arm_{hoodie}_{skin}_{i}.webp",
+  "hairback": "av/hairback_{style}.webp"
+ },
+ "av_hairback": {
+  "long": "av/hairback_long.webp",
+  "queue": "av/hairback_queue.webp",
+  "carre": "av/hairback_carre.webp"
+ }
+}

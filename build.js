@@ -10,7 +10,8 @@ const css = list('css', '.css').map(f => '/* ' + path.basename(f) + ' */\n' + fs
    Les calques sont embarqués en data: URI (CSP : img-src data: blob:). Dossier incomplet ou trop lourd : la construction échoue. Dossier absent : l'entrée est simplement désactivée. */
 const ENTRY_DIR = path.join(root, 'assets', 'entry'), ENTRY_MAX = 1.6 * 1024 * 1024, ENTRY_MAX_AV = 2.0 * 1024 * 1024;
 /* Variantes d'avatar (étape 1 de l'identité) : si manifest.looks existe, assets/entry/av/ contient body_<sweat>, head_<cheveux>_<teint>, arm_<sweat>_<teint>_<i> ;
-   les calques d'avatar de base ne sont alors PAS embarqués (le look par défaut est la variante correspondante : aucun doublon). */
+   les calques d'avatar de base ne sont alors PAS embarqués (le look par défaut est la variante correspondante : aucun doublon).
+   Ombre portée de la coiffure sur la capuche : `av_hairback` {style → « av/hairback_<style>.webp »} (boîte `av_boxes.hairback`), embarquée sous le nom hairback_<style> ; seuls les styles listés en ont un. */
 function entryModule() {
   if (!fs.existsSync(ENTRY_DIR)) { console.warn('AVERTISSEMENT : assets/entry/ absent, écran d\'entrée 3D non embarqué (voir docs/ASSETS-ENTREE.md).'); return null; }
   const fail = m => { console.error('ÉCHEC DE CONSTRUCTION : assets/entry/ ' + m); process.exit(4); };
@@ -39,9 +40,13 @@ function entryModule() {
     for (const k of ['hoodie', 'skin', 'hair']) if (!ids(k).length || ids(k).some(x => typeof x !== 'string' || !/^[a-z0-9-]+$/.test(x))) fail('manifest.json : looks.' + k + ' absent ou invalide.');
     const d = looks.default || {}; for (const k of ['hoodie', 'skin', 'hair']) if (ids(k).indexOf(d[k]) < 0) fail('manifest.json : looks.default.' + k + ' ne désigne aucun élément de looks.' + k + '.');
     const ab = man.av_boxes || {}; if (!box(ab.body) || !box(ab.head) || !box(ab.arm)) fail('manifest.json : av_boxes.body, .head et .arm (x, y, w, h) requis avec looks.');
+    const hb = man.av_hairback || {}, hbStyles = Object.keys(hb), styleIds = (looks.hair || []).map(x => x && x.style).filter(Boolean);
+    if (hbStyles.length && !box(ab.hairback)) fail('manifest.json : av_boxes.hairback (x, y, w, h) requis avec av_hairback.');
+    for (const st of hbStyles) { if (!/^[a-z0-9-]+$/.test(st) || hb[st] !== 'av/hairback_' + st + '.webp') fail('manifest.json : av_hairback.' + st + ' doit valoir « av/hairback_' + st + '.webp ».'); if (styleIds.length && styleIds.indexOf(st) < 0) fail('manifest.json : av_hairback.' + st + ' ne correspond à aucune coiffure de looks.hair.'); }
     avs = {}; const names = [];
     ids('hoodie').forEach(h => { names.push('body_' + h); ids('skin').forEach(s => { for (let i = 0; i < 4; i++) names.push('arm_' + h + '_' + s + '_' + i); }); });
     ids('hair').forEach(c => ids('skin').forEach(s => names.push('head_' + c + '_' + s)));
+    hbStyles.forEach(st => names.push('hairback_' + st));
     const missing = names.filter(n => !fs.existsSync(path.join(ENTRY_DIR, 'av', n + '.webp')));
     if (missing.length) fail('incomplet : ' + missing.length + ' fichier(s) annoncé(s) par looks absent(s) de av/ (' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ', …' : '') + ').');
     names.forEach(n => read('av/' + n + '.webp', avs, n));

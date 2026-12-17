@@ -46,8 +46,10 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   chk('Tab : Jouer → Personnaliser → Passer → retour au pseudo (focus piégé dans l’entrée, ordre logique)', order.join(',') === 'en-cust,en-skip,en-name,en-go');
   await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); chk('Maj+Tab depuis le pseudo : retour à Passer', await p.evaluate(() => document.activeElement.classList.contains('en-skip')));
   /* personnalisation : groupes radio étiquetés, aperçu en direct */
+  const dec0 = await p.evaluate(() => SIM.ui.entry.decodedCount());
+  chk('chargement à la demande : seuls les calques communs (3) et le look affiché (corps, tête, 4 avant-bras) sont décodés, pas les 284 variantes (' + dec0 + ')', dec0 <= 9);
   await p.click('.en-cust'); await p.waitForTimeout(500);
-  chk('Personnaliser : bouton aria-expanded, panneau visible, groupes radio « Sweat », « Teint », « Cheveux » et « Couleur des cheveux »', await p.evaluate(() => { const g = [...document.querySelectorAll('.en-panel [role=radiogroup]')].map(x => x.getAttribute('aria-label') || document.getElementById(x.getAttribute('aria-labelledby')).textContent); return document.querySelector('.en-cust').getAttribute('aria-expanded') === 'true' && !document.querySelector('.en-panel').hidden && g.join('|') === 'Sweat|Teint|Cheveux|Couleur des cheveux' && document.querySelectorAll('.en-panel input[type=radio]').length === 6 + 5 + 3 + 5 && [...document.querySelectorAll('.en-panel input')].every(i => i.getAttribute('aria-label')) && !!document.querySelector('.en-panel input:checked'); }));
+  chk('Personnaliser : bouton aria-expanded, panneau visible, groupes radio « Sweat », « Teint », « Cheveux » et « Couleur des cheveux »', await p.evaluate(() => { const g = [...document.querySelectorAll('.en-panel [role=radiogroup]')].map(x => x.getAttribute('aria-label') || document.getElementById(x.getAttribute('aria-labelledby')).textContent); return document.querySelector('.en-cust').getAttribute('aria-expanded') === 'true' && !document.querySelector('.en-panel').hidden && g.join('|') === 'Sweat|Teint|Cheveux|Couleur des cheveux' && document.querySelectorAll('.en-panel input[type=radio]').length === 6 + 5 + 7 + 5 && [...document.querySelectorAll('.en-panel input')].every(i => i.getAttribute('aria-label')) && !!document.querySelector('.en-panel input:checked'); }));
   const src0 = await p.evaluate(() => document.querySelector('.en-img.en-arm').src.slice(-60) + '|' + [...document.querySelectorAll('.en-img')].map(i => i.src.length).join());
   await p.click('label[title=Violet]'); await p.click('label[title=Mat]'); await p.click('label[title="Bouclé"]'); await p.click('label[title=Roux]'); await p.waitForTimeout(500);
   const src1 = await p.evaluate(() => document.querySelector('.en-img.en-arm').src.slice(-60) + '|' + [...document.querySelectorAll('.en-img')].map(i => i.src.length).join());
@@ -56,6 +58,34 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.click('label[title=Violet]');
   chk('Rasé : les couleurs de cheveux sont désactivées', await (async () => { await p.click('label[title="Rasé"]'); const r = await p.evaluate(() => [...document.querySelectorAll('.en-panel input[name=hcolor]')].every(i => i.disabled) && SIM.ui.entry.state().look.hair === 'rase'); await p.click('label[title="Bouclé"]'); return r && await p.evaluate(() => SIM.ui.entry.state().look.hair.indexOf('boucle-') === 0); })());
   await p.click('label[title=Roux]');
+  /* les sept coiffures, leurs icônes, des libellés sans genre, l'ombre portée (hairback) entre le corps et la tête, la boîte de tête du manifeste */
+  const hairNames = await p.evaluate(() => [...document.querySelectorAll('.en-panel input[name=hstyle]')].map(i => i.getAttribute('aria-label')));
+  chk('Cheveux : 7 coiffures (Court, Bouclé, Long, Queue de cheval, Chignon, Carré, Rasé) et 5 couleurs (Noir, Brun, Blond, Roux, Gris)', hairNames.join('|') === 'Court|Bouclé|Long|Queue de cheval|Chignon|Carré|Rasé' && await p.evaluate(() => [...document.querySelectorAll('.en-panel input[name=hcolor]')].map(i => i.getAttribute('aria-label')).join('|') === 'Noir|Brun|Blond|Roux|Gris'));
+  chk('chaque coiffure a son icône SVG (formes tracées, toutes différentes)', await p.evaluate(() => { const ic = [...document.querySelectorAll('.en-sty .en-dot svg')]; return ic.length === 7 && new Set(ic.map(v => v.innerHTML)).size === 7 && ic.every(v => v.querySelectorAll('circle,path,rect').length >= 2 && v.getAttribute('aria-hidden') === 'true'); }));
+  chk('libellés neutres : aucun mot de genre dans le panneau (texte, infobulles, aria-label, aperçu) ni dans les libellés du manifeste', await p.evaluate(() => { const re = /\b(homme|hommes|femme|femmes|fille|filles|gar[çc]ons?|masculin|f[ée]minin|mixte|monsieur|madame|dame|male|female|man|woman|boy|girl)\b/i; const L = SIM.ui.ENTRY.manifest.looks; const txt = [document.querySelector('.en-root').innerText, ...[...document.querySelectorAll('.en-root [title],.en-root [aria-label]')].map(e => (e.getAttribute('title') || '') + ' ' + (e.getAttribute('aria-label') || '')), JSON.stringify([L.hoodie, L.skin, L.hair, L.hair_styles, L.hair_colors].map(a => (a || []).map(x => x.label)))].join(' '); return !re.test(txt); }));
+  const hairState = () => p.evaluate(() => {
+    const M = SIM.ui.ENTRY.manifest, A = SIM.ui.ENTRY.av, B = M.av_boxes, bx = (n, b) => !!n && n.style.left === b.x + 'px' && n.style.top === b.y + 'px' && n.style.width === b.w + 'px' && n.style.height === b.h + 'px';
+    const body = document.querySelector('.en-body'), head = document.querySelector('.en-head'), hbs = document.querySelectorAll('.en-hairback'), hb = hbs[0], st = SIM.ui.entry.state().look.hair.split('-')[0];
+    return { n: hbs.length, st, want: !!(M.av_hairback || {})[st],
+      order: !!hb && body.nextElementSibling === hb && hb.nextElementSibling === head.parentElement && head.parentElement.classList.contains('en-fill'),
+      still: !!hb && hb.parentElement === body.parentElement && !head.parentElement.contains(hb) && !hb.style.transform && !/rotate/.test(hb.parentElement.style.transform),
+      boxHb: !hb || bx(hb, B.hairback), src: !hb || hb.src === A['hairback_' + st], boxHead: bx(head, B.head), pivot: head.parentElement.style.transformOrigin === M.avatar.head.pivot[0] + 'px ' + M.avatar.head.pivot[1] + 'px', headSize: B.head.w === 231 && B.head.h === 320 };
+  });
+  const seen = {};
+  for (const [lbl, id] of [['Long', 'long'], ['Queue de cheval', 'queue'], ['Chignon', 'chignon'], ['Carré', 'carre'], ['Rasé', 'rase'], ['Court', 'court'], ['Bouclé', 'boucle']]) {
+    await p.click('.en-sty[title="' + lbl + '"]'); await p.waitForTimeout(350); const hs = await hairState(); seen[id] = hs;
+    chk('coiffure « ' + lbl + ' » : ' + (hs.want ? 'ombre portée entre le corps et la tête, immobile, à la boîte du manifeste' : 'pas d’ombre portée (calque absent)') + ' ; tête à la boîte av_boxes.head (231 x 320), pivot de rotation du manifeste',
+      hs.st === id && hs.boxHead && hs.pivot && hs.headSize && (hs.want ? hs.n === 1 && hs.order && hs.still && hs.boxHb && hs.src : hs.n === 0));
+  }
+  const hbHead = await p.evaluate(() => { const hb = document.querySelector('.en-hairback'); return !hb; });
+  await p.click('.en-sty[title="Long"]'); await p.waitForTimeout(300); const rotA = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform); await p.waitForTimeout(1500); const rotB = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform);
+  chk('la tête tourne (autour du pivot), l’ombre portée reste immobile', /rotate/.test(rotA + rotB) && rotA !== rotB && await p.evaluate(() => !document.querySelector('.en-hairback').style.transform));
+  chk('seuls les styles Long, Queue de cheval et Carré ont une ombre portée (manifeste av_hairback)', hbHead && ['long', 'queue', 'carre'].every(k => seen[k].want) && ['chignon', 'rase', 'court', 'boucle'].every(k => !seen[k].want));
+  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur 284 sont décodées', await p.evaluate(() => SIM.ui.entry.decodedCount() < 40));
+  await p.focus('.en-sty[title="Court"] input'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb1 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb2 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]);
+  chk('coiffures au clavier : flèche droite passe de Court à Bouclé puis à Long', kb1 === 'boucle' && kb2 === 'long');
+  await p.click('.en-sty[title="Bouclé"]'); await p.click('.en-panel label[title=Roux]'); await p.waitForTimeout(300);
+  chk('retour à « Bouclé, roux »', await p.evaluate(() => SIM.ui.entry.state().look.hair === 'boucle-roux'));
   chk('pas de défilement avec le panneau ouvert', await noScroll(p));
   /* « Jouer » : enregistre, cinématique complète, accueil construit dessous puis fondu */
   const tj = Date.now(); await p.click('.en-go'); await p.waitForTimeout(550);
@@ -81,6 +111,15 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.click('.hlook'); await p.waitForSelector('.en-root.en-edit'); await p.click('label[title="Ambre"]'); await p.fill('.en-name', 'Admin43'); await p.click('.en-go'); await p.waitForTimeout(700);
   const sv2 = await stored(p); chk('Enregistrer : look et pseudo mis à jour, accueil reconstruit', !(await p.$('.en-root')) && sv2.look.hoodie === 'ambre' && sv2.name === 'Admin43' && await p.evaluate(() => document.querySelector('.hname').value === 'Admin43'));
   await p.waitForSelector('.hb3-on', { timeout: 8000 }); chk('le bandeau d’accueil montre le nouveau look', (await bandPx()) !== h0);
+  chk('bandeau : recadrage et boîtes du manifeste (tête 231 x 320 incluse dans le recadrage, ombre portée de « Long » avec sa boîte, aucune pour « Court »)', await p.evaluate(async () => {
+    const E = SIM.ui.entry, M = SIM.ui.ENTRY.manifest, B = M.av_boxes, c = E.bannerCrop(M), same = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+    const lg = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'long-brun' }), ct = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'court-brun' });
+    return same(lg.boxes.head, { x: 360, y: 387, w: 231, h: 320 }) && same(lg.boxes.hairback, B.hairback) && !!lg.hairback && !ct.hairback && c.y <= B.head.y && c.x + c.w >= B.head.x + B.head.w;
+  }));
+  await p.evaluate(() => { const g = SIM.game, l = g.store.get('look'); g.store.set('look', Object.assign({}, l, { hair: 'long-brun' })); });
+  await p.reload(); await p.waitForSelector('.hb3-on', { timeout: 8000 }); const hLong = await bandPx();
+  await p.evaluate(() => { const g = SIM.game, l = g.store.get('look'); g.store.set('look', Object.assign({}, l, { hair: 'rase' })); });
+  await p.reload(); await p.waitForSelector('.hb3-on', { timeout: 8000 }); chk('bandeau : la coiffure choisie (avec son ombre portée) se voit sur le bandeau', (await bandPx()) !== hLong);
   await s.ctx.close();
   /* 3. Passer à la première visite : accueil en moins d'une seconde, look par défaut mémorisé ; visite suivante sans « Commencer » */
   s = await open(''); p = s.p; await p.waitForSelector('.en-skip'); const ts = Date.now(); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
@@ -101,7 +140,7 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     s = await open('', { w, h: hh }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700);
     chk(w + 'x' + hh + ' : sans défilement, carte, « Jouer » et « Passer » entièrement visibles', await p.evaluate(() => { const ins = sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width > 30; }; return ins('.en-card') && ins('.en-go') && ins('.en-skip') && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight; }));
     await p.click('.en-cust'); await p.waitForTimeout(700);
-    chk(w + 'x' + hh + ' : panneau ouvert, sans défilement, carte entière dans la fenêtre, tête de l’avatar non couverte', await p.evaluate(() => { const r = document.querySelector('.en-card').getBoundingClientRect(), g = document.querySelector('.en-panel').getBoundingClientRect(), hd = document.querySelector('.en-img:nth-child(1)'); const imgs = [...document.querySelectorAll('.en-fill .en-img')], head = imgs[1].getBoundingClientRect(); const cover = !(head.right < r.left || head.left > r.right || head.bottom < r.top || head.top > r.bottom) ? Math.min(head.bottom, r.bottom) - Math.max(head.top, r.top) : 0; return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && g.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight && cover < head.height * 0.4; }));
+    chk(w + 'x' + hh + ' : panneau ouvert, sans défilement, carte entière dans la fenêtre, tête de l’avatar non couverte', await p.evaluate(() => { const r = document.querySelector('.en-card').getBoundingClientRect(), g = document.querySelector('.en-panel').getBoundingClientRect(), hd = document.querySelector('.en-img:nth-child(1)'); const head = document.querySelector('.en-head').getBoundingClientRect(); const cover = !(head.right < r.left || head.left > r.right || head.bottom < r.top || head.top > r.bottom) ? Math.min(head.bottom, r.bottom) - Math.max(head.top, r.top) : 0; return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && g.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight && cover < head.height * 0.4; }));
     await s.ctx.close();
   }
   /* 5. 2560x1440 : l'écran de la scène est net, le bouton « Jouer » mène à la cinématique */

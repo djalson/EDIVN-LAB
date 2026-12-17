@@ -1,6 +1,6 @@
 #!/bin/sh
 # Remplace assets/entry/ par le contenu d'un dossier de calques (manifest.json + *.webp, et av/ pour les variantes d'avatar), puis vérifie par une construction.
-# Usage : tools/sync-entry-assets.sh /home/user/blend/out_v3   (ou .../out_v3_placeholder, ou l'ancien .../out sans variantes)
+# Usage : tools/sync-entry-assets.sh /home/user/blend/out_v4   (ou .../out_v3_placeholder, ou l'ancien .../out sans variantes)
 # Avec des variantes (manifest.looks + dossier av/) : les calques d'avatar de base (avatar_body, avatar_head, avatar_arm_*) ne sont pas copiés,
 # car ils doivent être identiques à la variante du look par défaut (un écart est signalé, la variante fait foi). Plafond de poids vérifié par build.js (2,0 Mo avec variantes, 1,6 Mo sans).
 set -e
