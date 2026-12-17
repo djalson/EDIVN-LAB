@@ -238,7 +238,7 @@ E.show = function (app, opts) {
       const st = hairStyleOf(look.hair); const t = st.colors.length ? st : hairStyles.find(s => s.colors.length); pick('hair', (t.colors.find(x => x.color === v) || t.colors[0]).id);
     }));
     colorGroup = group('Couleur', 'hcolor', colorRadios, '', 'Couleur des cheveux');
-    panel.append(group('Sweat', 'hoodie', sw('hoodie')), group('Teint', 'skin', sw('skin')), group('Cheveux', 'hstyle', styleRadios, '.en-hair'), colorGroup, live);
+    panel.append(group('Sweat', 'hoodie', sw('hoodie'), '.en-hoodies'), group('Teint', 'skin', sw('skin')), group('Cheveux', 'hstyle', styleRadios, '.en-hair'), colorGroup, live);
     syncPanel();
   }
   function syncPanel() {

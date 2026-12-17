@@ -485,24 +485,19 @@
  "looks": {
   "hoodie": [
    {
-    "id": "creme",
-    "label": "Crème",
-    "hex": "#d9d4ee"
+    "id": "rouge",
+    "label": "Rouge",
+    "hex": "#d9605a"
    },
    {
-    "id": "violet",
-    "label": "Violet",
-    "hex": "#a08ae3"
+    "id": "ambre",
+    "label": "Orange",
+    "hex": "#e0883f"
    },
    {
-    "id": "turquoise",
-    "label": "Turquoise",
-    "hex": "#6ccbd8"
-   },
-   {
-    "id": "noir",
-    "label": "Noir",
-    "hex": "#3d4260"
+    "id": "jaune",
+    "label": "Jaune",
+    "hex": "#e0c24a"
    },
    {
     "id": "vert",
@@ -510,9 +505,34 @@
     "hex": "#8fc28f"
    },
    {
-    "id": "ambre",
-    "label": "Ambre",
-    "hex": "#d9a05a"
+    "id": "bleu",
+    "label": "Bleu",
+    "hex": "#4f8bea"
+   },
+   {
+    "id": "violet",
+    "label": "Violet",
+    "hex": "#a57be0"
+   },
+   {
+    "id": "rose",
+    "label": "Rose",
+    "hex": "#e58ac0"
+   },
+   {
+    "id": "noir",
+    "label": "Noir",
+    "hex": "#3d4260"
+   },
+   {
+    "id": "creme",
+    "label": "Blanc",
+    "hex": "#d9d4ee"
+   },
+   {
+    "id": "gris",
+    "label": "Gris",
+    "hex": "#8e8c9e"
    }
   ],
   "skin": [
