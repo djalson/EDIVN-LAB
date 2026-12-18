@@ -5,7 +5,7 @@ Simulateur de pannes d'infrastructure, jeu sérieux pour la formation TSSR. Livr
 ## Commandes
 
 ```
-npm run build        # src/ → dist/EDIVN-Lab.html (échoue si une ressource externe s'y glisse)
+npm run build        # src/ → dist/EDIVN-Lab.html (échoue si une ressource externe s'y glisse ; minifie le JS si `npm install` a installé esbuild)
 npm run test:fast    # palier rapide, à lancer après chaque modification
 npm run test:quick   # batterie sans le « singe »
 npm test             # batterie complète (≈ 1 h ; `node tests/all.js --jobs=2` ≈ 35 min) → docs/RAPPORT-TESTS.md
