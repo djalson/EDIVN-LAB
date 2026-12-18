@@ -107,6 +107,7 @@ ps('Active Directory : délégation et PSO', {
   'Get-ADUserResultantPasswordPolicy': ['PSO qui s’applique réellement à un compte (rien : stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy -Identity tssr'],
   'Remove-ADComputer': ['Supprime un compte ordinateur (sans invite de confirmation dans le simulateur)', 'Remove-ADComputer -Identity PC-AIDE-01'],
   'Remove-ADGroupMember': ['Retire un membre d’un groupe (sans invite de confirmation dans le simulateur)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
+  'Remove-ADFineGrainedPasswordPolicy': ['Supprime une PSO (stratégie de mot de passe affinée)', 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Exemple'],
   'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']
 });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

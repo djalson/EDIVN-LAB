@@ -1,7 +1,7 @@
 /* Chapitre 13 par l'interface (docs/CHANTIERS.md) :
    1. campagne : le parcours d'origine garde ses 11 chapitres ; le chapitre 13 est verrouillé, puis s'ouvre quand la campagne est finie ;
       carte du chapitre (mise en place à faire, examen fermé), écran « chantier », ticket de mise en place, critère de clôture ;
-   2. console runas : depuis PC-ADM, « runas /user:TOULOUSE\k.benali powershell » ouvre une console AU NOM du technicien (titre de fenêtre,
+   2. console runas : depuis PC-ADM, « runas /user:TOULOUSE\y.mercier powershell » ouvre une console AU NOM du technicien (titre de fenêtre,
       droits limités) ; le refus de quota se lit à l'écran ; la délégation corrigée, la même commande réussit et la mission se clôt ;
    3. le bac à sable, l'astreinte et l'accueil d'origine ne montrent rien du chapitre 13. */
 const { chromium } = require('playwright');
@@ -43,14 +43,14 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   const needLogon = await p2.$('.logon'); if (needLogon) { await p2.click('.logon'); await p2.waitForTimeout(150); await p2.fill('.logon input[type=text]', 'tssr'); await p2.fill('.logon input[type=password]', 'Tssr-2026!'); await p2.keyboard.press('Enter'); await p2.waitForTimeout(2500); }
   await p2.evaluate(() => { const d = SIM_APP.run.surfaces['PC-ADM'].desk; d.open('cmd'); }); await p2.waitForTimeout(500);
   const type = async (line) => { await p2.locator('.win.active').last().locator('.term').first().click(); await p2.keyboard.type(line); await p2.keyboard.press('Enter'); await p2.waitForTimeout(400); };
-  await type('runas /user:TOULOUSE\\k.benali powershell');
-  chk('runas : invite de mot de passe, saisie non affichée', /Entrez le mot de passe de TOULOUSE\\k\.benali/.test(await p2.locator('.win.active').last().innerText()));
-  await p2.keyboard.type('Benali#Supp0rt2'); const shown = await p2.locator('.win.active').last().innerText(); await p2.keyboard.press('Enter'); await p2.waitForTimeout(700);
-  chk('runas : le mot de passe tapé n’apparaît pas à l’écran', shown.indexOf('Benali#Supp0rt2') < 0);
+  await type('runas /user:TOULOUSE\\y.mercier powershell');
+  chk('runas : invite de mot de passe, saisie non affichée', /Entrez le mot de passe de TOULOUSE\\y\.mercier/.test(await p2.locator('.win.active').last().innerText()));
+  await p2.keyboard.type('Mercier#Supp0rt2'); const shown = await p2.locator('.win.active').last().innerText(); await p2.keyboard.press('Enter'); await p2.waitForTimeout(700);
+  chk('runas : le mot de passe tapé n’apparaît pas à l’écran', shown.indexOf('Mercier#Supp0rt2') < 0);
   const titles = await p2.$$eval('.win .titlebar, .win .wtitle, .win .title', els => els.map(e => e.textContent));
-  chk('runas : une console s’ouvre « exécuté en tant que TOULOUSE\\k.benali »', titles.some(t => /exécuté en tant que TOULOUSE\\k\.benali/.test(t)));
+  chk('runas : une console s’ouvre « exécuté en tant que TOULOUSE\\y.mercier »', titles.some(t => /exécuté en tant que TOULOUSE\\y\.mercier/.test(t)));
   await type('whoami');
-  chk('console du technicien : whoami = toulouse\\k.benali', /toulouse\\k\.benali/.test(await p2.locator('.win.active').last().innerText()));
+  chk('console du technicien : whoami = toulouse\\y.mercier', /toulouse\\y\.mercier/.test(await p2.locator('.win.active').last().innerText()));
   await type('New-ADComputer -Name PC-UI-1');
   const scr1 = await p2.locator('.win.active').last().innerText();
   chk('le refus de quota se lit à l’écran (code 8557)', /Le nombre maximal de comptes d’ordinateurs/.test(scr1) && /8557/.test(scr1));

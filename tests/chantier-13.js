@@ -17,7 +17,7 @@ let now = 0; const clock = () => now;
 const blank = () => ({ done: {}, skills: {}, badges: [], history: [], best: {} });
 const PRIV = ['priv_join_n2', 'priv_quota_n1', 'priv_pso_dl', 'priv_pso_prec'];
 const ROOT = 'DC=toulouse,DC=local', OU_PROV = 'OU=PROVISIONNING,' + ROOT;
-const PWD = { 's.roux': 'Roux#Supp0rt1', 'k.benali': 'Benali#Supp0rt2' };
+const PWD = { 's.roux': 'Roux#Supp0rt1', 'y.mercier': 'Mercier#Supp0rt2' };
 
 /* ------------------------------------------------------------------ outils de jeu */
 function mkPlay(m) {
@@ -45,7 +45,7 @@ const SETUP_CMDS = [
   'New-ADGroup -Name GG_IT_Support_2 -GroupScope Global -Path "OU=Groupes,' + ROOT + '"',
   'New-ADGroup -Name GG_IT_Admin -GroupScope Global -Path "OU=Groupes,' + ROOT + '"',
   'Add-ADGroupMember -Identity GG_IT_Support_1 -Members s.roux',
-  'Add-ADGroupMember -Identity GG_IT_Support_2 -Members k.benali',
+  'Add-ADGroupMember -Identity GG_IT_Support_2 -Members y.mercier',
   'New-ADUser -Name adm-tssr -SamAccountName adm-tssr -Path "OU=ADMINISTRATION,' + ROOT + '" -AccountPassword (ConvertTo-SecureString "Adm-Tssr#2026-Separe" -AsPlainText -Force) -Enabled $true',
   'Add-ADGroupMember -Identity GG_IT_Admin -Members adm-tssr',
   'Add-ADGroupMember -Identity "Admins du domaine" -Members adm-tssr',
@@ -60,7 +60,7 @@ function doSetup(m, o) {
   SETUP_CMDS.forEach(c => { const t = pl.run(dc, c); if (/^.* : |Erreur|Accès refusé|n’est pas reconnu/m.test(t) && !/^(redircmp|dsacls)/.test(c)) fails.push(c + ' → ' + t.split('\n')[0]); });
   if (!o.withTests) return { pl, dc, fails };
   /* cahier de tests complet : runas depuis PC-ADM, support 2 accepté, support 1 refusé */
-  const a = newPc(m, 'k.benali', 'PC-TEST-N2'), b = newPc(m, 's.roux', 'PC-TEST-N1B');
+  const a = newPc(m, 'y.mercier', 'PC-TEST-N2'), b = newPc(m, 's.roux', 'PC-TEST-N1B');
   m.check(); return { pl, dc, fails, a, b };
 }
 
@@ -140,7 +140,7 @@ console.log('== C. moteur : quota, redircmp, délégation, PSO');
   const W = SIM.buildHealthyWorld({ seed: 1 }); const A = W.dev['SRV-DC1'].win.ad;
   F.runSteps(W, SIM.WORLDS.ch13.steps); const dom = AD.byDomain(W, 'toulouse.local').win.ad;
   ok(PR.quota(dom) === 0 && PR.computersContainer(dom) === OU_PROV, 'monde de référence : quota 0, conteneur par défaut = PROVISIONNING');
-  ok(PR.canJoin(W, dom, 'k.benali').via === 'delegation', 'k.benali (GG_IT_Support_2) : jonction par la délégation');
+  ok(PR.canJoin(W, dom, 'y.mercier').via === 'delegation', 'y.mercier (GG_IT_Support_2) : jonction par la délégation');
   ok(PR.canJoin(W, dom, 's.roux').code === 'quota', 's.roux (GG_IT_Support_1) : refus, code « quota »');
   ok(PR.canJoin(W, dom, 'tssr').via === 'admin' && PR.canJoin(W, dom, 'adm-tssr').via === 'admin', 'les Admins du domaine joignent sans délégation');
   ok(PR.canJoin(W, dom, 'a.martin').code === 'quota', 'un utilisateur ordinaire : refus');
@@ -154,9 +154,9 @@ console.log('== C. moteur : quota, redircmp, délégation, PSO');
   ok(PR.createComputer(W, dom, 'a.martin', 'PC-Q5', 'OU=Nope,' + ROOT).code === 'nocontainer', 'conteneur inexistant : refus');
   /* délégation héritée par les OU enfants, et seulement vers le bas */
   dom.aces = [{ dn: 'OU=Utilisateurs,' + ROOT, who: 'GG_IT_Support_2', right: 'createComputer' }]; dom.machineQuota = 0;
-  ok(PR.canCreateComputer(W, dom, 'k.benali', 'OU=Compta,OU=Utilisateurs,' + ROOT).via === 'delegation', 'délégation sur une OU : héritée par les OU enfants');
-  ok(PR.canCreateComputer(W, dom, 'k.benali', OU_PROV).code === 'quota', 'délégation sur une autre OU : ne couvre pas PROVISIONNING');
-  ok(PR.canCreateComputer(W, dom, 'k.benali', 'OU=Postes,' + ROOT).code === 'quota', 'délégation sur Utilisateurs : ne couvre pas Postes (pas de remontée)');
+  ok(PR.canCreateComputer(W, dom, 'y.mercier', 'OU=Compta,OU=Utilisateurs,' + ROOT).via === 'delegation', 'délégation sur une OU : héritée par les OU enfants');
+  ok(PR.canCreateComputer(W, dom, 'y.mercier', OU_PROV).code === 'quota', 'délégation sur une autre OU : ne couvre pas PROVISIONNING');
+  ok(PR.canCreateComputer(W, dom, 'y.mercier', 'OU=Postes,' + ROOT).code === 'quota', 'délégation sur Utilisateurs : ne couvre pas Postes (pas de remontée)');
   /* PSO résultante */
   const W2 = SIM.buildHealthyWorld({ seed: 1 }); F.runSteps(W2, SIM.WORLDS.ch13.steps); const B = AD.byDomain(W2, 'toulouse.local').win.ad;
   const res = u => { const r = PR.resultant(W2, B, u); return r ? r.name : null; };
@@ -198,7 +198,7 @@ console.log('== D. mise en place jouée au terminal');
   const dcTest = pl.run(dc, 'New-ADComputer -Name PC-TEST-DC'); m.check();
   ok(!/Le nombre maximal/.test(dcTest) && st(m) === 'fixed' && m.state === 'running', 'NEUTRALISATION : un test depuis le contrôleur (administrateur) ne clôt rien (' + st(m) + ')');
   /* un seul des deux tests ne suffit pas (verifyAll) */
-  const a = newPc(m, 'k.benali', 'PC-TEST-N2'); m.check();
+  const a = newPc(m, 'y.mercier', 'PC-TEST-N2'); m.check();
   ok(!/Le nombre maximal/.test(a.out) && st(m) === 'fixed' && m.state === 'running', 'le test du support 2 seul (accepté) ne suffit pas : il faut aussi prouver le refus du support 1');
   const b = newPc(m, 's.roux', 'PC-TEST-N1B'); m.check();
   ok(/Le nombre maximal de comptes d’ordinateurs/.test(b.out) && /8557/.test(b.out), 'le support 1 se voit refuser, avec le message de quota');
@@ -238,8 +238,8 @@ const probesKO = m => m.parts[0].rt.probes.filter(p => !p.ok).map(p => p.id).joi
   /* priv_join_n2 */
   let m = fault('priv_join_n2'); let o = mkPlay(m);
   ok(st(m) === 'active' && m.state === 'running', 'join_n2 : active à l’ouverture');
-  ok(/PC-ADM/.test(m.parts[0].verifyText) && /k\.benali/.test(m.parts[0].verifyText) && !/dsacls|PROVISIONNING|redircmp/.test(m.parts[0].verifyText), 'join_n2 : le critère de clôture n’indique ni la cause ni la commande');
-  let t = newPc(m, 'k.benali', 'PC-NEUF-1'); m.check();
+  ok(/PC-ADM/.test(m.parts[0].verifyText) && /y\.mercier/.test(m.parts[0].verifyText) && !/dsacls|PROVISIONNING|redircmp/.test(m.parts[0].verifyText), 'join_n2 : le critère de clôture n’indique ni la cause ni la commande');
+  let t = newPc(m, 'y.mercier', 'PC-NEUF-1'); m.check();
   ok(/Le nombre maximal de comptes d’ordinateurs/.test(t.out) && st(m) === 'active', 'join_n2 : le symptôme se lit au terminal (refus de quota) et la panne reste active');
   const dc = o.ps('SRV-DC1');
   const acl1 = o.run(dc, 'dsacls "OU=Postes,' + ROOT + '"'), acl2 = o.run(dc, 'dsacls "' + OU_PROV + '"');
@@ -247,14 +247,14 @@ const probesKO = m => m.parts[0].rt.probes.filter(p => !p.ok).map(p => p.id).joi
   ok(/PROVISIONNING/.test(o.run(dc, 'Get-ADOrganizationalUnit -Filter *')), 'join_n2 : l’OU PROVISIONNING existe (monde de référence)');
   o.run(dc, 'dsacls "' + OU_PROV + '" /G "TOULOUSE\\GG_IT_Support_2:CC;computer"'); m.check();
   ok(st(m) === 'fixed', 'join_n2 : délégation corrigée, « réparée » mais pas close (' + st(m) + ')');
-  newPc(m, 'k.benali', 'PC-NEUF-2'); m.check();
+  newPc(m, 'y.mercier', 'PC-NEUF-2'); m.check();
   ok(m.state === 'done' && m.result.kind === 'resolved', 'join_n2 : le cahier de tests du support 2 clôt la mission (' + (m.result && m.result.kind) + ')');
   /* contournements : remonter le quota, ou rediriger vers l'OU Postes */
-  m = fault('priv_join_n2'); o = mkPlay(m); o.run(o.ps('SRV-DC1'), 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="10"}'); newPc(m, 'k.benali', 'PC-NEUF-3'); m.check();
+  m = fault('priv_join_n2'); o = mkPlay(m); o.run(o.ps('SRV-DC1'), 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="10"}'); newPc(m, 'y.mercier', 'PC-NEUF-3'); m.check();
   ok(st(m) === 'workaround' && m.state === 'running', 'join_n2 : quota remonté à 10 = contournement, la mission ne se clôt pas (' + st(m) + ')');
-  m = fault('priv_join_n2'); o = mkPlay(m); o.run(o.ps('SRV-DC1'), 'redircmp "OU=Postes,' + ROOT + '"'); newPc(m, 'k.benali', 'PC-NEUF-4'); m.check();
+  m = fault('priv_join_n2'); o = mkPlay(m); o.run(o.ps('SRV-DC1'), 'redircmp "OU=Postes,' + ROOT + '"'); newPc(m, 'y.mercier', 'PC-NEUF-4'); m.check();
   ok(st(m) === 'workaround' && m.state === 'running', 'join_n2 : redircmp vers Postes = contournement (' + st(m) + ')');
-  m = fault('priv_join_n2'); o = mkPlay(m); newPc(m, 'k.benali', 'PC-NEUF-5'); m.check(); ok(st(m) === 'active', 'join_n2 NEUTRALISATION : retester sans corriger ne résout rien');
+  m = fault('priv_join_n2'); o = mkPlay(m); newPc(m, 'y.mercier', 'PC-NEUF-5'); m.check(); ok(st(m) === 'active', 'join_n2 NEUTRALISATION : retester sans corriger ne résout rien');
 
   /* priv_quota_n1 */
   m = fault('priv_quota_n1'); o = mkPlay(m);
@@ -269,7 +269,7 @@ const probesKO = m => m.parts[0].rt.probes.filter(p => !p.ok).map(p => p.id).joi
   ok(st(m) === 'fixed', 'quota_n1 : quota à 0, « réparée » (' + st(m) + ')');
   t = newPc(m, 's.roux', 'PC-TEST-N1D'); m.check();
   ok(/Le nombre maximal/.test(t.out) && m.state === 'done' && m.result.kind === 'resolved', 'quota_n1 : le refus de s.roux au cahier de tests clôt la mission (' + (m.result && m.result.kind) + ')');
-  m = fault('priv_quota_n1'); o = mkPlay(m); o.run(o.ps('SRV-DC1'), 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'); newPc(m, 'k.benali', 'PC-X'); m.check();
+  m = fault('priv_quota_n1'); o = mkPlay(m); o.run(o.ps('SRV-DC1'), 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'); newPc(m, 'y.mercier', 'PC-X'); m.check();
   ok(st(m) === 'fixed' && m.state === 'running', 'quota_n1 NEUTRALISATION : tester avec le support 2 (qui est accepté) ne prouve pas que le support 1 est refusé');
 
   /* priv_pso_dl */
@@ -298,6 +298,11 @@ const probesKO = m => m.parts[0].rt.probes.filter(p => !p.ok).map(p => p.id).joi
   t = o.run(dcs, 'Get-ADFineGrainedPasswordPolicy -Filter *'); ok(/Precedence\s*:\s*10[\s\S]*Precedence\s*:\s*20/.test(t), 'pso_prec : les précédences 10 et 20 sont lisibles');
   o.run(dcs, 'Set-ADFineGrainedPasswordPolicy -Identity PSO-Services -Precedence 5'); m.check();
   ok(st(m) !== 'active' && probesKO(m) === '', 'pso_prec : précédence 5 pour PSO-Services : sondes au vert');
+  o.run(dcs, 'New-ADFineGrainedPasswordPolicy -Name PSO-Temp -Precedence 99 -MinPasswordLength 8');
+  t = o.run(dcs, 'Get-ADFineGrainedPasswordPolicy -Filter *'); ok(/Name\s*:\s*PSO-Temp/.test(t), 'Remove-ADFineGrainedPasswordPolicy : la PSO de test est créée');
+  o.run(dcs, 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Temp -Confirm:$false'); t = o.run(dcs, 'Get-ADFineGrainedPasswordPolicy -Filter *');
+  ok(!/PSO-Temp/.test(t) && /Name\s*:\s*PSO-Admins/.test(t) && /Name\s*:\s*PSO-Services/.test(t), 'Remove-ADFineGrainedPasswordPolicy : PSO-Temp supprimée, les autres conservées');
+  t = o.run(dcs, 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Temp -Confirm:$false'); ok(/PSO-Temp/.test(t) && /ObjectNotFound|ADIdentityNotFound|introuvable|trouv/i.test(t), 'Remove-ADFineGrainedPasswordPolicy : une PSO absente est signalée (' + t.split('\n')[0].slice(0, 80) + ')');
   t = o.run(dcs, 'Get-ADUserResultantPasswordPolicy -Identity svc-sauvegarde'); m.check();
   ok(/Name\s*:\s*PSO-Services/.test(t) && m.state === 'done' && m.result.kind === 'resolved', 'pso_prec : relire la PSO résultante clôt la mission (' + (m.result && m.result.kind) + ')');
   m = fault('priv_pso_prec'); o = mkPlay(m); dcs = o.ps('SRV-DC1'); o.run(dcs, 'Add-ADFineGrainedPasswordPolicySubject -Identity PSO-Services -Subjects svc-sauvegarde'); o.run(dcs, 'Get-ADUserResultantPasswordPolicy -Identity svc-sauvegarde'); m.check();
@@ -320,18 +325,18 @@ console.log('== F. terminaux : droits, erreurs, aide');
     ok(/DistinguishedName\s*:\s*DC=toulouse,DC=local/.test(oG.run(dcG, 'Get-ADDomain')) && /NetBIOSName\s*:\s*TOULOUSE/.test(oG.run(dcG, 'Get-ADDomain')), 'Get-ADDomain : DistinguishedName et NetBIOSName'); }
 
   now = 0; const m = fault('priv_join_n2'); const o = mkPlay(m); const dc = o.ps('SRV-DC1');
-  const bad1 = o.runas('k.benali', 'mauvais'); ok(/1326/.test(bad1.err), 'runas : mauvais mot de passe → erreur 1326');
+  const bad1 = o.runas('y.mercier', 'mauvais'); ok(/1326/.test(bad1.err), 'runas : mauvais mot de passe → erreur 1326');
   const adm = SIM.emu.openWinShell(o.env, 'PC-ADM', { user: 'tssr' });
   ok(/SYNTAXE DE RUNAS/.test(text(adm.exec('runas'))), 'runas sans argument : la syntaxe');
-  ok(/Entrez le mot de passe de TOULOUSE\\k\.benali/.test(adm.exec('runas /user:TOULOUSE\\k.benali cmd').ask.prompt), 'runas : invite de mot de passe');
+  ok(/Entrez le mot de passe de TOULOUSE\\y\.mercier/.test(adm.exec('runas /user:TOULOUSE\\y.mercier cmd').ask.prompt), 'runas : invite de mot de passe');
   ok(adm.ask && adm.ask.echo === false, 'runas : la saisie du mot de passe n’est pas affichée');
   adm.ask = null;
-  const r = o.runas('k.benali'); ok(r.launch && r.launch.runas.user === 'k.benali' && r.launch.app === 'powershell' && /exécuté/.test('exécuté') && r.sh.runas.domain === 'toulouse.local', 'runas : console ouverte au nom du compte');
-  ok(/toulouse\\k\.benali/.test(o.run(r.sh, 'whoami')), 'runas : whoami dans la console ouverte donne le technicien');
+  const r = o.runas('y.mercier'); ok(r.launch && r.launch.runas.user === 'y.mercier' && r.launch.app === 'powershell' && /exécuté/.test('exécuté') && r.sh.runas.domain === 'toulouse.local', 'runas : console ouverte au nom du compte');
+  ok(/toulouse\\y\.mercier/.test(o.run(r.sh, 'whoami')), 'runas : whoami dans la console ouverte donne le technicien');
   ok(/Accès refusé/.test(o.run(r.sh, 'Unlock-ADAccount a.martin')), 'runas : le technicien N2 n’a pas les droits d’un administrateur du domaine (Unlock-ADAccount refusé)');
   ok(/Accès refusé/.test(o.run(r.sh, 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="10"}')), 'runas : le technicien ne peut pas relever le quota');
   ok(/Accès refusé/.test(o.run(r.sh, 'New-ADFineGrainedPasswordPolicy -Name X -Precedence 3')), 'runas : le technicien ne peut pas créer de PSO');
-  ok(/Erreur, accès refusé/.test(text(SIM.emu.openWinShell(o.env, 'PC-ADM', { user: 'tssr', runas: { user: 'k.benali', domain: 'toulouse.local' } }).exec('redircmp "' + OU_PROV + '"'))), 'runas : redircmp refusé au technicien');
+  ok(/Erreur, accès refusé/.test(text(SIM.emu.openWinShell(o.env, 'PC-ADM', { user: 'tssr', runas: { user: 'y.mercier', domain: 'toulouse.local' } }).exec('redircmp "' + OU_PROV + '"'))), 'runas : redircmp refusé au technicien');
   const adm2 = SIM.emu.openWinShell(o.env, 'PC-01', { user: 'a.martin' }); ok(/n’est pas reconnu/.test(text(adm2.exec('dsacls "' + ROOT + '"'))), 'un poste utilisateur ne connaît ni dsacls ni redircmp');
   ok(/Erreur, impossible de trouver le conteneur/.test(o.run(dc, 'redircmp "OU=Nope,' + ROOT + '"')), 'redircmp : conteneur inconnu → erreur');
   ok(/Aucun objet de ce type/.test(o.run(dc, 'dsacls "OU=Nope,' + ROOT + '"')), 'dsacls : objet inconnu → erreur');
