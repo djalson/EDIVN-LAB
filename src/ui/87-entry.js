@@ -140,9 +140,10 @@ E.decodedCount = () => Object.keys(decoded).length;
 const facts = () => {
   let n = 187, comb = 157, ch = 11;
   try {
-    n = SIM.faults.length; ch = (SIM.CHAPTERS || []).length || ch;
+    const draw = f => !SIM.mainDraw || SIM.mainDraw(f);   /* les missions de mise en place des parcours de sécurisation ne sont ni des pannes de base ni combinables */
+    n = SIM.faults.filter(draw).length; ch = (SIM.CHAPTERS || []).length || ch;
     const retired = (SIM.UNPROVEN_FAULTS || []).filter(u => u.retired).map(u => u.fault);
-    const pools = SIM.game.LEVELS.filter(l => l.faults > 1).map(l => SIM.faults.filter(f => (l.pool ? l.pool.indexOf(f.level) >= 0 : f.level >= 2 && f.level <= 4) && retired.indexOf(f.id) < 0).length);
+    const pools = SIM.game.LEVELS.filter(l => l.faults > 1).map(l => SIM.faults.filter(f => draw(f) && (l.pool ? l.pool.indexOf(f.level) >= 0 : f.level >= 2 && f.level <= 4) && retired.indexOf(f.id) < 0).length);
     if (pools.length) comb = Math.max.apply(null, pools);
   } catch (e) { /* valeurs par défaut */ }
   return [n + ' pannes de base, dont ' + comb + ' se combinent aux niveaux avancés', ch + ' chapitres de campagne', 'Jouable dans le navigateur, sans installation'];
