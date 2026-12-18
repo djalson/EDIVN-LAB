@@ -34,10 +34,10 @@
   {
    "id": "avatar_head",
    "file": "avatar_head.webp",
-   "x": 425,
+   "x": 434,
    "y": 422,
-   "w": 188,
-   "h": 176,
+   "w": 179,
+   "h": 146,
    "depth": 0.55
   },
   {
@@ -55,7 +55,7 @@
    "x": 648,
    "y": 682,
    "w": 78,
-   "h": 71,
+   "h": 74,
    "depth": 0.55
   },
   {
@@ -64,7 +64,7 @@
    "x": 648,
    "y": 682,
    "w": 78,
-   "h": 71,
+   "h": 74,
    "depth": 0.55
   },
   {
@@ -73,7 +73,7 @@
    "x": 648,
    "y": 682,
    "w": 78,
-   "h": 71,
+   "h": 74,
    "depth": 0.55
   },
   {
@@ -82,7 +82,7 @@
    "x": 648,
    "y": 682,
    "w": 78,
-   "h": 71,
+   "h": 74,
    "depth": 0.55
   }
  ],
@@ -106,7 +106,7 @@
    "x": 648,
    "y": 682,
    "w": 78,
-   "h": 71,
+   "h": 74,
    "fps": 6
   },
   "breathe": {
@@ -784,7 +784,8 @@
   "default": {
    "hoodie": "creme",
    "skin": "s2",
-   "hair": "court-brun"
+   "hair": "court-brun",
+   "cat": "gris"
   },
   "hair_styles": [
    {
@@ -842,6 +843,43 @@
     "label": "gris",
     "hex": "#a3a1b2"
    }
+  ],
+  "cat": [
+   {
+    "id": "noir",
+    "label": "Noir",
+    "hex": "#26222e"
+   },
+   {
+    "id": "blanc",
+    "label": "Blanc",
+    "hex": "#e6e2f2"
+   },
+   {
+    "id": "roux",
+    "label": "Roux",
+    "hex": "#cf7a35"
+   },
+   {
+    "id": "gris",
+    "label": "Gris",
+    "hex": "#7d7a92"
+   },
+   {
+    "id": "tigre",
+    "label": "Tigré",
+    "hex": "#8e6e4e"
+   },
+   {
+    "id": "calico",
+    "label": "Tricolore",
+    "hex": "#d8a070"
+   },
+   {
+    "id": "siamois",
+    "label": "Siamois",
+    "hex": "#e8dcc6"
+   }
   ]
  },
  "av_boxes": {
@@ -852,22 +890,29 @@
    "h": 533
   },
   "head": {
-   "x": 425,
+   "x": 434,
    "y": 422,
-   "w": 188,
-   "h": 176
+   "w": 179,
+   "h": 146
   },
   "arm": {
    "x": 648,
    "y": 682,
    "w": 78,
-   "h": 71
+   "h": 74
+  },
+  "cat": {
+   "x": 1728,
+   "y": 560,
+   "w": 155,
+   "h": 151
   }
  },
  "av_files": {
   "body": "av/body_{hoodie}.webp",
   "head": "av/head_{hair}_{skin}.webp",
-  "arm": "av/arm_{hoodie}_{skin}_{i}.webp"
+  "arm": "av/arm_{hoodie}_{skin}_{i}.webp",
+  "cat": "av/cat_{cat}.webp"
  },
  "av_hairback": {}
 }
