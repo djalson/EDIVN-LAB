@@ -109,7 +109,7 @@ HAIR_COLORS = [
 ]
 HAIR_STYLES = [dict(id='court', label='Court'), dict(id='boucle', label='Bouclé')]
 # coiffures supplémentaires (étape V4) : longueur et forme seulement, aucune connotation ; la couleur reste un matériau
-HAIR_STYLES_V4 = [dict(id='long', label='Long'), dict(id='queue', label='Queue de cheval'),
+HAIR_STYLES_V4 = [dict(id='long', label='Long'), dict(id='queue', label='Queue'),
                   dict(id='chignon', label='Chignon'), dict(id='carre', label='Carré')]
 DEFAULT_LOOK = dict(hoodie='creme', skin='s2', hair='court-brun')
 HOODIE_D_K = (0.70, 0.70, 0.77)

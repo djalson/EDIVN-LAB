@@ -17,7 +17,7 @@ Blender : module `bpy` (5.3) dans un venv avec pillow et numpy ; Cycles CPU, pas
 
 ## Scripts
 
-- `hybrid.py` : une coiffure à la fois, rendu de contrôle (têtes et mains). Les coiffures Bouclé, Queue de cheval haute, Carré court, Chignon et Longue ondulée sont des retouches des maillages du pack.
+- `hybrid.py` : une coiffure à la fois, rendu de contrôle (têtes et mains). Les coiffures Bouclé, Queue haute, Carré court, Chignon et Longue ondulée sont des retouches des maillages du pack.
 - `render_hybrid.py` : tous les calques de l'avatar (10 sweats, 7 coiffures × 5 teints, 4 positions d'avant-bras ; `render`, puis `post`) et rendu d'essai (`preview`). Sortie dans `out_v6/` (ou `EDIVN_ENTRY_BASE`).
 - `proto.py` : import, pose assise et casque (exige `UBC_DIR`).
 - `catq.py` : le chat du pack, posé par l'armature (colonne en arc, queue, pattes repliées, oreilles agrandies, yeux fermés, moustaches) ; exige `CATQ_BLEND`.

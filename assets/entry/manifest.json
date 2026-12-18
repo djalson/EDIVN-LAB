@@ -670,35 +670,35 @@
    },
    {
     "id": "queue-noir",
-    "label": "Queue de cheval, noir",
+    "label": "Queue, noir",
     "style": "queue",
     "color": "noir",
     "hex": "#4b4458"
    },
    {
     "id": "queue-brun",
-    "label": "Queue de cheval, brun",
+    "label": "Queue, brun",
     "style": "queue",
     "color": "brun",
     "hex": "#7d5d4e"
    },
    {
     "id": "queue-blond",
-    "label": "Queue de cheval, blond",
+    "label": "Queue, blond",
     "style": "queue",
     "color": "blond",
     "hex": "#d9bd84"
    },
    {
     "id": "queue-roux",
-    "label": "Queue de cheval, roux",
+    "label": "Queue, roux",
     "style": "queue",
     "color": "roux",
     "hex": "#c4663a"
    },
    {
     "id": "queue-gris",
-    "label": "Queue de cheval, gris",
+    "label": "Queue, gris",
     "style": "queue",
     "color": "gris",
     "hex": "#bcb9cc"
@@ -802,7 +802,7 @@
    },
    {
     "id": "queue",
-    "label": "Queue de cheval"
+    "label": "Queue"
    },
    {
     "id": "chignon",

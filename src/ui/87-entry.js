@@ -225,7 +225,7 @@ E.show = function (app, opts) {
   };
   let gid = 0;
   const group = (title, name, kids, cls, aria) => { const id = 'en-g' + (++gid); return h('div.en-set' + (cls || ''), { role: 'radiogroup', 'aria-labelledby': aria ? null : id, 'aria-label': aria || null }, h('span.en-leg', { id, 'aria-hidden': aria ? 'true' : null }, title), h('div.en-row', kids)); };
-  let hairStyles = null, colorGroup = null, catEl = null;
+  let hairStyles = null, colorGroup = null, catEl = null, catName = null;
   const pick = (k, id) => { const n = Object.assign({}, look); n[k] = id; setLook(n); };
   const hairStyleOf = id => hairStyles.find(s => s.solo === id || s.colors.some(c => c.id === id)) || hairStyles[0];
   function buildPanel() {
@@ -240,14 +240,17 @@ E.show = function (app, opts) {
     }));
     colorGroup = group('Couleur', 'hcolor', colorRadios, '', 'Couleur des cheveux');
     panel.append(group('Sweat', 'hoodie', sw('hoodie'), '.en-hoodies'), group('Teint', 'skin', sw('skin')), group('Cheveux', 'hstyle', styleRadios, '.en-hair'), colorGroup);
+    if (L.cat) {   /* robe du chat endormi : dernière ligne du panneau, sous « Couleur » ; le nom de la robe choisie s'affiche à droite des pastilles */
+      catEl = group('Chat', 'cat', sw('cat'), '.en-cats', 'Robe du chat'); catName = h('span.en-catname', { 'aria-hidden': 'true' }); catEl.querySelector('.en-row').appendChild(catName); panel.append(catEl);
+    }
     panel.append(live);
-    if (L.cat) { catEl = group('Chat', 'cat', sw('cat'), '.en-cats.en-catrow'); catEl.hidden = !custom; card.appendChild(catEl); }   /* robe du chat endormi : hors du panneau, sous les boutons (colonne de gauche, voir la grille de la carte) */
     syncPanel();
   }
   function syncPanel() {
     if (!hairStyles) return; const st = hairStyleOf(look.hair), col = st.colors.find(c => c.id === look.hair);
     radios.forEach(r => { r.input.checked = r.name === 'hoodie' ? r.value === look.hoodie : r.name === 'skin' ? r.value === look.skin : r.name === 'cat' ? r.value === look.cat : r.name === 'hstyle' ? r.value === st.id : (col ? r.value === col.color : false); if (r.name === 'hcolor') r.input.disabled = !st.colors.length; });
     colorGroup.classList.toggle('off', !st.colors.length);
+    if (catName) { const co = LOOKS().cat.find(o => o.id === look.cat); catName.textContent = co ? co.label : ''; }
   }
   const summary = () => 'Aperçu : sweat ' + labelOf('hoodie', look.hoodie).toLowerCase() + ', teint ' + labelOf('skin', look.skin).toLowerCase() + ', cheveux ' + labelOf('hair', look.hair).toLowerCase() + (look.cat ? ', chat ' + labelOf('cat', look.cat).toLowerCase() : '') + '.';
   if (hasLooks) buildPanel();
@@ -293,7 +296,7 @@ E.show = function (app, opts) {
 
   /* ---------- panneau ouvert / fermé ---------- */
   function setCustom(on, focus) {
-    if (!hasLooks) return; custom = on; el.classList.toggle('en-custom', on); panel.hidden = !on; if (catEl) catEl.hidden = !on; custBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (!hasLooks) return; custom = on; el.classList.toggle('en-custom', on); panel.hidden = !on; custBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
     custBtn.textContent = on ? 'Terminer' : 'Personnaliser';
     layout(); if (on && focus) { const c = panel.querySelector('input:checked') || panel.querySelector('input'); if (c) c.focus(); }
   }

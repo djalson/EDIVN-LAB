@@ -31,7 +31,7 @@ Remplacer les assets : `sh tools/sync-entry-assets.sh /chemin/vers/out_v6` (copi
 ## Sélecteur d'apparence (src/ui/87-entry.js, src/css/34-entry.css)
 
 - **Cheveux** : deux groupes radio, la coiffure (vignettes avec pictogramme SVG tracé dans `HAIR_ICON`, une forme par style) et la couleur (désactivée pour « Rasé »). Les flèches du clavier parcourent les coiffures ; les libellés sont aussi en `aria-label` et en infobulle. Une seule rangée de 7 vignettes sur la carte (grille à 7 colonnes), grille de 4 colonnes en portrait (mobile), vignettes sans libellé visible en paysage bas (la carte doit rester au-dessus de la tête de l'avatar).
-- **Chat** : une pastille par robe, dans la colonne de gauche de la carte, sous « Jouer » et « Terminer » (zone `c` de la grille). L'accroche de la carte est masquée quand le panneau est ouvert sur un écran peu haut (≤ 820 px), pour que la carte reste au-dessus de la tête.
+- **Chat** : une pastille par robe (`title` et `aria-label` = nom de la robe), dernière ligne du panneau, sous « Couleur » ; le nom de la robe choisie est affiché à droite des pastilles. En paysage bas (`.en-short`), les pastilles du panneau sont un peu plus petites pour que la carte ne couvre pas la tête. L'accroche de la carte est masquée quand le panneau est ouvert sur un écran peu haut (≤ 820 px), pour que la carte reste au-dessus de la tête.
 - `E.decodedCount()` expose le nombre de calques décodés (test du chargement à la demande).
 
 ## Parcours (src/ui/87-entry.js)
