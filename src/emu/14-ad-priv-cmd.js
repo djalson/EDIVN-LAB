@@ -18,7 +18,7 @@ const unq = v => String(v || '').replace(/^"(.*)"$/, '$1');
 
 /* ------------------------------------------------------------------ runas */
 U.av('adpriv-runas', 'runas : invite « Entrez le mot de passe de DOMAINE\\compte : », message « Tentative de lancement de … en tant qu’utilisateur « … »… », erreur « ERREUR DE RUNAS : impossible d’exécuter - … » suivie de « 1326 : Nom d’utilisateur ou mot de passe incorrect. », titre de la console ouverte « … (exécuté en tant que DOMAINE\\compte) » : textes français reconstitués, à relever sur un Windows 10 / Server réel.');
-const RUNAS_USAGE = ['SYNTAXE DE RUNAS :', '', 'RUNAS /user:<nom_utilisateur> programme', '', '   /user       <nom_utilisateur> doit être sous la forme UTILISATEUR@DOMAINE ou DOMAINE\\UTILISATEUR', '   programme   ligne de commande pour EXE. Voir les exemples ci-dessous', '', 'Exemples :', '> runas /user:TOULOUSE\\k.benali powershell', '> runas /user:k.benali@toulouse.local cmd', ''];
+const RUNAS_USAGE = ['SYNTAXE DE RUNAS :', '', 'RUNAS /user:<nom_utilisateur> programme', '', '   /user       <nom_utilisateur> doit être sous la forme UTILISATEUR@DOMAINE ou DOMAINE\\UTILISATEUR', '   programme   ligne de commande pour EXE. Voir les exemples ci-dessous', '', 'Exemples :', '> runas /user:TOULOUSE\\y.mercier powershell', '> runas /user:y.mercier@toulouse.local cmd', ''];
 C.runas = (s, a, o) => {
   const d = s.d, W = s.W; const ua = a.find(x => /^\/user:/i.test(x)); const prog = unq(a.filter(x => !/^\//.test(x)).join(' ')).trim();
   if (!ua || !prog) { RUNAS_USAGE.forEach(l => o.l(l)); return { ok: false }; }

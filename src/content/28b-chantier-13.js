@@ -27,7 +27,7 @@ const pso = (name, precedence, o, appliesTo) => Object.assign({ name, precedence
    depuis l'installation précédente (précédence 20 : un choix latent, sans effet tant que le compte ne reçoit qu'une PSO). */
 const START = [
   { do: 'push', path: AD + '.users', item: { sam: 's.roux', name: 'Sarah Roux', ou: OU_IT, enabled: true, pwd: 'Roux#Supp0rt1', pwdSetDays: 12 } },
-  { do: 'push', path: AD + '.users', item: { sam: 'k.benali', name: 'Karim Benali', ou: OU_IT, enabled: true, pwd: 'Benali#Supp0rt2', pwdSetDays: 9 } },
+  { do: 'push', path: AD + '.users', item: { sam: 'y.mercier', name: 'Yanis Mercier', ou: OU_IT, enabled: true, pwd: 'Mercier#Supp0rt2', pwdSetDays: 9 } },
   { do: 'push', path: AD + '.users', item: { sam: 'svc-sauvegarde', name: 'Compte de service sauvegarde des serveurs', ou: 'CN=Users,' + ROOT, enabled: true, pwd: 'Svc-Sauvegarde#2025-Longue', pwdSetDays: 120 } },
   { do: 'push', path: AD + '.groups', item: { name: 'GG_Comptes_Service', scope: 'Global', ou: OU_GRP, members: ['svc-sauvegarde'] } },
   { do: 'set', path: AD + '.psos', value: [pso('PSO-Services', 20, { minPwdLen: 20, maxPwdAgeDays: 365, lockoutThreshold: 0 }, ['GG_Comptes_Service'])] }
@@ -38,7 +38,7 @@ const BUILD = [
   { do: 'push', path: AD + '.ous', item: { dn: OU_PROV, block: false } },
   { do: 'push', path: AD + '.users', item: { sam: 'adm-tssr', name: 'adm-tssr', ou: OU_ADM, enabled: true, pwd: 'Adm-Tssr#2026-Separe', pwdSetDays: 0 } },
   { do: 'push', path: AD + '.groups', item: { name: 'GG_IT_Support_1', scope: 'Global', ou: OU_GRP, members: ['s.roux'] } },
-  { do: 'push', path: AD + '.groups', item: { name: 'GG_IT_Support_2', scope: 'Global', ou: OU_GRP, members: ['k.benali'] } },
+  { do: 'push', path: AD + '.groups', item: { name: 'GG_IT_Support_2', scope: 'Global', ou: OU_GRP, members: ['y.mercier'] } },
   { do: 'push', path: AD + '.groups', item: { name: 'GG_IT_Admin', scope: 'Global', ou: OU_GRP, members: ['adm-tssr'] } },
   { do: 'push', path: AD + '.groups[name=Admins du domaine].members', item: 'adm-tssr' },
   { do: 'set', path: AD + '.machineQuota', value: 0 },
@@ -49,7 +49,7 @@ const BUILD = [
 SIM.WORLDS.ch13 = { ch: 13, title: 'Le moindre privilège : délégation, quota, redircmp, PSO', steps: START.concat(BUILD) };
 
 const SEC = 'securisation';
-const PWD = 'Mots de passe de test (le cahier de tests les demande) : s.roux → Roux#Supp0rt1 ; k.benali → Benali#Supp0rt2.';
+const PWD = 'Mots de passe de test (le cahier de tests les demande) : s.roux → Roux#Supp0rt1 ; y.mercier → Mercier#Supp0rt2.';
 const joinTest = 'depuis PC-ADM, ouvre une console en tant que le technicien (runas /user:TOULOUSE\\<compte> powershell) et crée un compte ordinateur de test (New-ADComputer -Name <nom>)';
 
 /* ======================= MISSION DE MISE EN PLACE ======================= */
@@ -57,7 +57,7 @@ add({ id: 'priv_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2400, 
   ticket: tk('Responsable informatique', 'Chantier : le moindre privilège dans toulouse.local',
     'Bonjour, suite à l’audit, on applique le moindre privilège. Voici le cahier des charges :\n' +
     '1. Deux OU à la racine du domaine : ADMINISTRATION (comptes d’administration) et PROVISIONNING (postes fraîchement joints).\n' +
-    '2. Trois groupes globaux dans l’OU Groupes : GG_IT_Support_1 (Sarah Roux, s.roux), GG_IT_Support_2 (Karim Benali, k.benali) et GG_IT_Admin.\n' +
+    '2. Trois groupes globaux dans l’OU Groupes : GG_IT_Support_1 (Sarah Roux, s.roux), GG_IT_Support_2 (Yanis Mercier, y.mercier) et GG_IT_Admin.\n' +
     '3. Un compte d’administration séparé, adm-tssr, rangé dans ADMINISTRATION, membre de GG_IT_Admin et des Admins du domaine.\n' +
     '4. Plus personne ne joint de poste « grâce au quota » : ms-DS-MachineAccountQuota à 0.\n' +
     '5. Les postes joints arrivent dans PROVISIONNING (redircmp), et seul le support niveau 2 peut y créer des comptes ordinateur (délégation).\n' +
@@ -74,38 +74,38 @@ add({ id: 'priv_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2400, 
     { t: 'adobj', kind: 'group', name: 'GG_IT_Support_2', scope: 'Global', label: 'Groupe global GG_IT_Support_2' },
     { t: 'adobj', kind: 'group', name: 'GG_IT_Admin', scope: 'Global', label: 'Groupe global GG_IT_Admin' },
     { t: 'adobj', kind: 'user', name: 's.roux', memberOf: ['GG_IT_Support_1'], label: 'Sarah Roux membre de GG_IT_Support_1' },
-    { t: 'adobj', kind: 'user', name: 'k.benali', memberOf: ['GG_IT_Support_2'], label: 'Karim Benali membre de GG_IT_Support_2' },
+    { t: 'adobj', kind: 'user', name: 'y.mercier', memberOf: ['GG_IT_Support_2'], label: 'Yanis Mercier membre de GG_IT_Support_2' },
     { t: 'adobj', kind: 'user', name: 'adm-tssr', ou: OU_ADM, memberOf: ['GG_IT_Admin', 'Admins du domaine'], label: 'Compte adm-tssr dans ADMINISTRATION, membre de GG_IT_Admin et des Admins du domaine' },
     { t: 'join', user: 's.roux', not: true, label: 'Le support 1 ne peut plus joindre de poste (quota à 0)' },
     { t: 'cmpcontainer', dn: OU_PROV, label: 'Les postes joints arrivent dans PROVISIONNING (redircmp)' },
-    { t: 'join', user: 'k.benali', via: 'delegation', label: 'Le support 2 joint les postes grâce à la délégation sur PROVISIONNING' },
+    { t: 'join', user: 'y.mercier', via: 'delegation', label: 'Le support 2 joint les postes grâce à la délégation sur PROVISIONNING' },
     { t: 'pso', user: 'adm-tssr', expect: 'PSO-Admins', minLen: 15, label: 'PSO-Admins s’applique à adm-tssr (15 caractères minimum)' }
   ],
   /* un quota relevé ferait passer le support 2 sans délégation : la délégation est la racine de la mise en place */
-  roots: [{ probe: { t: 'join', user: 'k.benali', via: 'delegation' } }, { path: AD + '.machineQuota', eq: 0 }],
+  roots: [{ probe: { t: 'join', user: 'y.mercier', via: 'delegation' } }, { path: AD + '.machineQuota', eq: 0 }],
   fix: BUILD,
-  verify: ['joinright:PC-ADM:k.benali', 'joinright:PC-ADM:s.roux'], verifyAll: true,
+  verify: ['joinright:PC-ADM:y.mercier', 'joinright:PC-ADM:s.roux'], verifyAll: true,
   /* commandes affichées au débrief de la mise en place */
-  checks: ['Get-ADObject -Identity "' + ROOT + '" -Properties ms-DS-MachineAccountQuota', 'dsacls "' + OU_PROV + '"', 'Get-ADUserResultantPasswordPolicy -Identity adm-tssr', 'runas /user:TOULOUSE\\k.benali powershell, puis New-ADComputer -Name PC-TEST-N2', 'Get-ADComputer -Identity PC-TEST-N2 (le DistinguishedName montre OU=PROVISIONNING)'],
-  verifyText: 'Cahier de tests : ' + joinTest + ', une fois avec k.benali (accepté), une fois avec s.roux (refusé). ' + PWD,
+  checks: ['Get-ADObject -Identity "' + ROOT + '" -Properties ms-DS-MachineAccountQuota', 'dsacls "' + OU_PROV + '"', 'Get-ADUserResultantPasswordPolicy -Identity adm-tssr', 'runas /user:TOULOUSE\\y.mercier powershell, puis New-ADComputer -Name PC-TEST-N2', 'Get-ADComputer -Identity PC-TEST-N2 (le DistinguishedName montre OU=PROVISIONNING)'],
+  verifyText: 'Cahier de tests : ' + joinTest + ', une fois avec y.mercier (accepté), une fois avec s.roux (refusé). ' + PWD,
   traps: ['Tester sur le contrôleur de domaine avec ton compte d’administrateur ne prouve rien : c’est le droit du technicien qu’on vérifie.', 'Mettre le quota à 0 sans déléguer la jonction au support 2 bloque aussi le support 2.', 'Déléguer sur l’OU métier (Postes) au lieu de PROVISIONNING : avec redircmp, les postes joints n’y arrivent jamais.'],
   optimal: ['Créer les OU, les groupes et adm-tssr', 'Quota à 0 (Set-ADDomain -Replace)', 'redircmp vers PROVISIONNING', 'dsacls : CC;computer pour GG_IT_Support_2 sur PROVISIONNING', 'PSO-Admins appliquée à GG_IT_Admin', 'Cahier de tests en runas depuis PC-ADM'] });
 
 /* ======================= PANNES DU CHAPITRE (monde de référence ch13) ======================= */
 add({ id: 'priv_join_n2', base: 'ch13', track: SEC, level: 3, title: 'Jonction refusée au support 2 : délégation posée sur l’OU métier', skills: ['ad-ou', 'diag'],
-  ticket: tk('Karim Benali (support N2)', 'Je ne peux plus joindre de poste au domaine',
+  ticket: tk('Yanis Mercier (support N2)', 'Je ne peux plus joindre de poste au domaine',
     'Bonjour, depuis la reprise de la délégation hier, chaque jonction de poste échoue : Windows me répond que j’ai dépassé le nombre maximal de comptes d’ordinateur que je peux créer dans ce domaine. Je n’en ai pourtant créé aucun cette semaine. J’ai trois postes neufs à livrer. ' + PWD),
   cause: 'La délégation « créer des objets ordinateur » de GG_IT_Support_2 a été posée sur l’OU métier Postes, alors que redircmp envoie les postes joints dans PROVISIONNING. Sans droit sur PROVISIONNING, la jonction retombe sur le quota, qui vaut 0 : refus.',
   solution: 'Déléguer le droit CC;computer à GG_IT_Support_2 sur l’OU PROVISIONNING (dsacls "OU=PROVISIONNING,DC=toulouse,DC=local" /G "TOULOUSE\\GG_IT_Support_2:CC;computer"), sans toucher au quota ni à redircmp, puis rejouer le cahier de tests.',
-  hints: ['Le message parle de quota, mais Karim n’a pas créé de compte : la question est plutôt « par quel droit est-il censé joindre ? ».', 'Une jonction crée le compte du poste dans le conteneur par défaut des ordinateurs (redircmp). Le droit délégué est-il posé sur ce conteneur-là ?', 'Comparez dsacls "OU=PROVISIONNING,DC=toulouse,DC=local" et dsacls "OU=Postes,DC=toulouse,DC=local", puis déléguez CC;computer sur PROVISIONNING.'],
+  hints: ['Le message parle de quota, mais Yanis n’a pas créé de compte : la question est plutôt « par quel droit est-il censé joindre ? ».', 'Une jonction crée le compte du poste dans le conteneur par défaut des ordinateurs (redircmp). Le droit délégué est-il posé sur ce conteneur-là ?', 'Comparez dsacls "OU=PROVISIONNING,DC=toulouse,DC=local" et dsacls "OU=Postes,DC=toulouse,DC=local", puis déléguez CC;computer sur PROVISIONNING.'],
   inject: [{ do: 'set', path: AD + '.aces', value: [{ dn: 'OU=Postes,' + ROOT, who: 'GG_IT_Support_2', right: 'createComputer' }] }],
-  probes: [{ t: 'join', user: 'k.benali' }],
-  roots: [{ probe: { t: 'join', user: 'k.benali', via: 'delegation' } }, { probe: { t: 'cmpcontainer', dn: OU_PROV } }, { path: AD + '.machineQuota', eq: 0 }],
+  probes: [{ t: 'join', user: 'y.mercier' }],
+  roots: [{ probe: { t: 'join', user: 'y.mercier', via: 'delegation' } }, { probe: { t: 'cmpcontainer', dn: OU_PROV } }, { path: AD + '.machineQuota', eq: 0 }],
   fix: [{ do: 'push', path: AD + '.aces', item: { dn: OU_PROV, who: 'GG_IT_Support_2', right: 'createComputer' } }],
   workarounds: { quota: [{ do: 'set', path: AD + '.machineQuota', value: 10 }], redircmp: [{ do: 'set', path: AD + '.computersContainer', value: 'OU=Postes,' + ROOT }] },
-  verify: ['joinright:PC-ADM:k.benali'],
-  verifyText: 'Cahier de tests : ' + joinTest + ' avec k.benali. ' + PWD,
-  traps: ['Remonter le quota à 10 « répare » Karim mais rend la jonction à tout le domaine : c’est exactement ce que le chantier avait fermé.', 'Rediriger les postes (redircmp) vers l’OU Postes contourne PROVISIONNING : les postes reçoivent les GPO métier avant d’être préparés.', 'Ajouter Karim aux Admins du domaine pour joindre des postes : le contraire du moindre privilège.'],
+  verify: ['joinright:PC-ADM:y.mercier'],
+  verifyText: 'Cahier de tests : ' + joinTest + ' avec y.mercier. ' + PWD,
+  traps: ['Remonter le quota à 10 « répare » Yanis mais rend la jonction à tout le domaine : c’est exactement ce que le chantier avait fermé.', 'Rediriger les postes (redircmp) vers l’OU Postes contourne PROVISIONNING : les postes reçoivent les GPO métier avant d’être préparés.', 'Ajouter Yanis aux Admins du domaine pour joindre des postes : le contraire du moindre privilège.'],
   optimal: ['Lire le message exact : quota dépassé', 'Vérifier le conteneur par défaut des ordinateurs (redircmp)', 'dsacls sur PROVISIONNING : aucun droit pour GG_IT_Support_2', 'Déléguer CC;computer sur PROVISIONNING', 'Cahier de tests en runas depuis PC-ADM'] });
 
 add({ id: 'priv_quota_n1', base: 'ch13', track: SEC, level: 2, title: 'Le support 1 joint des postes : quota revenu à 10', skills: ['ad-ou', 'diag'],
@@ -115,7 +115,7 @@ add({ id: 'priv_quota_n1', base: 'ch13', track: SEC, level: 2, title: 'Le suppor
   solution: 'Remettre le quota à 0 : Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}. Puis vérifier avec Get-ADObject sur la racine du domaine et rejouer le cahier de tests avec s.roux (refus attendu). Supprimer le compte PC-TEST-N1 relève de la suite de l’audit.',
   hints: ['Sarah n’a aucun droit délégué : par quel mécanisme un simple utilisateur peut-il créer un compte ordinateur ?', 'Regardez l’attribut ms-DS-MachineAccountQuota de la racine du domaine (Get-ADObject … -Properties ms-DS-MachineAccountQuota).', 'Remettez-le à 0 avec Set-ADDomain -Replace, puis refaites le test en runas avec s.roux.'],
   inject: [{ do: 'set', path: AD + '.machineQuota', value: 10 }, { do: 'push', path: AD + '.computers', item: { name: 'PC-TEST-N1', ou: OU_PROV, enabled: true, creator: 's.roux' } }],
-  probes: [{ t: 'join', user: 's.roux', not: true }, { t: 'join', user: 'k.benali' }],
+  probes: [{ t: 'join', user: 's.roux', not: true }, { t: 'join', user: 'y.mercier' }],
   roots: [{ path: AD + '.machineQuota', eq: 0 }],
   fix: [{ do: 'set', path: AD + '.machineQuota', value: 0 }],
   verify: ['joinright:PC-ADM:s.roux'],
