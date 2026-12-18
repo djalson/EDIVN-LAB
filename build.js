@@ -66,7 +66,11 @@ function entryModule() {
 const entryJs = entryModule();
 const uiParts = list('ui', '.js').map(f => [path.basename(f), '/* ===== ui/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')]);
 if (entryJs) { uiParts.push(['86-entry-data.js', entryJs]); uiParts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); }
-const js = ['engine', 'content', 'emu'].map(d => list(d, '.js').map(f => '/* ===== ' + d + '/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')).join('\n')).concat([uiParts.map(x => x[1]).join('\n')]).join('\n');
+const jsSrc = ['engine', 'content', 'emu'].map(d => list(d, '.js').map(f => '/* ===== ' + d + '/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')).join('\n')).concat([uiParts.map(x => x[1]).join('\n')]).join('\n');
+/* Minification du JavaScript (esbuild, dépendance de développement facultative) : le livrable perd ≈ 0,7 Mo. Sans esbuild installé, le code est embarqué tel quel (le jeu est identique). */
+let js = jsSrc, jsNote = 'JS non minifié (npm install pour minifier)';
+try { const es = require('esbuild'); js = es.transformSync(jsSrc, { minify: true, target: 'es2020', legalComments: 'none' }).code; jsNote = 'JS minifié (esbuild) : ' + Math.round(jsSrc.length / 1024) + ' → ' + Math.round(js.length / 1024) + ' Kio'; } catch (e) { if (e && e.code !== 'MODULE_NOT_FOUND') throw e; }
+console.log(jsNote);
 const html = `<!doctype html>
 <html lang="fr">
 <head>

@@ -18,6 +18,7 @@
     "docs": "node tests/gen-docs.js"
   },
   "devDependencies": {
+    "esbuild": "^0.24.0",
     "playwright": "*"
   }
 }
