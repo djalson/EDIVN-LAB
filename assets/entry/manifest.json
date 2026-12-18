@@ -526,7 +526,7 @@
    },
    {
     "id": "creme",
-    "label": "Blanc",
+    "label": "Lavande",
     "hex": "#d9d4ee"
    },
    {
@@ -913,6 +913,5 @@
   "head": "av/head_{hair}_{skin}.webp",
   "arm": "av/arm_{hoodie}_{skin}_{i}.webp",
   "cat": "av/cat_{cat}.webp"
- },
- "av_hairback": {}
+ }
 }

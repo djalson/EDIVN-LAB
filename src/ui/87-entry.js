@@ -68,8 +68,6 @@ function hairModel() {
   });
   return styles.filter(s => s.solo || s.colors.length);
 }
-/* style d'une coiffure (identifiant de looks.hair) : sert à choisir le calque d'ombre portée */
-const styleIdOf = id => { const L = LOOKS(), e = L && L.hair.find(x => x.id === id); return e ? (e.style || String(e.id).split('-')[0]) : null; };
 
 /* #legacy et #sans-entree : jamais. #entree : toujours. Sinon : pas pour un navigateur piloté (tests), pas deux fois dans la session,
    et pas du tout pour un visiteur connu qui demande moins de mouvement (la cinématique serait le seul contenu de l'entrée). */
@@ -127,13 +125,13 @@ E.load = () => loading || (loading = new Promise((ok, ko) => {
 function partsOf(look) {
   const M = UI.ENTRY.manifest, A = M.avatar || {}, by = {}; M.layers.forEach(l => { by[l.id] = l; });
   if (look && LOOKS()) {
-    const b = M.av_boxes, hbf = (M.av_hairback || {})[styleIdOf(look.hair)];   /* ombre de la coiffure sur la capuche : seulement pour les styles qui en ont une */
-    return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, hairback: hbf && b.hairback ? baseName(hbf) : null, cat: look.cat && b.cat ? 'cat_' + look.cat : null, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
+    const b = M.av_boxes;
+    return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, cat: look.cat && b.cat ? 'cat_' + look.cat : null, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
   }
-  return { body: 'avatar_body', head: 'avatar_head', hairback: null, arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
+  return { body: 'avatar_body', head: 'avatar_head', arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
 }
-/* seules les pièces du look demandé sont décodées (cache `decoded`) ; hairback : null pour les coiffures sans ombre portée */
-E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.hairback ? E.img(P.hairback) : null, P.cat ? E.img(P.cat) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], hairback: r[2], cat: r[3], arms: r.slice(4), boxes: P.boxes })); };
+/* seules les pièces du look demandé sont décodées (cache `decoded`) */
+E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.cat ? E.img(P.cat) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], cat: r[2], arms: r.slice(3), boxes: P.boxes })); };
 E.decodedCount = () => Object.keys(decoded).length;
 
 /* ------------------------------------------------------------------ textes */
@@ -329,11 +327,14 @@ E.show = function (app, opts) {
     startCine(false);
   }
   function startCine(short) {
-    tl = short ? TL_SHORT : TL_FULL; phase = 'cine'; cine = { t0: 0 }; stage.style.transition = 'none';
-    el.classList.remove('en-start'); el.classList.add('en-cine'); parts.forEach(p => { p.el.style.willChange = 'auto'; });
+    tl = short ? TL_SHORT : TL_FULL; phase = 'cine'; cine = { t0: 0, wait: true }; stage.style.transition = 'none';
+    el.classList.remove('en-start'); el.classList.add('en-cine'); parts.forEach(p => { p.el.style.willChange = 'transform'; });
     setWho(); layout();
     if (doc.activeElement && doc.activeElement !== skipBtn && el.contains(doc.activeElement)) skipBtn.focus({ preventScroll: true });
     if (!raf && !done) raf = requestAnimationFrame(tick);
+    /* L'accueil se construit AVANT que la cinématique démarre (≈ 0,2 s de travail du navigateur, mesuré : une image de 230 ms en plein zoom, visible sur les lettres de l'écran) :
+       l'interface s'efface d'abord (une image peinte), puis l'accueil est bâti sous le voile, puis le temps de la cinématique commence (cine.t0 est pris à la première image qui suit). */
+    requestAnimationFrame(() => setTimeout(() => { if (done) return; home(); cine.wait = false; if (!raf) raf = requestAnimationFrame(tick); }, 0));
   }
   const focusables = () => Array.prototype.filter.call(el.querySelectorAll('button, input'), n => !n.disabled && !n.hidden && !n.closest('[hidden]') && n.getClientRects().length && g.getComputedStyle(n).visibility !== 'hidden');
   function onKey(e) {
@@ -360,17 +361,10 @@ E.show = function (app, opts) {
     E.lookImages(look).then(I => { if (tok !== lookTok || done || !scene) return; applyLook(I); }, () => { /* décodage impossible : on garde l'avatar affiché */ });
   }
   const mkImg = (im, b, cls) => { const n = im.cloneNode(); n.alt = ''; n.draggable = false; Object.assign(n.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); n.className = 'en-img' + (cls ? ' ' + cls : ''); return n; };
-  /* ombre portée de la coiffure : entre le corps et la tête, immobile (elle ne suit que la respiration, portée par le même groupe que le corps) ; absente pour les styles sans ombre */
-  function setHairback(im, box) {
-    const S = scene, n = im && box ? mkImg(im, box, 'en-hairback') : null;
-    if (S.hairback && n) S.hairback.replaceWith(n); else if (S.hairback) S.hairback.remove(); else if (n) S.headG.parentNode.insertBefore(n, S.headG);
-    S.hairback = n;
-  }
   function applyLook(I) {
     const S = scene, b = I.boxes;
     const body = mkImg(I.body, b.body, 'en-body'); S.body.replaceWith(body); S.body = body;
     const head = mkImg(I.head, b.head, 'en-head'); S.head.replaceWith(head); S.head = head;
-    setHairback(I.hairback, b.hairback);
     if (I.cat && b.cat) { const n = mkImg(I.cat, b.cat, 'en-cat'); if (S.cat) S.cat.replaceWith(n); else S.deskG.appendChild(n); S.cat = n; }
     I.arms.forEach((im, i) => { const n = mkImg(im, b.arm, 'en-arm'); n.style.visibility = S.armImgs[i].style.visibility; S.armImgs[i].replaceWith(n); S.armImgs[i] = n; });
   }
@@ -409,12 +403,11 @@ E.show = function (app, opts) {
     place('main', mainScr, SCR_W, Math.round(SCR_W * asp('main'))); place('side', sideScr, 360, Math.round(360 * asp('side')));
     /* avatar par pièces : corps, tête, avant-bras ; la respiration porte les calques listés dans breathe.layers */
     const br = A.breathe || {}; const brIds = br.layers || ['avatar_body', 'avatar_head'];
-    const brG = h('div.en-grp.en-fill', { style: { transformOrigin: ((br.pivot || [0, 0])[0]) + 'px ' + ((br.pivot || [0, 0])[1]) + 'px' } }); avG.appendChild(brG);
+    const brG = h('div.en-grp.en-fill', { style: { transformOrigin: ((br.pivot || [0, 0])[0]) + 'px ' + ((br.pivot || [0, 0])[1]) + 'px', willChange: 'transform' } });   /* respiration : couche à part, sinon le corps est rastérisé de nouveau à chaque image */ avG.appendChild(brG);
     const hostFor = id => (brIds.indexOf(id) >= 0 ? brG : avG);
     const body = mkImg(I.body, I.boxes.body, 'en-body'); hostFor('avatar_body').appendChild(body);
-    const hairback = I.hairback && I.boxes.hairback ? mkImg(I.hairback, I.boxes.hairback, 'en-hairback') : null; if (hairback) hostFor('avatar_body').appendChild(hairback);   /* corps → ombre de la coiffure → tête */
     const hd = A.head || {}; const hp = hd.pivot || [0, 0];
-    const headG = h('div.en-grp.en-fill', { style: { transformOrigin: hp[0] + 'px ' + hp[1] + 'px' } }); hostFor('avatar_head').appendChild(headG);
+    const headG = h('div.en-grp.en-fill', { style: { transformOrigin: hp[0] + 'px ' + hp[1] + 'px', willChange: 'transform' } });   /* rotation de la tête : couche à part */ hostFor('avatar_head').appendChild(headG);
     const head = mkImg(I.head, I.boxes.head, 'en-head'); headG.appendChild(head);
     const ar = A.arm || { frames: [] }; const armImgs = I.arms.map((im, i) => { const n = mkImg(im, I.boxes.arm, 'en-arm'); n.style.visibility = i ? 'hidden' : 'visible'; return n; });
     const armHost = hostFor('avatar_arm'); armImgs.forEach(n => armHost.appendChild(n));
@@ -422,7 +415,7 @@ E.show = function (app, opts) {
     const cat = I.cat && I.boxes.cat ? mkImg(I.cat, I.boxes.cat, 'en-cat') : null; if (cat) deskG.appendChild(cat);
     fgG.appendChild(mk(byId.fg));
     parts.forEach(p => { p.el.style.willChange = 'transform'; });
-    scene = { brG, headG, body, head, hairback, armImgs, hd, br, ar, cat, deskG };
+    scene = { brG, headG, body, head, armImgs, hd, br, ar, cat, deskG };
     layout();
     requestAnimationFrame(() => el.classList.add('en-pic'));
     drawSide(0);
@@ -447,7 +440,7 @@ E.show = function (app, opts) {
   function stepCine(ct) {
     const T = tl, u = ease((ct - T.z0) / (T.z1 - T.z0));
     lg.style.opacity = ((0.3 + 0.7 * ease((ct - T.on) / 0.45)) * (1 - ease((ct - T.f0) / ((T.end - T.f0) * 0.5)))).toFixed(3);   /* le texte de la page s'efface d'abord : pas de double texte avec l'accueil */
-    const p = clamp((ct - T.b0) / (T.b1 - T.b0), 0, 1); barFill.style.width = (p * 100).toFixed(1) + '%';
+    const p = clamp((ct - T.b0) / (T.b1 - T.b0), 0, 1); barFill.style.transform = 'scaleX(' + p.toFixed(3) + ')';
     const st = p >= 1 ? 'Session ouverte' : 'Connexion en cours'; if (st !== lastSt) { status.textContent = st; lastSt = st; }
     if (!homeBuilt && ct >= T.home) home();
     zoomTo(u, 1 - u);
@@ -483,7 +476,7 @@ E.show = function (app, opts) {
     const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000); last = now;
     /* parallaxe lissée (souris / inclinaison) */
     const k = 1 - Math.exp(-dt * 5); cur.x += (tgt.x - cur.x) * k; cur.y += (tgt.y - cur.y) * k;
-    if (cine) { if (!cine.t0) cine.t0 = now; stepCine((now - cine.t0) / 1000); if (done) return; }
+    if (cine && !cine.wait) { if (!cine.t0) cine.t0 = now; stepCine((now - cine.t0) / 1000); if (done) return; }
     else parts.forEach(p => { const v = 'translate3d(' + (-cur.x * AMP * p.depth).toFixed(2) + 'px,' + (-cur.y * AMP * 0.6 * p.depth).toFixed(2) + 'px,0)'; if (v !== p.last) { p.el.style.transform = v; p.last = v; } });
     if (scene) {
       const S = scene, br = S.br, hd = S.hd;
@@ -549,7 +542,7 @@ E.banner = function (band, wire, fallback) {
     const ctx = cv.getContext('2d'); const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
     const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
     ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
-    put(I.cat, B.cat); put(I.body, B.body); put(I.hairback, B.hairback); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
+    put(I.cat, B.cat); put(I.body, B.body); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
     if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
     /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
     const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
