@@ -16,7 +16,11 @@ const C = SIM.camp = {};
 C.REVIEW_GAP = 2;          /* une panne à revoir revient après ce nombre de tickets */
 C.EXAM_XP = 150;           /* XP d'un examen de chapitre réussi pour la première fois */
 C.chapters = () => SIM.CHAPTERS || [];
-C.chapter = n => C.chapters().find(c => c.n === n) || null;
+/* chapitres de sécurisation (12 à 17, docs/CHANTIERS.md) : après la campagne d'origine, chacun ouvre par une mission de mise en place.
+   Ils ne changent rien aux chapitres 1 à 11 : ni leur numérotation, ni leurs pannes, ni C.last(), ni l'ouverture des chapitres. */
+C.ext = () => SIM.CHAPTERS_EXT || [];
+C.isExt = n => C.ext().some(c => c.n === n);
+C.chapter = n => C.chapters().find(c => c.n === n) || C.ext().find(c => c.n === n) || null;
 C.last = () => C.chapters().length;
 
 /* ------------------------------------------------------------------ périmètre */
@@ -49,11 +53,14 @@ C.faultChapter = function (def) {
   if (!isFinite(n)) n = 1;
   (def.skills || []).forEach(s => { if (R.skills[s]) n = Math.max(n, R.skills[s]); });
   Object.keys(R.prefix).forEach(p => { if (def.id.indexOf(p) === 0) n = R.prefix[p]; });
-  return (faultCh[def.id] = Math.min(C.last(), n));
+  return (faultCh[def.id] = C.isExt(n) ? n : Math.min(C.last(), n));
 };
 C.isBase = def => !SIM.BASE_FAULT_IDS || SIM.BASE_FAULT_IDS.indexOf(def.id) >= 0;
 /* la campagne ne propose que des pannes qu'un joueur peut réparer */
-C.pool = function (n) { return SIM.faults.filter(d => C.isBase(d) && C.faultChapter(d) === n && !(SIM.isRetiredFault && SIM.isRetiredFault(d.id))); };
+C.pool = function (n) { return SIM.faults.filter(d => C.isBase(d) && d.kind !== 'setup' && C.faultChapter(d) === n && !(SIM.isRetiredFault && SIM.isRetiredFault(d.id))); };
+/* mission de mise en place d'un chapitre de sécurisation (null pour les chapitres 1 à 11) */
+C.setupOf = n => { const ch = C.chapter(n); return ch && ch.setup ? SIM.faults.find(d => d.id === ch.setup) || null : null; };
+C.setupDone = (p, n) => { const s = C.setupOf(n); return !s || ((campOf(p).ok[s.id] || 0) >= Game.PASS); };
 C.resetCache = function () { faultCh = null; devCh = null; devRe = null; };
 
 /* Graine dérivée dont la variante tient dans le périmètre du chapitre (une panne à variantes peut viser un serveur
@@ -91,23 +98,29 @@ C.examPassed = (p, n) => (campOf(p).exams[n] || 0) >= Game.PASS;
 /* chapitre le plus avancé ouvert : 1 + nombre d'examens réussis à la suite */
 C.unlocked = function (p) { let n = 1; while (n < C.last() && C.examPassed(p, n)) n++; return n; };
 C.finished = p => C.examPassed(p, C.last());
+/* un chapitre de sécurisation s'ouvre quand la campagne d'origine est terminée et que les chapitres de sécurisation précédents le sont */
+C.extUnlocked = function (p, n) { return C.finished(p) && C.ext().filter(c => c.n < n).every(c => C.examPassed(p, c.n)); };
 C.chapterState = function (p, n) {
   const ch = C.chapter(n), pool = C.pool(n), c = campOf(p);
   const validated = pool.filter(d => (c.ok[d.id] || 0) >= Game.PASS).length;
   const need = Math.min(ch.need, pool.length);
-  const unlocked = n <= C.unlocked(p);
-  return { n, ch, pool: pool.length, validated, need, unlocked, examReady: unlocked && validated >= need, examBest: c.exams[n] || 0, done: C.examPassed(p, n), seen: !!c.seen[n] };
+  const ext = C.isExt(n); const unlocked = ext ? C.extUnlocked(p, n) : n <= C.unlocked(p);
+  const st = { n, ch, pool: pool.length, validated, need, unlocked, examReady: unlocked && validated >= need, examBest: c.exams[n] || 0, done: C.examPassed(p, n), seen: !!c.seen[n] };
+  if (ext) { const s = C.setupOf(n); st.ext = true; st.setup = s ? s.id : null; st.setupDone = C.setupDone(p, n); st.examReady = st.examReady && st.setupDone; }
+  return st;
 };
-C.state = function (p) { const cur = C.unlocked(p); return { current: cur, finished: C.finished(p), chapters: C.chapters().map(c => C.chapterState(p, c.n)), review: C.dueReviews(p).length }; };
+C.state = function (p) { const cur = C.unlocked(p); return { current: cur, finished: C.finished(p), chapters: C.chapters().map(c => C.chapterState(p, c.n)), ext: C.ext().map(c => C.chapterState(p, c.n)), review: C.dueReviews(p).length }; };
 C.markSeen = function (p, n) { campOf(p).seen[n] = 1; };
 
 /* ------------------------------------------------------------------ tirage du prochain ticket */
-C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faults.find(d => d.id === r.id)).filter(d => d && C.faultChapter(d) <= cur); };
+C.dueReviews = function (p) { const c = campOf(p), cur = C.unlocked(p); return c.review.filter(r => r.due <= c.n).map(r => SIM.faults.find(d => d.id === r.id)).filter(d => { if (!d) return false; const k = C.faultChapter(d); return k <= cur || (C.isExt(k) && C.extUnlocked(p, k)); }); };
 /* Prochain ticket du chapitre n : d'abord une panne à revoir arrivée à échéance, sinon une panne pas encore validée
    (les plus simples d'abord), sinon la moins bien réussie. Renvoie de quoi créer la mission. */
 C.next = function (p, n, seed, opts) {
   opts = opts || {}; const c = campOf(p); const rng = U.rng('camp|' + n + '|' + seed);
   let def = null, review = false;
+  /* chapitre de sécurisation : tant que la mise en place n'est pas validée, c'est elle le prochain ticket */
+  const setup = C.setupOf(n); if (setup && !C.setupDone(p, n)) return { faultId: setup.id, level: setup.level, seed: String(seed), camp: { ch: n, review: false, setup: true }, def: setup };
   if (!opts.noReview) { const due = C.dueReviews(p).filter(d => C.faultChapter(d) === n || opts.anyChapter); if (due.length) { def = due[0]; review = true; } }
   if (!def) {
     const pool = C.pool(n); if (!pool.length) return null;
@@ -177,12 +190,12 @@ C.record = function (p, m, r) {
   const understood = !(r.report && r.report.causeOk === false);
   /* révision espacée : ratée ou cause non comprise → reviendra ; validée et comprise → retirée de la liste */
   m.parts.forEach(pt => {
-    if (!C.isBase(pt)) return; const i = c.review.findIndex(x => x.id === pt.id);
+    if (!C.isBase(pt) || pt.kind === 'setup') return; const i = c.review.findIndex(x => x.id === pt.id);
     if (r.passed && understood) { if (i >= 0) c.review.splice(i, 1); }
     else if (i >= 0) c.review[i].due = c.n + C.REVIEW_GAP; else { c.review.push({ id: pt.id, due: c.n + C.REVIEW_GAP }); if (c.review.length > 60) c.review.shift(); }
   });
   if (!m.camp) return null;
-  const n = m.camp.ch; const out = { ch: n, exam: !!m.camp.exam, review: !!m.camp.review, passed: !!r.passed };
+  const n = m.camp.ch; const out = { ch: n, exam: !!m.camp.exam, review: !!m.camp.review, setup: !!m.camp.setup, passed: !!r.passed };
   const readyBefore = C.chapterState(p, n).examReady;
   if (m.camp.exam) {
     const first = !C.examPassed(p, n); const allBefore = C.examProgress(p, n).all;

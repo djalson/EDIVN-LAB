@@ -128,6 +128,7 @@ function WinShell(env, devId, opts) {
   this.cwd = opts.cwd || ('C:\\Users\\' + this.user);
   this.vars = {}; this.echoOff = false;
   this.sub = null;                       // sous-mode interactif (nslookup)
+  this.runas = opts.runas || null;       // console ouverte par « runas /user:… » : { user, domain } (droits Active Directory de ce compte)
 }
 WinShell.prototype = Object.create(E.Session.prototype);
 WinShell.prototype.constructor = WinShell;

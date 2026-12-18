@@ -42,8 +42,8 @@ console.log('écrit', out, octets + ' octets (' + (octets / 1024).toFixed(0) + '
 try {
   const SIMb = require('./tests/load.js')(); const sha = require('crypto').createHash('sha256').update(fs.readFileSync(out)).digest('hex');
   const nsrc = ['css', 'engine', 'content', 'emu', 'ui'].reduce((n, d) => n + (fs.existsSync(path.join(src, d)) ? fs.readdirSync(path.join(src, d)).length : 0), 0);
-  const state = ['# État du build', '', '- fichier : `dist/EDIVN-Lab.html`', '- taille : ' + octets + ' octets', '- sha256 : `' + sha + '`', '- fichiers source assemblés : ' + nsrc, '- pannes de base : ' + SIMb.faults.length, '- compétences : ' + Object.keys(SIMb.skills).length, '- variantes retirées du tirage : ' + (SIMb.RETIRED_VARIANTS || []).length, ''].join('\n');
-  fs.writeFileSync(path.join(root, 'docs', 'ETAT-DU-BUILD.md'), state); console.log('docs/ETAT-DU-BUILD.md : ' + octets + ' octets, ' + SIMb.faults.length + ' pannes');
+  const state = ['# État du build', '', '- fichier : `dist/EDIVN-Lab.html`', '- taille : ' + octets + ' octets', '- sha256 : `' + sha + '`', '- fichiers source assemblés : ' + nsrc, '- pannes de base : ' + SIMb.faults.filter(SIMb.mainDraw).length, '- missions du parcours de sécurisation (pilote, hors tirages) : ' + SIMb.faults.filter(f => !SIMb.mainDraw(f)).length, '- compétences : ' + Object.keys(SIMb.skills).length, '- variantes retirées du tirage : ' + (SIMb.RETIRED_VARIANTS || []).length, ''].join('\n');
+  fs.writeFileSync(path.join(root, 'docs', 'ETAT-DU-BUILD.md'), state); console.log('docs/ETAT-DU-BUILD.md : ' + octets + ' octets, ' + SIMb.faults.filter(SIMb.mainDraw).length + ' pannes + ' + SIMb.faults.filter(f => !SIMb.mainDraw(f)).length + ' missions de sécurisation (pilote)');
 } catch (e) { console.error('état du build non généré :', e.message); }
 /* registre « à vérifier » */
 try {

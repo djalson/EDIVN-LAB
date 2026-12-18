@@ -28,8 +28,8 @@ P.home = function () {
   const LVC = { 1: '#2fbf71', 2: '#3b8cff', 3: '#f0a63a', 4: '#e5534b', 5: '#a77bff' };
   const lvInfo = l => {
     if (l.faults > 1) { const retired = (SIM.UNPROVEN_FAULTS || []).filter(u => u.retired).map(u => u.fault);   /* pannes retirées du tirage (ex. multi_vitrine) : jamais combinées, donc pas comptées */
-      const pool = SIM.faults.filter(f => (l.pool ? l.pool.indexOf(f.level) >= 0 : f.level >= 2 && f.level <= 4) && retired.indexOf(f.id) < 0).length; return pool +' pannes combinables, toujours de natures différentes'; }
-    const fs = SIM.faults.filter(f => f.level === l.level); const doms = {};
+      const pool = SIM.faults.filter(f => SIM.mainDraw(f) && (l.pool ? l.pool.indexOf(f.level) >= 0 : f.level >= 2 && f.level <= 4) && retired.indexOf(f.id) < 0).length; return pool +' pannes combinables, toujours de natures différentes'; }
+    const fs = SIM.faults.filter(f => f.level === l.level && SIM.mainDraw(f)); const doms = {};
     fs.forEach(f => f.skills.forEach(k => { const d = (SIM.skills[k] || {}).domaine; if (d && d !== 'Méthode') doms[d] = (doms[d] || 0) + 1; }));
     return fs.length + ' pannes · ' + Object.keys(doms).sort((a, b) => doms[b] - doms[a]).slice(0, 4).join(', ');
   };
@@ -96,7 +96,7 @@ P.home = function () {
   const cta = h('div.hcta', sum, h('button.btn.primary.hgo', { on: { click: start } }, h('span', 'Prendre le ticket'), h('i.hgoa', '▶')));
   /* trois entrées : Campagne (mise en avant), Astreinte, Bac à sable (le jeu d'origine, tout ouvert) */
   const left = UI.camp.homeLeft(self, prof, { sandbox: [main, cta], daily: () => UI.prog.dailyCard(prof, self) });
-  const scr = h('div.screen.home', h('div.hwrap', hero, tuto, h('div.hcols', left, side), h('div.muted.hfoot', h('span', SIM.faults.length + ' pannes au catalogue · simulateur de pannes d’infrastructure, consoles et journaux fidèles aux systèmes réels · pixel-art et icônes originaux, aucune police ni capture d’éditeur tiers.'), catCount), floor));
+  const scr = h('div.screen.home', h('div.hwrap', hero, tuto, h('div.hcols', left, side), h('div.muted.hfoot', h('span', SIM.faults.filter(SIM.mainDraw).length + ' pannes au catalogue · simulateur de pannes d’infrastructure, consoles et journaux fidèles aux systèmes réels · pixel-art et icônes originaux, aucune police ni capture d’éditeur tiers.'), catCount), floor));
   root.append(scr);
 };
 
@@ -282,7 +282,7 @@ P.debrief = function (m, rec) {
     camp: UI.camp.debriefCamp(self, rec && rec.camp),
     unlocks: UI.rewards.debriefUnlocks(rec && rec.prog),
     prog: UI.prog.debriefPanel(rec && rec.prog),
-    report: UI.camp.debriefReport(r.report),
+    report: UI.camp.debriefReport(r.report) || UI.camp.debriefSetup(m),
     cause: [h('h2', 'Cause racine et correction'), h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, 'Correction : ' + d.fault.solution)])],
     causeCard: h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, 'Correction : ' + d.fault.solution)]),
     refusals: d.closeRefusals && d.closeRefusals.length ? [h('h2', 'Pourquoi la clôture a été refusée'), h('div.card', [...new Set(d.closeRefusals.map(x => x.note))].map(x => h('div', x)))] : null,

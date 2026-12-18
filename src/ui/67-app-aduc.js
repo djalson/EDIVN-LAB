@@ -138,7 +138,7 @@ UI.app('aduc', {
       UI.dialog(desk, win, { title: 'Réinitialiser le mot de passe', w: 520, h: 330, body: h('div', UI.w.field('Nouveau mot de passe :', p1, { lw: 170 }), UI.w.field('Confirmer le mot de passe :', p2, { lw: 170 }), h('div', { style: { margin: '8px 0 4px' } }, must), unl, err),
         buttons: [{ label: 'OK', def: true, fn: () => {
           if (p1.value !== p2.value) { err.textContent = 'Les mots de passe ne correspondent pas.'; return false; }
-          if (!ad.pwdOk(AD.passwordPolicy(W, A), p1.value)) { err.textContent = ad.PWD_ERR; return false; }
+          if (!ad.pwdOk(AD.userPolicy(W, A, r.obj.sam), p1.value)) { err.textContent = ad.PWD_ERR; return false; }
           setPwd(r, p1.value, must.querySelector('input').checked, unl.querySelector('input').checked); changed('AD : mot de passe de ' + r.obj.sam + ' réinitialisé' + (unl.querySelector('input').checked ? ' et compte déverrouillé' : ''));
           setTimeout(() => desk.msg({ title: 'Active Directory', icon: 'info', owner: win, text: 'Le mot de passe de ' + r.obj.sam + ' a été changé.' }), 30); } }, { label: 'Annuler' }] });
     };

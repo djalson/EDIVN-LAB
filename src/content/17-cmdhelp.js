@@ -85,4 +85,28 @@ lx('Réseau', { ip: ['Adresses, routes, voisins (ip a, ip route, ip neigh, ip li
 lx('Shell et variables', { echo: ['Affiche un texte (> écrit dans un fichier)', 'echo bonjour'], printf: ['Affiche un texte formaté', 'printf "%s\\n" bonjour'], export: ['Exporte une variable', 'export TEST=1'], unset: ['Supprime une variable', 'unset TEST'], env: ['Affiche l’environnement', 'env'], printenv: ['Affiche les variables d’environnement', 'printenv'], history: ['Historique des commandes', 'history'], clear: ['Efface l’écran', 'clear'], reset: ['Réinitialise le terminal', 'reset'], which: ['Chemin d’une commande', 'which ls'], type: ['Nature d’une commande', 'type ls'],
   man: ['Pages de manuel : non reproduites par le simulateur (utilise cet aide-mémoire)', ''], help: ['Aide sur les commandes internes du shell : non reproduite par le simulateur (utilise cet aide-mémoire)', ''],
   alias: ['Définit ou affiche des alias', 'alias'], source: ['Exécute un script dans le shell courant', 'source'], '.': ['Synonyme de source', '.'], bash: ['Lance un shell bash', 'bash'], sh: ['Lance un shell sh', 'sh'], test: ['Teste une condition', 'test -f /etc/hosts'], '[': ['Synonyme de test', '['], ':': ['Commande nulle (code retour 0)', ':'], true: ['Code retour 0', 'true'], false: ['Code retour 1', 'false'], read: ['Lit une ligne saisie', 'read'], wait: ['Attend la fin des tâches', 'wait'], xargs: ['Construit des commandes à partir de l’entrée', 'echo a b | xargs echo'], tput: ['Contrôle du terminal', 'tput'] });
+/* chapitre 13 (moindre privilège) : outils de délégation et de test ; exemples exécutés par tests/cmdhelp.js (sur le contrôleur pour dsacls et redircmp) */
+add('cmd', 'Délégation et tests de droits', {
+  dsacls: ['Affiche ou modifie les droits d’un objet de l’annuaire (/G groupe:CC;computer : créer des comptes ordinateur)', 'dsacls "OU=Postes,DC=toulouse,DC=local"'],
+  redircmp: ['Change le conteneur où arrivent les postes joints au domaine', 'redircmp "CN=Computers,DC=toulouse,DC=local"'],
+  runas: ['Ouvre une console avec les droits d’un autre compte (cahier de tests)', 'runas /user:TOULOUSE\\tssr powershell']
+});
+ps('Active Directory : délégation et PSO', {
+  'New-ADOrganizationalUnit': ['Crée une unité d’organisation (-Path : où la créer)', 'New-ADOrganizationalUnit -Name Exemple -Path "DC=toulouse,DC=local"'],
+  'New-ADGroup': ['Crée un groupe (-GroupScope DomainLocal, Global ou Universal)', 'New-ADGroup -Name GG_Exemple -GroupScope Global -Path "OU=Groupes,DC=toulouse,DC=local"'],
+  'New-ADUser': ['Crée un compte utilisateur (mot de passe fourni par ConvertTo-SecureString)', 'New-ADUser -Name "Exemple Test" -SamAccountName e.test -Path "OU=Informatique,OU=Utilisateurs,DC=toulouse,DC=local" -AccountPassword (ConvertTo-SecureString "Exemple#2026Ok" -AsPlainText -Force) -Enabled $true'],
+  'Get-ADDomain': ['Affiche le domaine (ComputersContainer : conteneur des nouveaux ordinateurs, modifié par redircmp)', 'Get-ADDomain'],
+  'Get-ADObject': ['Affiche un objet de l’annuaire (-Properties ms-DS-MachineAccountQuota sur la racine du domaine)', 'Get-ADObject -Identity "DC=toulouse,DC=local" -Properties ms-DS-MachineAccountQuota'],
+  'Set-ADDomain': ['Modifie un attribut du domaine (-Replace @{…})', 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="10"}'],
+  'Set-ADObject': ['Modifie un attribut d’un objet (-Replace @{…})', 'Set-ADObject -Identity "DC=toulouse,DC=local" -Replace @{"ms-DS-MachineAccountQuota"="10"}'],
+  'New-ADComputer': ['Crée un compte ordinateur (avec les droits de la console : runas pour tester un technicien)', 'New-ADComputer -Name PC-AIDE-01'],
+  'New-ADFineGrainedPasswordPolicy': ['Crée une stratégie de mot de passe affinée (PSO)', 'New-ADFineGrainedPasswordPolicy -Name PSO-Exemple -Precedence 50 -MinPasswordLength 12 -MaxPasswordAge "90.00:00:00"'],
+  'Add-ADFineGrainedPasswordPolicySubject': ['Applique une PSO à un groupe global ou à un utilisateur', 'Add-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT'],
+  'Set-ADFineGrainedPasswordPolicy': ['Modifie une PSO (précédence, longueur…)', 'Set-ADFineGrainedPasswordPolicy -Identity PSO-Exemple -Precedence 40'],
+  'Get-ADFineGrainedPasswordPolicy': ['Liste les PSO et leur précédence', 'Get-ADFineGrainedPasswordPolicy -Filter *'],
+  'Get-ADUserResultantPasswordPolicy': ['PSO qui s’applique réellement à un compte (rien : stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy -Identity tssr'],
+  'Remove-ADComputer': ['Supprime un compte ordinateur (sans invite de confirmation dans le simulateur)', 'Remove-ADComputer -Identity PC-AIDE-01'],
+  'Remove-ADGroupMember': ['Retire un membre d’un groupe (sans invite de confirmation dans le simulateur)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
+  'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']
+});
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -35,4 +35,4 @@ Espace de noms unique `SIM`. Ajouter une panne = ajouter une donnée ; elle rejo
 
 ## À lire
 
-`docs/CAMPAGNE.md` (V3), `docs/PROGRESSION.md` (XP, arbre), `docs/LIMITES.md`, `docs/FORMAT-SCENARIO.md`.
+`docs/CAMPAGNE.md` (V3), `docs/CHANTIERS.md` (chapitres de sécurisation : mise en place + pannes), `docs/PROGRESSION.md` (XP, arbre), `docs/LIMITES.md`, `docs/FORMAT-SCENARIO.md`.
