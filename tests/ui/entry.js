@@ -47,7 +47,7 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); chk('Maj+Tab depuis le pseudo : retour à Passer', await p.evaluate(() => document.activeElement.classList.contains('en-skip')));
   /* personnalisation : groupes radio étiquetés, aperçu en direct */
   const dec0 = await p.evaluate(() => SIM.ui.entry.decodedCount());
-  chk('chargement à la demande : seuls les calques communs (3) et le look affiché (corps, tête, 4 avant-bras) sont décodés, pas les 284 variantes (' + dec0 + ')', dec0 <= 9);
+  chk('chargement à la demande : seuls les calques communs (3) et le look affiché (corps, tête, 4 avant-bras) sont décodés, plus le calque du chat, pas les ' + (await p.evaluate(() => Object.keys(SIM.ui.ENTRY.av).length)) + ' variantes (' + dec0 + ')', dec0 === 10);
   await p.click('.en-cust'); await p.waitForTimeout(500);
   chk('Personnaliser : bouton aria-expanded, panneau visible, groupes radio « Sweat », « Teint », « Cheveux » et « Couleur des cheveux »', await p.evaluate(() => { const g = [...document.querySelectorAll('.en-panel [role=radiogroup]')].map(x => x.getAttribute('aria-label') || document.getElementById(x.getAttribute('aria-labelledby')).textContent); return document.querySelector('.en-cust').getAttribute('aria-expanded') === 'true' && !document.querySelector('.en-panel').hidden && g.join('|') === 'Sweat|Teint|Cheveux|Couleur des cheveux' && document.querySelectorAll('.en-panel input[type=radio]').length === 10 + 5 + 7 + 5 && [...document.querySelectorAll('.en-panel input')].every(i => i.getAttribute('aria-label')) && !!document.querySelector('.en-panel input:checked'); }));
   const src0 = await p.evaluate(() => document.querySelector('.en-img.en-arm').src.slice(-60) + '|' + [...document.querySelectorAll('.en-img')].map(i => i.src.length).join());
@@ -71,19 +71,25 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     return { n: hbs.length, st, want: !!(M.av_hairback || {})[st],
       order: !!hb && body.nextElementSibling === hb && hb.nextElementSibling === head.parentElement && head.parentElement.classList.contains('en-fill'),
       still: !!hb && hb.parentElement === body.parentElement && !head.parentElement.contains(hb) && !hb.style.transform && !/rotate/.test(hb.parentElement.style.transform),
-      boxHb: !hb || bx(hb, B.hairback), src: !hb || hb.src === A['hairback_' + st], boxHead: bx(head, B.head), pivot: head.parentElement.style.transformOrigin === M.avatar.head.pivot[0] + 'px ' + M.avatar.head.pivot[1] + 'px', headSize: B.head.w > 100 && B.head.h > 100 };
+      boxHb: !hb || bx(hb, B.hairback), src: !hb || hb.src === A['hairback_' + st], boxHead: bx(head, B.head), pivot: head.parentElement.style.transformOrigin === M.avatar.head.pivot[0] + 'px ' + M.avatar.head.pivot[1] + 'px', headSize: B.head.w === head.naturalWidth && B.head.h === head.naturalHeight && B.head.w >= 150 && B.head.h >= 120 };
   });
   const seen = {};
   for (const [lbl, id] of [['Long', 'long'], ['Queue de cheval', 'queue'], ['Chignon', 'chignon'], ['Carré', 'carre'], ['Rasé', 'rase'], ['Court', 'court'], ['Bouclé', 'boucle']]) {
     await p.click('.en-sty[title="' + lbl + '"]'); await p.waitForTimeout(350); const hs = await hairState(); seen[id] = hs;
-    chk('coiffure « ' + lbl + ' » : ' + (hs.want ? 'ombre portée entre le corps et la tête, immobile, à la boîte du manifeste' : 'pas d’ombre portée (calque absent)') + ' ; tête à la boîte av_boxes.head du manifeste, pivot de rotation du manifeste',
+    chk('coiffure « ' + lbl + ' » : ' + (hs.want ? 'ombre portée entre le corps et la tête, immobile, à la boîte du manifeste' : 'pas d’ombre portée (calque absent)') + ' ; tête à la boîte av_boxes.head du manifeste (même taille que l’image décodée), pivot de rotation du manifeste',
       hs.st === id && hs.boxHead && hs.pivot && hs.headSize && (hs.want ? hs.n === 1 && hs.order && hs.still && hs.boxHb && hs.src : hs.n === 0));
   }
   const hbHead = await p.evaluate(() => { const hb = document.querySelector('.en-hairback'); return !hb; });
   await p.click('.en-sty[title="Long"]'); await p.waitForTimeout(300); const rotA = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform); await p.waitForTimeout(1500); const rotB = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform);
-  chk('la tête tourne (autour du pivot), l’ombre portée reste immobile', /rotate/.test(rotA + rotB) && rotA !== rotB && await p.evaluate(() => !document.querySelector('.en-hairback') || !document.querySelector('.en-hairback').style.transform));
-  chk('ombre portée (hairback) : seuls les styles listés au manifeste av_hairback en ont une (aucun calque hairback sinon)', Object.values(seen).every(h => h.want ? h.n === 1 : h.n === 0) && hbHead === !Object.values(seen).some(h => h.want));
-  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur plus de 300 sont décodées', await p.evaluate(() => SIM.ui.entry.decodedCount() < 40));
+  chk('la tête tourne (autour du pivot), l’ombre portée reste immobile', /rotate/.test(rotA + rotB) && rotA !== rotB && await p.evaluate(() => !document.querySelector('.en-hairback')));
+  chk('plus d’ombre portée de coiffure (décision de l’avatar hybride) : av_hairback vide dans le manifeste et aucun calque hairback pour aucune des 7 coiffures', await p.evaluate(() => Object.keys(SIM.ui.ENTRY.manifest.av_hairback || {}).length === 0) && Object.keys(seen).length === 7 && Object.values(seen).every(h => !h.want && h.n === 0) && hbHead);
+  /* robe du chat : sept robes classiques, calque du bureau, choix enregistré */
+  const coats = await p.evaluate(() => { const L = SIM.ui.ENTRY.manifest.looks, A = SIM.ui.ENTRY.av; return { labels: L.cat.map(x => x.label).join('|'), def: L.default.cat, files: L.cat.every(x => !!A['cat_' + x.id]), radios: [...document.querySelectorAll('.en-card input[name=cat]')].map(i => i.getAttribute('aria-label')).join('|'), parent: (() => { const c = document.querySelector('.en-cat'), d = [...document.querySelectorAll('.en-img')].find(n => n.src === SIM.ui.ENTRY.layers.desk); return !!c && !!d && c.parentElement === d.parentElement && c.parentElement.classList.contains('en-grp'); })() }; });
+  chk('chat : sept robes (Noir, Blanc, Roux, Gris, Tigré, Tricolore, Siamois), défaut Gris, un fichier par robe, une pastille par robe sous les boutons de la carte', coats.labels === 'Noir|Blanc|Roux|Gris|Tigré|Tricolore|Siamois' && coats.def === 'gris' && coats.files && coats.radios === coats.labels);
+  chk('chat : le calque du chat est dans le groupe du bureau (même parallaxe)', coats.parent);
+  const catSrc0 = await p.evaluate(() => document.querySelector('.en-cat').src); await p.click('.en-card label[title="Tigré"]'); await p.waitForTimeout(400);
+  chk('chat : choisir « Tigré » change l’image du chat, le look et l’annonce vocale', await p.evaluate(s0 => document.querySelector('.en-cat').src !== s0 && SIM.ui.entry.state().look.cat === 'tigre' && /chat tigré/.test(document.querySelector('.en-live').textContent), catSrc0));
+  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur 372 sont décodées', await p.evaluate(() => Object.keys(SIM.ui.ENTRY.av).length === 372 && SIM.ui.entry.decodedCount() < 40));
   await p.focus('.en-sty[title="Court"] input'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb1 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb2 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]);
   chk('coiffures au clavier : flèche droite passe de Court à Bouclé puis à Long', kb1 === 'boucle' && kb2 === 'long');
   await p.click('.en-sty[title="Bouclé"]'); await p.click('.en-panel label[title=Roux]'); await p.waitForTimeout(300);
@@ -92,7 +98,7 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   /* « Jouer » : enregistre, cinématique complète, accueil construit dessous puis fondu */
   const tj = Date.now(); await p.click('.en-go'); await p.waitForTimeout(550);
   chk('Jouer : cinématique lancée (interface effacée, « Passer » toujours visible)', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-skip')).visibility === 'visible' && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
-  const sv = await stored(p); chk('identité enregistrée : pseudo dans le profil du jeu, look dans la clé « look »', sv.name === 'Admin42' && JSON.stringify(sv.look) === JSON.stringify(LOOK2));
+  const sv = await stored(p); chk('identité enregistrée : pseudo dans le profil du jeu, look dans la clé « look »', sv.name === 'Admin42' && JSON.stringify(sv.look) === JSON.stringify(Object.assign({}, LOOK2, { cat: 'tigre' })));   /* LOOK2 + la robe choisie plus haut */
   await p.waitForTimeout(1500); chk('zoom en cours : le facteur d’échelle augmente, l’accueil est construit dessous', await p.evaluate(() => SIM.ui.entry.cineU > 0.05 && !!document.querySelector('.screen.home')));
   await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dur = (Date.now() - tj) / 1000; console.log('  cinématique complète : ' + dur.toFixed(1) + ' s');
   chk('cinématique complète : 4 à 6,5 s, puis l’accueil affiché, bandeau d’accueil, pseudo « Admin42 »', dur > 4 && dur < 6.5 && !!(await p.$('.screen.home')) && await p.evaluate(() => document.querySelector('.hname').value === 'Admin42'));
@@ -113,10 +119,10 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.click('.hlook'); await p.waitForSelector('.en-root.en-edit'); await p.click('label[title="Orange"]'); await p.fill('.en-name', 'Admin43'); await p.click('.en-go'); await p.waitForTimeout(700);
   const sv2 = await stored(p); chk('Enregistrer : look et pseudo mis à jour, accueil reconstruit', !(await p.$('.en-root')) && sv2.look.hoodie === 'ambre' && sv2.name === 'Admin43' && await p.evaluate(() => document.querySelector('.hname').value === 'Admin43'));
   await p.waitForSelector('.hb3-on', { timeout: 8000 }); chk('le bandeau d’accueil montre le nouveau look', (await bandPx()) !== h0);
-  chk('bandeau : recadrage et boîtes du manifeste (tête incluse dans le recadrage, ombre portée de « Long » seulement si le manifeste en liste une)', await p.evaluate(async () => {
+  chk('bandeau : recadrage et boîtes du manifeste (tête incluse dans le recadrage, calque du chat à sa boîte, aucune ombre portée de coiffure)', await p.evaluate(async () => {
     const E = SIM.ui.entry, M = SIM.ui.ENTRY.manifest, B = M.av_boxes, c = E.bannerCrop(M), same = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
-    const lg = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'long-brun' }), ct = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'court-brun' });
-    const hbl = !!(M.av_hairback || {}).long; return same(lg.boxes.head, B.head) && (hbl ? same(lg.boxes.hairback, B.hairback) && !!lg.hairback : !lg.hairback) && !ct.hairback && c.y <= B.head.y && c.x + c.w >= B.head.x + B.head.w;
+    const lg = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'long-brun', cat: 'gris' }), ct = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'court-brun', cat: 'gris' });
+    return same(lg.boxes.head, B.head) && !lg.hairback && !ct.hairback && same(lg.boxes.cat, B.cat) && !!lg.cat && c.y <= B.head.y && c.x + c.w >= B.head.x + B.head.w;
   }));
   await p.evaluate(() => { const g = SIM.game, l = g.store.get('look'); g.store.set('look', Object.assign({}, l, { hair: 'long-brun' })); });
   await p.reload(); await p.waitForSelector('.hb3-on', { timeout: 8000 }); const hLong = await bandPx();
@@ -133,7 +139,7 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   chk('visite suivante : pas d’écran « Commencer », « Passer » visible dès le premier affichage', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return !document.querySelector('.en-first') && document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
   const tr = Date.now(); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dr = (Date.now() - tr) / 1000; console.log('  cinématique raccourcie : ' + dr.toFixed(1) + ' s (depuis le premier affichage)');
   chk('visite suivante : cinématique raccourcie (≈ 2,5 s), puis l’accueil', dr > 1.2 && dr < 4 && !!(await p.$('.screen.home')) && JSON.stringify((await stored(p)).look) === JSON.stringify(LOOK2)); await s.ctx.close();
-  s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700); const t3 = Date.now(); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
+  s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700); chk('look enregistré sans robe de chat (avant la robe) : le chat prend la robe par défaut', await p.evaluate(() => SIM.ui.entry.state().look.cat === 'gris' && !!document.querySelector('.en-cat'))); const t3 = Date.now(); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
   chk('Passer pendant la cinématique : accueil en moins d’une seconde', Date.now() - t3 < 1000); await s.ctx.close();
   s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(600); await p.mouse.click(700, 500); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
   chk('clic pendant la cinématique : saute à l’accueil', !!(await p.$('.screen.home'))); await s.ctx.close();

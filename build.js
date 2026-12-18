@@ -46,6 +46,13 @@ function entryModule() {
     avs = {}; const names = [];
     ids('hoodie').forEach(h => { names.push('body_' + h); ids('skin').forEach(s => { for (let i = 0; i < 4; i++) names.push('arm_' + h + '_' + s + '_' + i); }); });
     ids('hair').forEach(c => ids('skin').forEach(s => names.push('head_' + c + '_' + s)));
+    /* robe du chat (optionnelle) : looks.cat [{id,label,hex}], looks.default.cat, av_boxes.cat ; un calque `av/cat_<robe>.webp` par robe */
+    if (looks.cat !== undefined) {
+      if (!ids('cat').length || ids('cat').some(x => typeof x !== 'string' || !/^[a-z0-9-]+$/.test(x))) fail('manifest.json : looks.cat invalide.');
+      if (ids('cat').indexOf(d.cat) < 0) fail('manifest.json : looks.default.cat ne désigne aucune robe de looks.cat.');
+      if (!box(ab.cat)) fail('manifest.json : av_boxes.cat (x, y, w, h) requis avec looks.cat.');
+      ids('cat').forEach(c => names.push('cat_' + c));
+    }
     hbStyles.forEach(st => names.push('hairback_' + st));
     const missing = names.filter(n => !fs.existsSync(path.join(ENTRY_DIR, 'av', n + '.webp')));
     if (missing.length) fail('incomplet : ' + missing.length + ' fichier(s) annoncé(s) par looks absent(s) de av/ (' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ', …' : '') + ').');

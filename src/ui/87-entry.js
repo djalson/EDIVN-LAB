@@ -39,10 +39,11 @@ const ease = x => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 1
 /* ------------------------------------------------------------------ identité : look (sweat, teint, cheveux) et pseudo */
 const LOOKS = () => (UI.ENTRY && UI.ENTRY.manifest && UI.ENTRY.manifest.looks && UI.ENTRY.av) ? UI.ENTRY.manifest.looks : null;
 E.hasLooks = () => !!LOOKS();
-const KEYS = ['hoodie', 'skin', 'hair'];
-E.defaultLook = () => { const L = LOOKS(); return L ? { hoodie: L.default.hoodie, skin: L.default.skin, hair: L.default.hair } : null; };
+const KEYS_ALL = ['hoodie', 'skin', 'hair', 'cat'];   /* « cat » (robe du chat) n'existe que si le manifeste porte looks.cat */
+const keysOf = () => { const L = LOOKS(); return KEYS_ALL.filter(k => L && Array.isArray(L[k])); };
+E.defaultLook = () => { const L = LOOKS(), o = {}; if (!L) return null; keysOf().forEach(k => { o[k] = L.default[k]; }); return o; };
 /* look reconstruit champ par champ : un identifiant inconnu (stockage édité, anciennes variantes) retombe sur le défaut */
-E.cleanLook = raw => { const L = LOOKS(); if (!L) return null; const d = E.defaultLook(), o = {}; KEYS.forEach(k => { o[k] = raw && typeof raw === 'object' && L[k].some(x => x.id === raw[k]) ? raw[k] : d[k]; }); return o; };
+E.cleanLook = raw => { const L = LOOKS(); if (!L) return null; const d = E.defaultLook(), o = {}; keysOf().forEach(k => { o[k] = raw && typeof raw === 'object' && L[k].some(x => x.id === raw[k]) ? raw[k] : d[k]; }); return o; };
 /* look enregistré (clé `look` du stockage du jeu) ; null = première visite */
 E.savedLook = () => { if (!LOOKS()) return null; const r = Game.store.get(LOOK_KEY); return r && typeof r === 'object' && !Array.isArray(r) ? E.cleanLook(r) : null; };
 E.currentLook = () => E.savedLook() || E.defaultLook();
@@ -127,12 +128,12 @@ function partsOf(look) {
   const M = UI.ENTRY.manifest, A = M.avatar || {}, by = {}; M.layers.forEach(l => { by[l.id] = l; });
   if (look && LOOKS()) {
     const b = M.av_boxes, hbf = (M.av_hairback || {})[styleIdOf(look.hair)];   /* ombre de la coiffure sur la capuche : seulement pour les styles qui en ont une */
-    return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, hairback: hbf && b.hairback ? baseName(hbf) : null, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
+    return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, hairback: hbf && b.hairback ? baseName(hbf) : null, cat: look.cat && b.cat ? 'cat_' + look.cat : null, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
   }
   return { body: 'avatar_body', head: 'avatar_head', hairback: null, arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
 }
 /* seules les pièces du look demandé sont décodées (cache `decoded`) ; hairback : null pour les coiffures sans ombre portée */
-E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.hairback ? E.img(P.hairback) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], hairback: r[2], arms: r.slice(3), boxes: P.boxes })); };
+E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.hairback ? E.img(P.hairback) : null, P.cat ? E.img(P.cat) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], hairback: r[2], cat: r[3], arms: r.slice(4), boxes: P.boxes })); };
 E.decodedCount = () => Object.keys(decoded).length;
 
 /* ------------------------------------------------------------------ textes */
@@ -224,7 +225,7 @@ E.show = function (app, opts) {
   };
   let gid = 0;
   const group = (title, name, kids, cls, aria) => { const id = 'en-g' + (++gid); return h('div.en-set' + (cls || ''), { role: 'radiogroup', 'aria-labelledby': aria ? null : id, 'aria-label': aria || null }, h('span.en-leg', { id, 'aria-hidden': aria ? 'true' : null }, title), h('div.en-row', kids)); };
-  let hairStyles = null, colorGroup = null;
+  let hairStyles = null, colorGroup = null, catEl = null;
   const pick = (k, id) => { const n = Object.assign({}, look); n[k] = id; setLook(n); };
   const hairStyleOf = id => hairStyles.find(s => s.solo === id || s.colors.some(c => c.id === id)) || hairStyles[0];
   function buildPanel() {
@@ -238,15 +239,17 @@ E.show = function (app, opts) {
       const st = hairStyleOf(look.hair); const t = st.colors.length ? st : hairStyles.find(s => s.colors.length); pick('hair', (t.colors.find(x => x.color === v) || t.colors[0]).id);
     }));
     colorGroup = group('Couleur', 'hcolor', colorRadios, '', 'Couleur des cheveux');
-    panel.append(group('Sweat', 'hoodie', sw('hoodie'), '.en-hoodies'), group('Teint', 'skin', sw('skin')), group('Cheveux', 'hstyle', styleRadios, '.en-hair'), colorGroup, live);
+    panel.append(group('Sweat', 'hoodie', sw('hoodie'), '.en-hoodies'), group('Teint', 'skin', sw('skin')), group('Cheveux', 'hstyle', styleRadios, '.en-hair'), colorGroup);
+    panel.append(live);
+    if (L.cat) { catEl = group('Chat', 'cat', sw('cat'), '.en-cats.en-catrow'); catEl.hidden = !custom; card.appendChild(catEl); }   /* robe du chat endormi : hors du panneau, sous les boutons (colonne de gauche, voir la grille de la carte) */
     syncPanel();
   }
   function syncPanel() {
     if (!hairStyles) return; const st = hairStyleOf(look.hair), col = st.colors.find(c => c.id === look.hair);
-    radios.forEach(r => { r.input.checked = r.name === 'hoodie' ? r.value === look.hoodie : r.name === 'skin' ? r.value === look.skin : r.name === 'hstyle' ? r.value === st.id : (col ? r.value === col.color : false); if (r.name === 'hcolor') r.input.disabled = !st.colors.length; });
+    radios.forEach(r => { r.input.checked = r.name === 'hoodie' ? r.value === look.hoodie : r.name === 'skin' ? r.value === look.skin : r.name === 'cat' ? r.value === look.cat : r.name === 'hstyle' ? r.value === st.id : (col ? r.value === col.color : false); if (r.name === 'hcolor') r.input.disabled = !st.colors.length; });
     colorGroup.classList.toggle('off', !st.colors.length);
   }
-  const summary = () => 'Aperçu : sweat ' + labelOf('hoodie', look.hoodie).toLowerCase() + ', teint ' + labelOf('skin', look.skin).toLowerCase() + ', cheveux ' + labelOf('hair', look.hair).toLowerCase() + '.';
+  const summary = () => 'Aperçu : sweat ' + labelOf('hoodie', look.hoodie).toLowerCase() + ', teint ' + labelOf('skin', look.skin).toLowerCase() + ', cheveux ' + labelOf('hair', look.hair).toLowerCase() + (look.cat ? ', chat ' + labelOf('cat', look.cat).toLowerCase() : '') + '.';
   if (hasLooks) buildPanel();
 
   /* ---------- disposition : cadrage « cover », mobile dédié, caméra de la personnalisation ---------- */
@@ -290,7 +293,7 @@ E.show = function (app, opts) {
 
   /* ---------- panneau ouvert / fermé ---------- */
   function setCustom(on, focus) {
-    if (!hasLooks) return; custom = on; el.classList.toggle('en-custom', on); panel.hidden = !on; custBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (!hasLooks) return; custom = on; el.classList.toggle('en-custom', on); panel.hidden = !on; if (catEl) catEl.hidden = !on; custBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
     custBtn.textContent = on ? 'Terminer' : 'Personnaliser';
     layout(); if (on && focus) { const c = panel.querySelector('input:checked') || panel.querySelector('input'); if (c) c.focus(); }
   }
@@ -364,6 +367,7 @@ E.show = function (app, opts) {
     const body = mkImg(I.body, b.body, 'en-body'); S.body.replaceWith(body); S.body = body;
     const head = mkImg(I.head, b.head, 'en-head'); S.head.replaceWith(head); S.head = head;
     setHairback(I.hairback, b.hairback);
+    if (I.cat && b.cat) { const n = mkImg(I.cat, b.cat, 'en-cat'); if (S.cat) S.cat.replaceWith(n); else S.deskG.appendChild(n); S.cat = n; }
     I.arms.forEach((im, i) => { const n = mkImg(im, b.arm, 'en-arm'); n.style.visibility = S.armImgs[i].style.visibility; S.armImgs[i].replaceWith(n); S.armImgs[i] = n; });
   }
 
@@ -410,9 +414,11 @@ E.show = function (app, opts) {
     const head = mkImg(I.head, I.boxes.head, 'en-head'); headG.appendChild(head);
     const ar = A.arm || { frames: [] }; const armImgs = I.arms.map((im, i) => { const n = mkImg(im, I.boxes.arm, 'en-arm'); n.style.visibility = i ? 'hidden' : 'visible'; return n; });
     const armHost = hostFor('avatar_arm'); armImgs.forEach(n => armHost.appendChild(n));
+    /* chat endormi : calque du bureau (même profondeur, même parallaxe), une image par robe */
+    const cat = I.cat && I.boxes.cat ? mkImg(I.cat, I.boxes.cat, 'en-cat') : null; if (cat) deskG.appendChild(cat);
     fgG.appendChild(mk(byId.fg));
     parts.forEach(p => { p.el.style.willChange = 'transform'; });
-    scene = { brG, headG, body, head, hairback, armImgs, hd, br, ar };
+    scene = { brG, headG, body, head, hairback, armImgs, hd, br, ar, cat, deskG };
     layout();
     requestAnimationFrame(() => el.classList.add('en-pic'));
     drawSide(0);
@@ -539,7 +545,7 @@ E.banner = function (band, wire, fallback) {
     const ctx = cv.getContext('2d'); const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
     const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
     ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
-    put(I.body, B.body); put(I.hairback, B.hairback); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
+    put(I.cat, B.cat); put(I.body, B.body); put(I.hairback, B.hairback); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
     if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
     /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
     const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
