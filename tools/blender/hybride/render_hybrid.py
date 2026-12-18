@@ -244,7 +244,7 @@ def post(A):
         arr = np.asarray(Image.open(os.path.join(RAW, n + '.png')).convert('RGBA'))
         if k == 'body': arr = RV.fill_under_head(arr, hu)
         im = Image.fromarray(arr, 'RGBA').crop(tuple(b))
-        sizes['av/' + n + '.webp'] = RV.to_webp(im, os.path.join(AVO, n + '.webp'), 80, 90)
+        sizes['av/' + n + '.webp'] = RV.to_webp(im, os.path.join(AVO, n + '.webp'), int(os.environ.get('AV_Q', 72)), 90)
     # robe du chat : une image par robe (work/cat/<robe>.png, produites par catlayer.py), rognées sur une boite commune
     catdir = os.path.join(HERE, 'work', 'cat'); coats = [c for c in CAT_COATS if os.path.exists(os.path.join(catdir, c[0] + '.png'))]
     cat_box = None

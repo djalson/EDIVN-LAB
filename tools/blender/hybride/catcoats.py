@@ -6,10 +6,11 @@ from math import radians
 from mathutils import Color
 
 COATS = [  # id, libellé, pastille (couleur dominante, pour le sélecteur)
-    ('noir', 'Noir', '#26222e'), ('blanc', 'Blanc', '#e6e2f2'), ('roux', 'Roux', '#cf7a35'), ('gris', 'Gris', '#7d7a92'),
-    ('tigre', 'Tigré', '#8e6e4e'), ('calico', 'Tricolore', '#d8a070'), ('siamois', 'Siamois', '#e8dcc6')]
+    ('noir', 'Noir', '#26222e'), ('blanc', 'Blanc', '#e6e2f2'), ('roux', 'Roux', '#cf7a35'), ('gris', 'Gris', '#4c515d'),
+    ('tigre', 'Tigré', '#7d6d5f'), ('calico', 'Tricolore', '#d8a070'), ('siamois', 'Siamois', '#e8dcc6')]
 DEFAULT = 'gris'
-EMIT = 0.6
+EMIT = 0.85
+DIFF = 0.45
 
 def srgb(h):
     h = h.lstrip('#'); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -56,18 +57,18 @@ def coat(cid, k):
     """k : échelle de l'objet (le bruit de bosse est défini dans le repère de l'objet)"""
     sc = 160 * k
     if cid in ('noir', 'blanc', 'gris', 'roux'):
-        cols = dict(noir=('#1c1926', '#2c2838'), blanc=('#d6d2e6', '#ebe9f6'), gris=('#6a677f', '#8d8aa2'), roux=('#bd652c', '#e3a56e'))[cid]
+        cols = dict(noir=('#1c1926', '#2c2838'), blanc=('#d6d2e6', '#ebe9f6'), gris=('#4c515d', '#6a6f7d'), roux=('#d4661f', '#f0b078'))[cid]
         m, n, l, b = _base('cat_' + cid); b.inputs['Base Color'].default_value = srgb(cols[0]); _fur_bump(n, l, b, sc)
         if cid in ('roux', 'gris'):                                  # tabby discret : le roux et le gris portent de faibles rayures
             st = _stripes(n, l, 0.55, 0.30, 0.55)
-            col, _ = _ramp(n, l, st, 0.0, 1.0, srgb(cols[0]), srgb({'roux': '#a24f1f', 'gris': '#5f5c74'}[cid]))
+            col, _ = _ramp(n, l, st, 0.0, 1.0, srgb(cols[0]), srgb({'roux': '#b24a14', 'gris': '#444955'}[cid]))
             l.new(col, b.inputs['Base Color'])
         ml, nl, ll, bl = _base('cat_' + cid + '_l'); bl.inputs['Base Color'].default_value = srgb(cols[1]); _fur_bump(nl, ll, bl, sc)
     elif cid == 'tigre':
         m, n, l, b = _base('cat_tigre'); _fur_bump(n, l, b, sc)
         st = _stripes(n, l, 0.46, 0.34, 0.20)
-        col, _ = _ramp(n, l, st, 0.0, 1.0, srgb('#8f7050'), srgb('#2a2220')); l.new(col, b.inputs['Base Color'])
-        ml, nl, ll, bl = _base('cat_tigre_l'); bl.inputs['Base Color'].default_value = srgb('#cdbca4'); _fur_bump(nl, ll, bl, sc)
+        col, _ = _ramp(n, l, st, 0.0, 1.0, srgb('#7d6d5f'), srgb('#241d1a')); l.new(col, b.inputs['Base Color'])
+        ml, nl, ll, bl = _base('cat_tigre_l'); bl.inputs['Base Color'].default_value = srgb('#bfb09c'); _fur_bump(nl, ll, bl, sc)
     elif cid == 'calico':
         m, n, l, b = _base('cat_calico'); _fur_bump(n, l, b, sc)
         rest = _attr(n, 'rest')
@@ -79,27 +80,36 @@ def coat(cid, k):
         c1, _ = _ramp(n, l, a1.outputs['Fac'], 0.50, 0.54, white, srgb('#c36a2d'))
         mx2 = n.new('ShaderNodeMapRange'); mx2.inputs['From Min'].default_value = 0.56; mx2.inputs['From Max'].default_value = 0.60; mx2.clamp = True
         l.new(a2.outputs['Fac'], mx2.inputs['Value'])
-        mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.inputs[7].default_value = srgb('#1f1b29'); l.new(c1, mix.inputs[6]); l.new(mx2.outputs[0], mix.inputs[0])
+        hz = n.new('ShaderNodeSeparateXYZ'); l.new(rest.outputs['Vector'], hz.inputs[0])
+        hm = n.new('ShaderNodeMapRange'); hm.inputs['From Min'].default_value = 1.5; hm.inputs['From Max'].default_value = 2.1; hm.clamp = True; l.new(hz.outputs['Z'], hm.inputs['Value'])
+        mk = n.new('ShaderNodeMath'); mk.operation = 'MULTIPLY'; l.new(mx2.outputs[0], mk.inputs[0]); l.new(hm.outputs[0], mk.inputs[1])
+        mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.inputs[7].default_value = srgb('#1f1b29'); l.new(c1, mix.inputs[6]); l.new(mk.outputs[0], mix.inputs[0])
         l.new(mix.outputs[2], b.inputs['Base Color'])
         ml, nl, ll, bl = _base('cat_calico_l'); bl.inputs['Base Color'].default_value = white; _fur_bump(nl, ll, bl, sc)
     elif cid == 'siamois':
         m, n, l, b = _base('cat_siamois'); _fur_bump(n, l, b, sc)
         pts = _attr(n, 'pts')
-        col, _ = _ramp(n, l, pts.outputs['Fac'], 0.30, 0.75, srgb('#e4d6bf'), srgb('#3b2f2d')); l.new(col, b.inputs['Base Color'])
+        col, _ = _ramp(n, l, pts.outputs['Fac'], 0.30, 0.55, srgb('#ebdfc9'), srgb('#3d2a20')); l.new(col, b.inputs['Base Color'])
         ml, nl, ll, bl = _base('cat_siamois_l'); _fur_bump(nl, ll, bl, sc)
-        pl = _attr(nl, 'pts'); coll, _ = _ramp(nl, ll, pl.outputs['Fac'], 0.30, 0.75, srgb('#efe5d3'), srgb('#4a3d3a')); ll.new(coll, bl.inputs['Base Color'])
+        pl = _attr(nl, 'pts'); coll, _ = _ramp(nl, ll, pl.outputs['Fac'], 0.30, 0.55, srgb('#f1e8d6'), srgb('#583c2e')); ll.new(coll, bl.inputs['Base Color'])
     else:
         raise ValueError(cid)
-    for mm in (m, ml):                                    # léger auto-éclairage : la robe reste lisible malgré la lumière cyan de l'écran
-        bb = mm.node_tree.nodes['Principled BSDF']; bc = bb.inputs['Base Color']
-        if bc.links: mm.node_tree.links.new(bc.links[0].from_socket, bb.inputs['Emission Color'])
-        else: bb.inputs['Emission Color'].default_value = bc.default_value
+    for mm in (m, ml):                                    # la couleur de la robe passe surtout par l'émission : la lumière cyan et ambre ne la verdit plus
+        nt = mm.node_tree; bb = nt.nodes['Principled BSDF']; bc = bb.inputs['Base Color']
+        src = bc.links[0].from_socket if bc.links else None
+        if src is None: bb.inputs['Emission Color'].default_value = bc.default_value
+        else: nt.links.new(src, bb.inputs['Emission Color'])
         bb.inputs['Emission Strength'].default_value = EMIT
+        mu = nt.nodes.new('ShaderNodeMix'); mu.data_type = 'RGBA'; mu.blend_type = 'MULTIPLY'; mu.inputs[0].default_value = 1.0; mu.inputs[7].default_value = (DIFF, DIFF, DIFF, 1)
+        if src is None: mu.inputs[6].default_value = bc.default_value
+        else: nt.links.new(src, mu.inputs[6])
+        nt.links.new(mu.outputs[2], bc)
     mn = bpy.data.materials.new('cat_nose_' + cid); mn.use_nodes = True
-    mn.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = srgb('#d98aa6' if cid != 'noir' else '#6a3f58'); mn.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.5
+    mn.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = srgb('#d9a09c' if cid != 'noir' else '#5e4048'); mn.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.6
+    be = mn.node_tree.nodes['Principled BSDF']; be.inputs['Emission Color'].default_value = be.inputs['Base Color'].default_value; be.inputs['Emission Strength'].default_value = 0.7
     return m, ml, mn
 
 def whisker_material(cid):
     m = bpy.data.materials.new('cat_whisker'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = srgb('#e9e6f5'); b.inputs['Roughness'].default_value = 0.5
+    b.inputs['Base Color'].default_value = srgb('#8c8a99' if cid != 'noir' else '#4a4756'); b.inputs['Roughness'].default_value = 0.7
     return m

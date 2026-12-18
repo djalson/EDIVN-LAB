@@ -75,7 +75,13 @@ def build(P=None):
     tip = np.clip((R[:, 2] - 3.2) / 0.9, 0, 1) * tl                       # pointe de la queue
     face = np.clip((R[:, 0] - 2.55) / 0.5, 0, 1)                          # museau
     ears = ((np.abs(R[:, 1]) > 0.2) & (R[:, 2] > 3.05) & (R[:, 0] < 2.6)).astype(float)
-    PTS = np.clip(np.maximum.reduce([tip, face, ears]), 0, 1)
+    gn = {g.index: g.name for g in cat.vertex_groups}; tw = {'Bone.004': 0.55, 'Bone.005': 0.7, 'Bone.006': 0.85, 'Bone.007': 1.0}
+    tailall = np.zeros(len(R))
+    for v in cat.data.vertices:                                                      # toute la queue, d'après l'os dominant
+        gs = sorted(((g.weight, gn[g.group]) for g in v.groups), reverse=True)
+        if gs and gs[0][1] in tw: tailall[v.index] = tw[gs[0][1]]
+    paws = np.clip((0.95 - R[:, 2]) / 0.35, 0, 1)                                  # bas des pattes
+    PTS = np.clip(np.maximum.reduce([tip, face, ears, tailall, paws]), 0, 1)
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
     pose(arm, P)
     # --- queue : part de la croupe, fait le tour par l'extérieur (sens horaire)
@@ -114,8 +120,8 @@ def build(P=None):
         for da in (-0.30, 0.0, 0.30):
             pts = []
             for u in (0.0, 0.33, 0.66, 1.0):
-                L = 0.62 * u
-                pts.append(place((3.08 - 0.34 * u, sy * (0.13 + L * 0.95), 2.58 + da * L * 1.1 - 0.16 * u * u)))
+                L = 0.40 * u
+                pts.append(place((3.08 + 0.10 * u, sy * (0.13 + L * 0.55), 2.58 + da * L * 0.6 - 0.10 * u * u)))
             curves['whisker'].append(pts)
         pts = []
         for u in (-1, -0.5, 0, 0.5, 1):

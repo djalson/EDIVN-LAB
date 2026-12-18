@@ -746,7 +746,7 @@ def build_cat_q(coll, M, info, z):
     em.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.01, 0.008, 0.012, 1); 
     objs = [ob]
     off = np.array([0.0, P['Rc'], 0.0])
-    for kind, mt, rad in (('whisker', wm, 0.024), ('eye', em, 0.026)):
+    for kind, mt, rad in (('whisker', wm, 0.009), ('eye', em, 0.026)):
         for i, pts in enumerate(X['curves'][kind]):
             q = [tuple(fr @ Vector(tuple(np.array(p) - off))) for p in pts]
             objs.append(tube(coll, f'cat_{kind}{i}', q, rad * k, mt, radii=[1.0, 0.8, 0.6, 0.35][:len(q)] if kind == 'whisker' else None, res=4))
