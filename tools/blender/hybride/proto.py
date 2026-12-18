@@ -13,7 +13,10 @@ import common, room
 import avatar as AVT
 from avatar import ROOT, srgb
 
-D = "/tmp/ubc_x/Universal Base Characters[Standard]/"
+D = os.environ.get('UBC_DIR', '')   # dossier du pack « Universal Base Characters [Standard] » (Quaternius, CC0), non versionné : voir LISEZ-MOI.md
+if not os.path.isdir(D):
+    raise SystemExit("proto.py : définir UBC_DIR vers le dossier « Universal Base Characters[Standard] » du pack Quaternius (voir tools/blender/hybride/LISEZ-MOI.md).")
+if not D.endswith('/'): D += '/'
 BODY = D + "Base Characters/Godot - UE/Superhero_%s_FullBody.gltf"
 HAIRD = D + "Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/"
 TEX = D + "Base Characters/Textures/"

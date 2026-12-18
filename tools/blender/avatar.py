@@ -407,7 +407,7 @@ def build_body(coll, M):
         add_obj(f'AV_shoe{s}', tube(fp, [(0.040, 0.040), (0.046, 0.046), (0.049, 0.040), (0.043, 0.030), (0.030, 0.022)], hint=(1, 0, 0), n=12, pw=2.2), M['shoe'], coll, sub=(1, 2))
         add_obj(f'AV_sole{s}', tube([V((sx * 0.118, y, 0.014)) for y in (0.35, 0.50, 0.64)], [(0.044, 0.016), (0.052, 0.016), (0.034, 0.013)], hint=(1, 0, 0), n=12, pw=3), M['sole'], coll, sub=(1, 2))
     # torse en sweat
-    add_obj('AV_torso', torso_vf(), M['hoodie'], coll, sub=(1, 2), cloth=0.016)
+    add_obj('AV_torso', torso_vf(), M['hoodie'], coll, sub=(1, 2), cloth=0.006, noise=0.16)
     # bas du sweat (bord côtelé, légèrement plus sombre)
     add_obj('AV_hem', tube([V((0, -0.075, 0.455)), V((0, -0.075, 0.505))], [(0.194, 0.143), (0.207, 0.151)], hint=(1, 0, 0), n=22, pw=2.5, cap0=False, cap1=False), M['hoodie_d'], coll, sub=(1, 2))
     # poche kangourou (devant) et plis de dos
@@ -415,13 +415,13 @@ def build_body(coll, M):
     # épaules (deltoïdes) + manches (haut du bras droit inclus), avant-bras gauche
     for sx in (-1, 1):
         s = 'L' if sx < 0 else 'R'
-        add_obj(f'AV_deltoid{s}', ellipsoid((sx * 0.188, -0.030, 0.972), (0.054, 0.060, 0.062), seg=14, rings=9), M['hoodie'], coll, sub=(1, 2), cloth=0.006)
+        add_obj(f'AV_deltoid{s}', ellipsoid((sx * 0.188, -0.030, 0.972), (0.054, 0.060, 0.062), seg=14, rings=9), M['hoodie'], coll, sub=(1, 2), cloth=0.002)
         path = sleeve_path(sx)
         rad = [(0.054, 0.052), (0.051, 0.050), (0.048, 0.047), (0.046, 0.046)]
-        add_obj(f'AV_upperarm{s}', tube(path, rad, hint=(0, 1, 0), n=14), M['hoodie'], coll, sub=(1, 2), cloth=0.012)
+        add_obj(f'AV_upperarm{s}', tube(path, rad, hint=(0, 1, 0), n=18), M['hoodie'], coll, sub=(1, 3), cloth=0.003, noise=0.18)
         # coude arrondi (recouvrement avec l'avant-bras)
         e = path[-1]
-        add_obj(f'AV_elbow{s}', ellipsoid(e + V((0, 0.0, 0)), (0.049, 0.050, 0.049), seg=12, rings=8), M['hoodie'], coll, sub=(1, 2))
+        add_obj(f'AV_elbow{s}', ellipsoid(e + V((0, 0.0, 0)), (0.0465, 0.0465, 0.0465), seg=16, rings=10), M['hoodie'], coll, sub=(1, 2))
     # avant-bras gauche (statique) + main gauche
     build_forearm(coll, M, side=-1, frame=None)
     # col / capuche baissée
@@ -436,13 +436,11 @@ def build_body(coll, M):
         c = N + V((sx * Rx, cy * Ry - 0.012 * back, -0.012 - 0.040 * back * back))
         o = V((sx * Rx, cy * Ry, 0)).normalized()
         cen.append(c); outs.append(o); sides.append(V((0, 0, 1)))
-        A.append(0.030 + 0.040 * back + 0.008 * abs(sx)); B.append(0.034 + 0.028 * back)
-    add_obj('AV_hood_collar', loop(cen, outs, sides, A, B, n=12, pw=2.2), M['hoodie'], coll, sub=(1, 2), cloth=0.004)
+        A.append(0.032 + 0.046 * back + 0.008 * abs(sx)); B.append(0.036 + 0.034 * back)
+    add_obj('AV_hood_collar', loop(cen, outs, sides, A, B, n=16, pw=2.0), M['hoodie'], coll, sub=(1, 3), cloth=0.0015, noise=0.2)
     # tas de capuche qui retombe sur le haut du dos
-    pile = ellipsoid((0, -0.135, 0.985), (0.118, 0.056, 0.062), rot=Matrix.Rotation(radians(-10), 3, 'X'), seg=18, rings=10)
-    add_obj('AV_hood_pile', pile, M['hoodie'], coll, sub=(1, 2), cloth=0.009)
-    pile2 = ellipsoid((0.0, -0.140, 0.935), (0.095, 0.050, 0.055), seg=14, rings=8)
-    add_obj('AV_hood_pile2', pile2, M['hoodie_d'], coll, sub=(1, 2), cloth=0.008)
+    pile = ellipsoid((0, -0.122, 0.975), (0.122, 0.050, 0.066), rot=Matrix.Rotation(radians(-14), 3, 'X'), seg=24, rings=14)
+    add_obj('AV_hood_pile', pile, M['hoodie'], coll, sub=(1, 3), cloth=0.0015, noise=0.2)
     # cordons
     for sx in (-1, 1):
         add_obj(f'AV_cord{sx}', tube([V((sx * 0.040, 0.085, 1.075)), V((sx * 0.046, 0.108, 0.98)), V((sx * 0.050, 0.108, 0.86)), V((sx * 0.052, 0.104, 0.80))],
@@ -458,7 +456,7 @@ def build_body(coll, M):
         cen2.append(N + V((sx_ * Rx, cy_ * Ry - 0.012 * back, -0.004 - 0.026 * back * back)))
         outs2.append(V((sx_ * Rx, cy_ * Ry, 0)).normalized()); sides2.append(V((0, 0, 1)))
         A2.append(0.034 + 0.030 * back); B2.append(0.038 + 0.026 * back)
-    add_obj('AV_hood_collar_in', loop(cen2, outs2, sides2, A2, B2, n=12, pw=2.2), M['hoodie'], coll, sub=(1, 2), cloth=0.004)
+    add_obj('AV_hood_collar_in', loop(cen2, outs2, sides2, A2, B2, n=16, pw=2.0), M['hoodie'], coll, sub=(1, 3), cloth=0.0015, noise=0.2)
 
 # ------------------------------------------------------------------ avant-bras + main
 FRAME_PARAM = [  # (dz poignet, dy doigts, doigt enfoncé, rot main)
@@ -480,7 +478,7 @@ def build_forearm(coll, M, side=1, frame=None):
     mid = e.lerp(w, 0.5) + V((0, 0, -0.004))
     path = [e + V((0, -0.012, 0.0)), e.lerp(w, 0.25), mid, e.lerp(w, 0.78), w - (w - e).normalized() * 0.012]
     rad = [(0.046, 0.046), (0.045, 0.043), (0.042, 0.040), (0.039, 0.037), (0.037, 0.035)]
-    ob = add_obj(f'AV_forearm{s}', tube(path, rad, hint=(0, 0, 1), n=14), M['hoodie'], coll, sub=(1, 2), cloth=0.008)
+    ob = add_obj(f'AV_forearm{s}', tube(path, rad, hint=(0, 0, 1), n=18), M['hoodie'], coll, sub=(1, 3), cloth=0.002, noise=0.18)
     d = (w - e).normalized()
     cuff_end = w - d * 0.0
     add_obj(f'AV_cuff{s}', tube([w - d * 0.032, cuff_end + d * 0.006], [(0.040, 0.038), (0.039, 0.037)], hint=(0, 0, 1), n=14, cap0=False, cap1=True), M['hoodie_d'], coll, sub=(1, 2))
@@ -648,7 +646,7 @@ def build_head(coll, M, yaw_deg=-18.0, pitch_deg=2.0, face=False, tag='H', roll_
     # capuche arrière qui monte vers la nuque (suit la tête)
     hood = ellipsoid((0, -0.095, 1.088), (0.100, 0.052, 0.062), rot=Matrix.Rotation(radians(-8), 3, 'X'), seg=16, rings=10)
     # (hood_coll : la capuche arrière est un morceau de TISSU, donc du calque corps (couleur du sweat) ; même géométrie qu'avant)
-    add_obj(f'AV_{tag}_hood_back', hood, M['hoodie'], hood_coll or coll, sub=(1, 2), cloth=0.012, **kw)
+    add_obj(f'AV_{tag}_hood_back', hood, M['hoodie'], hood_coll or coll, sub=(1, 3), cloth=0.002, noise=0.2, **kw)
     if face:
         build_face(coll, M, HM, tag)
 

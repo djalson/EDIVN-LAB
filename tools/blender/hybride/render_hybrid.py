@@ -7,7 +7,7 @@
 Meme logique de calques que render_variants.py (V3) : bg/desk en holdout, calques plus proches invisibles a la camera mais presents pour la lumiere.
 """
 import sys, os, json, time, math, shutil
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.append(os.path.join(HERE, '..'))   # avatar.py, common.py, room.py, render_layers.py de tools/blender
 import numpy as np
 from PIL import Image
 import bpy
@@ -19,14 +19,16 @@ import hybrid as HY
 import render_variants as RV
 from avatar import ROOT
 
-sys.path.append('/home/user/blend')
 import render_hoodies_v5 as H5
 AVT.HOODIES[:] = [dict(h) for h in H5.HOODIES]   # les 10 sweats de base (V5)
 
 W, H = common.W, common.H
 WORK = os.path.join(HERE, 'work', 'v6'); RAW = os.path.join(WORK, 'raw')
 OUT = os.path.join(HERE, 'out_v6'); AVO = os.path.join(OUT, 'av')
-BASE = '/home/user/blend/out_v5'      # bg, desk, fg et manifeste de la piece (inchanges)
+BASE = os.environ.get('EDIVN_ENTRY_BASE', os.path.join(HERE, '..', '..', '..', 'assets', 'entry'))
+CAT_ORIGIN = (1600, 560)           # coin de la zone rendue par catlayer.py (trame 1920x1080)
+import catcoats as _cc
+CAT_COATS = _cc.COATS; CAT_DEFAULT = _cc.DEFAULT      # bg, desk, fg et manifeste de la piece (inchanges)
 RV.WORK, RV.RAW, RV.OUT, RV.AV = WORK, RAW, OUT, AVO
 
 STYLES = ['court', 'boucle', 'long', 'queue', 'chignon', 'carre', 'rase']
@@ -243,6 +245,19 @@ def post(A):
         if k == 'body': arr = RV.fill_under_head(arr, hu)
         im = Image.fromarray(arr, 'RGBA').crop(tuple(b))
         sizes['av/' + n + '.webp'] = RV.to_webp(im, os.path.join(AVO, n + '.webp'), 80, 90)
+    # robe du chat : une image par robe (work/cat/<robe>.png, produites par catlayer.py), rognées sur une boite commune
+    catdir = os.path.join(HERE, 'work', 'cat'); coats = [c for c in CAT_COATS if os.path.exists(os.path.join(catdir, c[0] + '.png'))]
+    cat_box = None
+    if coats:
+        bb_ = None
+        for cid, _, _ in coats:
+            a_ = Image.open(os.path.join(catdir, cid + '.png')).convert('RGBA').split()[3].point(lambda v: 255 if v > 6 else 0).getbbox()
+            bb_ = a_ if bb_ is None else (min(bb_[0], a_[0]), min(bb_[1], a_[1]), max(bb_[2], a_[2]), max(bb_[3], a_[3]))
+        pad = 2; bb_ = (max(0, bb_[0] - pad), max(0, bb_[1] - pad), bb_[2] + pad, bb_[3] + pad)
+        cat_box = dict(x=CAT_ORIGIN[0] + bb_[0], y=CAT_ORIGIN[1] + bb_[1], w=bb_[2] - bb_[0], h=bb_[3] - bb_[1])
+        for cid, _, _ in coats:
+            im = Image.open(os.path.join(catdir, cid + '.png')).convert('RGBA').crop(bb_)
+            sizes['av/cat_' + cid + '.webp'] = RV.to_webp(im, os.path.join(AVO, 'cat_' + cid + '.webp'), 82, 90)
     D = AVT.DEFAULT_LOOK
     base = {'avatar_body.webp': f'body_{D["hoodie"]}.webp', 'avatar_head.webp': f'head_{D["hair"]}_{D["skin"]}.webp'}
     for i in range(4): base[f'avatar_arm_{i}.webp'] = f'arm_{D["hoodie"]}_{D["skin"]}_{i}.webp'
@@ -260,8 +275,12 @@ def post(A):
         elif l['id'].startswith('avatar_arm_'): l.update(bb['arm'])
     man['avatar']['arm'].update(bb['arm'])
     man['av_boxes'] = bb
+    if cat_box:
+        man['looks']['cat'] = [dict(id=c, label=l, hex=x) for c, l, x in coats]; man['looks']['default']['cat'] = CAT_DEFAULT
+        man['av_boxes']['cat'] = cat_box
     man['av_hairback'] = {}
     man['av_files'] = dict(body='av/body_{hoodie}.webp', head='av/head_{hair}_{skin}.webp', arm='av/arm_{hoodie}_{skin}_{i}.webp')
+    if cat_box: man['av_files']['cat'] = 'av/cat_{cat}.webp'
     for h in man['looks']['hair']:
         if h.get('color') in PR.HAIR_COL: h['hex'] = PR.HAIR_COL[h['color']]
     for sk in man['looks']['skin']:

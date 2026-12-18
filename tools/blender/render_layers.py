@@ -3,7 +3,7 @@
   python render_layers.py render  [--res 960] [--samples 32] [--tag draft] [--only bg,desk] [--force] [--outdir DIR]
   python render_layers.py post    [--tag draft] [--outdir DIR]      (recompose, vérifie, manifest : sans rerendre)
   python render_layers.py all     (render puis post)
-  Final : python render_layers.py all --res 1920 --samples 112 --tag final --outdir /home/user/blend/out
+  Final : python render_layers.py all --res 1920 --samples 112 --tag final --outdir ./out
 
 Principe des calques (ordre de profondeur : bg < desk < body < head < arm < fg) :
  - les calques PLUS LOINTAINS que celui qu'on rend sont en holdout (ils peuvent l'occulter : alpha correct) ;

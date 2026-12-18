@@ -1,7 +1,7 @@
 """Pièce de l'écran d'entrée EDIVN : build_room(scene) -> dict d'informations.
 Collections créées : ROOM_bg, ROOM_desk, ROOM_fg (géométrie) et ROOM_lights (jamais en holdout).
 Unités : mètres, Z vers le haut, caméra vers +Y (voir common.py)."""
-import bpy, bmesh, math, random
+import bpy, bmesh, math, random, os
 from math import radians, pi, sin, cos
 from mathutils import Vector, Matrix, Euler
 import common
@@ -12,7 +12,7 @@ KB = dict(c=(-0.281, 0.721), rz=radians(-32))      # aligné sur avatar.KEYBOARD
 MOUSE = dict(c=(-0.031, 0.565))
 MUG = dict(c=(0.30, 1.02))
 SWITCH = dict(c=(0.10, 1.12))
-CAT = dict(c=(2.16, 0.74), rz=radians(196))
+CAT = dict(c=(2.16, 0.74), rz=radians(-10), scale=0.10)
 ALCOVE = dict(x0=-2.50, x1=-1.10, z1=2.45, depth=0.75)
 
 INFO = {}
@@ -679,6 +679,12 @@ def postit(coll, M, name, frame, loc, rot, mname, sz):
 
 
 def build_cat(coll, M, info, z):
+    import os
+    if os.environ.get('CAT_OLD') != '1': return build_cat_q(coll, M, info, z)
+    return build_cat_old(coll, M, info, z)
+
+
+def build_cat_old(coll, M, info, z):
     cx, cy = CAT['c']; fr = Matrix.Translation((cx, cy, z)) @ rotz(CAT['rz'])
     E = lambda n, c, r, m, **k: ellipsoid(coll, n, c, r, m, frame=fr, **k)
     # corps : miche allongée, epaule, hanche et patte arriere
@@ -713,6 +719,40 @@ def build_cat(coll, M, info, z):
     tube(coll, 'cat_tail', [tuple(fr @ Vector(p)) for p in pts], 0.026, M['fur'], radii=[0.95, 1.0, 0.98, 0.92, 0.86, 0.78, 0.66], res=8)
     E('cat_tailtip', (0.135, 0.105, 0.022), (0.020, 0.017, 0.017), M['fur_light'], seg=14, rings=8)
     info['cat_frame'] = fr
+
+
+def build_cat_q(coll, M, info, z):
+    """Chat endormi du pack Quaternius (CC0), posé en boule : voir tools/blender/hybride/catq.py ; robe : variable d'environnement CAT_COAT (voir catcoats.py)"""
+    import sys, numpy as np
+    sys.path.insert(0, os.environ.get('CATQ_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hybride')))
+    import catq, catcoats
+    P = catq.PARAMS
+    V, F, Mi, X = catq.make()
+    V = V - np.array([0.0, P['Rc'], 0.0])            # origine = centre de l'anneau
+    k = float(os.environ.get('CAT_K', CAT.get('scale', 0.10)))
+    cx, cy = CAT['c']; fr = Matrix.Translation((cx, cy, z + float(os.environ.get('CAT_DZ', CAT.get('dz', -0.022))))) @ rotz(radians(float(os.environ['CAT_RZ'])) if 'CAT_RZ' in os.environ else CAT['rz']) @ Matrix.Scale(k, 4)
+    cid = os.environ.get('CAT_COAT', catcoats.DEFAULT)
+    me = bpy.data.meshes.new('cat_q'); me.from_pydata([tuple(v) for v in V], [], F); me.update()
+    for m_ in catcoats.coat(cid, k): me.materials.append(m_)
+    for p, mi in zip(me.polygons, Mi): p.material_index = mi; p.use_smooth = True
+    A = me.attributes
+    r_ = A.new('rest', 'FLOAT_VECTOR', 'POINT'); r_.data.foreach_set('vector', X['rest'].ravel().tolist())
+    s_ = A.new('sp', 'FLOAT', 'POINT'); s_.data.foreach_set('value', X['sp'].tolist())
+    p_ = A.new('pts', 'FLOAT', 'POINT'); p_.data.foreach_set('value', X['pts'].tolist())
+    me.set_sharp_from_angle(angle=radians(55))
+    ob = bpy.data.objects.new('cat_q', me); coll.objects.link(ob); ob.matrix_world = fr
+    sub = ob.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
+    wm = catcoats.whisker_material(cid); em = bpy.data.materials.new('cat_eye'); em.use_nodes = True
+    em.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.01, 0.008, 0.012, 1); 
+    objs = [ob]
+    off = np.array([0.0, P['Rc'], 0.0])
+    for kind, mt, rad in (('whisker', wm, 0.024), ('eye', em, 0.026)):
+        for i, pts in enumerate(X['curves'][kind]):
+            q = [tuple(fr @ Vector(tuple(np.array(p) - off))) for p in pts]
+            objs.append(tube(coll, f'cat_{kind}{i}', q, rad * k, mt, radii=[1.0, 0.8, 0.6, 0.35][:len(q)] if kind == 'whisker' else None, res=4))
+    if os.environ.get('CAT_SHADOW_ONLY') == '1':          # calque du bureau : le chat ne projette que son ombre (il est rendu à part, une image par robe)
+        for o_ in objs: o_.visible_camera = False
+    info['cat_frame'] = fr; info['cat_objs'] = objs
 
 
 # ================================================================================ avant-plan ====

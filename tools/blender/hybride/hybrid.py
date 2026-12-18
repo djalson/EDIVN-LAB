@@ -34,7 +34,7 @@ def skinned_part(Q, name, pred, mat):
 
 
 STYLES = {  # id de coiffure du jeu -> (fichier du pack, transformation)
-    'court': ('Hair_SimpleParted', None), 'boucle': ('Hair_SimpleParted', 'curl'), 'long': ('Hair_Long', None),
+    'court': ('Hair_SimpleParted', None), 'boucle': ('Hair_SimpleParted', 'curl'), 'long': ('Hair_Long', 'wave'),
     'queue': ('Hair_Long', 'pony'), 'chignon': ('Hair_Buns', 'bun'), 'carre': ('Hair_Long', 'bob'), 'rase': ('Hair_Buzzed', 'buzz'),
 }
 
@@ -63,24 +63,25 @@ def restyle(Q, mode, zh):
     hm = Q['hair']; me = hm.data; s = Q['s']; lo, hi = hair_bbox(me); ctr = (lo + hi) / 2
     if mode == 'bob':      # carre : la coiffure longue coupee a hauteur de menton, pointes arrondies vers l'exterieur, qui reposent sur le col
         bm = bmesh.new(); bm.from_mesh(me)
-        rng = hi.z - lo.z; cut = lo.z + rng * 0.31
+        rng = hi.z - lo.z; cut = lo.z + rng * 0.42
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(v.co.z > cut for v in f.verts)], context='FACES')
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
         for v in bm.verts:
             w = max(0.0, min(1.0, (cut + 0.075 * rng - v.co.z) / (0.075 * rng)))   # 0 -> 1 sur les derniers 7,5 % de hauteur
             w = w * w * (3 - 2 * w)
             dx, dy = v.co.x - ctr.x, v.co.y - ctr.y; r = math.hypot(dx, dy) or 1.0
-            v.co.x += dx / r * 0.030 * s * w; v.co.y += dy / r * 0.030 * s * w; v.co.z += 0.006 * s * w
+            v.co.x += dx / r * 0.020 * s * w; v.co.y += dy / r * 0.020 * s * w; v.co.z += 0.006 * s * w
         bm.to_mesh(me); bm.free()
-    elif mode == 'pony':   # queue de cheval basse : les meches du bas sont ramenees et serrees a la nuque, puis retombent
-        rng = hi.z - lo.z; cut = lo.z + rng * 0.38; span = 0.22 * rng
-        ytar = lo.y + 0.012 * s
+    elif mode == 'pony':   # queue de cheval haute : les meches du bas (sous l'oreille) sont rassemblees et remontees au sommet de l'arriere du crane ; la nuque reste degagee
+        rng = hi.z - lo.z; cut = lo.z + rng * 0.50; span = 0.20 * rng
+        ytar = lo.y - 0.028 * s; lift = 0.30 * rng
         for v in me.vertices:
             w = max(0.0, min(1.0, (cut - v.co.z) / span)); w = w * w * (3 - 2 * w)
             if w <= 0: continue
-            v.co.x *= (1 - 0.88 * w)
-            v.co.y += (ytar - v.co.y) * 0.80 * w
-            v.co.z = v.co.z - (cut - v.co.z) * 0.55 * w - 0.01 * s * w
+            f = max(0.0, min(1.0, (v.co.z - lo.z) / (cut - lo.z)))
+            v.co.x *= (1 - 0.72 * w) * (0.55 + 0.45 * f)       # la queue s'affine vers les pointes
+            v.co.y += (ytar - v.co.y) * 0.70 * w
+            v.co.z = v.co.z + lift * w - (cut - v.co.z) * 0.55 * w     # la queue part du haut de l'arriere du crane et descend plus bas que les epaules
     elif mode == 'bun':    # chignon : on garde un seul des deux chignons, ramene au centre du dos de la tete
         bm = bmesh.new(); bm.from_mesh(me)
         kill = []; move = []
@@ -99,6 +100,12 @@ def restyle(Q, mode, zh):
         sub = hm.modifiers.new('curl_sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 2
         t = bpy.data.textures.new('curl_n', 'CLOUDS'); t.noise_scale = 0.028; t.noise_depth = 1
         d = hm.modifiers.new('curl', 'DISPLACE'); d.texture = t; d.strength = 0.020; d.mid_level = 0.5; d.texture_coords = 'LOCAL'; d.direction = 'NORMAL'
+    elif mode == 'wave':   # long : meches ondulees (se distingue du carre et de la queue)
+        rng = hi.z - lo.z
+        for v in me.vertices:
+            u = max(0.0, (lo.z + 0.55 * rng - v.co.z) / (0.55 * rng))
+            v.co.x += math.sin(v.co.z / (0.07 * s) + v.co.y * 9.0) * 0.010 * s * u
+            v.co.y += 0.012 * s * u * u
     elif mode == 'buzz':
         pass
     me.update()
