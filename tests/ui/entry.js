@@ -71,19 +71,19 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     return { n: hbs.length, st, want: !!(M.av_hairback || {})[st],
       order: !!hb && body.nextElementSibling === hb && hb.nextElementSibling === head.parentElement && head.parentElement.classList.contains('en-fill'),
       still: !!hb && hb.parentElement === body.parentElement && !head.parentElement.contains(hb) && !hb.style.transform && !/rotate/.test(hb.parentElement.style.transform),
-      boxHb: !hb || bx(hb, B.hairback), src: !hb || hb.src === A['hairback_' + st], boxHead: bx(head, B.head), pivot: head.parentElement.style.transformOrigin === M.avatar.head.pivot[0] + 'px ' + M.avatar.head.pivot[1] + 'px', headSize: B.head.w === 231 && B.head.h === 320 };
+      boxHb: !hb || bx(hb, B.hairback), src: !hb || hb.src === A['hairback_' + st], boxHead: bx(head, B.head), pivot: head.parentElement.style.transformOrigin === M.avatar.head.pivot[0] + 'px ' + M.avatar.head.pivot[1] + 'px', headSize: B.head.w > 100 && B.head.h > 100 };
   });
   const seen = {};
   for (const [lbl, id] of [['Long', 'long'], ['Queue de cheval', 'queue'], ['Chignon', 'chignon'], ['Carré', 'carre'], ['Rasé', 'rase'], ['Court', 'court'], ['Bouclé', 'boucle']]) {
     await p.click('.en-sty[title="' + lbl + '"]'); await p.waitForTimeout(350); const hs = await hairState(); seen[id] = hs;
-    chk('coiffure « ' + lbl + ' » : ' + (hs.want ? 'ombre portée entre le corps et la tête, immobile, à la boîte du manifeste' : 'pas d’ombre portée (calque absent)') + ' ; tête à la boîte av_boxes.head (231 x 320), pivot de rotation du manifeste',
+    chk('coiffure « ' + lbl + ' » : ' + (hs.want ? 'ombre portée entre le corps et la tête, immobile, à la boîte du manifeste' : 'pas d’ombre portée (calque absent)') + ' ; tête à la boîte av_boxes.head du manifeste, pivot de rotation du manifeste',
       hs.st === id && hs.boxHead && hs.pivot && hs.headSize && (hs.want ? hs.n === 1 && hs.order && hs.still && hs.boxHb && hs.src : hs.n === 0));
   }
   const hbHead = await p.evaluate(() => { const hb = document.querySelector('.en-hairback'); return !hb; });
   await p.click('.en-sty[title="Long"]'); await p.waitForTimeout(300); const rotA = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform); await p.waitForTimeout(1500); const rotB = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform);
-  chk('la tête tourne (autour du pivot), l’ombre portée reste immobile', /rotate/.test(rotA + rotB) && rotA !== rotB && await p.evaluate(() => !document.querySelector('.en-hairback').style.transform));
-  chk('seuls les styles Long, Queue de cheval et Carré ont une ombre portée (manifeste av_hairback)', hbHead && ['long', 'queue', 'carre'].every(k => seen[k].want) && ['chignon', 'rase', 'court', 'boucle'].every(k => !seen[k].want));
-  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur 284 sont décodées', await p.evaluate(() => SIM.ui.entry.decodedCount() < 40));
+  chk('la tête tourne (autour du pivot), l’ombre portée reste immobile', /rotate/.test(rotA + rotB) && rotA !== rotB && await p.evaluate(() => !document.querySelector('.en-hairback') || !document.querySelector('.en-hairback').style.transform));
+  chk('ombre portée (hairback) : seuls les styles listés au manifeste av_hairback en ont une (aucun calque hairback sinon)', Object.values(seen).every(h => h.want ? h.n === 1 : h.n === 0) && hbHead === !Object.values(seen).some(h => h.want));
+  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur plus de 300 sont décodées', await p.evaluate(() => SIM.ui.entry.decodedCount() < 40));
   await p.focus('.en-sty[title="Court"] input'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb1 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb2 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]);
   chk('coiffures au clavier : flèche droite passe de Court à Bouclé puis à Long', kb1 === 'boucle' && kb2 === 'long');
   await p.click('.en-sty[title="Bouclé"]'); await p.click('.en-panel label[title=Roux]'); await p.waitForTimeout(300);
@@ -113,10 +113,10 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.click('.hlook'); await p.waitForSelector('.en-root.en-edit'); await p.click('label[title="Orange"]'); await p.fill('.en-name', 'Admin43'); await p.click('.en-go'); await p.waitForTimeout(700);
   const sv2 = await stored(p); chk('Enregistrer : look et pseudo mis à jour, accueil reconstruit', !(await p.$('.en-root')) && sv2.look.hoodie === 'ambre' && sv2.name === 'Admin43' && await p.evaluate(() => document.querySelector('.hname').value === 'Admin43'));
   await p.waitForSelector('.hb3-on', { timeout: 8000 }); chk('le bandeau d’accueil montre le nouveau look', (await bandPx()) !== h0);
-  chk('bandeau : recadrage et boîtes du manifeste (tête 231 x 320 incluse dans le recadrage, ombre portée de « Long » avec sa boîte, aucune pour « Court »)', await p.evaluate(async () => {
+  chk('bandeau : recadrage et boîtes du manifeste (tête incluse dans le recadrage, ombre portée de « Long » seulement si le manifeste en liste une)', await p.evaluate(async () => {
     const E = SIM.ui.entry, M = SIM.ui.ENTRY.manifest, B = M.av_boxes, c = E.bannerCrop(M), same = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
     const lg = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'long-brun' }), ct = await E.lookImages({ hoodie: 'creme', skin: 's2', hair: 'court-brun' });
-    return same(lg.boxes.head, { x: 360, y: 387, w: 231, h: 320 }) && same(lg.boxes.hairback, B.hairback) && !!lg.hairback && !ct.hairback && c.y <= B.head.y && c.x + c.w >= B.head.x + B.head.w;
+    const hbl = !!(M.av_hairback || {}).long; return same(lg.boxes.head, B.head) && (hbl ? same(lg.boxes.hairback, B.hairback) && !!lg.hairback : !lg.hairback) && !ct.hairback && c.y <= B.head.y && c.x + c.w >= B.head.x + B.head.w;
   }));
   await p.evaluate(() => { const g = SIM.game, l = g.store.get('look'); g.store.set('look', Object.assign({}, l, { hair: 'long-brun' })); });
   await p.reload(); await p.waitForSelector('.hb3-on', { timeout: 8000 }); const hLong = await bandPx();

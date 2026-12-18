@@ -26,18 +26,18 @@
    "id": "avatar_body",
    "file": "avatar_body.webp",
    "x": 289,
-   "y": 538,
+   "y": 547,
    "w": 475,
-   "h": 542,
+   "h": 533,
    "depth": 0.55
   },
   {
    "id": "avatar_head",
    "file": "avatar_head.webp",
-   "x": 360,
-   "y": 387,
-   "w": 231,
-   "h": 320,
+   "x": 425,
+   "y": 422,
+   "w": 188,
+   "h": 176,
    "depth": 0.55
   },
   {
@@ -54,7 +54,7 @@
    "file": "avatar_arm_0.webp",
    "x": 648,
    "y": 682,
-   "w": 72,
+   "w": 78,
    "h": 71,
    "depth": 0.55
   },
@@ -63,7 +63,7 @@
    "file": "avatar_arm_1.webp",
    "x": 648,
    "y": 682,
-   "w": 72,
+   "w": 78,
    "h": 71,
    "depth": 0.55
   },
@@ -72,7 +72,7 @@
    "file": "avatar_arm_2.webp",
    "x": 648,
    "y": 682,
-   "w": 72,
+   "w": 78,
    "h": 71,
    "depth": 0.55
   },
@@ -81,7 +81,7 @@
    "file": "avatar_arm_3.webp",
    "x": 648,
    "y": 682,
-   "w": 72,
+   "w": 78,
    "h": 71,
    "depth": 0.55
   }
@@ -105,7 +105,7 @@
    ],
    "x": 648,
    "y": 682,
-   "w": 72,
+   "w": 78,
    "h": 71,
    "fps": 6
   },
@@ -539,27 +539,27 @@
    {
     "id": "s1",
     "label": "Clair",
-    "hex": "#f0cdb7"
+    "hex": "#efcfb0"
    },
    {
     "id": "s2",
     "label": "Hâlé",
-    "hex": "#cf9577"
+    "hex": "#d6a27c"
    },
    {
     "id": "s3",
     "label": "Mat",
-    "hex": "#b27c5a"
+    "hex": "#b0805a"
    },
    {
     "id": "s4",
     "label": "Brun",
-    "hex": "#8a5a40"
+    "hex": "#8a5c40"
    },
    {
     "id": "s5",
     "label": "Foncé",
-    "hex": "#5e3b2b"
+    "hex": "#6a4632"
    }
   ],
   "hair": [
@@ -568,210 +568,210 @@
     "label": "Court, noir",
     "style": "court",
     "color": "noir",
-    "hex": "#2a2430"
+    "hex": "#4b4458"
    },
    {
     "id": "court-brun",
     "label": "Court, brun",
     "style": "court",
     "color": "brun",
-    "hex": "#4a3730"
+    "hex": "#7d5d4e"
    },
    {
     "id": "court-blond",
     "label": "Court, blond",
     "style": "court",
     "color": "blond",
-    "hex": "#c4a56c"
+    "hex": "#d9bd84"
    },
    {
     "id": "court-roux",
     "label": "Court, roux",
     "style": "court",
     "color": "roux",
-    "hex": "#a8512f"
+    "hex": "#c4663a"
    },
    {
     "id": "court-gris",
     "label": "Court, gris",
     "style": "court",
     "color": "gris",
-    "hex": "#a3a1b2"
+    "hex": "#bcb9cc"
    },
    {
     "id": "boucle-noir",
     "label": "Bouclé, noir",
     "style": "boucle",
     "color": "noir",
-    "hex": "#2a2430"
+    "hex": "#4b4458"
    },
    {
     "id": "boucle-brun",
     "label": "Bouclé, brun",
     "style": "boucle",
     "color": "brun",
-    "hex": "#4a3730"
+    "hex": "#7d5d4e"
    },
    {
     "id": "boucle-blond",
     "label": "Bouclé, blond",
     "style": "boucle",
     "color": "blond",
-    "hex": "#c4a56c"
+    "hex": "#d9bd84"
    },
    {
     "id": "boucle-roux",
     "label": "Bouclé, roux",
     "style": "boucle",
     "color": "roux",
-    "hex": "#a8512f"
+    "hex": "#c4663a"
    },
    {
     "id": "boucle-gris",
     "label": "Bouclé, gris",
     "style": "boucle",
     "color": "gris",
-    "hex": "#a3a1b2"
+    "hex": "#bcb9cc"
    },
    {
     "id": "long-noir",
     "label": "Long, noir",
     "style": "long",
     "color": "noir",
-    "hex": "#2a2430"
+    "hex": "#4b4458"
    },
    {
     "id": "long-brun",
     "label": "Long, brun",
     "style": "long",
     "color": "brun",
-    "hex": "#4a3730"
+    "hex": "#7d5d4e"
    },
    {
     "id": "long-blond",
     "label": "Long, blond",
     "style": "long",
     "color": "blond",
-    "hex": "#c4a56c"
+    "hex": "#d9bd84"
    },
    {
     "id": "long-roux",
     "label": "Long, roux",
     "style": "long",
     "color": "roux",
-    "hex": "#a8512f"
+    "hex": "#c4663a"
    },
    {
     "id": "long-gris",
     "label": "Long, gris",
     "style": "long",
     "color": "gris",
-    "hex": "#a3a1b2"
+    "hex": "#bcb9cc"
    },
    {
     "id": "queue-noir",
     "label": "Queue de cheval, noir",
     "style": "queue",
     "color": "noir",
-    "hex": "#2a2430"
+    "hex": "#4b4458"
    },
    {
     "id": "queue-brun",
     "label": "Queue de cheval, brun",
     "style": "queue",
     "color": "brun",
-    "hex": "#4a3730"
+    "hex": "#7d5d4e"
    },
    {
     "id": "queue-blond",
     "label": "Queue de cheval, blond",
     "style": "queue",
     "color": "blond",
-    "hex": "#c4a56c"
+    "hex": "#d9bd84"
    },
    {
     "id": "queue-roux",
     "label": "Queue de cheval, roux",
     "style": "queue",
     "color": "roux",
-    "hex": "#a8512f"
+    "hex": "#c4663a"
    },
    {
     "id": "queue-gris",
     "label": "Queue de cheval, gris",
     "style": "queue",
     "color": "gris",
-    "hex": "#a3a1b2"
+    "hex": "#bcb9cc"
    },
    {
     "id": "chignon-noir",
     "label": "Chignon, noir",
     "style": "chignon",
     "color": "noir",
-    "hex": "#2a2430"
+    "hex": "#4b4458"
    },
    {
     "id": "chignon-brun",
     "label": "Chignon, brun",
     "style": "chignon",
     "color": "brun",
-    "hex": "#4a3730"
+    "hex": "#7d5d4e"
    },
    {
     "id": "chignon-blond",
     "label": "Chignon, blond",
     "style": "chignon",
     "color": "blond",
-    "hex": "#c4a56c"
+    "hex": "#d9bd84"
    },
    {
     "id": "chignon-roux",
     "label": "Chignon, roux",
     "style": "chignon",
     "color": "roux",
-    "hex": "#a8512f"
+    "hex": "#c4663a"
    },
    {
     "id": "chignon-gris",
     "label": "Chignon, gris",
     "style": "chignon",
     "color": "gris",
-    "hex": "#a3a1b2"
+    "hex": "#bcb9cc"
    },
    {
     "id": "carre-noir",
     "label": "Carré, noir",
     "style": "carre",
     "color": "noir",
-    "hex": "#2a2430"
+    "hex": "#4b4458"
    },
    {
     "id": "carre-brun",
     "label": "Carré, brun",
     "style": "carre",
     "color": "brun",
-    "hex": "#4a3730"
+    "hex": "#7d5d4e"
    },
    {
     "id": "carre-blond",
     "label": "Carré, blond",
     "style": "carre",
     "color": "blond",
-    "hex": "#c4a56c"
+    "hex": "#d9bd84"
    },
    {
     "id": "carre-roux",
     "label": "Carré, roux",
     "style": "carre",
     "color": "roux",
-    "hex": "#a8512f"
+    "hex": "#c4663a"
    },
    {
     "id": "carre-gris",
     "label": "Carré, gris",
     "style": "carre",
     "color": "gris",
-    "hex": "#a3a1b2"
+    "hex": "#bcb9cc"
    },
    {
     "id": "rase",
@@ -847,38 +847,27 @@
  "av_boxes": {
   "body": {
    "x": 289,
-   "y": 538,
+   "y": 547,
    "w": 475,
-   "h": 542
+   "h": 533
   },
   "head": {
-   "x": 360,
-   "y": 387,
-   "w": 231,
-   "h": 320
+   "x": 425,
+   "y": 422,
+   "w": 188,
+   "h": 176
   },
   "arm": {
    "x": 648,
    "y": 682,
-   "w": 72,
+   "w": 78,
    "h": 71
-  },
-  "hairback": {
-   "x": 366,
-   "y": 538,
-   "w": 189,
-   "h": 240
   }
  },
  "av_files": {
   "body": "av/body_{hoodie}.webp",
   "head": "av/head_{hair}_{skin}.webp",
-  "arm": "av/arm_{hoodie}_{skin}_{i}.webp",
-  "hairback": "av/hairback_{style}.webp"
+  "arm": "av/arm_{hoodie}_{skin}_{i}.webp"
  },
- "av_hairback": {
-  "long": "av/hairback_long.webp",
-  "queue": "av/hairback_queue.webp",
-  "carre": "av/hairback_carre.webp"
- }
+ "av_hairback": {}
 }
