@@ -1,8 +1,8 @@
 # État du build
 
 - fichier : `dist/EDIVN-Lab.html`
-- taille : 2852168 octets
-- sha256 : `e84f0c3389e2337798b2dbfbc247ef38d3eb0baf79fce7b4cdb4cfde0b106815`
+- taille : 2858256 octets
+- sha256 : `0c3b97e0f1fc9acaf5cf3628017e75e127b7ecc544c64ea45e796fa234b6b3d4`
 - fichiers source assemblés : 141
 - pannes de base : 191
 - compétences : 51

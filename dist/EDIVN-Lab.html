@@ -3628,9 +3628,11 @@ L2.vlansOf = (W, d) => Object.keys(L2.state(W).stp).map(Number).filter(v => L2.b
      • le routeur Active répond à l'ARP de l'adresse virtuelle avec l'adresse MAC virtuelle 0000.0c07.acXX (XX = groupe).
    L'élection garde la mémoire du routeur Active (d._rt.hsrp) : c'est ce qui rend « preempt » observable.
 
-   Écarts assumés (voir docs/LIMITES.md) : bascule instantanée (pas de minuteurs hello / hold rejoués), pas d'états
-   intermédiaires Speak, pas de suivi d'interface (track), pas d'authentification, pas de HSRP version 2, HSRP sur
-   routeur uniquement (pas sur les SVI d'un commutateur de niveau 3).
+   Version 2 (« standby version 2 » sur l'interface, groupes 0-4095, MAC 0000.0C9F.Fxxx) : deux membres de versions différentes
+   ne forment pas un groupe (chacun reste Active de son côté).
+   Écarts assumés (voir docs/LIMITES.md) : bascule instantanée (pas de minuteurs hello / hold rejoués) ; les états
+   intermédiaires (Listen, Speak) ne sont visibles que dans le journal, tous au même instant ; pas de suivi d'interface (track),
+   pas d'authentification, HSRP sur routeur uniquement (pas sur les SVI d'un commutateur de niveau 3).
    ============================================================================ */
 (function (g) {
 'use strict';
@@ -3638,14 +3640,16 @@ const SIM = g.SIM, U = SIM.U, N = SIM.net;
 const H = SIM.hsrp = {};
 
 U.av('hsrp-show-brief', 'Mise en page de « show standby brief » (ligne « P indicates configured to preempt. », colonnes Interface / Grp / Pri / P / State / Active / Standby / Virtual IP, mots local et unknown) : reconstituée de mémoire pour IOS 15.x (2911), à comparer à la capture D1.');
-U.av('hsrp-syslog', 'Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire ; le simulateur ne montre pas les états intermédiaires Listen / Speak. À comparer à la capture D3.');
+U.av('hsrp-syslog', 'Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire (niveau 5 : celui des IOS récents d’après le guide Cisco, Packet Tracer affiche le niveau 6) ; les états intermédiaires Init → Listen → Speak → Standby → Active sont écrits à la suite, au même instant, sans les 10 s de chaque étape. À comparer à une capture d’IOS réel.');
 U.av('hsrp-runcfg', 'Place des lignes « standby » dans « show running-config » (après l’adresse IP de l’interface) et absence de « standby version 1 » : à comparer à une capture.');
 U.av('hsrp-novip', 'Groupe sans adresse virtuelle connue (aucun membre n’a « standby N ip ») : le simulateur le laisse en Init ; comportement exact d’IOS à confirmer.');
 
 const DEF_PRIO = 100;
 H.prioOf = c => (c && c.prio !== undefined ? c.prio : DEF_PRIO);
-H.vmac = grp => '00-00-0C-07-AC-' + (grp & 255).toString(16).toUpperCase().padStart(2, '0');
-H.vmacDotted = grp => '0000.0c07.ac' + (grp & 255).toString(16).padStart(2, '0');
+/* Adresse MAC virtuelle : version 1 → 0000.0C07.ACxx (xx = groupe, 0-255) ; version 2 → 0000.0C9F.Fxxx (xxx = groupe, 0-4095). Source : guide Cisco « Configuring HSRP ». */
+H.version = i => (i && i.hsrpVersion === 2 ? 2 : 1);
+H.vmac = (grp, ver) => ver === 2 ? '00-00-0C-9F-F' + (grp & 4095).toString(16).toUpperCase().padStart(3, '0').replace(/^(.)/, '$1-') : '00-00-0C-07-AC-' + (grp & 255).toString(16).toUpperCase().padStart(2, '0');
+H.vmacDotted = (grp, ver) => ver === 2 ? '0000.0c9f.f' + (grp & 4095).toString(16).padStart(3, '0') : '0000.0c07.ac' + (grp & 255).toString(16).padStart(2, '0');
 const better = (a, b) => (H.prioOf(a.cfg) - H.prioOf(b.cfg)) || (U.ip2n(a.ip) - U.ip2n(b.ip));   // > 0 : a l'emporte sur b
 const mkey = m => m.dev + '|' + m.iface + '|' + m.grp;
 const rtKey = (iface, grp) => iface + '#' + grp;
@@ -3655,8 +3659,8 @@ H.configured = function (d) {
   const out = [];
   if (!d || d.kind !== 'ios-rt') return out;
   for (const n of Object.keys(d.ifaces || {})) {
-    const hs = d.ifaces[n].hsrp; if (!hs) continue;
-    for (const k of Object.keys(hs)) out.push({ iface: n, grp: +k, cfg: hs[k] });
+    const hs = d.ifaces[n].hsrp; if (!hs) continue; const ver = H.version(d.ifaces[n]);
+    for (const k of Object.keys(hs)) { if (+k > (ver === 2 ? 4095 : 255)) continue; out.push({ iface: n, grp: +k, cfg: hs[k], ver }); }
   }
   return out;
 };
@@ -3672,7 +3676,7 @@ function compute(W, prevOf) {
     const up = N.l3up(W, d);
     for (const c of conf) {
       const l = up.find(x => x.name === c.iface); if (!l) continue;
-      members.push({ dev: id, iface: c.iface, grp: c.grp, cfg: c.cfg, ip: l.ip, mask: l.mask });
+      members.push({ dev: id, iface: c.iface, grp: c.grp, ver: c.ver, cfg: c.cfg, ip: l.ip, mask: l.mask });
     }
   }
   /* regroupement : même numéro de groupe et même domaine de diffusion */
@@ -3681,7 +3685,7 @@ function compute(W, prevOf) {
   members.forEach((m, i) => {
     const ends = N.l2Endpoints(W, W.dev[m.dev], m.iface);
     const seen = new Set(ends.map(e => e.dev + '|' + e.iface));
-    members.forEach((o, j) => { if (j > i && o.grp === m.grp && seen.has(o.dev + '|' + o.iface)) parent[find(j)] = find(i); });
+    members.forEach((o, j) => { if (j > i && o.grp === m.grp && o.ver === m.ver && seen.has(o.dev + '|' + o.iface)) parent[find(j)] = find(i); });
   });
   const clusters = {};
   members.forEach((m, i) => { (clusters[find(i)] = clusters[find(i)] || []).push(m); });
@@ -3705,12 +3709,12 @@ function compute(W, prevOf) {
       const state = m === act ? 'Active' : m === sby ? 'Standby' : 'Listen';
       roles[mkey(m)] = { state, active: act, standby: sby, vip, member: m };
     });
-    const vk = act.dev + '|' + act.iface; (vips[vk] = vips[vk] || []).push({ vip, grp: act.grp });
+    const vk = act.dev + '|' + act.iface; (vips[vk] = vips[vk] || []).push({ vip, grp: act.grp, ver: act.ver });
   });
   /* membres configurés mais inactifs (interface coupée, appareil éteint) */
   Object.keys(byDev).forEach(id => byDev[id].forEach(c => {
     const k = id + '|' + c.iface + '|' + c.grp;
-    if (!roles[k]) roles[k] = { state: 'Init', active: null, standby: null, vip: c.cfg.ip || null, member: { dev: id, iface: c.iface, grp: c.grp, cfg: c.cfg, ip: null } };
+    if (!roles[k]) roles[k] = { state: 'Init', active: null, standby: null, vip: c.cfg.ip || null, member: { dev: id, iface: c.iface, grp: c.grp, ver: c.ver, cfg: c.cfg, ip: null } };
   }));
   return { roles, vips, devs: byDev };
 }
@@ -3721,6 +3725,26 @@ H.emit = function (W, devId, msg) {
   const d = W.dev[devId]; (d._rt.hsrpOut = d._rt.hsrpOut || []).push({ msg, t: W.nowOf(devId).getTime() });
 };
 const prevFromRt = W => m => { const d = W.dev[m.dev]; const r = d && d._rt && d._rt.hsrp && d._rt.hsrp[rtKey(m.iface, m.grp)]; return r ? r.state : null; };
+
+/* Étapes journalisées entre deux états (RFC 2281 et guide Cisco : Init → Listen → Speak → Standby → Active ; un Active qui cède passe par Speak).
+   Le simulateur change d'état instantanément : les étapes intermédiaires sont écrites à la suite, au même instant. */
+const ORDER = ['Init', 'Listen', 'Speak', 'Standby', 'Active'];
+H.path = function (from, to) {
+  if (from === to) return [];
+  if (to === 'Init') return [[from, 'Init']];
+  if (from === 'Active') return to === 'Standby' ? [['Active', 'Speak'], ['Speak', 'Standby']] : [['Active', 'Speak'], ['Speak', to]];
+  if (from === 'Standby' && to === 'Listen') return [['Standby', 'Speak'], ['Speak', 'Listen']];
+  if (from === 'Standby' && to === 'Active') return [['Standby', 'Active']];
+  const a = ORDER.indexOf(from), b = ORDER.indexOf(to); const out = [];
+  if (a < 0 || b < 0 || b < a) return [[from, to]];
+  for (let k = a; k < b; k++) out.push([ORDER[k], ORDER[k + 1]]);
+  return out;
+};
+/* Changement de version HSRP sur une interface : les groupes repartent de l'état Init (guide Cisco : « each group will reinitialize »). */
+H.reinit = function (d, iface) {
+  const rt = d._rt && d._rt.hsrp; if (!rt) return;
+  Object.keys(rt).forEach(k => { if (k.indexOf(iface + '#') === 0) rt[k] = { state: 'Init', since: rt[k].since, changes: rt[k].changes || 0 }; });
+};
 
 H.state = function (W) {
   if (W._hsrpHypo) return W._hsrpHypo;
@@ -3739,7 +3763,7 @@ H.state = function (W) {
       if (!old) { d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed - (first ? 3600 * 26 : 0), changes: r.state === 'Init' ? 0 : 1 }; return; }
       if (old.state === r.state) return;
       d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed, changes: (old.changes || 0) + 1 };
-      if (N.powered(d)) H.emit(W, m.dev, '%HSRP-5-STATECHANGE: ' + m.iface + ' Grp ' + m.grp + ' state ' + old.state + ' -> ' + r.state);
+      if (N.powered(d)) H.path(old.state, r.state).forEach(st => H.emit(W, m.dev, '%HSRP-5-STATECHANGE: ' + m.iface + ' Grp ' + m.grp + ' state ' + st[0] + ' -> ' + st[1]));
     });
     W._hsrp = st;
     return st;
@@ -3767,7 +3791,7 @@ H.answers = function (W, d, iface, ip) {
   for (const k of Object.keys(st.vips)) {
     const bar = k.indexOf('|'); if (k.slice(0, bar) !== d.id) continue;
     const ifn = k.slice(bar + 1); if (iface && ifn !== iface) continue;
-    const v = st.vips[k].find(x => x.vip === ip); if (v) return { name: ifn, ip, vip: true, mac: H.vmac(v.grp) };
+    const v = st.vips[k].find(x => x.vip === ip); if (v) return { name: ifn, ip, vip: true, mac: H.vmac(v.grp, v.ver) };
   }
   return null;
 };
@@ -12704,7 +12728,7 @@ add({ id: 'hsrp_priority', level: 3, title: 'HSRP : le routeur de secours est de
 /* ======================= PREEMPT ABSENT ======================= */
 add({ id: 'hsrp_preempt', level: 3, title: 'HSRP : R-CA1 est réparé, mais le trafic passe toujours par le secours', skills: ['hsrp', 'diag'],
   vary: { m: [
-    { key: 'deux', label: 'les lignes « standby 10 preempt » et « standby 20 preempt » manquent sur R-CA1 (configuration restaurée depuis une sauvegarde antérieure à la mise en place)', vlans: [10, 20] },
+    { key: 'deux', label: 'les lignes « standby 10 preempt » et « standby 20 preempt » manquent sur R-CA1 (configuration restaurée depuis une sauvegarde faite avant l’ajout de preempt)', vlans: [10, 20] },
     { key: 'vlan10', label: 'la ligne « standby 10 preempt » manque sur la sous-interface Gi0/0.10 de R-CA1 (le groupe 20 l’a bien)', vlans: [10] }
   ] },
   ticket: tk('Karim Benali (technicien réseau)', 'Colomiers : R-CA1 est revenu, mais ne reprend pas la main', 'Bonjour, R-CA1 a été remis en service ce matin après le remplacement de son alimentation (configuration restaurée depuis notre sauvegarde). Pendant la panne, R-CA2 a bien pris le relais et personne n’a rien remarqué. Mais depuis le retour de R-CA1, la supervision montre que R-CA2 porte encore le trafic. Les priorités n’ont pas changé : 110 sur R-CA1, 100 sur R-CA2. Pouvez-vous regarder ?'),
@@ -16924,7 +16948,7 @@ I.def = def; I.D = D;
 const isParam = w => w[0] === '<';
 const PARAM_HELP = {
   ip: 'A.B.C.D', mask: 'A.B.C.D', wild: 'A.B.C.D', word: 'WORD', text: 'LINE', if: 'IFNAME', iflist: 'IFLIST', vlan: '<1-4094>', vlanlist: 'WORD', num: '<1-65535>',
-  name: 'WORD', port: '<0-65535>', acl: '<1-199>', seq: '<1-2147483647>', int: '<0-4294967295>', mac: 'H.H.H', minute: '<0-35791>', host: 'Hostname or A.B.C.D', byte: '<0-255>'
+  name: 'WORD', port: '<0-65535>', acl: '<1-199>', seq: '<1-2147483647>', int: '<0-4294967295>', mac: 'H.H.H', minute: '<0-35791>', host: 'Hostname or A.B.C.D', byte: '<0-255>', grp: '<0-4095>'
 };
 function paramKind(w) { return w.slice(1, -1).split(':')[0]; }
 function paramLabel(w) { const k = paramKind(w); return PARAM_HELP[k] || k.toUpperCase(); }
@@ -16935,6 +16959,11 @@ function paramOk(sess, kind, tok, toks, i) {
     case 'mask': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'wild': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'host': return /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(tok) ? { used: 1, v: tok } : null;
+    case 'grp': {   /* numéro de groupe HSRP : 0-255 en version 1, 0-4095 sur une interface en « standby version 2 » */
+      if (!/^\d+$/.test(tok)) return null; const n = +tok; const ifs = I.curIfs ? I.curIfs(sess) : [];
+      const v2 = ifs.length === 0 || ifs.every(x => x.obj && x.obj.hsrpVersion === 2);   /* hors configuration d'interface (show) : plage la plus large */
+      return n > (v2 ? 4095 : 255) ? null : { used: 1, v: n };
+    }
     case 'vlan': case 'acl': case 'num': case 'port': case 'int': case 'minute': case 'seq': case 'byte': {
       if (!/^\d+$/.test(tok)) return null; const r = RANGE_ALLOWED[kind]; const n = +tok; if (n < r[0] || n > r[1]) return null; return { used: 1, v: n };
     }
@@ -19143,7 +19172,9 @@ I.IosShell.prototype.flushPend = function (res) {
    Cisco IOS — HSRP : commandes d'interface « standby … », « show standby brief », lignes de « show running-config »
    et messages %HSRP-5-STATECHANGE. Toute sortie est calculée depuis le moteur (src/engine/43-hsrp.js).
    Non reproduits (volontairement, pour ne rien inventer) : « show standby » détaillé (minuteurs, compteurs),
-   « standby version 2 », « standby … track », « standby … authentication », « standby … timers » — voir docs/LIMITES.md.
+   « standby … track », « standby … authentication », « standby … timers », « preempt delay »…
+   Ces commandes existent sur un vrai IOS : le terminal le dit (« commande réelle non gérée par le simulateur », sans effet
+   sur la configuration) au lieu de répondre « Invalid input » — voir docs/LIMITES.md.
    ============================================================================ */
 (function (g) {
 'use strict';
@@ -19158,24 +19189,43 @@ const clean = (i, grp) => { if (i.hsrp && i.hsrp[grp] && !Object.keys(i.hsrp[grp
 const each = (s, r, fn) => { I.curIfs(s).forEach(x => fn(x.obj)); s.mut(r, 'hsrp'); };
 
 const setIp = (grp, ip) => function (a, rest, o, r) { each(this, r, i => { grpCfg(i, grp(a), true).ip = ip(a); }); };
-def('I', 'standby <byte> ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', setIp(a => a[0], a => a[1]), { rt: true });
+def('I', 'standby <grp> ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', setIp(a => a[0], a => a[1]), { rt: true });
 def('I', 'standby ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', setIp(() => 0, a => a[0]), { rt: true });
-def('I', 'standby <byte> priority <byte>', 'Priority level', function (a, rest, o, r) { each(this, r, i => { const c = grpCfg(i, a[0], true); if (a[1] === 100) delete c.prio; else c.prio = a[1]; clean(i, a[0]); }); }, { rt: true });
-def('I', 'standby <byte> preempt', 'Overthrow lower priority Active routers', function (a, rest, o, r) { each(this, r, i => { grpCfg(i, a[0], true).preempt = true; }); }, { rt: true });
+def('I', 'standby <grp> priority <byte>', 'Priority level', function (a, rest, o, r) { each(this, r, i => { const c = grpCfg(i, a[0], true); if (a[1] === 100) delete c.prio; else c.prio = a[1]; clean(i, a[0]); }); }, { rt: true });
+def('I', 'standby <grp> preempt', 'Overthrow lower priority Active routers', function (a, rest, o, r) { each(this, r, i => { grpCfg(i, a[0], true).preempt = true; }); }, { rt: true });
 
 const unset = (field) => function (a, rest, o, r) { each(this, r, i => { const c = grpCfg(i, a[0], false); if (c) { delete c[field]; clean(i, a[0]); } }); };
-def('I', 'no standby <byte> ip', 'Enable HSRP IPv4 and set the virtual IP address', unset('ip'), { rt: true });
-def('I', 'no standby <byte> ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', unset('ip'), { rt: true });
-def('I', 'no standby <byte> priority', 'Priority level', unset('prio'), { rt: true });
-def('I', 'no standby <byte> priority <byte>', 'Priority level', unset('prio'), { rt: true });
-def('I', 'no standby <byte> preempt', 'Overthrow lower priority Active routers', unset('preempt'), { rt: true });
-def('I', 'no standby <byte>', 'group number', function (a, rest, o, r) { each(this, r, i => { if (i.hsrp) { delete i.hsrp[a[0]]; clean(i, a[0]); } }); }, { rt: true });
+def('I', 'no standby <grp> ip', 'Enable HSRP IPv4 and set the virtual IP address', unset('ip'), { rt: true });
+def('I', 'no standby <grp> ip <ip>', 'Enable HSRP IPv4 and set the virtual IP address', unset('ip'), { rt: true });
+def('I', 'no standby <grp> priority', 'Priority level', unset('prio'), { rt: true });
+def('I', 'no standby <grp> priority <byte>', 'Priority level', unset('prio'), { rt: true });
+def('I', 'no standby <grp> preempt', 'Overthrow lower priority Active routers', unset('preempt'), { rt: true });
+def('I', 'no standby <grp>', 'group number', function (a, rest, o, r) { each(this, r, i => { if (i.hsrp) { delete i.hsrp[a[0]]; clean(i, a[0]); } }); }, { rt: true });
 D('standby', 'HSRP interface configuration commands'); D('no standby', 'HSRP interface configuration commands');
+
+/* « standby version {1|2} » : propre à l'interface ; changer de version réinitialise les groupes de l'interface (guide Cisco). */
+const setVer = ver => function (a, rest, o, r) {
+  I.curIfs(this).forEach(x => { const had = x.obj.hsrpVersion === 2 ? 2 : 1; if (had === ver) return; if (ver === 2) x.obj.hsrpVersion = 2; else delete x.obj.hsrpVersion; H.reinit(this.d, x.name); });
+  this.mut(r, 'hsrp');
+};
+def('I', 'standby version 1', 'Set HSRP version 1 (groups 0-255, virtual MAC 0000.0C07.ACxx)', setVer(1), { rt: true });
+def('I', 'standby version 2', 'Set HSRP version 2 (groups 0-4095, virtual MAC 0000.0C9F.Fxxx)', setVer(2), { rt: true });
+def('I', 'no standby version', 'Return to HSRP version 1', setVer(1), { rt: true });
+
+/* Commandes HSRP réelles que le simulateur ne modélise pas : elles ne sont PAS invalides sur un vrai IOS, le terminal ne doit donc
+   pas répondre « Invalid input ». Message explicite, aucune modification de la configuration. */
+const unsup = function (a, rest, o) { o.l(U.av('hsrp-unsupported', 'Commande réelle non gérée par le simulateur : elle existe sur un vrai IOS mais n’a aucun effet ici (minuteurs, suivi d’interface, authentification, délai de préemption, nom de groupe, adresse MAC virtuelle). Voir docs/LIMITES.md.'), 'w'); };
+['standby use-bia *rest', 'standby mac-refresh *rest', 'standby delay *rest', 'standby bfd *rest', 'standby timers *rest', 'standby authentication *rest',
+ 'standby <grp> timers *rest', 'standby <grp> track *rest', 'standby <grp> authentication *rest', 'standby <grp> name *rest', 'standby <grp> mac-address *rest',
+ 'standby <grp> follow *rest', 'standby <grp> use-bia *rest', 'standby <grp> preempt delay *rest', 'standby <grp> preempt delay'].forEach(sp => {
+  def('I', sp, 'HSRP : commande non gérée par le simulateur', unsup);
+  def('I', 'no ' + sp, 'HSRP : commande non gérée par le simulateur', unsup);
+});
 
 /* lignes de « show running-config » (après l'adresse de l'interface) */
 I.rcIfHooks = I.rcIfHooks || [];
 I.rcIfHooks.push(function (i) {
-  const out = []; const hs = i.hsrp || {};
+  const out = []; const hs = i.hsrp || {}; if (i.hsrpVersion === 2) out.push(' standby version 2');
   Object.keys(hs).map(Number).sort((x, y) => x - y).forEach(gp => {
     const c = hs[gp]; const p = gp === 0 ? ' standby ' : ' standby ' + gp + ' ';
     if (c.ip) out.push(p + 'ip ' + c.ip);
@@ -19187,9 +19237,10 @@ I.rcIfHooks.push(function (i) {
 
 /* ------------------------------------------------------------------ show standby brief */
 const shortIf = n => I.shortIf(n);
-def('UP', 'show standby brief', 'Brief output', function (a, rest, o) {
-  const d = this.d, W = this.W; this.env.obs('show:' + d.id + ':standby-brief', true);   /* la vérification d'une panne HSRP est la lecture de l'état, pas un ping */
-  const rows = H.rolesOf(W, d).sort((x, y) => I.portOrder(x.member.iface, y.member.iface) || x.member.grp - y.member.grp);
+const showBrief = (self, o, filter) => {
+  const d = self.d, W = self.W; self.env.obs('show:' + d.id + ':standby-brief', true);   /* la vérification d'une panne HSRP est la lecture de l'état, pas un ping */
+  const rows = H.rolesOf(W, d).filter(r => !filter || ((!filter.iface || r.member.iface === filter.iface) && (filter.grp === undefined || r.member.grp === filter.grp)))
+    .sort((x, y) => I.portOrder(x.member.iface, y.member.iface) || x.member.grp - y.member.grp);
   if (!rows.length) return;
   o.l('                     P indicates configured to preempt.'); o.l('                     |');
   o.l('Interface   Grp  Pri P State   Active          Standby         Virtual IP');
@@ -19199,9 +19250,14 @@ def('UP', 'show standby brief', 'Brief output', function (a, rest, o) {
     const act = r.state === 'Init' ? 'unknown' : who(r.active), sby = r.state === 'Init' ? 'unknown' : who(r.standby);
     o.l(pad(shortIf(m.iface), 12) + pad(m.grp, 5) + pad(H.prioOf(c), 4) + (c.preempt ? 'P ' : '  ') + pad(r.state, 8) + pad(act, 16) + pad(sby, 16) + (r.vip || 'unknown'));
   });
-}, { rt: true });
+};
+def('UP', 'show standby brief', 'Brief output', function (a, rest, o) { showBrief(this, o, null); }, { rt: true });
+def('UP', 'show standby all brief', 'Brief output (all groups, including inactive ones)', function (a, rest, o) { showBrief(this, o, null); }, { rt: true });
+def('UP', 'show standby <if> brief', 'Brief output', function (a, rest, o) { showBrief(this, o, { iface: a[0] }); }, { rt: true });
+def('UP', 'show standby <if> <grp> brief', 'Brief output', function (a, rest, o) { showBrief(this, o, { iface: a[0], grp: a[1] }); }, { rt: true });
 D('show standby', 'HSRP information');
 def('UP', 'show standby', 'HSRP information', function (a, rest, o) { o.l(U.av('ios-standby-bare', 'Commande réelle non gérée par le simulateur : show standby (sortie détaillée). Utilise « show standby brief ».'), 'w'); o.l(''); }, { rt: true });
+['show standby all', 'show standby <if>', 'show standby <if> <grp>', 'show standby <grp>', 'show standby delay *rest', 'show standby neighbors *rest'].forEach(sp => def('UP', sp, 'HSRP information', function (a, rest, o) { o.l(U.av('ios-standby-bare', 'Commande réelle non gérée par le simulateur : show standby (sortie détaillée). Utilise « show standby brief ».'), 'w'); o.l(''); }, { rt: true }));
 
 /* ------------------------------------------------------------------ messages HSRP émis par le moteur → console */
 const flush0 = I.IosShell.prototype.flushPend;

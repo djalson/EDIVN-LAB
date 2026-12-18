@@ -149,6 +149,55 @@ const mk = (id, combo) => { const W = SIM.buildHealthyWorld({ seed: 1 }); const 
   chk(F.evaluate(R.W, R.inst, R.base).status === 'active' && role(R.W, 'R-CA2', 10) === 'Active', 'hsrp_priority : couper puis rétablir R-CA2 ne règle rien (il reprend la main par préemption)');
 }
 
+/* ---------------------------------------------------------------- 4b. commandes réelles non modélisées : message explicite, jamais « Invalid input », configuration intacte */
+{
+  const W = SIM.buildHealthyWorld({ seed: 1 }); const env = T.mk(W);
+  const sh = SIM.emu.openIos(env, 'R-CA1', { via: 'console' }); const run = c => text(sh.exec(c));
+  run('enable'); run('conf t'); run(IFS(10));
+  const before = JSON.stringify(W.d('R-CA1').ifaces['GigabitEthernet0/0.10'].hsrp);
+  const UNSUP = ['standby 10 timers 1 3', 'standby 10 track GigabitEthernet0/1 20', 'standby 10 authentication md5 key-string X', 'standby 10 name EDIVN', 'standby 10 preempt delay minimum 30', 'standby 10 mac-address 0000.0c07.ac99', 'standby 10 use-bia', 'no standby 10 timers'];
+  UNSUP.forEach(c => { const t = run(c); chk(/non gérée par le simulateur/.test(t) && !/Invalid input/.test(t), '« ' + c + ' » : commande réelle, réponse « non gérée par le simulateur » (jamais « Invalid input »)'); });
+  chk(JSON.stringify(W.d('R-CA1').ifaces['GigabitEthernet0/0.10'].hsrp) === before, 'commandes non gérées : la configuration HSRP n’a pas bougé');
+  chk(!/standby 10 (timers|track|authentication|name|mac-address)|standby version/.test((run('end'), ios(env, 'R-CA1', ['enable', 'show running-config']))), 'commandes non gérées : rien n’apparaît dans le running-config');
+  chk(/Invalid input/.test(run('standby 10 priority 300')), 'priorité hors bornes (300) : « Invalid input », comme sur IOS (plage 0-255)');
+  run('conf t'); run(IFS(10));
+  run('no standby 10 preempt'); chk(!(W.d('R-CA1').ifaces['GigabitEthernet0/0.10'].hsrp[10] || {}).preempt, '« no standby 10 preempt » reste géré (pas absorbé par « preempt delay »)');
+  run('standby 10 preempt'); chk(!!W.d('R-CA1').ifaces['GigabitEthernet0/0.10'].hsrp[10].preempt, '« standby 10 preempt » reste géré');
+  run('end'); const full = ios(env, 'R-CA1', ['show standby brief']).split('\n').filter(l => /^Gi\d/.test(l)).length;
+  const one = ios(env, 'R-CA1', ['show standby GigabitEthernet0/0.10 brief']).split('\n').filter(l => /^Gi\d/.test(l));
+  chk(full === 2 && one.length === 1 && /^Gi0\/0\.10\s+10 /.test(one[0]), 'show standby <interface> brief : ne montre que les groupes de cette interface');
+  chk(ios(env, 'R-CA1', ['show standby all brief']).split('\n').filter(l => /^Gi\d/.test(l)).length === 2, 'show standby all brief : tous les groupes');
+  chk(ios(env, 'R-CA1', ['show standby GigabitEthernet0/0.10 20 brief']).split('\n').filter(l => /^Gi\d/.test(l)).length === 0, 'show standby <interface> <groupe> brief : groupe qui n’est pas sur cette interface → rien');
+  chk(/non gérée par le simulateur/.test(ios(env, 'R-CA1', ['show standby GigabitEthernet0/0.10'])) && /non gérée par le simulateur/.test(ios(env, 'R-CA1', ['show standby all'])), 'show standby <interface> et show standby all (détaillés) : « non gérée », rien d’inventé');
+}
+
+/* ---------------------------------------------------------------- 4c. HSRP version 2 (référence : IOS réel, guide Cisco « Configuring HSRP ») et journal état par état */
+{
+  chk(H.vmacDotted(10, 1) === '0000.0c07.ac0a' && H.vmacDotted(10, 2) === '0000.0c9f.f00a' && H.vmacDotted(4095, 2) === '0000.0c9f.ffff' && H.vmac(10, 2) === '00-00-0C-9F-F0-0A' && H.vmac(255, 1) === '00-00-0C-07-AC-FF', 'MAC virtuelle : version 1 = 0000.0c07.acXX, version 2 = 0000.0c9f.fXXX (0000.0c9f.f000 à ffff)');
+  const P = (a, b) => JSON.stringify(H.path(a, b));
+  chk(P('Init', 'Active') === '[["Init","Listen"],["Listen","Speak"],["Speak","Standby"],["Standby","Active"]]', 'journal : Init → Active passe par Listen, Speak, Standby');
+  chk(P('Init', 'Standby') === '[["Init","Listen"],["Listen","Speak"],["Speak","Standby"]]' && P('Standby', 'Active') === '[["Standby","Active"]]', 'journal : Init → Standby par Listen et Speak ; Standby → Active direct');
+  chk(P('Active', 'Standby') === '[["Active","Speak"],["Speak","Standby"]]' && P('Active', 'Init') === '[["Active","Init"]]' && P('Active', 'Active') === '[]', 'journal : un Active qui cède passe par Speak ; Active → Init direct ; pas de message sans changement');
+  const W = SIM.buildHealthyWorld({ seed: 1 }); const env = T.mk(W);
+  const s1 = SIM.emu.openIos(env, 'R-CA1', { via: 'console' }), s2 = SIM.emu.openIos(env, 'R-CA2', { via: 'console' });
+  const r1 = c => text(s1.exec(c)), r2 = c => text(s2.exec(c));
+  r1('enable'); r2('enable');
+  chk(/Invalid input/.test(r1('conf t') + r1(IFS(10)) + r1('standby 300 ip 10.40.10.254')), 'version 1 : un groupe 300 est refusé (plage 0-255)');
+  const out = r1('standby version 2');
+  chk(/Grp 10 state Init -> Listen/.test(out) && /Grp 10 state Speak -> Standby/.test(out) && /Grp 10 state Standby -> Active/.test(out), 'standby version 2 : les groupes de l’interface repartent de Init et le journal montre Listen, Speak, Standby, Active');
+  chk(!/Invalid input/.test(r1('standby 300 priority 90')) && !!W.d('R-CA1').ifaces['GigabitEthernet0/0.10'].hsrp[300], 'version 2 : un groupe 300 est accepté (plage 0-4095)');
+  r1('no standby 300'); r1('end');
+  chk(/ standby version 2\n standby 10 ip 10\.40\.10\.254/.test(ios(env, 'R-CA1', ['enable', 'show running-config'])), 'running-config : « standby version 2 » avant les lignes de groupe');
+  chk(role(W, 'R-CA1', 10) === 'Active' && role(W, 'R-CA2', 10) === 'Active', 'R-CA1 en version 2, R-CA2 en version 1 : deux groupes séparés, chacun Active de son côté (comme en réel)');
+  chk(/10\.40\.10\.254\s+00-00-0c-07-ac-0a|10\.40\.10\.254\s+00-00-0c-9f-f0-0a/.test(win(env, 'PC-C1', ['ping 10.40.20.11', 'arp -a'])), 'split-brain de versions : un poste apprend l’une des deux MAC virtuelles');
+  r2('conf t'); r2(IFS(10)); const o2 = r2('standby version 2'); r2('end');
+  chk(role(W, 'R-CA1', 10) === 'Active' && role(W, 'R-CA2', 10) === 'Standby' && /state Speak -> Standby/.test(o2), 'R-CA2 passe en version 2 : il rejoint le groupe, R-CA1 reste Active, R-CA2 Standby');
+  chk(/0000\.0c9f\.f00a|00-00-0c-9f-f0-0a/i.test(win(env, 'PC-C1', ['ping 10.40.20.11', 'arp -a'])) && N.ping(W, 'PC-C1', '10.40.20.11').ok, 'les postes joignent le VLAN 20 ; l’adresse virtuelle du VLAN 10 est jointe via la MAC virtuelle de version 2');
+  const full = rows(env, 'R-CA2')[0]; chk(/^Gi0\/0\.10 10 100 Standby 10\.40\.10\.252 local 10\.40\.10\.254$/.test(full), 'show standby brief inchangé en version 2 : ' + full);
+  r1('conf t'); r1(IFS(10)); r1('no standby version'); r1('end');
+  chk(!/standby version/.test(ios(env, 'R-CA1', ['enable', 'show running-config'])), '« no standby version » : retour à la version 1, ligne retirée du running-config');
+}
+
 /* ---------------------------------------------------------------- 5. campagne : la mise en place passe avant les pannes HSRP */
 {
   const lv = id => SIM.faults.find(d => d.id === id).level;

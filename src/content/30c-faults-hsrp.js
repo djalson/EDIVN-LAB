@@ -71,7 +71,7 @@ add({ id: 'hsrp_priority', level: 3, title: 'HSRP : le routeur de secours est de
 /* ======================= PREEMPT ABSENT ======================= */
 add({ id: 'hsrp_preempt', level: 3, title: 'HSRP : R-CA1 est réparé, mais le trafic passe toujours par le secours', skills: ['hsrp', 'diag'],
   vary: { m: [
-    { key: 'deux', label: 'les lignes « standby 10 preempt » et « standby 20 preempt » manquent sur R-CA1 (configuration restaurée depuis une sauvegarde antérieure à la mise en place)', vlans: [10, 20] },
+    { key: 'deux', label: 'les lignes « standby 10 preempt » et « standby 20 preempt » manquent sur R-CA1 (configuration restaurée depuis une sauvegarde faite avant l’ajout de preempt)', vlans: [10, 20] },
     { key: 'vlan10', label: 'la ligne « standby 10 preempt » manque sur la sous-interface Gi0/0.10 de R-CA1 (le groupe 20 l’a bien)', vlans: [10] }
   ] },
   ticket: tk('Karim Benali (technicien réseau)', 'Colomiers : R-CA1 est revenu, mais ne reprend pas la main', 'Bonjour, R-CA1 a été remis en service ce matin après le remplacement de son alimentation (configuration restaurée depuis notre sauvegarde). Pendant la panne, R-CA2 a bien pris le relais et personne n’a rien remarqué. Mais depuis le retour de R-CA1, la supervision montre que R-CA2 porte encore le trafic. Les priorités n’ont pas changé : 110 sur R-CA1, 100 sur R-CA2. Pouvez-vous regarder ?'),

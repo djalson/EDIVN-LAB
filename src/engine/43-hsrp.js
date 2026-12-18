@@ -14,9 +14,11 @@
      • le routeur Active répond à l'ARP de l'adresse virtuelle avec l'adresse MAC virtuelle 0000.0c07.acXX (XX = groupe).
    L'élection garde la mémoire du routeur Active (d._rt.hsrp) : c'est ce qui rend « preempt » observable.
 
-   Écarts assumés (voir docs/LIMITES.md) : bascule instantanée (pas de minuteurs hello / hold rejoués), pas d'états
-   intermédiaires Speak, pas de suivi d'interface (track), pas d'authentification, pas de HSRP version 2, HSRP sur
-   routeur uniquement (pas sur les SVI d'un commutateur de niveau 3).
+   Version 2 (« standby version 2 » sur l'interface, groupes 0-4095, MAC 0000.0C9F.Fxxx) : deux membres de versions différentes
+   ne forment pas un groupe (chacun reste Active de son côté).
+   Écarts assumés (voir docs/LIMITES.md) : bascule instantanée (pas de minuteurs hello / hold rejoués) ; les états
+   intermédiaires (Listen, Speak) ne sont visibles que dans le journal, tous au même instant ; pas de suivi d'interface (track),
+   pas d'authentification, HSRP sur routeur uniquement (pas sur les SVI d'un commutateur de niveau 3).
    ============================================================================ */
 (function (g) {
 'use strict';
@@ -24,14 +26,16 @@ const SIM = g.SIM, U = SIM.U, N = SIM.net;
 const H = SIM.hsrp = {};
 
 U.av('hsrp-show-brief', 'Mise en page de « show standby brief » (ligne « P indicates configured to preempt. », colonnes Interface / Grp / Pri / P / State / Active / Standby / Virtual IP, mots local et unknown) : reconstituée de mémoire pour IOS 15.x (2911), à comparer à la capture D1.');
-U.av('hsrp-syslog', 'Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire ; le simulateur ne montre pas les états intermédiaires Listen / Speak. À comparer à la capture D3.');
+U.av('hsrp-syslog', 'Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire (niveau 5 : celui des IOS récents d’après le guide Cisco, Packet Tracer affiche le niveau 6) ; les états intermédiaires Init → Listen → Speak → Standby → Active sont écrits à la suite, au même instant, sans les 10 s de chaque étape. À comparer à une capture d’IOS réel.');
 U.av('hsrp-runcfg', 'Place des lignes « standby » dans « show running-config » (après l’adresse IP de l’interface) et absence de « standby version 1 » : à comparer à une capture.');
 U.av('hsrp-novip', 'Groupe sans adresse virtuelle connue (aucun membre n’a « standby N ip ») : le simulateur le laisse en Init ; comportement exact d’IOS à confirmer.');
 
 const DEF_PRIO = 100;
 H.prioOf = c => (c && c.prio !== undefined ? c.prio : DEF_PRIO);
-H.vmac = grp => '00-00-0C-07-AC-' + (grp & 255).toString(16).toUpperCase().padStart(2, '0');
-H.vmacDotted = grp => '0000.0c07.ac' + (grp & 255).toString(16).padStart(2, '0');
+/* Adresse MAC virtuelle : version 1 → 0000.0C07.ACxx (xx = groupe, 0-255) ; version 2 → 0000.0C9F.Fxxx (xxx = groupe, 0-4095). Source : guide Cisco « Configuring HSRP ». */
+H.version = i => (i && i.hsrpVersion === 2 ? 2 : 1);
+H.vmac = (grp, ver) => ver === 2 ? '00-00-0C-9F-F' + (grp & 4095).toString(16).toUpperCase().padStart(3, '0').replace(/^(.)/, '$1-') : '00-00-0C-07-AC-' + (grp & 255).toString(16).toUpperCase().padStart(2, '0');
+H.vmacDotted = (grp, ver) => ver === 2 ? '0000.0c9f.f' + (grp & 4095).toString(16).padStart(3, '0') : '0000.0c07.ac' + (grp & 255).toString(16).padStart(2, '0');
 const better = (a, b) => (H.prioOf(a.cfg) - H.prioOf(b.cfg)) || (U.ip2n(a.ip) - U.ip2n(b.ip));   // > 0 : a l'emporte sur b
 const mkey = m => m.dev + '|' + m.iface + '|' + m.grp;
 const rtKey = (iface, grp) => iface + '#' + grp;
@@ -41,8 +45,8 @@ H.configured = function (d) {
   const out = [];
   if (!d || d.kind !== 'ios-rt') return out;
   for (const n of Object.keys(d.ifaces || {})) {
-    const hs = d.ifaces[n].hsrp; if (!hs) continue;
-    for (const k of Object.keys(hs)) out.push({ iface: n, grp: +k, cfg: hs[k] });
+    const hs = d.ifaces[n].hsrp; if (!hs) continue; const ver = H.version(d.ifaces[n]);
+    for (const k of Object.keys(hs)) { if (+k > (ver === 2 ? 4095 : 255)) continue; out.push({ iface: n, grp: +k, cfg: hs[k], ver }); }
   }
   return out;
 };
@@ -58,7 +62,7 @@ function compute(W, prevOf) {
     const up = N.l3up(W, d);
     for (const c of conf) {
       const l = up.find(x => x.name === c.iface); if (!l) continue;
-      members.push({ dev: id, iface: c.iface, grp: c.grp, cfg: c.cfg, ip: l.ip, mask: l.mask });
+      members.push({ dev: id, iface: c.iface, grp: c.grp, ver: c.ver, cfg: c.cfg, ip: l.ip, mask: l.mask });
     }
   }
   /* regroupement : même numéro de groupe et même domaine de diffusion */
@@ -67,7 +71,7 @@ function compute(W, prevOf) {
   members.forEach((m, i) => {
     const ends = N.l2Endpoints(W, W.dev[m.dev], m.iface);
     const seen = new Set(ends.map(e => e.dev + '|' + e.iface));
-    members.forEach((o, j) => { if (j > i && o.grp === m.grp && seen.has(o.dev + '|' + o.iface)) parent[find(j)] = find(i); });
+    members.forEach((o, j) => { if (j > i && o.grp === m.grp && o.ver === m.ver && seen.has(o.dev + '|' + o.iface)) parent[find(j)] = find(i); });
   });
   const clusters = {};
   members.forEach((m, i) => { (clusters[find(i)] = clusters[find(i)] || []).push(m); });
@@ -91,12 +95,12 @@ function compute(W, prevOf) {
       const state = m === act ? 'Active' : m === sby ? 'Standby' : 'Listen';
       roles[mkey(m)] = { state, active: act, standby: sby, vip, member: m };
     });
-    const vk = act.dev + '|' + act.iface; (vips[vk] = vips[vk] || []).push({ vip, grp: act.grp });
+    const vk = act.dev + '|' + act.iface; (vips[vk] = vips[vk] || []).push({ vip, grp: act.grp, ver: act.ver });
   });
   /* membres configurés mais inactifs (interface coupée, appareil éteint) */
   Object.keys(byDev).forEach(id => byDev[id].forEach(c => {
     const k = id + '|' + c.iface + '|' + c.grp;
-    if (!roles[k]) roles[k] = { state: 'Init', active: null, standby: null, vip: c.cfg.ip || null, member: { dev: id, iface: c.iface, grp: c.grp, cfg: c.cfg, ip: null } };
+    if (!roles[k]) roles[k] = { state: 'Init', active: null, standby: null, vip: c.cfg.ip || null, member: { dev: id, iface: c.iface, grp: c.grp, ver: c.ver, cfg: c.cfg, ip: null } };
   }));
   return { roles, vips, devs: byDev };
 }
@@ -107,6 +111,26 @@ H.emit = function (W, devId, msg) {
   const d = W.dev[devId]; (d._rt.hsrpOut = d._rt.hsrpOut || []).push({ msg, t: W.nowOf(devId).getTime() });
 };
 const prevFromRt = W => m => { const d = W.dev[m.dev]; const r = d && d._rt && d._rt.hsrp && d._rt.hsrp[rtKey(m.iface, m.grp)]; return r ? r.state : null; };
+
+/* Étapes journalisées entre deux états (RFC 2281 et guide Cisco : Init → Listen → Speak → Standby → Active ; un Active qui cède passe par Speak).
+   Le simulateur change d'état instantanément : les étapes intermédiaires sont écrites à la suite, au même instant. */
+const ORDER = ['Init', 'Listen', 'Speak', 'Standby', 'Active'];
+H.path = function (from, to) {
+  if (from === to) return [];
+  if (to === 'Init') return [[from, 'Init']];
+  if (from === 'Active') return to === 'Standby' ? [['Active', 'Speak'], ['Speak', 'Standby']] : [['Active', 'Speak'], ['Speak', to]];
+  if (from === 'Standby' && to === 'Listen') return [['Standby', 'Speak'], ['Speak', 'Listen']];
+  if (from === 'Standby' && to === 'Active') return [['Standby', 'Active']];
+  const a = ORDER.indexOf(from), b = ORDER.indexOf(to); const out = [];
+  if (a < 0 || b < 0 || b < a) return [[from, to]];
+  for (let k = a; k < b; k++) out.push([ORDER[k], ORDER[k + 1]]);
+  return out;
+};
+/* Changement de version HSRP sur une interface : les groupes repartent de l'état Init (guide Cisco : « each group will reinitialize »). */
+H.reinit = function (d, iface) {
+  const rt = d._rt && d._rt.hsrp; if (!rt) return;
+  Object.keys(rt).forEach(k => { if (k.indexOf(iface + '#') === 0) rt[k] = { state: 'Init', since: rt[k].since, changes: rt[k].changes || 0 }; });
+};
 
 H.state = function (W) {
   if (W._hsrpHypo) return W._hsrpHypo;
@@ -125,7 +149,7 @@ H.state = function (W) {
       if (!old) { d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed - (first ? 3600 * 26 : 0), changes: r.state === 'Init' ? 0 : 1 }; return; }
       if (old.state === r.state) return;
       d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed, changes: (old.changes || 0) + 1 };
-      if (N.powered(d)) H.emit(W, m.dev, '%HSRP-5-STATECHANGE: ' + m.iface + ' Grp ' + m.grp + ' state ' + old.state + ' -> ' + r.state);
+      if (N.powered(d)) H.path(old.state, r.state).forEach(st => H.emit(W, m.dev, '%HSRP-5-STATECHANGE: ' + m.iface + ' Grp ' + m.grp + ' state ' + st[0] + ' -> ' + st[1]));
     });
     W._hsrp = st;
     return st;
@@ -153,7 +177,7 @@ H.answers = function (W, d, iface, ip) {
   for (const k of Object.keys(st.vips)) {
     const bar = k.indexOf('|'); if (k.slice(0, bar) !== d.id) continue;
     const ifn = k.slice(bar + 1); if (iface && ifn !== iface) continue;
-    const v = st.vips[k].find(x => x.vip === ip); if (v) return { name: ifn, ip, vip: true, mac: H.vmac(v.grp) };
+    const v = st.vips[k].find(x => x.vip === ip); if (v) return { name: ifn, ip, vip: true, mac: H.vmac(v.grp, v.ver) };
   }
   return null;
 };
