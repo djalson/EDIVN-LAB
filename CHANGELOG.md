@@ -1,5 +1,28 @@
 # Historique des versions
 
+## Non publié — HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
+
+### Nouveau
+- **Passerelle redondante HSRP à Colomiers** : deux routeurs, R-CA1 (principal, priorité 110, preempt) et R-CA2 (secours), adresse virtuelle .254 pour les VLAN 10 et 20. Élection, préemption, bascule, adresse et MAC virtuelles sont calculées par le moteur ; `standby …` et `show standby brief` dans la console IOS.
+- **Mise en place avant les pannes** : `hsrp_setup` (niveau 2, 2 variantes : rien de configuré, ou configuration commencée sur R-CA1 seulement) est la première panne HSRP proposée par la campagne. Elle se valide par une **sonde de bascule** (« si R-CA1 tombait, les postes joindraient-ils encore l'autre VLAN ? »).
+- 3 pannes associées (niveau 3) : `hsrp_priority` (le secours est devenu actif), `hsrp_preempt` (R-CA1 réparé ne reprend pas la main), `hsrp_gateway` (un poste sur l'adresse réelle d'un routeur en panne). Total : 191 pannes, compétence `hsrp`, chapitre 10 à 16 pannes.
+- **Parcours de sécurisation** (`SIM.CHAPTERS_EXT`) : des chapitres numérotés à partir de 12, ouverts quand la campagne d'origine est terminée, qui commencent par une **mission de mise en place** (le joueur construit le service) puis tirent des pannes posées sur le **monde de référence** que la mise en place construit. Mécanique commune : `docs/CHANTIERS.md`.
+- **Chapitre 13, « Le moindre privilège »** : mise en place (OU, groupes, compte d'administration séparé, quota de jonction à 0, redircmp, délégation, PSO) et 4 pannes : `priv_join_n2`, `priv_quota_n1`, `priv_pso_dl`, `priv_pso_prec`.
+- Commandes émulées : `runas`, `redircmp`, `dsacls` (délégation « créer des ordinateurs » seulement), `New-ADComputer`, `New-ADOrganizationalUnit`, `New-ADGroup`, `New-ADUser`, `Set-ADDomain` / `Set-ADObject` (quota), `Get-ADObject`, `Get/New/Set-ADFineGrainedPasswordPolicy`, `Add/Remove-ADFineGrainedPasswordPolicySubject`, `Get-ADUserResultantPasswordPolicy`, `Remove-ADComputer`, `Remove-ADGroupMember`.
+- Le monde simulé applique la PSO résultante d'un compte (ouverture de session, expiration, verrouillage, complexité à la réinitialisation).
+- **Commandes HSRP réelles non modélisées** (`standby version`, `timers`, `track`, `authentication`, `name`, `mac-address`, `use-bia`, `preempt delay`…) : le terminal répond « commande réelle non gérée par le simulateur », sans effet sur la configuration, au lieu d'« Invalid input ». `show standby <interface> brief`, `show standby all brief` et `show standby <interface> <groupe> brief` sont gérés.
+- **HSRP version 2** (`standby version 2`, groupes 0-4095, MAC virtuelle 0000.0c9f.fXXX, ligne `standby version 2` dans le running-config) et journal état par état (Init → Listen → Speak → Standby → Active, Active → Speak → Standby) ; référence : l'IOS réel. Deux routeurs de versions différentes ne forment pas un groupe (chacun reste Active de son côté).
+- **`Get-ADDomain`** (sous-ensemble : `ComputersContainer`, `DistinguishedName`, `DNSRoot`, `Name`, `NetBIOSName`, `ObjectClass`, `PDCEmulator`, `UsersContainer`) : permet de contrôler `redircmp`.
+
+### Modifié
+- Les postes de Colomiers ont maintenant une passerelle (.254) : les VLAN 10 et 20 se joignent par le routage HSRP (`tests/assert-world.js` mis à jour en conséquence).
+
+### Inchangé
+- Les pannes d’origine, les 11 chapitres et tous les tirages d'origine (`SIM.mainDraw` écarte les missions de sécurisation du bac à sable, de l'astreinte, des missions composées et des événements).
+
+### Tests
+- `tests/hsrp.js` : moteur, console, postes, chaque panne réparée au terminal jusqu'à la clôture, contournements reconnus, ordre de la campagne.
+
 ## Non publié — écran d'entrée en 3D
 
 ### Nouveau

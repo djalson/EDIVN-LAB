@@ -22,7 +22,7 @@ W_.resolveHost = function (s, name) {
   if (!r.ok) s.env.advance(r.err === 'nxdomain' ? 0 : 4);
   return r;
 };
-W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
+W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
 W_.ptrName = function (s, ip) {
   const rev = ip.split('.').reverse().join('.') + '.in-addr.arpa';
   for (const sv of N.dnsServersOf(s.W, s.d)) {

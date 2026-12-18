@@ -10,6 +10,9 @@ SIM.faults = SIM.faults || [];
 SIM.probes = SIM.probes || {};
 SIM.steps = SIM.steps || {};
 const F = SIM.fault = {};
+/* Tirages « principaux » (bac à sable, astreinte, ticket du jour, événements, missions composées, fiche) : seulement les pannes sans `track`.
+   Une panne d'un parcours à part (chapitres de sécurisation, docs/CHANTIERS.md) n'est servie que par son chapitre ou demandée par son identifiant. */
+SIM.mainDraw = d => !d.track;
 
 /* ------------------------------------------------------------------ gabarits {{x}} */
 function lookup(vars, path) { let cur = vars; for (const k of path.split('.')) { if (cur == null) return undefined; cur = cur[k]; } return cur; }
@@ -38,6 +41,9 @@ F.instantiate = function (def, seed, forced) {
   const body = {};
   for (const k of Object.keys(def)) { if (k === 'vary') continue; body[k] = F.subst(def[k], vars); }
   body.vars = vars; body.id = def.id; body.def = def;
+  /* monde de référence (docs/CHANTIERS.md) : une panne posée sur ce qu'un chapitre a construit (def.base) reçoit d'abord la construction
+     de référence, puis sa propre injection. Le monde sain n'est jamais modifié : la construction fait partie de l'injection. */
+  if (def.base) { const bw = (SIM.WORLDS || {})[def.base]; if (!bw) throw new Error('Monde de référence inconnu : ' + def.base); body.baseSteps = U.clone(bw.steps); body.inject = body.baseSteps.concat(body.inject || []); }
   body.probes = (body.probes || []).map((p, i) => Object.assign({ id: 'p' + (i + 1) }, p));
   body.rt = { okSince: null, okVer: null, status: 'active', reasons: [] };
   return body;
@@ -212,7 +218,8 @@ F.evaluate = function (W, inst, base) {
   if (!allOk) { rt.okSince = null; rt.okVer = null; }
   const rootsFixed = F.rootsFixed(W, inst, base);
   const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst);
-  const verified = allOk && pats.some(pt => W.observedOk(pt, rt.okVer));
+  /* verifyAll : toutes les vérifications sont exigées (cahier de tests d'une mission de mise en place), sinon une seule suffit */
+  const verified = allOk && (inst.verifyAll ? pats.every(pt => W.observedOk(pt, rt.okVer)) : pats.some(pt => W.observedOk(pt, rt.okVer)));
   rt.status = !allOk ? 'active' : !rootsFixed ? 'workaround' : verified ? 'resolved' : 'fixed';
   rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified;
   return rt;

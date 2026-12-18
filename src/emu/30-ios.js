@@ -68,18 +68,23 @@ I.def = def; I.D = D;
 const isParam = w => w[0] === '<';
 const PARAM_HELP = {
   ip: 'A.B.C.D', mask: 'A.B.C.D', wild: 'A.B.C.D', word: 'WORD', text: 'LINE', if: 'IFNAME', iflist: 'IFLIST', vlan: '<1-4094>', vlanlist: 'WORD', num: '<1-65535>',
-  name: 'WORD', port: '<0-65535>', acl: '<1-199>', seq: '<1-2147483647>', int: '<0-4294967295>', mac: 'H.H.H', minute: '<0-35791>', host: 'Hostname or A.B.C.D'
+  name: 'WORD', port: '<0-65535>', acl: '<1-199>', seq: '<1-2147483647>', int: '<0-4294967295>', mac: 'H.H.H', minute: '<0-35791>', host: 'Hostname or A.B.C.D', byte: '<0-255>', grp: '<0-4095>'
 };
 function paramKind(w) { return w.slice(1, -1).split(':')[0]; }
 function paramLabel(w) { const k = paramKind(w); return PARAM_HELP[k] || k.toUpperCase(); }
-const RANGE_ALLOWED = { vlan: [1, 4094], acl: [1, 2699], num: [0, 65535], port: [0, 65535], int: [0, 4294967295], minute: [0, 35791], seq: [1, 2147483647] };
+const RANGE_ALLOWED = { vlan: [1, 4094], acl: [1, 2699], num: [0, 65535], port: [0, 65535], int: [0, 4294967295], minute: [0, 35791], seq: [1, 2147483647], byte: [0, 255] };
 function paramOk(sess, kind, tok, toks, i) {
   switch (kind) {
     case 'ip': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'mask': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'wild': return U.isIP(tok) ? { used: 1, v: tok } : null;
     case 'host': return /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(tok) ? { used: 1, v: tok } : null;
-    case 'vlan': case 'acl': case 'num': case 'port': case 'int': case 'minute': case 'seq': {
+    case 'grp': {   /* numéro de groupe HSRP : 0-255 en version 1, 0-4095 sur une interface en « standby version 2 » */
+      if (!/^\d+$/.test(tok)) return null; const n = +tok; const ifs = I.curIfs ? I.curIfs(sess) : [];
+      const v2 = ifs.length === 0 || ifs.every(x => x.obj && x.obj.hsrpVersion === 2);   /* hors configuration d'interface (show) : plage la plus large */
+      return n > (v2 ? 4095 : 255) ? null : { used: 1, v: n };
+    }
+    case 'vlan': case 'acl': case 'num': case 'port': case 'int': case 'minute': case 'seq': case 'byte': {
       if (!/^\d+$/.test(tok)) return null; const r = RANGE_ALLOWED[kind]; const n = +tok; if (n < r[0] || n > r[1]) return null; return { used: 1, v: n };
     }
     case 'if': {

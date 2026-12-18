@@ -17,9 +17,9 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Linux (bash) | 86 | 62 | 2 | 22 | 0 |
 | SQL (mysql) | 27 | 16 | 3 | 8 | 0 |
 | Cisco IOS (SW-CA) | 66 | 32 | 1 | 33 | 0 |
-| Cisco IOS (R-LB3) | 66 | 33 | 0 | 33 | 0 |
+| Cisco IOS (R-LB3) | 66 | 34 | 0 | 32 | 0 |
 | Cisco IOS config (SW-CA) | 38 | 23 | 0 | 11 | 4 |
-| Cisco IOS config (R-LB3) | 32 | 16 | 0 | 13 | 3 |
+| Cisco IOS config (R-LB3) | 32 | 19 | 0 | 10 | 3 |
 
 ## Écarts (à corriger : plateforme, commande, réponse actuelle, réponse cible)
 
@@ -109,7 +109,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Cisco IOS (R-LB3) | `show etherchannel port-channel` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show ip ospf database` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show lldp neighbors` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (R-LB3) | `show standby brief` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show vtp status` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show port-security` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show port-security interface FastEthernet0/1` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
@@ -147,9 +146,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Cisco IOS config (SW-CA) | `system mtu 1500` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS config (SW-CA) | `hostname SW-CA` | sans effet | (acceptée, running-config inchangé) | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS config (R-LB3) | `interface GigabitEthernet0/0 ▸ ip ospf network point-to-point` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS config (R-LB3) | `interface GigabitEthernet0/0 ▸ standby 1 ip 10.30.1.254` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS config (R-LB3) | `interface GigabitEthernet0/0 ▸ standby 1 priority 110` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS config (R-LB3) | `interface GigabitEthernet0/0 ▸ standby 1 preempt` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS config (R-LB3) | `interface GigabitEthernet0/0 ▸ ip ospf authentication message-digest` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS config (R-LB3) | `interface GigabitEthernet0/0 ▸ bandwidth 1000000` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS config (R-LB3) | `router ospf 1 ▸ router-id 10.30.255.3` | sans effet | (acceptée, running-config inchangé) | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
@@ -225,6 +221,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 |---|---|---|
 | Cisco IOS Software, C3560 Software (C3560-IPSERVICESK9-M), Version 12.2(55)SE12 | cisco WS-C3560-24PS-S (PowerPC405) processor (revision G0) | SW-T1, SW-CA |
 | Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE4 | cisco WS-C2960-24TT-L (PowerPC405) processor (revision N0) | SW-T2, SW-T3, SW-B1, SW-CB, SW-CC |
-| Cisco IOS Software, C2900 Software (C2900-UNIVERSALK9-M), Version 15.2(4)M3 | Cisco CISCO2911/K9 (revision 1.0) | R-B1, R-RV1, R-LB1, R-LB2, R-LB3, R-LB4, R-LB5, R-LB6 |
+| Cisco IOS Software, C2900 Software (C2900-UNIVERSALK9-M), Version 15.2(4)M3 | Cisco CISCO2911/K9 (revision 1.0) | R-B1, R-RV1, R-LB1, R-LB2, R-LB3, R-LB4, R-LB5, R-LB6, R-CA1, R-CA2 |
 
 **Linux : paquets.** Le simulateur déclare, comme paquets installés par défaut, **curl, nano, bind9-host, bind9-dnsutils, mariadb-client** (`B.DEFAULT_PKGS`, `apt list --installed` ne montre que ceux-là, plus ceux que le joueur installe). **Quels paquets le TP Linux installe réellement : non établi** — aucun document du dépôt ne le dit ; `docs/LIMITES.md` affirme seulement que `netstat`, `ifconfig` et `traceroute` ne sont pas installés par défaut « comme sur la VM Debian du laboratoire », sans liste. **Incohérence interne constatée, non corrigée** (D-99 : aucun changement Linux sans relevé) : le serveur exécute `apache2`, `mariadb`, `nginx`, `bind9`, `ufw`, `ssh` (services visibles par `systemctl`), mais `apt list --installed` ne liste pas les paquets serveur correspondants.

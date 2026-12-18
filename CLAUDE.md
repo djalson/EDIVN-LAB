@@ -18,7 +18,7 @@ Les tests d'interface lisent `dist/` : **toujours reconstruire avant**.
 ## Architecture
 
 - `src/engine` : moteur sans DOM (monde, réseau, pannes, jeu, progression, **campagne**, **fiche**). Testable sous Node.
-- `src/content` : le monde, les 187 pannes (des données), les compétences, **les chapitres**.
+- `src/content` : le monde, les 191 pannes (des données), les compétences, **les chapitres**.
 - `src/emu` : terminaux (cmd, PowerShell, bash, IOS, pfSense).
 - `src/ui`, `src/css` : interfaces.
 - `assets/entry` + `tools/blender` : écran d'entrée 3D (images rendues sous Blender, embarquées par `build.js` ; scripts de rendu). Présentation seulement : il ne touche ni au moteur, ni aux pannes, ni au barème. Lire `docs/ASSETS-ENTREE.md`.
@@ -37,4 +37,4 @@ Espace de noms unique `SIM`. Ajouter une panne = ajouter une donnée ; elle rejo
 
 ## À lire
 
-`docs/CAMPAGNE.md` (V3), `docs/PROGRESSION.md` (XP, arbre), `docs/LIMITES.md`, `docs/FORMAT-SCENARIO.md`, `docs/ASSETS-ENTREE.md` (écran d'entrée), `docs/CREDITS.md`.
+`docs/CAMPAGNE.md` (V3), `docs/CHANTIERS.md` (chapitres de sécurisation : mise en place + pannes), `docs/PROGRESSION.md` (XP, arbre), `docs/LIMITES.md`, `docs/FORMAT-SCENARIO.md`, `docs/ASSETS-ENTREE.md` (écran d'entrée), `docs/CREDITS.md`.

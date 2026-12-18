@@ -44,9 +44,9 @@ const SITES = {
   },
   colomiers: {
     label: 'Colomiers', w: 900, h: 560,
-    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Colomiers (maquette EtherChannel / Spanning Tree : cœur SW-CA, Port-channel 1 vers SW-CB)' }],
-    nodes: [['SW-CA', 330, 80, 'switch', 'Cœur (racine STP)'], ['SW-CB', 150, 270, 'switch', 'Commutateur B (Po1 vers SW-CA)'], ['SW-CC', 560, 270, 'switch', 'Commutateur C (Fa0/23 vers SW-CA)'], ['PC-C1', 60, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C3', 250, 430, 'pc', 'Atelier (VLAN 20)'], ['PC-C2', 470, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C4', 660, 430, 'pc', 'Atelier (VLAN 20)']],
-    links: [['SW-CA', 'SW-CB'], ['SW-CA', 'SW-CC'], ['SW-CB', 'PC-C1'], ['SW-CB', 'PC-C3'], ['SW-CC', 'PC-C2'], ['SW-CC', 'PC-C4']]
+    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Colomiers (maquette EtherChannel / Spanning Tree / HSRP : cœur SW-CA, Port-channel 1 vers SW-CB, passerelle doublée)' }],
+    nodes: [['R-CA1', 90, 80, 'router', 'Passerelle principale (HSRP)'], ['R-CA2', 580, 80, 'router', 'Passerelle de secours (HSRP)'], ['SW-CA', 330, 80, 'switch', 'Cœur (racine STP)'], ['SW-CB', 150, 270, 'switch', 'Commutateur B (Po1 vers SW-CA)'], ['SW-CC', 560, 270, 'switch', 'Commutateur C (Fa0/23 vers SW-CA)'], ['PC-C1', 60, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C3', 250, 430, 'pc', 'Atelier (VLAN 20)'], ['PC-C2', 470, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C4', 660, 430, 'pc', 'Atelier (VLAN 20)']],
+    links: [['SW-CA', 'R-CA1'], ['SW-CA', 'R-CA2'], ['SW-CA', 'SW-CB'], ['SW-CA', 'SW-CC'], ['SW-CB', 'PC-C1'], ['SW-CB', 'PC-C3'], ['SW-CC', 'PC-C2'], ['SW-CC', 'PC-C4']]
   },
   exterieur: {
     label: 'Extérieur', w: 700, h: 420,

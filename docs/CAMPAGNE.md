@@ -32,10 +32,10 @@ Le bac à sable est donc strictement le jeu d'origine, et tous les tests antéri
 | 7 | Filtrer et surveiller | (aucun : Squid et Snort sur le pare-feu) | 29 | 6 |
 | 8 | Deuxième site : Bordeaux | pfsense-bdx, R-B1, SW-B1, SRV-DC2, PC-B1 | 12 | 4 |
 | 9 | Le labo de Ramonville | R-RV1, SW-RVA, SW-RVB, SRV-RV, PC-RV1, PC-RV2 | 9 | 4 |
-| 10 | Haute disponibilité | Labège (anneau OSPF) et Colomiers (EtherChannel, STP) | 12 | 4 |
+| 10 | Haute disponibilité | Labège (anneau OSPF) et Colomiers (EtherChannel, STP, passerelle HSRP R-CA1 / R-CA2) | 16 | 4 |
 | 11 | Astreinte | (tout) | 4 | 3 |
 
-Total : 186 pannes jouables (187 au catalogue, dont `multi_vitrine` retirée du tirage : voir plus bas), 55 tickets à valider et 11 examens pour terminer la campagne.
+Total : 190 pannes jouables (191 au catalogue, dont `multi_vitrine` retirée du tirage : voir plus bas), 55 tickets à valider et 11 examens pour terminer la campagne.
 
 ### Rattachement d'une panne à un chapitre (calculé, jamais écrit à la main)
 
@@ -174,3 +174,5 @@ Tous ces ajouts sont **opt-in côté moteur** : une mission créée sans option 
 Règles des événements : la panne ajoutée est **obligatoire** pour clôturer et rallonge le temps cible de 5 min ; elle est validée par simulation contre le ticket en cours avant d'être retenue. L'échéance du responsable manquée coûte 5 points. Jamais d'événement en évaluation chronométrée, en examen, pendant le tutoriel, ni pendant les trois premiers tickets d'un profil.
 
 Batterie : `node tests/all.js --jobs=2` lance deux tests à la fois et rejoue seul tout test qui échoue sous charge.
+
+> Parcours Sécurisation (mise en place + pannes, hors des 11 chapitres ci-dessus) : voir `docs/CHANTIERS.md`. Seul le chapitre 13 (« Le moindre privilège », pilote) existe ; le chapitre 12 et les suivants restent à écrire.

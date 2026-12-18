@@ -39,7 +39,8 @@ const OVERRIDE = {
 };
 const SKIP = process.env.SWEEP_SKIP || '', BREAK = process.env.SWEEP_BREAK || '';   /* crochets de neutralisation (tests/sweep-coverage.js) */
 /* Variantes dont la correction touche l'IOS mais qui ne sont pas réparables au terminal seul : exemptées, avec la raison (dette déclarée, jamais silencieuse). */
-const EXEMPT = { 'phys_patch#0': 'geste physique (câble de brassage dans la baie) : réparé depuis le dos du poste, pas au terminal' };
+const EXEMPT = { 'phys_patch#0': 'geste physique (câble de brassage dans la baie) : réparé depuis le dos du poste, pas au terminal',
+  'hsrp_setup#0': 'correction mixte : HSRP sur les deux routeurs ET passerelle .254 sur les quatre postes (netsh) ; réparée au terminal, IOS puis Windows, dans tests/hsrp.js' };
 const res = []; const invisible = []; const touched = [];
 for (const def of SIM.faults) {
   if (only && def.id.indexOf(only) < 0) continue;

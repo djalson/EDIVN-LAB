@@ -11,6 +11,8 @@ const P = UI.App.prototype;
 const randomSeed = () => String(Math.floor(Math.random() * 900000000) + 100000000);
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
+/* libellé « Chapitre n / 11 » ; un chapitre de sécurisation (docs/CHANTIERS.md) n'est pas compté dans les 11 */
+const chLabel = n => C.isExt && C.isExt(n) ? 'Sécurisation · chapitre ' + n + (C.chapter(n).pilot ? ' (pilote)' : '') : 'Chapitre ' + n + ' / ' + C.last();
 const nodeOf = id => { for (const sid of Object.keys(UI.SITES)) { const n = UI.SITES[sid].nodes.find(x => x[0] === id); if (n) return { type: n[3], sub: n[4], site: UI.SITES[sid].label }; } return { type: 'pc', sub: '', site: '' }; };
 
 /* ------------------------------------------------------------------ lancement */
@@ -35,7 +37,7 @@ P.campExam = function (n) {
   const body = h('div.exbox',
     h('p', '« ' + ch.title + ' » : ' + (parts > 1 ? 'chaque ticket cache ' + parts + ' pannes, dont au moins une de ce chapitre.' : 'chaque ticket porte sur une panne différente du chapitre.') + ' Chronométré, sans indice ni assistant, ' + Game.PASS + ' / 100 pour réussir.'),
     h('div.exprog', h('b', pr.passed + ' / ' + pr.total), ' tickets d’examen réussis', pr.all ? h('span.exall', ' · 100 % ★') : ''), dots,
-    h('p.muted', pr.all ? 'Tout est réussi. Rejoue celui que tu veux pour améliorer ta note.' : C.examPassed(p, n) ? 'Le chapitre suivant est ouvert. Réussis tous les tickets pour le badge « Examen à 100 % ».' : 'Un ticket réussi ouvre ' + (n < C.last() ? 'le chapitre suivant' : 'la fin de la campagne') + '.'));
+    h('p.muted', pr.all ? 'Tout est réussi. Rejoue celui que tu veux pour améliorer ta note.' : C.examPassed(p, n) ? (C.isExt(n) ? 'Le chapitre est validé.' : 'Le chapitre suivant est ouvert.') + ' Réussis tous les tickets pour le badge « Examen à 100 % ».' : 'Un ticket réussi ' + (C.isExt(n) ? 'valide le chapitre' : 'ouvre ' + (n < C.last() ? 'le chapitre suivant' : 'la fin de la campagne')) + '.'));
   const btns = [{ label: 'Pas maintenant' }];
   if (typeof pr.last === 'number') btns.push({ label: 'Refaire le même (n° ' + (pr.last + 1) + ')', fn: () => go(pr.last) });
   btns.push({ label: (pr.all ? 'Un ticket au hasard' : typeof pr.last === 'number' ? 'Ticket suivant (n° ' + (nextK + 1) + ')' : 'Commencer l’examen') + ' ▶', primary: true, fn: () => go(nextK) });
@@ -56,11 +58,11 @@ UC.chantier = function (app, n, then) {
   C.markSeen(p, n); Game.saveProfile(p);
   const devs = ch.devices.map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
   const body = h('div.chantier',
-    h('div.chkick', 'Chapitre ' + n + ' / ' + C.last() + ' · ' + ch.kicker),
+    h('div.chkick', chLabel(n) + ' · ' + ch.kicker),
     h('p.chstory', ch.story),
     devs.length ? [h('h3', n === 1 ? 'Ton périmètre' : 'Nouveau dans ton périmètre'), h('div.chdevs', devs)] : [h('h3', 'Ton périmètre'), h('p.muted', 'Aucun nouvel équipement : tu approfondis ceux que tu connais déjà.')],
     h('h3', 'Au programme'), h('ul.chlearn', ch.learn.map(x => h('li', x))),
-    h('div.chgoal', h('b', plural(st.need, 'ticket') + ' validé' + (st.need > 1 ? 's' : '')), ' puis l’examen ', h('span.muted', '(' + Game.PASS + ' / 100 ou plus)')));
+    h('div.chgoal', st.setup ? [h('b', 'La mise en place'), ', puis '] : null, h('b', plural(st.need, 'ticket') + ' validé' + (st.need > 1 ? 's' : '')), ' puis l’examen ', h('span.muted', '(' + Game.PASS + ' / 100 ou plus)')));
   const mm = UI.modal(ch.title, body, [{ label: then ? 'C’est parti' : 'Fermer', primary: true, fn: then || null }]);
   mm.el.classList.add('chmodal'); return mm;
 };
@@ -84,7 +86,7 @@ UC.homeLeft = function (app, prof, parts) {
 UC.campPane = function (app, redraw) {
   const prof = Game.profile(); const S = C.state(prof);
   let sel = app.campSel && C.chapterState(prof, app.campSel) && C.chapterState(prof, app.campSel).unlocked ? app.campSel : S.current;
-  const st = S.chapters.find(c => c.n === sel), ch = st.ch; const mode = app.campMode();
+  const st = S.chapters.concat(S.ext || []).find(c => c.n === sel), ch = st.ch; const mode = app.campMode();
   const left = Math.max(0, st.need - st.validated);
   const due = C.dueReviews(prof).filter(d => C.faultChapter(d) === sel).length;
   const modeBtn = (id, label, sub) => h('button.cmodeb' + (mode === id ? '.on' : ''), { 'data-mode': id, title: sub, 'aria-pressed': mode === id ? 'true' : 'false', on: { click: () => { app.setCampMode(id); redraw(); } } }, h('b', label));
@@ -92,14 +94,15 @@ UC.campPane = function (app, redraw) {
   const examBtn = (primary, label) => h('button.btn' + (primary ? '.primary.cgo.cexam' : '.csec'), { 'data-act': 'exam', disabled: !st.examReady, title: st.examReady ? '' : 'Valide encore ' + plural(left, 'ticket') + ' pour ouvrir l’examen', on: { click: () => app.campExam(sel) } }, label);
   /* une action principale, énorme ; la seconde, discrète */
   const epr = C.examProgress(prof, sel);
-  const acts = st.done ? [ticketBtn(true, 'S’entraîner ▶'), examBtn(false, 'Examen · ' + epr.passed + ' / ' + epr.total + (epr.all ? ' ★' : ''))]
+  const acts = st.ext && !st.setupDone ? [ticketBtn(true, 'Mise en place ▶'), examBtn(false, '🔒 Examen après la mise en place')]
+    : st.done ? [ticketBtn(true, 'S’entraîner ▶'), examBtn(false, 'Examen · ' + epr.passed + ' / ' + epr.total + (epr.all ? ' ★' : ''))]
     : st.examReady ? [examBtn(true, 'Passer l’examen ▶'), ticketBtn(false, 'S’entraîner encore')]
     : [ticketBtn(true, 'Prendre un ticket ▶'), examBtn(false, '🔒 Examen dans ' + plural(left, 'ticket'))];
   const pips = h('div.cpips', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': st.need, 'aria-valuenow': Math.min(st.validated, st.need), 'aria-label': 'Tickets validés' },
     Array.from({ length: st.need }, (x, i) => h('i' + (i < st.validated ? '.on' : ''))), h('span.cpipx' + (st.done ? '.on' : st.examReady ? '.ready' : ''), { title: 'Examen' }, '★'));
   const contracts = UC.contractsFold(app, prof, mode === 'guided' ? 'indisponibles en mode accompagné' : '');
   const card = h('div.ccard' + (st.done ? '.done' : ''),
-    h('div.ckick', 'Chapitre ' + sel + ' / ' + C.last(), st.done ? h('span.tag.ok', '✓ Examen réussi · ' + st.examBest) : null, due ? h('span.cdue', '↻ ' + plural(due, 'panne') + ' à revoir') : null),
+    h('div.ckick', chLabel(sel), st.ext ? h('span.tag' + (st.setupDone ? '.ok' : ''), { 'data-setup': st.setupDone ? 'done' : 'todo' }, st.setupDone ? '✓ Mise en place faite' : 'Mise en place à faire') : null, st.done ? h('span.tag.ok', '✓ Examen réussi · ' + st.examBest) : null, due ? h('span.cdue', '↻ ' + plural(due, 'panne') + ' à revoir') : null),
     h('h2.ctitle', ch.title),
     h('div.cprog', pips, h('span.cprogt', h('b', Math.min(st.validated, st.need) + ' / ' + st.need), ' tickets')),
     h('div.cact', acts[0], h('div.cmode', modeBtn('guided', 'Accompagné', 'Indices gratuits, assistant pas à pas'), modeBtn('free', 'Autonome', 'Indices payants, plus d’XP'))),
@@ -110,7 +113,13 @@ UC.campPane = function (app, redraw) {
     return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : 'Réussis l’examen du chapitre ' + (c.n - 1) + ' pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
       h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title), h('small', c.done ? 'Terminé' : c.unlocked ? Math.min(c.validated, c.need) + ' / ' + c.need : 'Verrouillé'));
   }));
-  return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.') : null, card, h('div.cpatht', 'Le parcours'), path);
+  /* chapitres de sécurisation : un second parcours, ouvert quand la campagne est terminée */
+  const ext = (S.ext || []).length ? [h('div.cpatht', 'Sécurisation'), h('div.cpath.cpathx', { 'aria-label': 'Chapitres de sécurisation' }, S.ext.map(c => {
+    const cls = (c.done ? '.done' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
+    return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : 'Termine la campagne (examen du chapitre ' + C.last() + ') pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
+      h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
+  }))] : [];
+  return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.') : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);
 };
 UC.dutyPane = function (app, parts, prof) {
   let timed = app._dutyTimed === true;
@@ -172,6 +181,13 @@ UC.reportModal = function (app, run, spec) {
 };
 
 /* ------------------------------------------------------------------ débrief */
+/* mission de mise en place : les objectifs du cahier des charges, atteints ou non, et les commandes qui les vérifient (pas de fiche) */
+UC.debriefSetup = function (m) {
+  const pt = (m.parts || []).find(p => (p.def || p).kind === 'setup'); if (!pt) return null;
+  const rows = ((pt.rt && pt.rt.probes) || []).map(x => h('div.dfrow', h('span.tag' + (x.ok ? '.ok' : '.bad'), x.ok ? 'Atteint' : 'Non atteint'), h('div', h('b', x.label || x.id), x.ok ? null : h('div.muted', x.why))));
+  const checks = (pt.def || pt).checks || [];
+  return [h('h2', 'Mise en place : le cahier des charges'), h('div.card.dfiche.dsetup', rows, checks.length ? [h('h3', 'Pour vérifier toi-même'), checks.map(c => h('div', h('code', c)))] : null)];
+};
 UC.debriefReport = function (rp) {
   if (!rp) return null;
   return [h('h2', 'Ta fiche d’intervention'),
@@ -189,7 +205,7 @@ UC.debriefCamp = function (app, camp) {
     : camp.examNowReady ? h('div.dcbig', 'L’examen du chapitre est ouvert.')
     : camp.examReady ? h('div', 'L’examen du chapitre t’attend.')
     : h('div', camp.passed ? 'Encore ' + plural(Math.max(0, camp.need - camp.validated), 'ticket') + ' à valider avant l’examen.' : 'Ticket non validé : il ne compte pas pour le chapitre' + (camp.review ? '' : ', et la panne reviendra dans quelques tickets') + '.');
-  return h('div.card.dcamp' + (camp.unlocked || camp.finished ? '.up' : ''), h('h3', 'Campagne · chapitre ' + camp.ch + ' — ' + ch.title + (camp.exam ? ' · examen' : camp.review ? ' · révision' : '')),
+  return h('div.card.dcamp' + (camp.unlocked || camp.finished ? '.up' : ''), h('h3', (C.isExt(camp.ch) ? 'Sécurisation' : 'Campagne') + ' · chapitre ' + camp.ch + ' — ' + ch.title + (camp.exam ? ' · examen' : camp.setup ? ' · mise en place' : camp.review ? ' · révision' : '')),
     h('div.cprog', h('div.cbar', h('i', { style: { width: pct + '%' } })), h('span.cprogt', h('b', Math.min(camp.validated, camp.need) + ' / ' + camp.need), ' tickets validés')), msg);
 };
 UC.debriefNext = function (app, m, camp) {

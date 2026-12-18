@@ -99,7 +99,7 @@ const r1 = SIM.emu.openIos(env, 'R-B1', { via: 'console' });
 o = out(r1.exec('show ip interface brief')); ok(/10\.20\.0\.2/.test(o) && /10\.20\.10\.1/.test(o), 'IOS R-B1 (Bordeaux) : interfaces 10.20.0.2 / 10.20.10.1');
 
 /* ---- 6b. Colomiers : EtherChannel (Po1 SW-CA ↔ SW-CB) et Spanning Tree (racine SW-CA) ---- */
-png('PC-C1', '10.40.10.12', true, 'Colomiers VLAN 10 bâtiments B ↔ C'); png('PC-C3', '10.40.20.12', true, 'Colomiers VLAN 20'); png('PC-C1', '10.40.20.11', false, 'VLAN 10 ↔ VLAN 20 : pas de routage inter-VLAN');
+png('PC-C1', '10.40.10.12', true, 'Colomiers VLAN 10 bâtiments B ↔ C'); png('PC-C3', '10.40.20.12', true, 'Colomiers VLAN 20'); png('PC-C1', '10.40.20.11', true, 'VLAN 10 ↔ VLAN 20 : routage par la passerelle virtuelle HSRP (R-CA1 Active)');
 const ca = SIM.emu.openIos(env, 'SW-CA', { via: 'console' }), cb = SIM.emu.openIos(env, 'SW-CB', { via: 'console' }), cc = SIM.emu.openIos(env, 'SW-CC', { via: 'console' });
 ca.exec('enable'); cb.exec('enable'); cc.exec('enable');
 o = out(ca.exec('show etherchannel summary')); ok(/Po1\(SU\)\s+LACP\s+Gi0\/1\(P\)\s+Gi0\/2\(P\)/.test(o), 'Colomiers SW-CA : Po1(SU) LACP, Gi0/1(P) Gi0/2(P)');

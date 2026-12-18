@@ -41,6 +41,8 @@ _Livré le 28/10/2026 (site de Colomiers). Les mises en page de `show etherchann
 
 ## D. HSRP (FHRP)
 
+_Livré en décembre 2026 (R-CA1 / R-CA2 à Colomiers). La mise en page de `show standby brief`, le message `%HSRP-5-STATECHANGE` et la place des lignes `standby` dans le running-config sont reconstitués de mémoire (clés `hsrp-*` de `A-VERIFIER.md`) : les captures D1 à D4 servent à les comparer. D3 dira aussi quels états intermédiaires (Listen, Speak) IOS journalise._
+
 | # | Commande | État |
 |---|---|---|
 | D1 | `show standby brief` | sain (Active / Standby, priorité 110 / 100, preempt) |

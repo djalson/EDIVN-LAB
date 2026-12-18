@@ -58,6 +58,7 @@ S('lx-stockage', [c('/linux-disques', 'Linux : disques'), P('/procedure-linux-lv
 S('bash', [c('/linux-bash', 'Linux : bash'), P('/procedure-cron-journaux', 'Cron et journaux'), c('/linux-cron-logs', 'Cron et logs')]);
 S('lx-secu', [c('/durcissement-linux', 'Durcissement Linux'), T('/tp-ssh-securisation', 'TP : sécuriser SSH')]);
 S('etherchannel', [T('/tp-etherchannel-hsrp', 'TP Agrégation de liens et FHRP : EtherChannel et HSRP (corrigé)'), c('/le-switch', 'Le switch'), c('/les-vlan', 'Les VLAN')]);
+S('hsrp', [T('/tp-etherchannel-hsrp', 'TP Agrégation de liens et FHRP : EtherChannel et HSRP (corrigé)'), c('/les-vlan', 'Les VLAN')]);
 /* Sécurité et pare-feu */
 S('snort', [c('/opnsense-vpn-ids', 'Détection d’intrusion (IDS) sous OPNsense : le plus proche, pas de cours Snort sur le site'), c('/le-pare-feu', 'Le pare-feu')]);
 S('pare-feu-win', [P('/procedure-pare-feu-windows', 'Pare-feu Windows'), c('/astuce-pare-feu-ping', 'Astuce : pare-feu et ping')]);

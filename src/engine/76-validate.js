@@ -44,7 +44,7 @@ F.validate = function (def, opts) {
   /* simulation complète (dynamique) */
   const fresh = combo => { const W = SIM.buildHealthyWorld({ seed: 1 }); return { W, base: W.sem(), inst: F.instantiate(def, 7, combo) }; };
   const why = rt => rt.probes.filter(p => !p.ok).map(p => p.id + ' : ' + p.why).join(' | ');
-  const verifyObs = (W, inst) => { const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst); W.observe(pats[0].replace(/\*/g, 'test'), true); };
+  const verifyObs = (W, inst) => { const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst); (inst.verifyAll ? pats : pats.slice(0, 1)).forEach(pt => W.observe(pt.replace(/\*/g, 'test'), true)); };
   for (const combo of F.variantCombos(def, 6)) {
     const tag = Object.keys(combo).length ? ' [variante ' + JSON.stringify(combo) + ']' : '';
     try {
@@ -75,8 +75,12 @@ F.validate = function (def, opts) {
         }
       } catch (e) { err('contrôle D-90 impossible : ' + e.message + tag); }
       if (!structOk) continue;
+      /* « avant injection » = le monde sain, ou le monde de référence de la panne (def.base, docs/CHANTIERS.md). Une mission de mise en place
+         (kind « setup ») part au contraire d'un monde où rien n'est construit : ses objectifs doivent tous être en échec au départ. */
+      if (inst.baseSteps) F.runSteps(W, inst.baseSteps);
       let rt = F.evaluate(W, inst, base);
-      if (!rt.allOk) err('monde SAIN : sondes déjà en échec avant injection — ' + why(rt) + tag);
+      if (def.kind === 'setup') { F.runSteps(W, inst.inject); rt = F.evaluate(W, inst, base); const met = rt.probes.filter(p => p.ok); if (met.length) err('mise en place : objectifs déjà atteints au départ — ' + met.map(p => p.id).join(', ') + tag); }
+      else if (!rt.allOk) err((inst.baseSteps ? 'monde de référence « ' + def.base + ' »' : 'monde SAIN') + ' : sondes déjà en échec avant injection — ' + why(rt) + tag);
       ({ W, base, inst } = fresh(combo)); F.runSteps(W, inst.inject); rt = F.evaluate(W, inst, base);
       if (rt.allOk) err('aucun symptôme après injection : aucune sonde ne passe au rouge' + tag);
       if (inst.roots && inst.roots.length && rt.rootsFixed) err('la racine est déjà « réparée » juste après l’injection' + tag);

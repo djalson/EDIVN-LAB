@@ -110,12 +110,15 @@ P.open = function (id, arg, opts) {
   if (app.admin && !opts.elevated && !this.elevatedByDefault()) { this.uac(app.title, el => { if (el) go(el); }); return null; }
   return go({ elevated: opts.elevated });
 };
+/* nom NetBIOS du domaine d'une console runas */
+const W_netbios = (desk, ra) => { const dc = AD.byDomain(desk.W, ra.domain); return dc ? dc.win.ad.netbios : String(ra.domain || '').split('.')[0].toUpperCase(); };
 /* terminal cmd / PowerShell */
-P.openTerminal = function (mode, elevated, cwd, as) {
+P.openTerminal = function (mode, elevated, cwd, as, runas) {
   const self = this; const user = as || this.user();
-  const sess = E.openWinShell(this.env, this.devId, { mode, elevated: !!elevated, user, cwd });
+  const sess = E.openWinShell(this.env, this.devId, { mode, elevated: !!elevated, user, cwd, runas: runas || null });
   let win;
-  const title = () => (sess.elevated ? 'Administrateur : ' : '') + (mode === 'ps' ? 'Windows PowerShell' : 'Invite de commandes');
+  /* console ouverte par runas : le titre nomme le compte (chapitre 13, cahier de tests) */
+  const title = () => (sess.elevated ? 'Administrateur : ' : '') + (mode === 'ps' ? 'Windows PowerShell' : 'Invite de commandes') + (runas ? ' (exécuté en tant que ' + W_netbios(self, runas) + '\\' + runas.user + ')' : '');
   const term = new UI.Terminal({ theme: mode === 'ps' ? 'ps' : 'cmd', session: sess, onExit: () => win && win.close(true), onLaunch: l => self.launch(l, sess), cols: 120, lineH: 17 });
   win = this.wm.open({ title: title(), icon: 'terminal', w: 760, h: 420, className: 'termwin', minW: 300, body: () => term.el, onClose: () => { term.destroy(); } });
   win.onFocus = () => term.focus(); setTimeout(() => term.focus(), 30);
@@ -123,7 +126,7 @@ P.openTerminal = function (mode, elevated, cwd, as) {
 };
 /* applications graphiques demandées depuis une ligne de commande */
 P.launch = function (list, sess) {
-  (list || []).forEach(l => { const id = l.app; if (UI.apps[id]) this.open(id, l.arg, { elevated: sess && sess.elevated }); else this.msg({ title: l.cmd || id, icon: 'warning', text: 'Cette application n’est pas disponible dans la simulation.' }); });
+  (list || []).forEach(l => { const id = l.app; if (l.runas && (id === 'cmd' || id === 'powershell')) { const win = this.openTerminal(id === 'powershell' ? 'ps' : 'cmd', false, undefined, l.as, l.runas); win.appId = id; return; } if (UI.apps[id]) this.open(id, l.arg, { elevated: sess && sess.elevated }); else this.msg({ title: l.cmd || id, icon: 'warning', text: 'Cette application n’est pas disponible dans la simulation.' }); });
 };
 
 /* ------------------------------------------------------------------ icônes du bureau */
