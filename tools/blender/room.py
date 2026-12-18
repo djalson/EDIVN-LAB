@@ -255,7 +255,7 @@ def build_materials():
     M['lamp_shade'] = mat('lamp_shade', '#8c4a14', 0.38, 0.4)
     M['bulb'] = mat('bulb', '#000000', 0.5, emit=40, emit_color='#ffcf80')
     M['beam'] = mat_fake_beam('beam', '#f0a63a', 1.6)
-    M['fur'] = mat_noise_bump('fur', '#2c2640', 0.9, 160, 0.5, color2='#413a58')
+    M['fur'] = mat_noise_bump('fur', '#352e4c', 0.9, 160, 0.5, color2='#4d4568')
     M['fur_light'] = mat_noise_bump('fur_light', '#4a4260', 0.9, 160, 0.5)
     M['nose'] = mat('nose', '#c97ab0', 0.4)
     M['glass'] = mat_glass()
@@ -680,26 +680,38 @@ def postit(coll, M, name, frame, loc, rot, mname, sz):
 
 def build_cat(coll, M, info, z):
     cx, cy = CAT['c']; fr = Matrix.Translation((cx, cy, z)) @ rotz(CAT['rz'])
-    # corps : miche allongée, tête reposant sur les pattes, queue enroulée
-    ellipsoid(coll, 'cat_body', (0, 0, 0.06), (0.155, 0.095, 0.065), M['fur'], frame=fr, seg=40, rings=22)
-    ellipsoid(coll, 'cat_haunch', (-0.07, -0.045, 0.055), (0.085, 0.07, 0.06), M['fur'], frame=fr, seg=32, rings=18)
-    ellipsoid(coll, 'cat_head', (0.13, 0.02, 0.048), (0.062, 0.058, 0.05), M['fur'], rot=(0, 0, radians(-10)), frame=fr, seg=36, rings=20)
-    # museau
-    ellipsoid(coll, 'cat_muzzle', (0.185, 0.02, 0.04), (0.03, 0.03, 0.022), M['fur_light'], frame=fr, seg=20, rings=12)
-    ellipsoid(coll, 'cat_nose', (0.213, 0.02, 0.047), (0.006, 0.008, 0.005), M['nose'], frame=fr, seg=12, rings=8)
-    # oreilles pointues
-    for s in (-1, 1):
-        bm = bmesh.new(); bm_cyl(bm, (0, 0, 0), 0.026, 0.055, 4, r2=0.001)
-        bm_to_obj(bm, f'cat_ear{s}', coll, M['fur'], loc=(0.105, 0.02 + s * 0.04, 0.094), rot=(s * radians(-18), radians(-8), radians(45)), frame=fr)
-    # pattes avant repliées
-    ellipsoid(coll, 'cat_paw_a', (0.14, -0.045, 0.014), (0.04, 0.018, 0.016), M['fur_light'], frame=fr, seg=16, rings=10)
-    ellipsoid(coll, 'cat_paw_b', (0.15, 0.085, 0.014), (0.04, 0.018, 0.016), M['fur_light'], frame=fr, seg=16, rings=10)
-    # yeux clos (traits)
-    for s in (-1, 1):
-        tube(coll, f'cat_eye{s}', [tuple(fr @ Vector(p)) for p in [(0.166, 0.02 + s * 0.026 - 0.012, 0.062), (0.172, 0.02 + s * 0.026, 0.058), (0.166, 0.02 + s * 0.026 + 0.012, 0.062)]], 0.0016, M['black'], res=2)
-    # queue : arc qui entoure le corps
-    pts = [(-0.14, 0.02, 0.03), (-0.19, 0.07, 0.02), (-0.15, 0.13, 0.018), (-0.05, 0.135, 0.018), (0.05, 0.12, 0.018), (0.11, 0.105, 0.018)]
-    tube(coll, 'cat_tail', [tuple(fr @ Vector(p)) for p in pts], 0.026, M['fur'], radii=[1.0, 0.95, 0.9, 0.85, 0.75, 0.55], res=6)
+    E = lambda n, c, r, m, **k: ellipsoid(coll, n, c, r, m, frame=fr, **k)
+    # corps : miche allongée, epaule, hanche et patte arriere
+    E('cat_body', (0, 0, 0.060), (0.150, 0.098, 0.064), M['fur'], seg=40, rings=22)
+    E('cat_shoulder', (0.050, 0.0, 0.070), (0.090, 0.088, 0.060), M['fur'], seg=32, rings=18)
+    E('cat_haunch', (-0.075, -0.050, 0.052), (0.088, 0.068, 0.054), M['fur'], seg=32, rings=18)
+    E('cat_hindfoot', (-0.020, -0.088, 0.016), (0.046, 0.021, 0.016), M['fur_light'], seg=16, rings=10)
+    # tete posee sur les pattes : crane, joues, museau, menton, nez
+    E('cat_head', (0.135, 0.015, 0.050), (0.060, 0.056, 0.048), M['fur'], rot=(0, 0, radians(-8)), seg=36, rings=20)
+    for s_ in (-1, 1):
+        E(f'cat_cheek{s_}', (0.150, 0.015 + s_ * 0.042, 0.040), (0.036, 0.026, 0.028), M['fur'], seg=20, rings=12)
+    E('cat_muzzle', (0.190, 0.015, 0.040), (0.029, 0.027, 0.020), M['fur_light'], seg=20, rings=12)
+    E('cat_chin', (0.200, 0.015, 0.027), (0.021, 0.020, 0.012), M['fur_light'], seg=14, rings=8)
+    E('cat_nose', (0.217, 0.015, 0.046), (0.007, 0.009, 0.0055), M['nose'], seg=12, rings=8)
+    # oreilles : cone aplati, ouvert vers l'exterieur, avec l'interieur rose
+    for s_ in (-1, 1):
+        bm = bmesh.new(); bm_cyl(bm, (0, 0, 0), 0.028, 0.066, 4, r2=0.003)
+        bm_to_obj(bm, f'cat_ear{s_}', coll, M['fur'], loc=(0.100, 0.015 + s_ * 0.042, 0.088), rot=(s_ * radians(-16), radians(-12), radians(45)), frame=fr)
+        bm = bmesh.new(); bm_cyl(bm, (0, 0, 0), 0.018, 0.052, 4, r2=0.002)
+        bm_to_obj(bm, f'cat_ear_in{s_}', coll, M['nose'], loc=(0.106, 0.015 + s_ * 0.0415, 0.088), rot=(s_ * radians(-16), radians(-12), radians(45)), frame=fr)
+    # pattes avant repliees sous le menton
+    E('cat_paw_a', (0.172, -0.038, 0.013), (0.040, 0.017, 0.015), M['fur_light'], seg=16, rings=10)
+    E('cat_paw_b', (0.172, 0.068, 0.013), (0.040, 0.017, 0.015), M['fur_light'], seg=16, rings=10)
+    # yeux clos : arcs en U
+    for s_ in (-1, 1):
+        yc = 0.015 + s_ * 0.027
+        pts_ = [(0.173 + 0.0 * k, yc + (k - 2) * 0.0065, 0.0585 - 0.0035 * (1 - abs(k - 2) / 2.0)) for k in range(5)]
+        pts_ = [(0.178, yc + (k - 2) * 0.0065, 0.0555 + 0.0028 * abs(k - 2) ** 1.4 / 1.4) for k in range(5)]
+        tube(coll, f'cat_eye{s_}', [tuple(fr @ Vector(p)) for p in pts_], 0.0022, M['black'], res=3)
+    # queue : arc lisse qui entoure le corps, pointe plus claire
+    pts = [(-0.14, 0.01, 0.032), (-0.185, 0.05, 0.026), (-0.18, 0.105, 0.022), (-0.12, 0.138, 0.022), (-0.03, 0.142, 0.022), (0.06, 0.13, 0.022), (0.13, 0.108, 0.022)]
+    tube(coll, 'cat_tail', [tuple(fr @ Vector(p)) for p in pts], 0.026, M['fur'], radii=[0.95, 1.0, 0.98, 0.92, 0.86, 0.78, 0.66], res=8)
+    E('cat_tailtip', (0.135, 0.105, 0.022), (0.020, 0.017, 0.017), M['fur_light'], seg=14, rings=8)
     info['cat_frame'] = fr
 
 

@@ -70,6 +70,8 @@ def graft(S):
     for o in list(head.objects): bpy.data.objects.remove(o, do_unlink=True)
     for o in list(body.objects):
         if o.name.startswith('AV_H_hood_back'): bpy.data.objects.remove(o, do_unlink=True)
+    for o in body.objects:
+        if o.name.startswith('AV_chair_arm_pad'): o.visible_shadow = False   # l'ombre colorée du coussin dessinait une traînée rose sur le sweat
     for c in AV['arm_frames']:
         for o in list(c.objects):
             if o.name.startswith(('AV_wrist', 'AV_palm', 'AV_finger', 'AV_thumb')): bpy.data.objects.remove(o, do_unlink=True)
@@ -247,7 +249,9 @@ def post(A):
     for dst, src in base.items():
         shutil.copyfile(os.path.join(AVO, src), os.path.join(OUT, dst)); sizes[dst] = os.path.getsize(os.path.join(OUT, dst))
     for f in ('bg.webp', 'desk.webp', 'fg.webp'):
-        shutil.copyfile(os.path.join(BASE, f), os.path.join(OUT, f)); sizes[f] = os.path.getsize(os.path.join(OUT, f))
+        nw = os.path.join(HERE, 'work', f.replace('.webp', '_new.webp'))
+        src_ = nw if f in ('desk.webp',) and os.path.exists(nw) else os.path.join(BASE, f)
+        shutil.copyfile(src_, os.path.join(OUT, f)); sizes[f] = os.path.getsize(os.path.join(OUT, f))
     man = json.load(open(os.path.join(BASE, 'manifest.json')))
     bb = {k: RV.box_dict(boxes[k]) for k in ('body', 'head', 'arm')}
     for l in man['layers']:
