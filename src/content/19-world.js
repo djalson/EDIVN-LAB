@@ -38,6 +38,7 @@ SIM.buildHealthyWorld = function (opts) {
   W.ver = 0;
   SIM.ospf.attach(W);
   SIM.l2.attach(W);
+  SIM.hsrp.attach(W);
   return W;
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

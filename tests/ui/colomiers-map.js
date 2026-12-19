@@ -11,6 +11,7 @@ const ok = (c, m) => { if (!c) { fails.push(m); console.log('✗ ' + m); } else 
   const labels = await t.p.evaluate(() => document.querySelector('.view').innerText);
   ok(/SW-CA/.test(labels) && /SW-CB/.test(labels) && /SW-CC/.test(labels), 'la carte montre les trois commutateurs');
   ok(/PC-C1/.test(labels) && /PC-C4/.test(labels), 'la carte montre les quatre postes');
+  ok(/R-CA1/.test(labels) && /R-CA2/.test(labels) && /Passerelle principale \(HSRP\)/.test(labels), 'la carte montre les deux passerelles HSRP');
   ok(/Cœur \(racine STP\)/.test(labels), 'libellé du cœur de réseau');
   const nlinks = await t.p.evaluate(() => document.querySelectorAll('.view svg line, .view svg path').length);
   ok(nlinks >= 6, 'liaisons dessinées (' + nlinks + ')');

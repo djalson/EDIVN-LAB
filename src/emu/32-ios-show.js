@@ -120,6 +120,7 @@ function cfgLines(d, v) {
       (i.helpers || []).forEach(h => push(' ip helper-address ' + h));
       if (i.aclIn) push(' ip access-group ' + i.aclIn + ' in'); if (i.aclOut) push(' ip access-group ' + i.aclOut + ' out');
       if (i.natSide) push(' ip nat ' + i.natSide);
+      (I.rcIfHooks || []).forEach(h => h(i, n, v).forEach(t => push(t)));      /* lignes ajoutées par d'autres modules (HSRP : « standby … ») */
       if (i.ospfCost) push(' ip ospf cost ' + i.ospfCost);
       if (i.ospfPriority !== undefined) push(' ip ospf priority ' + i.ospfPriority);
       if (i.ospfHello) push(' ip ospf hello-interval ' + i.ospfHello);

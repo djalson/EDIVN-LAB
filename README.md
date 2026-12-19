@@ -21,7 +21,7 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 | ![Poste Windows : invite de commandes calculée depuis l'état du réseau](docs/img/poste.jpg) | ![Baie de brassage : prises murales et commutateurs](docs/img/baie.jpg) |
 
 ## En bref
-- **187 pannes** (poste, réseau, DHCP, DNS, Active Directory, GPO, partages, web, Linux, Cisco, pare-feu, proxy, VPN, haute disponibilité), réparties en **11 chapitres** de campagne, de l'étage de bureaux à l'infrastructure complète sur 5 sites.
+- **191 pannes** (poste, réseau, DHCP, DNS, Active Directory, GPO, partages, web, Linux, Cisco, pare-feu, proxy, VPN, haute disponibilité), réparties en **11 chapitres** de campagne, de l'étage de bureaux à l'infrastructure complète sur 5 sites.
 - **Le monde simulé fait foi** : chaque sortie de commande (`ipconfig`, `nslookup`, `show vlan brief`, `systemctl status`…) est calculée depuis l'état de l'infrastructure, jamais écrite à l'avance.
 - **Ce qu'aurait un vrai technicien** : documentation d'exploitation (identifiants, plan d'adressage, tableau de brassage), consoles, accès physique aux postes et à la baie.
 - **Notation** sur 100 (validée à 75) : indices, actions dangereuses, clôture trop tôt, contournement pris pour une résolution, temps au-delà de la cible, fiche d'intervention (cause racine + correction durable).
@@ -55,7 +55,7 @@ les postes et serveurs ont aussi leur vue « poste physique ».
 Niveaux, XP, arbre de compétences, maîtrise par compétence, succès, série, **ticket du jour**, thèmes à débloquer, coffre-fort d'identifiants et carnet de bord : voir `docs/PROGRESSION.md`. Rien de ce qui se gagne ne change la note.
 
 ## Contenu
-187 pannes de base réparties sur 4 niveaux (29 / 67 / 69 / 22) ; Junior et Confirmé = 1 panne, **Admin = 2 pannes, Cyber = 3, Chaos = 4** assemblées par le moteur (pannes de natures différentes, validées par simulation ; tirées parmi 136 pannes combinables en Admin et 157 en Cyber et Chaos), dont 21 pannes proxy Squid/SquidGuard (`docs/PANNES-PROXY.md`) et des chaînes multi-causes scriptées de niveau 4, rattachées aux 50 compétences de la fiche
+191 pannes de base réparties sur 4 niveaux (29 / 68 / 72 / 22) ; Junior et Confirmé = 1 panne, **Admin = 2 pannes, Cyber = 3, Chaos = 4** assemblées par le moteur (pannes de natures différentes, validées par simulation ; tirées parmi 140 pannes combinables en Admin et 161 en Cyber et Chaos), dont 21 pannes proxy Squid/SquidGuard (`docs/PANNES-PROXY.md`) et des chaînes multi-causes scriptées de niveau 4, rattachées aux 51 compétences de la fiche
 v21 (voir `docs/COUVERTURE-UI.md`). Les mêmes graines rejouent les mêmes incidents.
 
 ## Pour les formateurs
@@ -71,7 +71,7 @@ Toute la documentation est rangée dans [`docs/README.md`](docs/README.md).
 npm run build ; npm run test:fast     # après chaque modification (quelques minutes)
 npm test                              # batterie complète avant de livrer
 node build.js                 # assemble src/ → dist/EDIVN-Lab.html et docs/A-VERIFIER.md
-node tests/faults.js          # 187 pannes : sain → cassé → réparé → contournement
+node tests/faults.js          # 191 pannes : sain → cassé → réparé → contournement
 node tests/validate.js        # validation de scénarios
 node tests/game.js; node tests/scoring.js; node tests/course-links.js; node tests/combo.js; node tests/boot.js; node tests/emu-*.js ...
 node tests/ui/smoke-all.js    # 26 appareils × 3 pannes, toutes applications (Playwright)

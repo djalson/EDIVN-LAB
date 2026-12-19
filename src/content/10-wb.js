@@ -357,6 +357,28 @@ WB.buildNet = function (W) {
   WB.link(dev, 'SW-CA:GigabitEthernet0/2', 'SW-CB:GigabitEthernet0/2');
   WB.link(dev, 'SW-CA:FastEthernet0/23', 'SW-CC:FastEthernet0/23');
 
+  /* ===== Colomiers : passerelle redondante HSRP (routage entre VLAN 10 et 20, routeur sur un bâton ×2) =====
+     R-CA1 (principal, priorité 110, preempt) et R-CA2 (secours, priorité 100), reliés en trunk à SW-CA (Fa0/1, Fa0/2).
+     Adresses réelles .252 (R-CA1) et .253 (R-CA2), adresse virtuelle .254 (passerelle des postes) ; groupe HSRP = numéro de VLAN. */
+  const caSub = (vlan, last, prio, desc) => ({ encap: vlan, parent: 'GigabitEthernet0/0', ip: '10.40.' + vlan + '.' + last, mask: '255.255.255.0', desc,
+    hsrp: { [vlan]: Object.assign({ ip: '10.40.' + vlan + '.254' }, prio === 100 ? {} : { prio }, prio > 100 ? { preempt: true } : {}) } });
+  [['R-CA1', 252, 110, 'principal'], ['R-CA2', 253, 100, 'secours']].forEach(([id, last, prio, role], k) => {
+    dev[id] = {
+      kind: 'ios-rt', name: id, hostname: id, model: 'Cisco 2911', domain: 'colomiers.local',
+      ifaces: {
+        'GigabitEthernet0/0': { ip: '', mask: '', cable: null, desc: 'trunk vers SW-CA (passerelle ' + role + ')' },
+        'GigabitEthernet0/0.10': caSub(10, last, prio, 'BUREAUX'),
+        'GigabitEthernet0/0.20': caSub(20, last, prio, 'ATELIER'),
+        'GigabitEthernet0/1': { ip: '', mask: '', cable: null, adminDown: true },
+        'GigabitEthernet0/2': { ip: '', mask: '', cable: null, adminDown: true }
+      },
+      routes: [], acls: {}, phys: { on: true }, enableSecret: true, users: [{ name: 'admin', priv: 15 }]
+    };
+    Object.assign(dev[id], WB.sshCfg());
+    Object.assign(cA['FastEthernet0/' + (k + 1)], { mode: 'trunk', allowed: [10, 20], native: 1, desc: 'trunk vers ' + id });
+    WB.link(dev, 'SW-CA:FastEthernet0/' + (k + 1), id + ':GigabitEthernet0/0');
+  });
+
   /* walls Toulouse */
   W.walls['T-114'] = 'SW-T2:FastEthernet0/2'; W.walls['T-115'] = null;
   b2['FastEthernet0/2'].cable = WB.cableObj('patch:T-114');
