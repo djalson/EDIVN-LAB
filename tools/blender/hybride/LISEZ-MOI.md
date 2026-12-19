@@ -22,6 +22,7 @@ Blender : module `bpy` (5.3) dans un venv avec pillow et numpy ; Cycles CPU, pas
 - `proto.py` : import, pose assise et casque (exige `UBC_DIR`).
 - `catq.py` : le chat du pack, posé par l'armature (colonne en arc, queue, pattes repliées, oreilles agrandies, yeux fermés, moustaches) ; exige `CATQ_BLEND`.
 - `catcoats.py` : les sept robes procédurales (noir, blanc, roux, gris, tigré, tricolore, siamois).
+- `render_bgdesk.py` : re-rend les calques `bg` et `desk` de la pièce (le câble de la tasse est dans `desk` : voir `room.build_cables_wall`).
 - `render_cat.py` : rendu du chat. `desk` (calque du bureau, chat invisible à la caméra mais son ombre gardée) ou `coat <id>` ou `all` (sept robes).
 - `render_variants.py`, `render_hoodies_v5.py` : variantes de sweat et de teint.
 

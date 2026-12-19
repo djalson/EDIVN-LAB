@@ -265,7 +265,7 @@ def post(A):
         shutil.copyfile(os.path.join(AVO, src), os.path.join(OUT, dst)); sizes[dst] = os.path.getsize(os.path.join(OUT, dst))
     for f in ('bg.webp', 'desk.webp', 'fg.webp'):
         nw = os.path.join(HERE, 'work', f.replace('.webp', '_new.webp'))
-        src_ = nw if f in ('desk.webp',) and os.path.exists(nw) else os.path.join(BASE, f)
+        src_ = nw if f in ('bg.webp', 'desk.webp') and os.path.exists(nw) else os.path.join(BASE, f)
         shutil.copyfile(src_, os.path.join(OUT, f)); sizes[f] = os.path.getsize(os.path.join(OUT, f))
     man = json.load(open(os.path.join(BASE, 'manifest.json')))
     bb = {k: RV.box_dict(boxes[k]) for k in ('body', 'head', 'arm')}
