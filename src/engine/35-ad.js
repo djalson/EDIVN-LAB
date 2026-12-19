@@ -118,22 +118,24 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
   }
   /* utilisateur (domaine de la machine ou domaine approuvé non géré ici) */
   const u = AD.userOf(A, sam);
+  /* stratégie effective de CE compte : celle du domaine, ou sa PSO résultante (src/engine/36-ad-priv.js) */
+  const upol = u && AD.userPolicy ? AD.userPolicy(W, A, u.sam) : pol;
   const fail = (code, status, text) => { AD.evSec(W, dcId, 4625, 'Audit des échecs', 'Échec d’ouverture de session d’un compte.\n\nCompte : ' + sam + '\nStation de travail : ' + host.name + '\nÉtat : 0xC000006D\nSous-état : ' + status + (text ? '\n' + text : '')); return { ok: false, code, msg: MSG[code] }; };
   if (!u) return fail('badpwd', '0xC0000064');
-  if (u.locked && u.lockedAt != null && pol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= pol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; }
+  if (u.locked && u.lockedAt != null && upol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= upol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; }
   if (u.locked) return fail('locked', '0xC0000234');
   if (u.enabled === false) return fail('disabled', '0xC0000072');
   if (u.pwd !== pwd) {
     if (!AD._dry) u._bad = (u._bad || 0) + 1;
     AD.evSec(W, dcId, 4771, 'Audit des échecs', 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + sam + '\nCode d’échec : 0x18');
     const f = fail('badpwd', '0xC000006A');
-    if (!AD._dry && pol.lockoutThreshold > 0 && u._bad >= pol.lockoutThreshold) { u.locked = true; u.lockedAt = W.clock.elapsed; W.touch('lockout'); AD.evSec(W, dcId, 4740, 'Succès de l’audit', 'Un compte d’utilisateur a été verrouillé.\n\nCompte verrouillé : ' + sam + '\nNom de l’ordinateur appelant : ' + host.name); }
+    if (!AD._dry && upol.lockoutThreshold > 0 && u._bad >= upol.lockoutThreshold) { u.locked = true; u.lockedAt = W.clock.elapsed; W.touch('lockout'); AD.evSec(W, dcId, 4740, 'Succès de l’audit', 'Un compte d’utilisateur a été verrouillé.\n\nCompte verrouillé : ' + sam + '\nNom de l’ordinateur appelant : ' + host.name); }
     return f;
   }
   if (u.expires && Date.parse(u.expires) < W.nowOf(dcId).getTime()) return fail('acctexp', '0xC0000193');
   if (u.logonHours && !AD.hoursOk(u, W.nowOf(dcId))) return fail('hours', '0xC000006F');
   if (u.allowedWorkstations && u.allowedWorkstations.length && u.allowedWorkstations.map(lc).indexOf(lc(host.name)) < 0) return fail('workstation', '0xC0000070');
-  const expired = !u.pwdNeverExpires && pol.maxPwdAgeDays > 0 && AD.pwdAgeDays(W, u) > pol.maxPwdAgeDays;
+  const expired = !u.pwdNeverExpires && upol.maxPwdAgeDays > 0 && AD.pwdAgeDays(W, u) > upol.maxPwdAgeDays;
   if (u.mustChange || expired) return fail('pwdexp', '0xC0000071');
   u._bad = 0;
   AD.evSec(W, dcId, 4624, 'Succès de l’audit', 'Un compte a été correctement ouvert.\n\nCompte : ' + sam + '\nOrdinateur : ' + host.name);

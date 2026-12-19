@@ -6,7 +6,8 @@ const only = process.argv.slice(2);
 const defs = SIM.faults.filter(d => !only.length || only.some(o => d.id === o || d.id.startsWith(o)));
 let bad = 0, nOk = 0;
 const fail = (id, msg) => { bad++; console.log('  ✗ ' + id + ' : ' + msg); };
-const verifyObs = (W, inst) => { const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst); const k = pats[0].replace(/\*/g, 'test'); W.observe(k, true); };
+/* verifyAll (mission de mise en place, docs/CHANTIERS.md) : toutes les vérifications sont exigées */
+const verifyObs = (W, inst) => { const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst); (inst.verifyAll ? pats : pats.slice(0, 1)).forEach(p => W.observe(p.replace(/\*/g, 'test'), true)); };
 const fresh = (def, combo) => {
   const W = SIM.buildHealthyWorld({ seed: 1 }); const base = W.sem();
   const inst = F.instantiate(def, 7, combo);
@@ -24,10 +25,14 @@ for (const def of defs) {
   for (const combo of F.variantCombos(def, 6)) {
     const tag = def.id + JSON.stringify(combo);
     try {
-      // 1. monde sain : sondes toutes OK
+      // 1. monde sain (ou monde de référence du chapitre, def.base) : sondes toutes OK.
+      //    Mission de mise en place (kind « setup ») : au point de départ, aucun objectif n'est atteint (docs/CHANTIERS.md).
       let { W, base, inst } = fresh(def, combo);
+      if (inst.baseSteps) F.runSteps(W, inst.baseSteps);
+      if (def.kind === 'setup') F.runSteps(W, inst.inject);
       let rt = F.evaluate(W, inst, base);
-      if (!rt.allOk) fail(tag, 'sondes KO dans le monde SAIN : ' + rt.probes.filter(p => !p.ok).map(p => p.id + ':' + p.why).join(' | '));
+      if (def.kind === 'setup') { const met = rt.probes.filter(p => p.ok); if (met.length) fail(tag, 'objectifs déjà atteints au point de départ : ' + met.map(p => p.id).join(', ')); }
+      else if (!rt.allOk) fail(tag, 'sondes KO dans le monde ' + (inst.baseSteps ? 'de référence « ' + def.base + ' »' : 'SAIN') + ' : ' + rt.probes.filter(p => !p.ok).map(p => p.id + ':' + p.why).join(' | '));
       // 2. injection : au moins une sonde KO, racine non réparée
       ({ W, base, inst } = fresh(def, combo));
       F.runSteps(W, inst.inject);

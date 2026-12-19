@@ -42,3 +42,6 @@ ipsec vpn vpnuse ssh ace psec ioscfg lxcfg lxfile lxufw lxfresh cronjob dblogin 
 ## Règle de gouvernance
 Un scénario sans compétence du référentiel est refusé. Une notion hors fiche (ex. RDP, Squid — 🟡 en attente de décision)
 ne doit pas être ajoutée sans arbitrage.
+
+## Champs des chapitres de sécurisation
+`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`).

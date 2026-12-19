@@ -5,7 +5,7 @@ let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('  
 let now = 0; const clock = () => now;
 const solve = m => {
   m.parts.forEach(p => { F.runSteps(m.W, p.fix || p.fixes[Object.keys(p.fixes)[0]], { inst: p }); now += 5000; m.act({ kind: 'ui', dev: 'x', text: 'correction ' + p.id, mutates: true }); });
-  m.parts.forEach(p => { const pats = ((p.verify && p.verify.length) ? p.verify : F.defaultVerify(p)); m.W.observe(pats[0].replace(/\*/g, 'test'), true); });
+  m.parts.forEach(p => { const pats = ((p.verify && p.verify.length) ? p.verify : F.defaultVerify(p)); (p.verifyAll ? pats : pats.slice(0, 1)).forEach(x => m.W.observe(x.replace(/\*/g, 'test'), true)); });
   m.act({ kind: 'cmd', dev: 'PC-ADM', text: 'test client' });
 };
 const mk = (o) => { now = 0; return G.create(Object.assign({ clock, profile: G.cleanProfile(null), mode: 'free', level: 1, seed: 'r1' }, o)); };
@@ -16,6 +16,8 @@ let weak = 0;
 SIM.faults.forEach(d => {
   const m = mk({ faultId: d.id, level: Math.min(4, d.level) }); solve(m);
   if (m.state !== 'done' || m.result.kind !== 'resolved') { ok(false, d.id + ' : non résolue par la correction de test'); return; }
+  /* mission de mise en place : rien n'était cassé, donc pas de fiche (docs/CHANTIERS.md) */
+  if (d.kind === 'setup') { ok(m.reportSpec() === null, d.id + ' : une mise en place n’a pas de fiche d’intervention'); return; }
   const sp = m.reportSpec(); const qs = sp.questions;
   ok(qs.length === 2 && qs[0].kind === 'cause' && qs[1].kind === 'fix', d.id + ' : deux questions (cause, correction)');
   qs.forEach(q => {

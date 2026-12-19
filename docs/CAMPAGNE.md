@@ -174,3 +174,5 @@ Tous ces ajouts sont **opt-in côté moteur** : une mission créée sans option 
 Règles des événements : la panne ajoutée est **obligatoire** pour clôturer et rallonge le temps cible de 5 min ; elle est validée par simulation contre le ticket en cours avant d'être retenue. L'échéance du responsable manquée coûte 5 points. Jamais d'événement en évaluation chronométrée, en examen, pendant le tutoriel, ni pendant les trois premiers tickets d'un profil.
 
 Batterie : `node tests/all.js --jobs=2` lance deux tests à la fois et rejoue seul tout test qui échoue sous charge.
+
+> Parcours Sécurisation (mise en place + pannes, hors des 11 chapitres ci-dessus) : voir `docs/CHANTIERS.md`. Seul le chapitre 13 (« Le moindre privilège », pilote) existe ; le chapitre 12 et les suivants restent à écrire.

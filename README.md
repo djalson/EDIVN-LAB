@@ -31,7 +31,7 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Systèmes et Réseaux) option cybersécurité**. L'idée : s'entraîner au dépannage comme en entreprise, avec des tickets flous et des pannes qui se cachent, sans avoir besoin d'un lab de VM. Les nouveautés de chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
 ## Trois façons de jouer
-- **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`.
+- **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`. Un second parcours **Sécurisation** (pilote : chapitre 13, « Le moindre privilège ») fait d'abord construire un service (mission de mise en place), puis le dépanner ; il s'ouvre après la campagne. Détail : `docs/CHANTIERS.md`.
 - **Astreinte** : ticket du jour et incidents à plusieurs pannes.
 - **Bac à sable** : tout est ouvert, tu choisis niveau, mode et panne (c'est le jeu de la V2, inchangé).
 

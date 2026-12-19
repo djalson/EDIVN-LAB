@@ -46,7 +46,7 @@ EV.compatible = function (m, cand) {
 EV.candidates = function (m, type, rng) {
   const C = SIM.camp; const ids = m.parts.map(p => p.id); const doms = m.parts.map(p => F.domainOf(p.id)); const mainFrom = String((m.fault.ticket || {}).from || '');
   const mainHosts = []; m.parts.forEach(p => hostsOf(p).forEach(h => { if (mainHosts.indexOf(h) < 0) mainHosts.push(h); }));
-  let pool = SIM.faults.filter(d => ids.indexOf(d.id) < 0 && !/^multi_/.test(d.id) && !(SIM.isRetiredFault && SIM.isRetiredFault(d.id)) && !(SIM.isUnproven && SIM.isUnproven(d.id)) && !d.needsReboot
+  let pool = SIM.faults.filter(d => SIM.mainDraw(d) && ids.indexOf(d.id) < 0 && !/^multi_/.test(d.id) && !(SIM.isRetiredFault && SIM.isRetiredFault(d.id)) && !(SIM.isUnproven && SIM.isUnproven(d.id)) && !d.needsReboot
     && (m.camp && C ? C.faultChapter(d) <= m.camp.ch : d.level <= Math.max(2, m.lv.level)));
   pool = type === 'call_quiz' ? pool.filter(d => EV.DUMB.indexOf(d.id.replace(/_(bdx|rv)$/, '')) >= 0) : pool.filter(d => d.level <= 2 && !/^phys_/.test(d.id) && doms.indexOf(F.domainOf(d.id)) < 0);
   const out = [];

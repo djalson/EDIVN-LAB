@@ -42,12 +42,13 @@ Game.tierOf = n => n >= 100 ? 'Parfait' : n >= 95 ? 'Expert' : n >= 85 ? 'Solide
    réel : niveau 1 résolu en 4 à 17 % de la cible). Une panne composée : somme des causes, avec 15 % de recouvrement. */
 Game.PAR_BY_LEVEL = { 1: [300, 240, 360], 2: [480, 420, 540], 3: [660, 600, 720], 4: [960, 840, 1080], 5: [1200, 1080, 1320] };   /* [base, min, max] en secondes */
 Game.parOf = function (def) {
+  if (def && typeof def.par === 'number' && def.par > 0) return def.par;   /* temps cible déclaré (mission de mise en place : un chantier, pas un dépannage) */
   const steps = Math.max(1, ((def && def.optimal) || []).length); const lv = Game.PAR_BY_LEVEL[(def && def.level) || 2] || Game.PAR_BY_LEVEL[2];
   return Math.min(lv[2], Math.max(lv[1], lv[0] + 30 * (steps - 4)));
 };
 /* Temps cible moyen d'un ticket d'un niveau (pour l'affichage à l'accueil) */
 Game.levelPar = function (level) {
-  const lv = Game.levelOf(level); const pool = SIM.faults.filter(d => lv.faults > 1 ? (lv.pool ? lv.pool.indexOf(d.level) >= 0 : d.level >= 2 && d.level <= 4) : d.level === lv.level);
+  const lv = Game.levelOf(level); const pool = SIM.faults.filter(d => SIM.mainDraw(d) && (lv.faults > 1 ? (lv.pool ? lv.pool.indexOf(d.level) >= 0 : d.level >= 2 && d.level <= 4) : d.level === lv.level));
   const avg = pool.length ? pool.reduce((a, d) => a + Game.parOf(d), 0) / pool.length : 600;
   return lv.faults > 1 ? Math.round(avg * lv.faults * 0.85 / 30) * 30 : Math.round(avg / 30) * 30;
 };
@@ -146,7 +147,7 @@ Game.saveProfile = p => Game.store.set('profile', p);
 /* ------------------------------------------------------------------ choix d'une panne */
 Game.pick = function (level, seed, profile, opts) {
   opts = opts || {}; const rng = U.rng('pick|' + level + '|' + seed);
-  let pool = SIM.faults.filter(d => d.level === level);
+  let pool = SIM.faults.filter(d => d.level === level && SIM.mainDraw(d));
   /* évaluation chronométrée : les pannes dont la réparabilité par l'interface n'est pas prouvée (SIM.UNPROVEN_FAULTS) ne sont pas tirées ; jamais de pool vide */
   if (opts.timed) { const ok = pool.filter(d => !SIM.isUnproven(d.id)); if (ok.length) pool = ok; }
   /* pannes irréparables par le joueur (SIM.isRetiredFault) : jamais tirées, quel que soit le mode ; une panne demandée par son identifiant reste servie */
@@ -179,7 +180,7 @@ function Mission(o) {
     const spec = { count: o.parts || this.lv.faults, mode: o.chain === false ? 'indep' : 'auto' };
     spec.exclude = (SIM.UNPROVEN_FAULTS || []).filter(u => u.retired || this.mode.timed).map(u => u.fault);   /* chronométré : pas de panne non prouvée dans une mission composée */
     if (this.lv.pool) { spec.levels = this.lv.pool; spec.needLevel = this.lv.need; }
-    if (o.skill) { const a = SIM.faults.filter(d => d.skills.indexOf(o.skill) >= 0 && (!spec.levels || spec.levels.indexOf(d.level) >= 0) && !(this.mode.timed && SIM.isUnproven(d.id)) && !SIM.isRetiredFault(d.id)).map(d => d.id); if (a.length) spec.anchor = a; }
+    if (o.skill) { const a = SIM.faults.filter(d => SIM.mainDraw(d) && d.skills.indexOf(o.skill) >= 0 && (!spec.levels || spec.levels.indexOf(d.level) >= 0) && !(this.mode.timed && SIM.isUnproven(d.id)) && !SIM.isRetiredFault(d.id)).map(d => d.id); if (a.length) spec.anchor = a; }
     this.fault = F.bundle(this.seed, spec);
   } else this.fault = F.instantiate(Game.pick(this.lv.level, this.seed, pickProf, { skill: o.skill, timed: !!this.mode.timed }), this.seed);
   this.parts = this.fault.bundle ? this.fault.parts : [this.fault];

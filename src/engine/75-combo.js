@@ -48,7 +48,7 @@ function validate(seed, insts, mode) {
   if (mode === 'chain' && !masked) return 'aucun masquage : les causes sont indépendantes';
   return null;
 }
-F.bundleCandidates = function () { return SIM.faults.filter(d => d.level >= F.COMBO_MIN_LEVEL && d.level <= F.COMBO_MAX_LEVEL); };
+F.bundleCandidates = function () { return SIM.faults.filter(d => SIM.mainDraw(d) && d.level >= F.COMBO_MIN_LEVEL && d.level <= F.COMBO_MAX_LEVEL); };
 
 /* opts : { count (2|3), mode ('indep'|'chain'|'auto'), minLevelSum, pool (ids), exclude (ids), domainsDistinct (déf. true) } */
 F.bundle = function (seed, opts) {

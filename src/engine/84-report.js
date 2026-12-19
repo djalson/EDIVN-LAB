@@ -26,6 +26,8 @@ R.neighbours = function (inst, excludeIds, seed) {
   const rows = [];
   SIM.faults.forEach(d => {
     if (excludeIds.indexOf(d.id) >= 0 || d.id === inst.id) return;
+    if (d.kind === 'setup') return;   /* une mission de mise en place n'a pas de « cause » : jamais proposée comme mauvaise réponse */
+    if ((d.track || '') !== ((inst.def || inst).track || '')) return;   /* chaque parcours garde ses propres voisines (docs/CHANTIERS.md) */
     if (/^multi_/.test(d.id) && !/^multi_/.test(inst.id)) return;   /* une chaîne « trois causes cumulées » se repère au premier coup d'œil */
     /* variante de la voisine qui parle des mêmes machines que la panne jouée : sinon la bonne réponse se repère au nom du poste du ticket */
     let i = F.instantiate(d, seed + '|' + d.id), dv = C ? C.devsOf(i).filter(x => devs.indexOf(x) >= 0).length : 0;
@@ -59,6 +61,7 @@ function question(id, label, help, inst, field, near, rng) {
 Game.Mission.prototype.reportSpec = function () {
   if (this._report !== undefined) return this._report;
   if (!this.result || this.result.kind !== 'resolved') return (this._report = null);
+  if (this.parts.some(p => (p.def || p).kind === 'setup')) return (this._report = null);   /* mise en place : rien n'était cassé, pas de cause à identifier */
   const rng = U.rng('report|' + this.seed + '|' + this.fault.id); const ids = this.parts.map(p => p.id); const qs = [];
   const multi = this.parts.length > 1;
   this.parts.forEach((pt, i) => {

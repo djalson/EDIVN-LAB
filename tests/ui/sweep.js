@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
         /* réparation par la correction déclarée */
         const inst = run.m.parts[0];
         SIM.fault.runSteps(run.W, inst.fix, { inst });
-        const pats = (inst.verify && inst.verify.length) ? inst.verify : SIM.fault.defaultVerify(inst); run.W.observe(pats[0].replace(/\*/g, 'test'), true);
+        const pats = (inst.verify && inst.verify.length) ? inst.verify : SIM.fault.defaultVerify(inst); (inst.verifyAll ? pats : pats.slice(0, 1)).forEach(pt => run.W.observe(pt.replace(/\*/g, 'test'), true));   /* verifyAll (mise en place) : toutes les observations sont exigées */
         SIM_APP.closeTicket(); await new Promise(r => setTimeout(r, 100));
         out.status = run.m.result && run.m.result.kind; out.ended = run.ended;
         if (!/Ticket (résolu|validé|parfait)/.test(document.body.innerText)) out.notes.push('débrief de résolution absent (résultat ' + out.status + ')');
