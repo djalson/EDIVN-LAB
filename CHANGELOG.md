@@ -23,6 +23,25 @@
 ### Tests
 - `tests/hsrp.js` : moteur, console, postes, chaque panne réparée au terminal jusqu'à la clôture, contournements reconnus, ordre de la campagne.
 
+## Non publié — écran d'entrée en 3D
+
+### Nouveau
+- **Écran d'entrée en 3D** : un bureau d'administrateur la nuit, rendu sous Blender et livré en images WebP embarquées dans le fichier unique (aucune ressource externe). Écran « Commencer » (pseudo, sweat, teint, coiffure, couleur des cheveux), cinématique de 5 s (2,5 s aux visites suivantes) qui zoome dans l'écran pour arriver sur l'accueil, « Passer » toujours visible, parallaxe à la souris, mise en page mobile dédiée. Désactivable avec `#sans-entree`. Le bandeau de l'accueil montre le look choisi et un bouton « Changer d'avatar » rouvre le sélecteur.
+- **Avatar hybride** : tête, cheveux et main droite du pack Quaternius « Universal Base Characters » (version gratuite, CC0) posés sur le corps, le sweat et la chaise du dépôt. Dix sweats, cinq teints, sept coiffures (Court, Bouclé, Long, Queue, Chignon, Carré, Rasé) en cinq couleurs, libellés sans genre.
+- **Chat endormi** (pack Quaternius « Animal Pack Vol.2 », CC0) sur le bureau, en sept robes au choix : noir, blanc, roux, gris, tigré, tricolore, siamois.
+- **Crédits** : `docs/CREDITS.md` et section « Crédits » du README (packs Quaternius, CC0, ce qui a été modifié).
+- Sources de rendu dans `tools/blender/` (scène, avatar, avatar hybride, chat) et script `tools/sync-entry-assets.sh` ; contrat des images dans `docs/ASSETS-ENTREE.md`.
+
+### Modifié
+- Poids de la page : environ +1,6 Mo (1 089 Kio de WebP embarqués en base64 plus le code de l'écran) ; le build minifie le JavaScript avec esbuild quand il est installé (`npm install`), ce qui retire environ 0,7 Mo (livrable de 3,7 Mo au lieu de 4,6 Mo) ; le garde-fou du build (2,0 Mo de WebP au plus, aucune ressource externe) est inchangé.
+- Le look enregistré (clé `look`) porte désormais aussi `cat` ; un look enregistré sans `cat` reçoit la robe par défaut. Le profil de jeu (`cv`) n'est pas touché.
+- Fluidité de l'écran d'entrée : l'accueil est construit avant le départ du zoom (plus de saccade au début de la cinématique), les calques en mouvement (décor, avatar, respiration, rotation de la tête, vignette, barre de chargement) sont promus en couches GPU et la carte n'utilise plus de flou d'arrière-plan. Le suivi de la souris (parallaxe) est inchangé.
+- Pendant le zoom dans l'écran, les lignes de balayage du moniteur s'estompent : elles faisaient scintiller (moiré) les lettres « Session de … » et « Connexion en cours ».
+- Le sweat par défaut s'appelle « Lavande » (il paraissait lavande, pas blanc). Le calque de coiffure arrière (`hairback`), jamais produit, est retiré du build, du front et du manifeste.
+
+### Tests
+- `tests/ui/entry.js` (nouveau, ajouté à `tests/all.js`) : parcours « Commencer », « Passer », Échap, cinématique, mouvement réduit, images en échec, dix tailles d'écran (carte entière dans la fenêtre, tête non couverte), sélecteur (sweats, coiffures, couleurs, robes du chat), clavier, enregistrement du look, bandeau d'accueil, chargement à la demande (dix images au démarrage sur 372 variantes).
+
 ## 3.0.1 — décembre 2026
 
 ### Corrigé

@@ -30,6 +30,9 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 ## À propos
 Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Systèmes et Réseaux) option cybersécurité**. L'idée : s'entraîner au dépannage comme en entreprise, avec des tickets flous et des pannes qui se cachent, sans avoir besoin d'un lab de VM. Les nouveautés de chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
+## Écran d'entrée en 3D
+À la première visite d'une session, le jeu s'ouvre sur un bureau d'administrateur la nuit : une scène 3D rendue sous Blender, livrée en images WebP embarquées dans le même fichier HTML (aucune ressource externe, hors ligne). On y choisit un pseudo, un sweat, un teint, une coiffure et la robe du chat endormi sur le bureau, puis la caméra zoome dans l'écran, qui devient l'accueil. « Passer » reste visible en permanence ; `#sans-entree` désactive l'écran, `#entree` le force. Le choix est enregistré dans le navigateur et se modifie depuis l'accueil (« Changer d'avatar »). Les images pèsent environ 1,2 Mo ; sources et procédure : `tools/blender/`, contrat : `docs/ASSETS-ENTREE.md`.
+
 ## Trois façons de jouer
 - **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`. Un second parcours **Sécurisation** (pilote : chapitre 13, « Le moindre privilège ») fait d'abord construire un service (mission de mise en place), puis le dépanner ; il s'ouvre après la campagne. Détail : `docs/CHANTIERS.md`.
 - **Astreinte** : ticket du jour et incidents à plusieurs pannes.
@@ -79,11 +82,15 @@ node tests/gen-docs.js        # régénère docs/COUVERTURE-UI.md, PANNES-PROXY.
 node tests/personas.js        # série d'essais par « apprenants » simulés → docs/PERSONAS-ESSAIS.md (--quick pour une version courte)
 node tests/all.js             # BATTERIE COMPLÈTE (build + moteur + émulateurs + interface + singe) → docs/RAPPORT-TESTS.md
 node tests/all.js --quick     # idem sans le test « singe »
+node tests/ui/entry.js        # écran d'entrée 3D (Playwright ; lit dist/, donc reconstruire avant)
 ```
 Identifiants de jeu : `docs/` ne les liste pas ; ils sont dans « **Mots de passe de l'infra** » (accueil, ou bouton Identifiants en jeu ; chaque valeur se copie d'un clic) ; l'adressage attendu de chaque machine et le tableau de brassage (prise murale → port de commutateur, VLAN) sont dans la fiche de l'infra, onglets « **Plan d'adressage** » et « **Brassage** » (accueil, ou bouton Adressage en jeu) (comptes génériques `tssr`, `Administrateur`, `tech`).
 Architecture : `src/engine` (moteur sans DOM) · `src/content` (monde + pannes + compétences) · `src/emu` (terminaux)
-· `src/ui` + `src/css` (interfaces). Ajouter un scénario = ajouter une donnée ; ajouter une console = un fichier `src/ui`.
-Lire `docs/PROGRESS.md` (état), `docs/LIMITES.md` (limites), `docs/A-VERIFIER.md` (détails non confirmés).
+· `src/ui` + `src/css` (interfaces) · `assets/entry` + `tools/blender` (écran d'entrée 3D : images rendues et scripts de rendu). Ajouter un scénario = ajouter une donnée ; ajouter une console = un fichier `src/ui`.
+Lire `docs/PROGRESS.md` (état), `docs/LIMITES.md` (limites), `docs/A-VERIFIER.md` (détails non confirmés), `docs/ASSETS-ENTREE.md` (écran d'entrée), `docs/CREDITS.md` (modèles 3D).
+
+## Crédits
+Les modèles 3D de l'écran d'entrée viennent de deux packs de **Quaternius**, indiqués sous licence **CC0** (domaine public) : « Universal Base Characters » (version gratuite « Standard ») pour la tête, les cheveux et la main de l'avatar, et « Animal Pack Vol.2 » pour le chat endormi. Ils sont retouchés, rendus sous Blender et ne sont pas redistribués dans le dépôt. Détail, liens et modifications : `docs/CREDITS.md`.
 
 ## Licence
 [CC BY-NC 4.0](LICENSE) : tu peux utiliser, partager et adapter le jeu (par exemple pour créer tes propres scénarios) en créditant l'auteur, mais pas en faire un usage commercial.

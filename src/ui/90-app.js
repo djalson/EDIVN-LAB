@@ -7,7 +7,7 @@
 const SIM = g.SIM, U = SIM.U, UI = SIM.ui, Game = SIM.game, h = UI.h;
 
 /* #legacy dans l'adresse : jeu d'origine (accueil ouvert sur le bac à sable, pas de fiche d'intervention). Sert aux tests d'interface antérieurs à la campagne. */
-function App(root) { this.root = root; this.run = null; this.legacy = /legacy/.test(String(g.location && g.location.hash)); if (g.document) g.document.documentElement.classList.toggle('v3ui', !this.legacy); this.home(); }
+function App(root) { this.root = root; this.run = null; this.legacy = /legacy/.test(String(g.location && g.location.hash)); if (g.document) g.document.documentElement.classList.toggle('v3ui', !this.legacy); if (UI.entry && UI.entry.shouldShow()) UI.entry.show(this); else this.home(); }
 UI.App = App;
 const P = App.prototype;
 
@@ -85,9 +85,13 @@ P.home = function () {
     const act = () => { if (found.has(id)) return; found.add(id); Game.store.set('cats', Array.from(found)); gc.classList.add('found'); UI.toast(found.size >= 4 ? 'Les 4 chats cachés de la salle serveur sont trouvés. Miaou !' : 'Miaou ! Chat caché trouvé (' + found.size + '/4).', 'ok'); catCount.textContent = 'Chats cachés : ' + found.size + '/4'; };
     gc.addEventListener('click', act); gc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
   });
-  const band = h('div.hband'); band.innerHTML = UI.sceneSvg('top', theme).html; wire(band);
+  /* bandeau : recadrage `crops.banner` du décor 3D de l'entrée (canvas composite), les deux chats du haut deviennent des zones cliquables discrètes ; le jeu d'origine (#legacy) et le repli (calques indisponibles) gardent le bandeau pixel-art */
+  const band = h('div.hband'); const pixelBand = () => { band.classList.remove('hb3', 'hb3-on'); UI.clear(band); band.innerHTML = UI.sceneSvg('top', theme).html; wire(band); hero3d(false); };
+  const hero3d = on => { const hh = band.parentNode; if (hh) hh.classList.toggle('h3d', on); };
+  const use3d = !this.legacy && UI.entry && UI.entry.banner(band, wire, pixelBand); if (!use3d) { band.innerHTML = UI.sceneSvg('top', theme).html; wire(band); }
   const floor = h('div.hfloor'); floor.innerHTML = UI.sceneSvg('bottom', theme).html; wire(floor);
-  const hero = h('header.hhero', band, h('div.hheroin', h('div.hmasc', cat, bubble), h('div.grow.htitle', h('h1', h('span.glitch', { 'data-t': 'EDIVN_LAB' }, 'EDIVN_LAB'), h('i.hcur')), h('div.hsub', 'Le ticket est flou, la panne est réelle. ', h('b', 'À toi de la trouver.'))), h('div.hwho', h('label.muted', 'Technicien'), nameIn, h('button.btn.small.hthemetop', { title: 'Changer le thème de l’interface', on: { click: () => self.themeModal() } }, '🎨 ' + theme.name))));
+  const lightBg = (m => !!m && (parseInt(m[1], 16) * .299 + parseInt(m[2], 16) * .587 + parseInt(m[3], 16) * .114) > 140)(/^#(..)(..)(..)$/.exec(theme.vars['--bg']));   /* thème clair : le décor sombre est voilé presque en entier */
+  const hero = h('header.hhero' + (use3d ? '.h3d' + (lightBg ? '.light' : '') : ''), band, h('div.hheroin', h('div.hmasc', cat, bubble), h('div.grow.htitle', h('h1', h('span.glitch', { 'data-t': 'EDIVN_LAB' }, 'EDIVN_LAB'), h('i.hcur')), h('div.hsub', 'Le ticket est flou, la panne est réelle. ', h('b', 'À toi de la trouver.'))), h('div.hwho', h('label.muted', 'Technicien'), nameIn, !this.legacy && UI.entry && UI.entry.hasLooks() ? h('button.btn.small.hlook', { title: 'Choisir le sweat, le teint et les cheveux de l’avatar', on: { click: () => UI.entry.show(self, { edit: true }) } }, 'Changer d’avatar') : null, h('button.btn.small.hthemetop', { title: 'Changer le thème de l’interface', on: { click: () => self.themeModal() } }, '🎨 ' + theme.name))));
   const tuto = firstVisit ? h('div.htuto', h('div.htutoi', UI.icon('question', 26)), h('div.grow', h('b', 'Première visite ?'), h('div', 'Fais le tutoriel interactif (3 min) : il te montre l’interface sur un vrai ticket, sans stress.')), h('button.btn.primary', { on: { click: () => self.startTour() } }, 'Lancer le tutoriel')) : null;
   const main = h('div.hmain',
     h('section', h('h2', h('span.hn', '1'), 'Choisis ta difficulté'), lv),
