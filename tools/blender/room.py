@@ -473,8 +473,10 @@ def rack(coll, M, cx, yf, rng, leds):
         tube(coll, f'rack_cable{i}', [(x, y, zc), (x, y - 0.03, zc - 0.01), (x + dx, y - 0.04, zc + dz * 0.5), (x + dx * 1.5, y - 0.02, zc + dz)], 0.0032, cm[c], res=2)
 
 
-def build_cables_wall(coll, M, info):
-    """4 câbles colorés : du switch, le long du mur, vers l'alcôve."""
+def build_cables_wall(coll, M, info, coll_desk=None):
+    """4 câbles colorés : du switch, le long du mur, vers l'alcôve.
+    La queue posée sur le bureau (ports du switch, passage près de la tasse) est rendue avec le calque `desk` (coll_desk), pour bouger avec la tasse et le switch ;
+    elle passe derrière le bord arrière du plateau, qui cache la jonction. La montée le long du mur reste dans le calque `bg`."""
     sx, sy = SWITCH['c']; Y = 1.45
     cols = ['cable_violet', 'cable_cyan', 'cable_pink', 'cable_amber']
     a = ALCOVE
@@ -482,9 +484,15 @@ def build_cables_wall(coll, M, info):
         xv = sx + 0.17 + 0.022 * i                    # montée verticale (entre le switch et le panneau de lattes)
         zh = 2.00 + 0.024 * i                          # palier horizontal : le plus à droite monte le plus haut
         px_ = sx + 0.06 + 0.026 * i                    # ports en face avant du switch
-        pts = [(px_, sy - 0.10, 0.775), (px_, sy - 0.15, 0.775), (px_ + 0.10, sy - 0.16, 0.76), (xv + 0.06, sy + 0.05, 0.765), (xv, Y - 0.05, 0.775),
+        tail = [(px_, sy - 0.10, 0.775), (px_, sy - 0.15, 0.775), (px_ + 0.10, sy - 0.16, 0.76), (xv + 0.06, sy + 0.05, 0.765),
+                (xv + 0.02, 1.31, 0.762), (xv, 1.355, 0.748), (xv, 1.375, 0.66)]          # franchit le bord arrière du plateau (Y1 = 1.35) et disparaît derrière lui
+        riser = [(xv, 1.40, 0.62), (xv, Y - 0.05, 0.775),
                (xv, Y - 0.018, 0.9), (xv, Y - 0.018, 1.4), (xv, Y - 0.018, zh - 0.14), (xv - 0.05, Y - 0.018, zh - 0.02), (xv - 0.2, Y - 0.018, zh),
                (xv - 0.7, Y - 0.018, zh + 0.0), (a['x1'] + 0.25, Y - 0.018, zh), (a['x1'] + 0.07, Y - 0.018, zh)]
+        rest = []
+        pts = riser + rest
+        if coll_desk is not None: tube(coll_desk, f'desk_cable{i}', tail, 0.0075, M[cn], res=3)
+        else: pts = tail + pts
         tube(coll, f'wall_cable{i}', pts, 0.0075, M[cn], res=3)
     # entrée de câble dans le mur près du cadre
     box(coll, 'cable_gland', (a['x1'] + 0.045, Y - 0.02, 2.06), (0.07, 0.03, 0.14), M['metal3'], bevel=0.004)
@@ -819,7 +827,7 @@ def build_room(scene):
     info = INFO; info['M'] = M
     build_shell(c_bg, M)
     build_alcove(c_bg, M, info)
-    build_cables_wall(c_bg, M, info)
+    build_cables_wall(c_bg, M, info, c_desk)
     build_desk(c_desk, M, info, scene)
     build_fg(c_fg, M)
     build_lights(scene, M, info)
