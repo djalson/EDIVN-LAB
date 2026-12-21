@@ -101,7 +101,7 @@ WD.addInstall = function (W, d, path, o) {
   const out = []; for (const x of pick) {
     const name = o.newName && pick.length === 1 ? o.newName : x.name; if (gr.images.some(i => lc(i.name) === lc(name))) return no('exists', { name });
     let file = baseOf(path), k = 1; const st = file.replace(/\.wim$/i, ''); while (gr.images.some(i => lc(i.file) === lc(file))) file = st + '-(' + (++k) + ').wim';
-    const im = { name, file, desc: name, arch: 'x64', os: w.os, build: w.build, enabled: true, unattend: '' }; gr.images.push(im); WD.addFile(d, WD.wimPath(d, gr, im)); WD.addFile(d, WD.groupPath(d, gr) + '\\res.rwm'); out.push(im);
+    const im = { name, file, desc: name, arch: 'x64', os: w.os, build: w.build, enabled: true, unattend: '' }; gr.images.push(im); WD.addFile(d, WD.wimPath(d, gr, im)); WD.addFile(d, WD.groupPath(d, gr) + '\\Res.rwm'); out.push(im);
   }
   W.touch('wds'); return yes({ images: out, group: gr });
 };
