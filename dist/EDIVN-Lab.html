@@ -9503,7 +9503,7 @@ add('evt:Microsoft-Windows-Security-Auditing:4771', NV, 'engine/30-win.js, engin
 [10003, 10004, 10005, 10011, 10012, 10013, 10017, 10018, 10020, 10021, 10023, 10024, 10034, 10035, 10065].forEach(n => add('evt:Microsoft-Windows-LAPS:' + n, NV, 'engine/37-laps-gmsa.js', 'numéro lu dans la documentation Microsoft (Windows LAPS event logs / troubleshooting)'));
 add('evt:Microsoft-Windows-LAPS:10064', 'masque', 'engine/37-laps-gmsa.js', 'refus d’écriture des attributs Windows LAPS : le texte est calqué sur 10065 (documenté pour l’ancien LAPS), le numéro n’a pas été trouvé dans la documentation');
 /* chapitre 14 : erreurs du module ScheduledTasks */
-['0x80070534', '0x8007052E', '0x800700B7', '0x80041326'].forEach(x => add('hex:' + x, NV, 'emu/15-laps-gmsa.js (tâches planifiées)'));
+['0x80070534', '0x8007052E', '0x800700B7', '0x80041326', '0xFFFD0000'].forEach(x => add('hex:' + x, NV, 'emu/15-laps-gmsa.js (tâches planifiées)'));
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* ===== content/09-retired.js ===== */
@@ -13919,7 +13919,7 @@ add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3
   fix: [set(gpo('.links[target=' + OU_PC + '].enabled'), true)].concat(PCS.map(gpr)),
   verify: [V_READ],
   verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe de PC-01 ou PC-02 : la source doit être EncryptedPassword. ' + PWD,
-  traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher avec les applets Set-AdmPwd… : elles appartiennent à l’ancien LAPS, à installer à part.'],
+  traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher les applets du module AdmPwd.PS : elles appartiennent à l’ancien LAPS, à installer à part.'],
   optimal: ['Get-LapsADPassword : Source LegacyLapsCleartextPassword', 'Journal LAPS du poste : Legacy LAPS', 'Lien de GPO_LAPS désactivé sur Postes', 'Réactiver le lien, gpupdate /force', 'Relire : EncryptedPassword'] });
 
 /* ======================= PANNES : gMSA ET TÂCHE PLANIFIÉE ======================= */

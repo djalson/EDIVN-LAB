@@ -242,7 +242,7 @@ add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3
   fix: [set(gpo('.links[target=' + OU_PC + '].enabled'), true)].concat(PCS.map(gpr)),
   verify: [V_READ],
   verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe de PC-01 ou PC-02 : la source doit être EncryptedPassword. ' + PWD,
-  traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher avec les applets Set-AdmPwd… : elles appartiennent à l’ancien LAPS, à installer à part.'],
+  traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher les applets du module AdmPwd.PS : elles appartiennent à l’ancien LAPS, à installer à part.'],
   optimal: ['Get-LapsADPassword : Source LegacyLapsCleartextPassword', 'Journal LAPS du poste : Legacy LAPS', 'Lien de GPO_LAPS désactivé sur Postes', 'Réactiver le lien, gpupdate /force', 'Relire : EncryptedPassword'] });
 
 /* ======================= PANNES : gMSA ET TÂCHE PLANIFIÉE ======================= */

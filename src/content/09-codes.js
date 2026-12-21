@@ -122,5 +122,5 @@ add('evt:Microsoft-Windows-Security-Auditing:4771', NV, 'engine/30-win.js, engin
 [10003, 10004, 10005, 10011, 10012, 10013, 10017, 10018, 10020, 10021, 10023, 10024, 10034, 10035, 10065].forEach(n => add('evt:Microsoft-Windows-LAPS:' + n, NV, 'engine/37-laps-gmsa.js', 'numéro lu dans la documentation Microsoft (Windows LAPS event logs / troubleshooting)'));
 add('evt:Microsoft-Windows-LAPS:10064', 'masque', 'engine/37-laps-gmsa.js', 'refus d’écriture des attributs Windows LAPS : le texte est calqué sur 10065 (documenté pour l’ancien LAPS), le numéro n’a pas été trouvé dans la documentation');
 /* chapitre 14 : erreurs du module ScheduledTasks */
-['0x80070534', '0x8007052E', '0x800700B7', '0x80041326'].forEach(x => add('hex:' + x, NV, 'emu/15-laps-gmsa.js (tâches planifiées)'));
+['0x80070534', '0x8007052E', '0x800700B7', '0x80041326', '0xFFFD0000'].forEach(x => add('hex:' + x, NV, 'emu/15-laps-gmsa.js (tâches planifiées)'));
 })(typeof globalThis !== 'undefined' ? globalThis : window);
