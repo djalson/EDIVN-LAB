@@ -220,9 +220,17 @@ LxShell.prototype.dispatch = function (name, args, o, r, stdin, opts) {
     if (typeof ret === 'number') r.status = ret;
     return;
   }
+  /* commande présente sur une Debian de base mais non modélisée : ne pas prétendre qu'elle n'existe pas */
+  if (B.realPath(this, name)) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.', 'w'); r.status = 1; r.ok = false; return; }
   /* alias de répertoire (cd implicite non pris en charge) */
   o.l('bash: ' + name + ': command not found', 'e'); r.status = 127; r.ok = false;
 };
+/* commandes réelles non modélisées, par dossier. Seules y figurent celles des paquets installés d'office (coreutils, util-linux, procps, passwd, dpkg, apt, e2fsprogs, systemd…) */
+const REAL_BIN = 'tar gunzip bzip2 xz cmp seq nice renice nohup md5sum sha256sum base64 mktemp dd od paste column nl expr umask jobs fg bg unalias watch pkill pgrep pidof vmstat lspci localectl loginctl chage dpkg dpkg-query apt-cache apt-mark openssl ssh-copy-id chattr lsattr'.split(' ');
+const REAL_SBIN = 'useradd userdel deluser groupadd addgroup groupdel fdisk mkfs mkfs.ext4 swapon swapoff visudo'.split(' ');
+B.REAL_UNSUPPORTED = REAL_BIN.concat(REAL_SBIN);
+/* chemin d'une commande réelle non modélisée pour l'utilisateur courant ; /usr/sbin est hors du PATH d'un utilisateur ordinaire */
+B.realPath = (s, n) => REAL_BIN.indexOf(n) >= 0 ? '/usr/bin/' + n : REAL_SBIN.indexOf(n) >= 0 && s.euser() === 'root' ? '/usr/sbin/' + n : null;
 B.sbinUser = { ip: 1, ss: 1, ifconfig: 0, ping: 1, sysctl: 0 };
 B.PKG = { dig: 'bind9-dnsutils', host: 'bind9-host', nslookup: 'bind9-dnsutils', mysql: 'mariadb-client', mysqldump: 'mariadb-client', curl: 'curl', wget: 'wget', nano: 'nano', vim: 'vim', traceroute: 'traceroute', 'net-tools': 'net-tools', netstat: 'net-tools', ifconfig: 'net-tools', tcpdump: 'tcpdump', lsof: 'lsof', nc: 'netcat-openbsd', telnet: 'telnet', rsync: 'rsync', tree: 'tree', htop: 'htop', mtr: 'mtr-tiny', zip: 'zip', unzip: 'unzip' };
 /* paquets présents par défaut sur une VM serveur Debian 13 de ce laboratoire */
@@ -322,8 +330,8 @@ C.logout = C.exit;
 C.clear = (s, a, o, r) => { r.clear = true; };
 C.history = (s, a, o) => { s.history.forEach((h, i) => o.l(B.padL(i + 1, 5) + '  ' + h)); };
 C.sleep = (s, a, o) => { s.env.advance(Math.round(parseFloat(a[0]) || 0)); };
-C.type = (s, a, o, r) => { a.forEach(n => { if (C[n]) o.l(n + ' is /usr/bin/' + n); else if (B.sbin[n]) o.l(n + ' is /usr/sbin/' + n); else { o.l('bash: type: ' + n + ': not found', 'e'); r.ok = false; } }); };
-C.which = (s, a, o, r) => { a.forEach(n => { if (C[n] && n !== 'cd' && B.available(s, n)) o.l('/usr/bin/' + n); else if (B.sbin[n] && s.euser() === 'root') o.l('/usr/sbin/' + n); else r.ok = false; }); if (!r.ok) r.status = 1; };
+C.type = (s, a, o, r) => { a.forEach(n => { if (C[n]) o.l(n + ' is /usr/bin/' + n); else if (B.sbin[n]) o.l(n + ' is /usr/sbin/' + n); else if (B.realPath(s, n)) o.l(n + ' is ' + B.realPath(s, n)); else { o.l('bash: type: ' + n + ': not found', 'e'); r.ok = false; } }); };
+C.which = (s, a, o, r) => { a.forEach(n => { if (C[n] && n !== 'cd' && B.available(s, n)) o.l('/usr/bin/' + n); else if (B.sbin[n] && s.euser() === 'root') o.l('/usr/sbin/' + n); else if (B.realPath(s, n)) o.l(B.realPath(s, n)); else r.ok = false; }); if (!r.ok) r.status = 1; };
 C.source = (s, a, o) => { };
 C['.'] = C.source;
 C.bash = (s, a, o, r) => { if (a[0] === '-n' && a[1] !== undefined) { const abs = s.abs(a[1]); const n = s.d.fs[LX.resolve(s.d, abs)]; if (!n) { o.l('bash: ' + a[1] + ': No such file or directory', 'e'); r.status = 127; return; } const rf = s.readFile(abs); if (rf.err) { o.l('bash: ' + a[1] + ': ' + rf.err, 'e'); r.status = 126; return; } const sc = LX.shCheck(n.c, a[1]); if (sc && sc.stage === 'syntax') { String(sc.msg + (sc.msg2 ? '\n' + sc.msg2 : '')).split('\n').forEach(l => o.l(l, 'e')); r.status = 2; } else r.status = 0; return; } if (a[0] === '-c' && a[1] !== undefined) { const x = s.runLine(a[1], {}); x.out.forEach(l => o.lines.push(l)); r.status = x.ok ? 0 : 1; if (x.mutated) r.mutated = true; return; } if (a.length && a[0][0] !== '-') { const abs = s.abs(a[0]); const n = s.d.fs[LX.resolve(s.d, abs)]; if (!n) { o.l('bash: ' + a[0] + ': No such file or directory', 'e'); r.status = 127; return; } const rf = s.readFile(abs); if (rf.err) { o.l('bash: ' + a[0] + ': ' + rf.err, 'e'); r.status = 126; return; } return s.runScript(LX.resolve(s.d, abs), n, a.slice(1), o, r); } const ns = new LxShell(s.env, s.devId, { user: s.user, cwd: s.cwd, remote: s.remote }); ns.eff = s.eff; r.push = ns; };
@@ -405,6 +413,32 @@ C.cat = (s, a, o, r, st) => {
   let bad = 0, k = 0;
   files.forEach(f => { if (f === '-') { (st.in || []).forEach(l => o.l(l)); return; } const x = s.readFile(s.abs(f)); if (x.err) { o.l('cat: ' + f + ': ' + x.err, 'e'); bad = 1; return; } const ls = x.text.replace(/\n$/, '').split('\n'); if (x.text === '') return; ls.forEach(l => { k++; o.l(num ? B.padL(k, 6) + '\t' + l : l); }); });
   return bad;
+};
+/* diff : format « normal » (3c3, 5a6, 7d6) ; -q : ne dit que si les fichiers diffèrent */
+C.diff = (s, a, o, r, st) => {
+  const opts = a.filter(x => x[0] === '-' && x !== '-'); const files = a.filter(x => x[0] !== '-' || x === '-');
+  const bad = opts.find(x => x !== '-q' && x !== '--brief'); if (bad) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + 'diff ' + bad + '.', 'w'); return 2; }
+  if (files.length < 2) { o.l('diff: missing operand after \'' + (files[0] || 'diff') + '\'', 'e'); o.l('diff: Try \'diff --help\' for more information.', 'e'); return 2; }
+  const texts = [];
+  for (const f of files.slice(0, 2)) { const x = f === '-' ? { text: (st.in || []).join('\n') } : s.readFile(s.abs(f)); if (x.err) { o.l('diff: ' + f + ': ' + x.err, 'e'); return 2; } texts.push(x.text === '' ? [] : x.text.replace(/\n$/, '').split('\n')); }
+  const A = texts[0], Z = texts[1];
+  if (A.length === Z.length && A.every((l, k) => l === Z[k])) return 0;
+  if (opts.length) { o.l('Files ' + files[0] + ' and ' + files[1] + ' differ'); return 1; }
+  if (A.length * Z.length > 4e6) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + 'diff sur de très gros fichiers.', 'w'); return 2; }
+  /* plus longue sous-suite commune, puis les blocs qui n'en font pas partie */
+  const T_ = Array.from({ length: A.length + 1 }, () => new Array(Z.length + 1).fill(0));
+  for (let i = A.length - 1; i >= 0; i--) for (let j = Z.length - 1; j >= 0; j--) T_[i][j] = A[i] === Z[j] ? T_[i + 1][j + 1] + 1 : Math.max(T_[i + 1][j], T_[i][j + 1]);
+  const span = (from, to) => (to - from > 1 ? (from + 1) + ',' + to : String(to));
+  let i = 0, j = 0;
+  while (i < A.length || j < Z.length) {
+    if (i < A.length && j < Z.length && A[i] === Z[j]) { i++; j++; continue; }
+    const i0 = i, j0 = j;
+    while ((i < A.length || j < Z.length) && !(i < A.length && j < Z.length && A[i] === Z[j])) { if (j >= Z.length || (i < A.length && T_[i + 1][j] >= T_[i][j + 1])) i++; else j++; }
+    const del = i - i0, add = j - j0;
+    o.l((del ? span(i0, i) : String(i0)) + (del && add ? 'c' : del ? 'd' : 'a') + (add ? span(j0, j) : String(j0)));
+    A.slice(i0, i).forEach(l => o.l('< ' + l)); if (del && add) o.l('---'); Z.slice(j0, j).forEach(l => o.l('> ' + l));
+  }
+  return 1;
 };
 C.tac = (s, a, o, r, st) => { const x = a[0] ? s.readFile(s.abs(a[0])) : { text: (st.in || []).join('\n') }; if (x.err) { o.l('tac: ' + a[0] + ': ' + x.err, 'e'); return 1; } x.text.replace(/\n$/, '').split('\n').reverse().forEach(l => o.l(l)); };
 function inputOf(s, files, st, cmdName, o) {

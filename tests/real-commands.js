@@ -72,4 +72,15 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
   p('Get-Service > C:\\services2.txt'); ok(/Netlogon/.test(p('Get-Content C:\\services2.txt')), 'redirection « > » en PowerShell');
   ok(p('Write-Output "a > b"').trim() === 'a > b', '« > » entre guillemets : pas une redirection');
 }
+/* ------------------------------------------------------------------ Debian */
+{
+  const { env } = fresh(); const root = () => SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'root', tty: 'tty1' });
+  const s = root(); const x = c => text(s.exec(c));
+  ['tar -czf a.tgz /etc', 'useradd bob', 'dpkg -l', 'pkill nginx', 'fdisk -l'].forEach(c => ok(NOTE.test(text(root().exec(c))), 'Debian : « ' + c + ' » → non gérée'));
+  ok(/command not found/.test(x('htop')) && /command not found/.test(x('zzcommande')), 'paquet non installé ou commande inventée : « command not found »');
+  ok(x('which tar').trim() === '/usr/bin/tar', 'which connaît une commande non modélisée');
+  x('printf "a\nb\nc\n" > /tmp/f1'); x('printf "a\nB\nc\nd\n" > /tmp/f2');
+  ok(x('diff /tmp/f1 /tmp/f2').trim() === '2c2\n< b\n---\n> B\n3a4\n> d', 'diff : format normal');
+  ok(x('diff /tmp/f1 /tmp/f1') === '' && /differ/.test(x('diff -q /tmp/f1 /tmp/f2')), 'diff identiques et -q');
+}
 console.log(fails ? fails + ' échec(s)' : '0 échec'); process.exit(fails ? 1 : 0);
