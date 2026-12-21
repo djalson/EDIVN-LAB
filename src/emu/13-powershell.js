@@ -210,12 +210,24 @@ E.REAL_PS_UNSUPPORTED = REAL_PS_UNSUPPORTED;
 const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', 'remove-aduser': 'ad', 'remove-adgroup': 'ad', 'set-adgroup': 'ad', 'remove-adorganizationalunit': 'ad', 'set-adcomputer': 'ad', 'get-addefaultdomainpasswordpolicy': 'ad', 'test-adserviceaccount': 'ad',
   'get-gporeport': 'ad', 'get-gpinheritance': 'ad', 'invoke-gpupdate': 'ad', 'get-windowsfeature': 'server', 'install-windowsfeature': 'server', 'uninstall-windowsfeature': 'server',
   'get-dnsserver': 'dns', 'get-dnsserverdiagnostics': 'dns', 'get-dhcpserverindc': 'dhcp', 'get-dhcpserverv4scopestatistics': 'dhcp', 'get-dhcpserverv4statistics': 'dhcp' };
+/* modules ActiveDirectory, DnsServer, DhcpServer et ServerManager : le reste des applets qu'un technicien peut essayer devant deux contrôleurs (chapitre 12) */
+[['ad', ['get-adreplicationconnection', 'set-adreplicationconnection', 'get-adreplicationsite', 'new-adreplicationsite', 'set-adreplicationsite', 'remove-adreplicationsite', 'get-adreplicationsitelink', 'new-adreplicationsitelink', 'set-adreplicationsitelink', 'get-adreplicationsubnet', 'new-adreplicationsubnet',
+  'get-adreplicationuptodatenessvectortable', 'get-adreplicationqueueoperation', 'get-adreplicationattributemetadata', 'sync-adobject', 'move-addirectoryserver', 'move-addirectoryserveroperationmasterrole', 'get-adoptionalfeature', 'enable-adoptionalfeature', 'restore-adobject', 'get-adtrust', 'get-adrootdse',
+  'new-adobject', 'remove-adobject', 'rename-adobject', 'set-adaccountcontrol', 'set-adforest', 'set-addefaultdomainpasswordpolicy', 'set-adorganizationalunit', 'get-adaccountauthorizationgroup', 'add-adprincipalgroupmembership', 'remove-adprincipalgroupmembership',
+  'get-adserviceaccount', 'new-adserviceaccount', 'set-adserviceaccount', 'remove-adserviceaccount', 'install-adserviceaccount', 'uninstall-adserviceaccount']],
+ ['adds', ['install-addsforest', 'install-addsdomain', 'uninstall-addsdomaincontroller', 'add-addsreadonlydomaincontrolleraccount', 'test-addsdomaincontrollerinstallation', 'test-addsdomaincontrolleruninstallation', 'test-addsdomaininstallation', 'test-addsforestinstallation']],
+ ['server', ['add-windowsfeature', 'remove-windowsfeature']],
+ ['dns', ['test-dnsserver', 'get-dnsserversetting', 'get-dnsserverstatistics', 'get-dnsservercache', 'sync-dnsserverzone', 'restore-dnsserverprimaryzone']],
+ ['dhcp', ['get-dhcpserverv4failover', 'add-dhcpserverv4failover', 'backup-dhcpserver', 'restore-dhcpserver', 'export-dhcpserver', 'import-dhcpserver']]].forEach(([role, l]) => l.forEach(c => { REAL_PS_ROLE[c] = role; }));
 E.REAL_PS_ROLE = REAL_PS_ROLE;
-const roleOk = (d, role) => role === 'server' ? W_.isServer(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
+/* module ADDSDeployment : livré avec le rôle AD DS (installé ou déjà promu) */
+const hasAdds = d => !!(d.win && (d.win.ad || (d.win.features && d.win.features['AD-Domain-Services'])));
+const roleOk = (d, role) => role === 'server' ? W_.isServer(d) : role === 'adds' ? hasAdds(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
 const psNotHandled = typed => [L(U.av('ps-unsupported', 'Applet de commande réelle non gérée par le simulateur : ' + typed + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')];
 /* nom canonique d'une applet réelle non modélisée sur CETTE machine (null sinon) ; les commandes de la table cmd (mkdir, copy, del…) restent prioritaires */
 const unsupportedHere = (d, typed, cn) => !W_.cmds[typed] && !!cn && (!!REAL_PS_UNSUPPORTED[cn] || (!!REAL_PS_ROLE[cn] && roleOk(d, REAL_PS_ROLE[cn])));
-function def(name, spec, fn) { CMD[name] = { spec: spec || {}, fn }; }
+/* une applet émulée (ici ou par un fichier de chapitre) sort d'elle-même de la table des « non gérées » */
+function def(name, spec, fn) { CMD[name] = { spec: spec || {}, fn }; delete REAL_PS_ROLE[name]; }
 function bind(spec, toks, ctx) {
   const P = {}; const pos = []; const vals = (spec.p || []).map(lc), sws = (spec.sw || []).map(lc);
   const all = vals.concat(sws);
@@ -255,7 +267,8 @@ const wild = (pat, v) => U.globToRe(lc(pat)).test(lc(v));
 
 /* le contexte ctx porte : s (shell), W, d, vars, cur, input, text */
 const hasRole = (d, role) => role === 'ad' ? !!(d.win && d.win.ad) : role === 'dhcp' ? !!(d.win && d.win.dhcp) : role === 'dns' ? !!(d.win && d.win.dns) : true;
-const needRole = (ctx, role, cmdName, text) => { if (hasRole(ctx.d, role) || (role === 'ad' && ctx.d.id === 'PC-ADM')) return null; return psError(ctx.name, 'Le terme «' + ctx.name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + ctx.name + ':String) [], CommandNotFoundException', 'CommandNotFoundException', text || ctx.text); };
+const notRecognized = (ctx, text) => psError(ctx.name, 'Le terme «' + ctx.name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + ctx.name + ':String) [], CommandNotFoundException', 'CommandNotFoundException', text || ctx.text);
+const needRole = (ctx, role, cmdName, text) => { if (hasRole(ctx.d, role) || (role === 'ad' && ctx.d.id === 'PC-ADM')) return null; return notRecognized(ctx, text); };
 const adDev = (ctx) => {
   const d = ctx.d; const want = ctx.P && ctx.P.server !== undefined && ctx.P.server !== null && ctx.P.server !== true ? String(ctx.P.server) : '';
   /* -Server <contrôleur ou domaine> : c'est LA copie de ce contrôleur qui est lue ou modifiée (chapitre 12) */
@@ -948,6 +961,31 @@ function parenProperty(inner, prop, ctx) {
   }
   return { objs, errLines: r.errLines, mutated: r.mutated };
 }
+/* Paramètres RÉELS non modélisés : communs à toutes les applets, -WhatIf / -Confirm des applets qui modifient, connexion des applets AD. La commande n'est pas exécutée :
+   un « -WhatIf » ignoré modifierait la machine, un « introuvable » serait faux. */
+const COMMON_P = ['verbose', 'debug', 'erroraction', 'warningaction', 'informationaction', 'errorvariable', 'warningvariable', 'informationvariable', 'outvariable', 'outbuffer', 'pipelinevariable', 'vb', 'db', 'ea', 'wa', 'infa', 'ev', 'wv', 'iv', 'ov', 'ob', 'pv'];
+const CHANGE_VERB = /^(set|new|remove|add|enable|disable|restart|start|stop|clear|install|uninstall|unlock|move|rename|reset|register|unregister|import|update|suspend|resume|grant|revoke|block|unblock)-/;
+const NO_WHATIF = { 'start-sleep': 1, 'new-timespan': 1, 'import-module': 1 };
+function realParam(cn, tok) {
+  const nm = lc(tok.slice(1).replace(/:.*$/, '')); const is = l => l.some(x => x === nm || (nm.length > 2 && x.indexOf(nm) === 0));
+  return is(COMMON_P) || (CHANGE_VERB.test(cn) && !NO_WHATIF[cn] && is(['whatif', 'confirm', 'wi', 'cf'])) || (/^[a-z]+-ad[a-z]/.test(cn) && !/^[a-z]+-adds/.test(cn) && is(['authtype', 'credential', 'partition', 'server']));
+}
+/* Paramètre attendu absent (« Disable-ADAccount » seul) : le vrai PowerShell le demande au clavier, invite non modélisée ; on nomme le paramètre au lieu d'afficher une identité vide */
+const EXPECTED = { identity: ['unlock-adaccount', 'enable-adaccount', 'disable-adaccount', 'set-adaccountpassword', 'set-aduser', 'remove-aduser', 'add-adgroupmember', 'remove-adgroupmember', 'get-adgroupmember', 'get-adprincipalgroupmembership', 'move-adobject', 'set-addomain', 'set-adobject', 'remove-adcomputer', 'get-aduserresultantpasswordpolicy',
+  'set-adfinegrainedpasswordpolicy', 'add-adfinegrainedpasswordpolicysubject', 'remove-adfinegrainedpasswordpolicy', 'remove-adfinegrainedpasswordpolicysubject'],
+  name: ['set-service', 'get-smbshareaccess', 'remove-smbshare', 'grant-smbshareaccess', 'revoke-smbshareaccess', 'start-website', 'stop-website', 'start-iissite', 'stop-iissite', 'set-webbinding'], interfacealias: ['set-dnsclientserveraddress', 'new-netipaddress', 'set-netipinterface'], logname: ['get-eventlog'], zonename: ['get-dnsserverresourcerecord', 'add-dnsserverresourcerecorda', 'remove-dnsserverresourcerecord'] };
+const EXPECTED_OF = {}; Object.keys(EXPECTED).forEach(p => EXPECTED[p].forEach(c => { EXPECTED_OF[c] = p; }));
+const PNAME = { identity: 'Identity', name: 'Name', interfacealias: 'InterfaceAlias', logname: 'LogName', zonename: 'ZoneName' };
+/* Paramètre inconnu ou réel mais non modélisé : erreur, la commande n'est pas exécutée (seule, ou après un tube). Une applet sans aucun paramètre décrit accepte tout. */
+function paramError(cmd, cn, c2, P) {
+  if (!P.__unknown || (!(cmd.spec.p || []).length && !(cmd.spec.sw || []).length)) return null;
+  if (realParam(cn, P.__unknown)) return { err: [L(U.av('ps-unsupported-param', 'Paramètre réel non géré par le simulateur : ' + P.__unknown + ' (' + c2.name + '). La commande n’a pas été exécutée.'), 'w'), L('')] };
+  return { err: psError(c2.name, 'Un paramètre correspondant au nom « ' + P.__unknown.slice(1) + ' » est introuvable.', 'InvalidArgument: (:) [' + c2.name + '], ParameterBindingException', 'NamedParameterNotFound,Microsoft.PowerShell.Commands.' + c2.name.replace('-', '') + 'Command', c2.text) };
+}
+function missingParam(cn, c2, P, r) {
+  const need = EXPECTED_OF[cn]; if (!need || P[need] !== undefined || !r.err || /n’est pas reconnu/.test((r.err[0] || {}).t || '')) return r;
+  return { err: [L(U.av('ps-missing-param', 'Paramètre attendu et absent : -' + PNAME[need] + ' (' + c2.name + '). Le vrai PowerShell le demande au clavier, le simulateur ne gère pas cette invite : relance la commande avec ce paramètre.'), 'w'), L('')] };
+}
 function runStatement(text, ctx, input) {
   text = text.trim();
   if (!text) return { objs: [] };
@@ -967,9 +1005,8 @@ function runStatement(text, ctx, input) {
     const c2 = Object.assign({}, ctx, { name: cn.split('-').map(x => x[0].toUpperCase() + x.slice(1)).join('-'), text, input: input || [], args0: args[0], sub: ctx.sub || {} });
     if (cn === 'get-service' || true) c2.name = nameCase(cn);
     const P = bind(cmd.spec, args, c2); c2.P = P; if (c2.sub.bad) { const b = c2.sub.bad; c2.sub.bad = null; return { err: subErr(b, text) }; }
-    if (P.__unknown && !(cmd.spec.p || []).length && !(cmd.spec.sw || []).length) { /* paramètres libres */ }
-    else if (P.__unknown) return { err: psError(c2.name, 'Un paramètre correspondant au nom « ' + P.__unknown.slice(1) + ' » est introuvable.', 'InvalidArgument: (:) [' + c2.name + '], ParameterBindingException', 'NamedParameterNotFound,Microsoft.PowerShell.Commands.' + c2.name.replace('-', '') + 'Command', text) };
-    return cmd.fn(c2, P) || { objs: [] };
+    const ko = paramError(cmd, cn, c2, P); if (ko) return ko;
+    const r0 = cmd.fn(c2, P) || { objs: [] }; return input ? r0 : missingParam(cn, c2, P, r0);
   }
   return null;
 }
@@ -1115,7 +1152,7 @@ W_.psPipeline = function (s, text) {
     }
     const cmd = fn === 'select-string' ? null : CMD[fn];
     if (cmd) {
-      const c2 = Object.assign({}, ctx, { name: nameCase(fn), text: segs[i], input: objs }); const P = bind(cmd.spec, toks.slice(1), c2); c2.P = P; const r2 = cmd.fn(c2, P) || { objs: [] };
+      const c2 = Object.assign({}, ctx, { name: nameCase(fn), text: segs[i], input: objs }); const P = bind(cmd.spec, toks.slice(1), c2); c2.P = P; const r2 = paramError(cmd, fn, c2, P) || cmd.fn(c2, P) || { objs: [] };
       if (r2.err) { return { out: render(Object.assign({}, r2, { raw: rawAcc, errLines: errAcc })), ok: false, mutated: mutated || r2.mutated }; }
       mutated = mutated || !!r2.mutated; impact = impact || r2.impact; (r2.errLines || []).forEach(x => errAcc.push(x)); objs = r2.objs || []; head = r2; continue;
     }
@@ -1136,6 +1173,6 @@ W_.psPipeline = function (s, text) {
 W_.runPs = function (s, text, args) { return null; };
 W_.psCmdlets = Object.keys(CMD);
 /* point d'entrée d'un fichier de commandes de chapitre : ajouter des applets sans toucher à celui-ci (src/emu/15-ad-repl-cmd.js) */
-W_.psKit = { psError, adCtx, adDev, adAdmin, adDenied, adNotFound, adAudit, adErrServer, badArg, idOf, listOf, confirm: regConfirm,
+W_.psKit = { psError, notRecognized, adCtx, adDev, adAdmin, adDenied, adNotFound, adAudit, adErrServer, badArg, idOf, listOf, confirm: regConfirm,
   def: (name, spec, fn) => { const cn = lc(name); EXTRA_NAMES[cn] = name; def(cn, spec, fn); if (W_.psCmdlets.indexOf(cn) < 0) W_.psCmdlets.push(cn); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
