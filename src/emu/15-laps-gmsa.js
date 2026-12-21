@@ -102,6 +102,7 @@ laps('Get-LapsADPassword', { p: ['identity', 'domain', 'domaincontroller', 'port
   return { objs: out };
 });
 laps('Set-LapsADPasswordExpirationTime', { p: ['identity', 'wheneffective', 'domain'], pos: ['identity'], sw: [] }, (ctx, P, A) => {
+  if (!A.lapsSchema && !A.admPwdSchema) return lapsErr(ctx, LP.EVENTS[10012][1], 'InvalidOperation', 'Schema not updated');
   const c = AD.compOf(A, compId(P.identity)); if (!c) return lapsErr(ctx, 'Impossible de trouver l’ordinateur « ' + compId(P.identity) + ' » dans Active Directory.', 'ObjectNotFound', 'Computer not found');
   if (!adAdmin(ctx, A) && !LP.can(ctx.W, A, idTok(ctx, A), c.ou, 'reset')) return lapsDenied(ctx);
   if (P.wheneffective !== undefined && !(P.wheneffective instanceof Date)) return notHandled('-WhenEffective attend une date calculée, par exemple ((Get-Date).AddDays(1)).');
@@ -173,11 +174,13 @@ kds('Get-KdsRootKey', {}, (ctx, P, A) => ({ objs: GM.keys(A).map(k => kdsObj(ctx
 
 /* ================================================================== applets gMSA (module ActiveDirectory) */
 K.LISTS.add('adsvc');
-const DNPRINC = (A, n) => { const x = GM.principalOf(A, n); if (x) return x.dn; const gr = A.groups.find(y => lc(y.name) === lc(n)); if (gr) return 'CN=' + gr.name + ',' + gr.ou; const u = AD.userOf(A, n); return u ? 'CN=' + u.name + ',' + u.ou : n; };
+/* groupe intégré absent de A.groups : il contient tous les ordinateurs joints */
+const ALLPC = 'Ordinateurs du domaine';
+const DNPRINC = (A, n) => { const x = GM.principalOf(A, n); if (x) return x.dn; const gr = A.groups.find(y => lc(y.name) === lc(n)); if (gr) return 'CN=' + gr.name + ',' + gr.ou; const u = AD.userOf(A, n); return u ? 'CN=' + u.name + ',' + u.ou : lc(n) === lc(ALLPC) ? 'CN=' + ALLPC + ',CN=Users,' + AD.containerChain(A.ous[0].dn)[0] : n; };
 const svcObj = (A, a, props) => { const o = { __t: 'adsvc', DistinguishedName: 'CN=' + a.name + ',' + GM.CONTAINER(A), Enabled: a.enabled !== false, Name: a.name, ObjectClass: 'msDS-GroupManagedServiceAccount', ObjectGUID: guid(a.name + 'gmsa') }; const has = k => props.some(p => p === '*' || lc(p) === lc(k));
   if (has('DNSHostName')) o.DNSHostName = a.dns; if (has('MemberOf')) o.MemberOf = '{' + A.groups.filter(x => (x.members || []).some(m => lc(m) === lc(a.name + '$'))).map(x => 'CN=' + x.name + ',' + x.ou).join(', ') + '}'; if (has('PrincipalsAllowedToRetrieveManagedPassword')) o.PrincipalsAllowedToRetrieveManagedPassword = '{' + (a.principals || []).map(p => DNPRINC(A, p)).join(', ') + '}';
   o.SamAccountName = a.name + '$'; o.SID = sidOf(A, a.name + '$'); o.UserPrincipalName = ''; return o; };
-const principals = (ctx, A, v) => { const out = []; for (const x of listOf(v)) { const p = princ(A, x); const n = bare(idOf(x)); const gr = A.groups.find(y => lc(y.name) === lc(n)); const u = AD.userOf(A, n); if (!p && !gr && !u) return { err: adNotFound(ctx, idOf(x), 'ADPrincipal').err }; out.push(p ? p.name : gr ? gr.name : u.sam); } return { list: out }; };
+const principals = (ctx, A, v) => { const out = []; for (const x of listOf(v)) { const p = princ(A, x); const n = bare(idOf(x)); const gr = A.groups.find(y => lc(y.name) === lc(n)); const u = AD.userOf(A, n); if (!p && !gr && !u && lc(n) === lc(ALLPC)) { out.push(ALLPC); continue; } if (!p && !gr && !u) return { err: adNotFound(ctx, idOf(x), 'ADPrincipal').err }; out.push(p ? p.name : gr ? gr.name : u.sam); } return { list: out }; };
 def('New-ADServiceAccount', { p: ['name', 'dnshostname', 'principalsallowedtoretrievemanagedpassword', 'samaccountname', 'description', 'enabled', 'path', 'managedpasswordintervalindays', 'kerberosencryptiontype', 'serviceprincipalnames', 'server'], pos: ['name'], sw: ['passthru', 'restricttosinglecomputer'] }, (ctx, P) => {
   const c = adCtx(ctx); if (c.err) return c; const A = c.A; if (!adAdmin(ctx, A)) return adDenied(ctx); const name = String(P.name || '').replace(/\$$/, ''); if (!name) return badArg(ctx, 'le paramètre -Name est obligatoire');
   if (P.restricttosinglecomputer) return notHandled('-RestrictToSingleComputer (compte de service géré autonome) : le chapitre porte sur les gMSA.');
@@ -257,13 +260,17 @@ C.net = (s, a, o, r, text) => {
 };
 K.TABLES.lgm = ['ObjectClass', 'Name', 'PrincipalSource']; K.TABLES.lusr = ['Name', 'Enabled', 'Description'];
 const lgErr = (ctx, msg, id) => ({ err: psError(ctx.name, msg, 'ObjectNotFound: (:) [' + ctx.name + '], Exception', id + ',Microsoft.PowerShell.Commands.' + cls(ctx) + 'Command', ctx.text) });
-const lgCmd = fn => (ctx, P) => { if (ctx.d.win.ad) return notHandled('un contrôleur de domaine n’a pas de groupes locaux.'); const n = lgName(idOf(P.group)); if (!n) return lgErr(ctx, 'Le groupe ' + idOf(P.group) + ' est introuvable.', 'GroupNotFound'); return fn(ctx, P, n); };
+const lgCmd = fn => (ctx, P) => { if (ctx.d.win.ad) return notHandled('un contrôleur de domaine n’a pas de groupes locaux.'); if (P.group === undefined) return badArg(ctx, 'le paramètre -Group est obligatoire'); const n = lgName(idOf(P.group)); if (!n) return lgErr(ctx, 'Le groupe ' + idOf(P.group) + ' est introuvable.', 'GroupNotFound'); return fn(ctx, P, n); };
 def('Get-LocalGroupMember', { p: ['group', 'member'], pos: ['group'], sw: [] }, lgCmd((ctx, P, n) => ({ objs: lgMembers(ctx.W, ctx.d, n).filter((x, i, l) => l.indexOf(x) === i).map(m => ({ __t: 'lgm', ObjectClass: /\\(Admins du domaine|Utilisateurs du domaine|GG_|DL_)/.test(m) ? 'Groupe' : 'Utilisateur', Name: m.indexOf('\\') < 0 ? ctx.d.name.toUpperCase() + '\\' + m : m, PrincipalSource: m.indexOf('\\') < 0 ? 'Local' : 'ActiveDirectory' })) })));
 const lgMut = add => lgCmd((ctx, P, n) => { const e = needElev(ctx); if (e) return e; for (const raw of listOf(P.member)) { const m = mapPrinc(ctx.W, ctx.d, idOf(raw)); if (!m) return lgErr(ctx, 'Le principal ' + idOf(raw) + ' est introuvable.', 'PrincipalNotFound'); if (add) { if (lgMembers(ctx.W, ctx.d, n).some(x => lc(x) === lc(m))) return lgErr(ctx, m + ' est déjà membre du groupe ' + n + '.', 'MemberExists'); lgAdd(ctx.s, n, m); } else if (!lgDel(ctx.s, n, m)) return lgErr(ctx, 'Le membre ' + m + ' est introuvable dans le groupe ' + n + '.', 'MemberNotFound'); } return { objs: [], mutated: true }; });
 def('Add-LocalGroupMember', { p: ['group', 'member'], pos: ['group', 'member'], sw: [] }, lgMut(true));
 def('Remove-LocalGroupMember', { p: ['group', 'member'], pos: ['group', 'member'], sw: [] }, lgMut(false));
 def('Get-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, (ctx, P) => { if (ctx.d.win.ad) return notHandled('un contrôleur de domaine n’a pas de comptes locaux.'); const l = (ctx.d.win.localUsers || []).filter(u => !P.name || lc(u.name) === lc(idOf(P.name))); if (!l.length) return lgErr(ctx, 'L’utilisateur ' + idOf(P.name) + ' est introuvable.', 'UserNotFound'); return { objs: l.map(u => ({ __t: 'lusr', Name: u.name, Enabled: u.enabled !== false, Description: u.name === 'Administrateur' ? 'Compte d’utilisateur d’administration' : '' })) }; });
-const luSet = on => (ctx, P) => { const e = needElev(ctx); if (e) return e; const u = (ctx.d.win.localUsers || []).find(x => lc(x.name) === lc(idOf(P.name))); if (!u) return lgErr(ctx, 'L’utilisateur ' + idOf(P.name) + ' est introuvable.', 'UserNotFound'); u.enabled = on; ctx.s.env.touch('localuser'); return { objs: [], mutated: true }; };
+const luSet = on => (ctx, P) => {
+  if (ctx.d.win.ad) return notHandled('un contrôleur de domaine n’a pas de comptes locaux.'); const names = P.name !== undefined ? listOf(P.name) : ctx.input; if (!names.length) return badArg(ctx, 'le paramètre -Name est obligatoire'); const e = needElev(ctx); if (e) return e; const us = [];
+  for (const x of names) { const u = (ctx.d.win.localUsers || []).find(y => lc(y.name) === lc(idOf(x))); if (!u) return lgErr(ctx, 'L’utilisateur ' + idOf(x) + ' est introuvable.', 'UserNotFound'); us.push(u); }
+  us.forEach(u => { u.enabled = on; }); ctx.s.env.touch('localuser'); return { objs: [], mutated: true };
+};
 def('Enable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(true)); def('Disable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(false));
 
 /* ================================================================== GroupPolicy (clés de registre LAPS seulement) */
@@ -363,17 +370,17 @@ C.robocopy = (s, a, o, r) => {
 U.av('wtask-output', 'Module ScheduledTasks : Register-ScheduledTask / Get-ScheduledTask (TaskPath, TaskName, State) et LastRunTime / LastTaskResult relevés sur les captures du TP ; autres propriétés et erreurs reconstituées. State « Ready » affiché en anglais par PowerShell. Seuls le déclencheur quotidien et l’action « powershell.exe -File script.ps1 » sont exécutés.');
 K.TABLES.wtask = ['TaskPath', 'TaskName', 'State']; K.LISTS.add('wtinfo'); K.LISTS.add('wtact'); K.LISTS.add('wttrig'); K.LISTS.add('wtprin');
 const actObj = (e, a) => ({ __t: 'wtact', Id: '', Arguments: a || '', Execute: e, WorkingDirectory: '', PSComputerName: '' });
-const trigObj = at => ({ __t: 'wttrig', Enabled: true, StartBoundary: at, DaysInterval: 1, PSComputerName: '' });
+const trigObj = (at, day) => ({ __t: 'wttrig', _at: at, Enabled: true, StartBoundary: (typeof day === 'string' ? day : day ? day.toISOString().slice(0, 11) : '') + at + ':00', DaysInterval: 1, PSComputerName: '' });
 const prinObj = (u, lt, rl) => ({ __t: 'wtprin', DisplayName: '', GroupId: '', Id: 'Author', LogonType: lt, RunLevel: rl, UserId: u, PSComputerName: '' });
-const tObj = t => ({ __t: 'wtask', TaskPath: '\\', TaskName: t.name, State: t.enabled === false ? 'Disabled' : 'Ready', Actions: [actObj(t.exe, t.args)], Principal: prinObj(t.user, t.logonType || 'Password', t.highest ? 'Highest' : 'Limited'), Triggers: t.trigger ? [trigObj(t.trigger.at)] : [], Description: t.desc || '' });
+const tObj = t => ({ __t: 'wtask', TaskPath: '\\', TaskName: t.name, State: t.enabled === false ? 'Disabled' : 'Ready', Actions: [actObj(t.exe, t.args)], Principal: prinObj(t.user, t.logonType || 'Password', t.highest ? 'Highest' : 'Limited'), Triggers: t.trigger ? [trigObj(t.trigger.at, t.trigger.day)] : [], Description: t.desc || '' });
 def('New-ScheduledTaskAction', { p: ['execute', 'argument', 'workingdirectory', 'id'], sw: [] }, (ctx, P) => (P.execute ? { objs: [actObj(String(P.execute), P.argument === undefined ? '' : String(P.argument))] } : badArg(ctx, 'le paramètre -Execute est obligatoire')));
 def('New-ScheduledTaskTrigger', { p: ['at', 'daysinterval', 'daysofweek', 'randomdelay'], sw: ['daily', 'weekly', 'once', 'atstartup', 'atlogon'] }, (ctx, P) => {
   if (!P.daily || P.weekly || P.once || P.atstartup || P.atlogon || (P.daysinterval !== undefined && +P.daysinterval !== 1)) return notHandled('New-ScheduledTaskTrigger : seul le déclencheur quotidien est modélisé (-Daily -At 22:00).');
   let m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(String(P.at === undefined ? '' : P.at).trim()); if (!m || (m[2] === undefined && !m[3])) return badArg(ctx, 'impossible de convertir « ' + (P.at === undefined ? '' : P.at) + ' » en heure (exemple : -At 22:00)');
-  let h = +m[1]; if (m[3]) { if (h < 1 || h > 12) return badArg(ctx, 'heure invalide'); h = h % 12 + (lc(m[3]) === 'pm' ? 12 : 0); } if (h > 23 || +(m[2] || 0) > 59) return badArg(ctx, 'heure invalide'); return { objs: [trigObj(U.pad2(h) + ':' + (m[2] || '00'))] };
+  let h = +m[1]; if (m[3]) { if (h < 1 || h > 12) return badArg(ctx, 'heure invalide'); h = h % 12 + (lc(m[3]) === 'pm' ? 12 : 0); } if (h > 23 || +(m[2] || 0) > 59) return badArg(ctx, 'heure invalide'); return { objs: [trigObj(U.pad2(h) + ':' + (m[2] || '00'), ctx.W.nowOf(ctx.d.id))] };
 });
 def('New-ScheduledTaskPrincipal', { p: ['userid', 'groupid', 'logontype', 'runlevel', 'id'], pos: ['userid', 'logontype', 'runlevel'], sw: [] }, (ctx, P) => (P.userid ? { objs: [prinObj(String(P.userid), P.logontype ? String(P.logontype) : 'None', /^highest$/i.test(P.runlevel || '') ? 'Highest' : 'Limited')] } : notHandled('New-ScheduledTaskPrincipal demande ici -UserId.')));
-def('New-ScheduledTaskSettingsSet', { p: ['executiontimelimit', 'restartcount', 'restartinterval', 'multipleinstances', 'compatibility'], sw: ['startwhenavailable', 'allowstartifonbatteries', 'dontstopifgoingonbatteries', 'runonlyifnetworkavailable', 'hidden'] }, () => ({ objs: [{ __t: 'wtset', Enabled: true, AllowDemandStart: true, StartWhenAvailable: true, PSComputerName: '' }] }));
+def('New-ScheduledTaskSettingsSet', { p: ['executiontimelimit', 'restartcount', 'restartinterval', 'multipleinstances', 'compatibility'], sw: ['startwhenavailable', 'allowstartifonbatteries', 'dontstopifgoingonbatteries', 'runonlyifnetworkavailable', 'hidden'] }, (ctx, P) => ({ objs: [{ __t: 'wtset', Enabled: true, AllowDemandStart: true, StartWhenAvailable: !!P.startwhenavailable, PSComputerName: '' }] }));
 const tErr = (ctx, msg, code, cat) => ({ err: psError(ctx.name, msg, (cat || 'NotSpecified') + ': (PS_ScheduledTask:Root/Microsoft/...S_ScheduledTask) [' + ctx.name + '], CimException', code + ',' + ctx.name, ctx.text) });
 const one = v => (Array.isArray(v) ? v[0] : v);
 /* compte de la tâche : { user, logonType } ou une erreur */
@@ -389,7 +396,7 @@ const taskUser = (ctx, prin, P) => {
 def('Register-ScheduledTask', { p: ['taskname', 'action', 'trigger', 'principal', 'settings', 'description', 'user', 'password', 'runlevel', 'taskpath'], pos: ['taskname'], sw: ['force'] }, (ctx, P) => {
   const e = needElev(ctx); if (e) return e; const d = ctx.d; const n = String(P.taskname || '').replace(/^\\/, ''); if (!n) return badArg(ctx, 'le paramètre -TaskName est obligatoire'); const act = one(P.action); if (!act || act.Execute === undefined) return badArg(ctx, 'le paramètre -Action attend le résultat de New-ScheduledTaskAction');
   if (TK.find(d, n) && !P.force) return tErr(ctx, 'Impossible de créer un fichier déjà existant.', 'HRESULT 0x800700B7', 'ResourceExists'); const w = taskUser(ctx, one(P.principal), P); if (w.err) return w; const tr = one(P.trigger), pr = one(P.principal);
-  const t = { name: n, user: w.user, logonType: w.logonType, exe: act.Execute, args: act.Arguments, trigger: tr && tr.StartBoundary ? { at: tr.StartBoundary } : null, highest: !!(pr && pr.RunLevel === 'Highest') || /^highest$/i.test(P.runlevel || ''), enabled: true, desc: P.description || '' }; if (w.pwd !== undefined) t.pwd = w.pwd;
+  const t = { name: n, user: w.user, logonType: w.logonType, exe: act.Execute, args: act.Arguments, trigger: tr && tr._at ? { at: tr._at, day: tr.StartBoundary.slice(0, 11) } : null, highest: !!(pr && pr.RunLevel === 'Highest') || /^highest$/i.test(P.runlevel || ''), enabled: true, desc: P.description || '' }; if (w.pwd !== undefined) t.pwd = w.pwd;
   d.win.tasks = TK.list(d).filter(x => lc(x.name) !== lc(n)).concat([t]); ctx.s.env.touch('task'); return { objs: [tObj(t)], mutated: true };
 });
 const taskOf = (ctx, P) => { const n = P.taskname !== undefined ? P.taskname : P.inputobject !== undefined ? P.inputobject : ctx.input[0]; const t = TK.find(ctx.d, n && typeof n === 'object' ? n.TaskName : n); return t ? { t } : tErr(ctx, 'Le fichier spécifié est introuvable.', 'HRESULT 0x80070002', 'ObjectNotFound'); };
@@ -411,11 +418,11 @@ def('Unregister-ScheduledTask', { p: TP.p, pos: ['taskname'], sw: ['confirm'] },
 def('Set-ScheduledTask', { p: ['taskname', 'action', 'trigger', 'principal', 'settings', 'user', 'password', 'taskpath'], pos: ['taskname'], sw: [] }, (ctx, P) => {
   const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; const t = f.t; const act = one(P.action), tr = one(P.trigger), pr = one(P.principal);
   if (pr || P.user) { const w = taskUser(ctx, pr, P); if (w.err) return w; t.user = w.user; if (w.pwd !== undefined) t.pwd = w.pwd; else delete t.pwd; if (pr) t.highest = pr.RunLevel === 'Highest'; }
-  if (act && act.Execute !== undefined) { t.exe = act.Execute; t.args = act.Arguments; } if (tr && tr.StartBoundary) t.trigger = { at: tr.StartBoundary }; ctx.s.env.touch('task'); return { objs: [tObj(t)], mutated: true };
+  if (act && act.Execute !== undefined) { t.exe = act.Execute; t.args = act.Arguments; } if (tr && tr._at) t.trigger = { at: tr._at, day: tr.StartBoundary.slice(0, 11) }; ctx.s.env.touch('task'); return { objs: [tObj(t)], mutated: true };
 });
 const tOn = on => (ctx, P) => { const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; f.t.enabled = on; ctx.s.env.touch('task'); return { objs: [tObj(f.t)], mutated: true }; };
 def('Enable-ScheduledTask', TP, tOn(true)); def('Disable-ScheduledTask', TP, tOn(false));
 
-K.CMD_MODULE.unshift([/-laps/, 'LAPS', '1.0.0.0'], [/-kdsrootkey$/, 'Kds', '1.0.0.0'], [/^(install|uninstall|test)-adserviceaccount/, 'ActiveDirectory', '1.0.1.0'], [/-scheduledtask/, 'ScheduledTasks', '1.0.0.0'], [/-(gpo|gplink|gpregistryvalue)$/, 'GroupPolicy', '1.0.0.0'], [/-local(user|groupmember)$/, 'Microsoft.PowerShell.LocalAccounts', '1.0.0.0']);
+K.CMD_MODULE.unshift([/-laps/, 'LAPS', '1.0.0.0'], [/-kdsrootkey$/, 'Kds', '1.0.0.0'], [/^(install|uninstall|test)-adserviceaccount/, 'ActiveDirectory', '1.0.1.0'], [/-scheduledtask/, 'ScheduledTasks', '1.0.0.0'], [/-(gpo|gplink|gpregistryvalue|gpinheritance)$/, 'GroupPolicy', '1.0.0.0'], [/-local(user|groupmember)$/, 'Microsoft.PowerShell.LocalAccounts', '1.0.0.0']);
 W_.psCmdlets = Object.keys(CMD);
 })(typeof globalThis !== 'undefined' ? globalThis : window);

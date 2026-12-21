@@ -31,7 +31,7 @@ UI.app('taskschd', {
     const run = r => {
       if (r.t.enabled === false) { desk.msg({ title: 'Planificateur de tâches', icon: 'error', owner: win, text: 'La tâche est désactivée.' }); return; }
       const x = TK.run(W, d, r.t); if (x.unsupported) { desk.msg({ title: 'Planificateur de tâches', icon: 'warning', owner: win, text: 'Non géré par le simulateur : la tâche n’a pas été exécutée (' + x.unsupported + ').' }); return; }
-      desk.env.advance(5); desk.env.touch('task'); desk.change('Planificateur de tâches : exécution de « ' + r.t.name + ' »', { dev: d.id }); refresh();
+      desk.env.advance(5); desk.env.touch('task'); desk.act('Planificateur de tâches : exécution de « ' + r.t.name + ' »', { kind: 'ui' }); refresh(); desk.act('Planificateur de tâches : dernier résultat de « ' + r.t.name + ' » = ' + resTxt(r.t), { kind: 'read' });
     };
     const toggle = r => { r.t.enabled = r.t.enabled === false; desk.env.touch('task'); desk.change('Planificateur de tâches : « ' + r.t.name + ' » ' + (r.t.enabled ? 'activée' : 'désactivée'), { dev: d.id }); refresh(); };
     const del = r => UI.confirm(desk, win, { title: 'Planificateur de tâches', text: 'Voulez-vous supprimer cette tâche ?', onYes: () => { d.win.tasks = TK.list(d).filter(x => x !== r.t); desk.env.touch('task'); desk.change('Planificateur de tâches : « ' + r.t.name + ' » supprimée', { dev: d.id }); refresh(); } });

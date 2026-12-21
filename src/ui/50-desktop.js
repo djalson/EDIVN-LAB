@@ -222,7 +222,7 @@ P.openStart = function (focusSearch) {
 /* ------------------------------------------------------------------ session */
 P.lock = function () { this.run.act(this.devId, 'Verrouillage de la session', { kind: 'ui', mutates: false }); if (this.opts.onLock) this.opts.onLock(); };
 P.signOut = function () {
-  AD.sessionEnd(this.W, this.devId); this.run.act(this.devId, 'Fermeture de session (' + this.user() + ')', { kind: 'ui', mutates: true, impact: undefined }); this.env.touch('logoff');
+  AD.sessionEnd(this.W, this.devId); this.run.act(this.devId, 'Fermeture de session (' + this.user() + ')', { kind: 'ui', mutates: false, impact: undefined }); this.env.touch('logoff');
 };
 P.restart = function () {
   const self = this;

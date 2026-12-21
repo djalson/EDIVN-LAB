@@ -238,7 +238,7 @@ const inside = (root, p) => lc(p) === lc(root) || lc(p).indexOf(lc(root) + '\\')
 /* date et taille des fichiers et dossiers écrits par une tâche : l'Explorateur, dir et Get-ChildItem les lisent dans l'arborescence */
 const stamp = (d, p, at, size) => { d._rt.fileMeta = d._rt.fileMeta || {}; d._rt.fileMeta[lc(p)] = Object.assign({}, at ? { t: at.getTime() } : {}, size !== undefined ? { size } : {}); };
 const sizeOf = (T, f) => { const n = T[lc(dirOf(f))]; const x = n && n.files.get(base(f)); return x ? x.size : 0; };
-TK.known = /^\/(mir|e|s|purge|b|zb|z|np|ndl|nfl|njh|njs|tee|copyall|sec|r:\d+|w:\d+|mt(:\d+)?|copy:[datsou]+|dcopy:[dat]+|unilog\+?:.+|log\+?:.+|fft|xj|xo)$/i;
+TK.known = /^\/(mir|l|e|s|purge|b|zb|z|np|ndl|nfl|njh|njs|tee|copyall|sec|r:\d+|w:\d+|mt(:\d+)?|copy:[datsou]+|dcopy:[dat]+|unilog\+?:.+|log\+?:.+|fft|xj|xo)$/i;
 /* arborescence : dossiers et fichiers réellement présents sous un chemin */
 function walk(W, d, root) {
   const T = SIM.emu.win.getTree(W, d); const node = T[lc(root)]; if (!node) return null; const dirs = [], files = [];
@@ -273,9 +273,10 @@ TK.robocopy = function (W, d, tok, args, dry, made, when) {
   R.total = files.length; R.dirs = sub ? S.dirs : S.dirs.slice(0, 1); R.newDirs = R.dirs.filter(x => !T[lc(dst + x.slice(src.length))]).length; const at = when || W.nowOf(d.id);
   if (!dry) {
     if (!log) R.text = TK.logText(R, opt, at, f => sizeOf(T, f));
-    d._rt.userFiles = d._rt.userFiles || {}; R.copied.forEach(([f, to]) => { d._rt.userFiles[to] = d._rt.userFiles[f] !== undefined ? d._rt.userFiles[f] : '[contenu du fichier ' + base(f) + ']'; stamp(d, to, null, sizeOf(T, f)); });
-    if (purge) R.extras.forEach(f => { if (!log || lc(f) !== lc(log)) delete d._rt.userFiles[Object.keys(d._rt.userFiles).find(k => lc(k) === lc(f))]; });
-    if (log) { d._rt.userFiles[log] = TK.logText(R, opt, at, f => sizeOf(T, f)); stamp(d, log, at); } R.dirs.forEach(x => { const to = dst + x.slice(src.length); if (!T[lc(to)]) stamp(d, to, at); });
+    /* /L : liste seulement, rien n'est copié ni supprimé (le journal, lui, est écrit) */
+    const lst = has(/^\/l$/i); d._rt.userFiles = d._rt.userFiles || {}; if (!lst) R.copied.forEach(([f, to]) => { d._rt.userFiles[to] = d._rt.userFiles[f] !== undefined ? d._rt.userFiles[f] : '[contenu du fichier ' + base(f) + ']'; stamp(d, to, null, sizeOf(T, f)); });
+    if (purge && !lst) R.extras.forEach(f => { if (!log || lc(f) !== lc(log)) delete d._rt.userFiles[Object.keys(d._rt.userFiles).find(k => lc(k) === lc(f))]; });
+    if (log) { d._rt.userFiles[log] = TK.logText(R, opt, at, f => sizeOf(T, f)); stamp(d, log, at); } if (!lst) R.dirs.forEach(x => { const to = dst + x.slice(src.length); if (!T[lc(to)]) stamp(d, to, at); });
     d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1;
   }
   return R;

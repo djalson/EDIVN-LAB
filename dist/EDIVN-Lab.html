@@ -7773,6 +7773,8 @@ Mission.prototype.act = function (e) {
     const before = this.prog; const after = this._progress();
     const gain = (after.probesOk - before.probesOk) + (after.rootsOk - before.rootsOk), loss = (before.probesOk - after.probesOk) + (before.rootsOk - after.rootsOk);
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
+    /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
+    if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
     this.prog = after; this.counters.change++; this.counters[cls]++;
     this.prevSem = cur;
   } else this.counters.diagnostic++;
@@ -13299,6 +13301,7 @@ add({ id: 'laps_mise_en_place', kind: 'setup', track: SEC, level: 3, par: 4200, 
   checks: ['Find-LapsADExtendedRights -Identity "' + OU_PC + '"', 'Get-WinEvent -LogName Microsoft-Windows-LAPS/Operational (sur le poste)', 'runas /user:TOULOUSE\\y.mercier powershell, puis Get-LapsADPassword -Identity PC-01 -AsPlainText', 'Test-ADServiceAccount -Identity ' + SVC + ' (sur SRV-FIC)', 'icacls C:\\Scripts', 'Get-ScheduledTaskInfo -TaskName ' + TASK],
   verifyText: 'Cahier de tests. 1) ' + readTest + ', avec y.mercier (mot de passe affiché) puis avec s.roux (rien ne s’affiche). 2) Utilise ce mot de passe sur le poste : connexion ou élévation avec .\\Administrateur. 3) ' + taskTest + '. ' + PWD,
   traps: ['Update-LapsADSchema refusé juste après l’ajout au groupe : ta session date d’avant, rouvre-la (ou ouvre une console avec runas).', 'Oublier de vider Administrateurs du schéma à la fin.', 'Avec le déchiffreur ' + LECT + ', même un Admin du domaine ne déchiffre plus les mots de passe : c’est voulu, teste avec y.mercier.', 'Tester le script à la main avec ton compte d’administrateur ne prouve rien : c’est le compte de la tâche qui compte.', 'Mettre le gMSA dans Admins du domaine « pour que ça passe ».'],
+  steps: ['Administrateurs du schéma', '^klist .*purge'],
   optimal: ['Schéma : groupe, nouvelle session, Update-LapsADSchema, groupe vidé', 'Droits SELF et lecture sur l’OU Postes', 'GPO_LAPS liée à Postes, gpupdate sur PC-01 et PC-02', 'Clé KDS, groupe de serveurs, gMSA', 'Renouveler le ticket de SRV-FIC, Test-ADServiceAccount', 'Groupe local, droits de C:\\Scripts, tâche planifiée', 'Cahier de tests : y.mercier, s.roux, .\\Administrateur, résultat 0'] });
 
 /* ======================= PANNES : WINDOWS LAPS ======================= */
@@ -13364,6 +13367,7 @@ add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vecue', level: 
   verify: [V_READ],
   verifyText: 'Relis les mots de passe avec y.mercier depuis PC-ADM : DecryptionStatus doit afficher Success. ' + PWD,
   traps: ['Ajouter Yanis aux Admins du domaine : il lira les mots de passe, et tout le reste du domaine avec.', 'Redonner le droit de lecture (Set-LapsADReadPasswordPermission) : il l’a déjà, sinon aucune ligne ne s’afficherait.'],
+  steps: ['^Set-LapsADPasswordExpirationTime\\b.*\\bPC-0[12]\\b'],
   optimal: ['Lire DecryptionStatus et AuthorizedDecryptor', 'Contrôler la GPO : le déchiffreur est le bon', 'Comprendre : mot de passe chiffré avant la correction', 'Rotation sur PC-01 et PC-02', 'Relire avec y.mercier : Success'] });
 
 add({ id: 'laps_nom_isole', base: 'ch14', track: SEC, origin: 'classique', level: 3, title: 'Déchiffreur LAPS écrit sans le domaine : traitement refusé', skills: ['gpo', 'diag-gpo', 'diag'],
@@ -13396,6 +13400,7 @@ add({ id: 'laps_schema', base: 'ch14', track: SEC, origin: 'vecue', level: 2, ti
   verify: [V_READ],
   verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe d’un poste. Contrôle aussi que le groupe Administrateurs du schéma est vide. ' + PWD,
   traps: ['Laisser son compte dans Administrateurs du schéma : le droit le plus sensible de la forêt reste ouvert.', 'Relancer Update-LapsADSchema dans la même session après l’ajout au groupe : toujours refusé.', 'S’arrêter au schéma : sans droits sur l’OU, les postes n’écrivent rien.'],
+  steps: ['Administrateurs du schéma', '^Set-LapsADReadPasswordPermission\\b.*GG_LAPS_Lecteurs'],
   optimal: ['Journal LAPS du poste : schéma non étendu', 'Administrateurs du schéma : vide', 'Ajout temporaire, nouvelle session, Update-LapsADSchema, retrait', 'Droits SELF et lecture sur Postes', 'gpupdate sur les postes, relecture avec y.mercier'] });
 
 add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3, title: 'Mots de passe en clair : l’ancien LAPS a repris la main', skills: ['gpo', 'gpo-heritage', 'diag-gpo', 'diag'],
@@ -13491,6 +13496,7 @@ add({ id: 'gmsa_script_ouvert', base: 'ch14', track: SEC, origin: 'classique', l
   workarounds: { admin: [set(FIC + '.localGroups', { [OPS]: [SVC_FULL], Administrateurs: [SVC_FULL] }), { do: 'ntfsdir', dev: 'SRV-FIC', path: 'C:\\Scripts', inherit: false, acl: SYS }] },
   verify: [V_TASK], verifyText: 'Cahier de tests : contrôle l’ACL avec icacls C:\\Scripts, puis ' + taskTest + '.',
   traps: ['Retirer le droit sans en donner un au gMSA : la porte est fermée, et la sauvegarde aussi.', 'Mettre le gMSA dans Administrateurs pour qu’il lise le script : on remplace un trou par un autre.'],
+  steps: ['^icacls C:.Scripts .*Utilisateurs authentifiés', '^icacls C:.Scripts .*gMSA-BACKUP'],
   optimal: ['icacls C:\\Scripts : Utilisateurs authentifiés (M)', 'Retirer cette entrée', 'Lecture et exécution pour le gMSA', 'Relancer la tâche : 0'] });
 
 add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level: 3, title: 'Compte de sauvegarde membre des Admins du domaine', skills: ['agdlp', 'ad-compte', 'diag'],
@@ -13506,6 +13512,7 @@ add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level
   workarounds: { admin: [{ do: 'ad.member.del', domain: 'toulouse.local', group: 'Admins du domaine', member: SVC + '$' }, set(FIC + '.localGroups', { Administrateurs: [SVC_FULL] })] },
   verify: [V_TASK], verifyText: 'Cahier de tests : ' + taskTest + '.',
   traps: ['Le retirer des Admins du domaine sans rien donner à la place : la sauvegarde échoue ce soir.', 'Le mettre dans Administrateurs de SRV-FIC : mieux que le domaine, mais encore bien plus que nécessaire.'],
+  steps: ['Opérateurs de sauvegarde.*gMSA-BACKUP|gMSA-BACKUP.*Opérateurs de sauvegarde'],
   optimal: ['Get-ADGroupMember "Admins du domaine"', 'Lire backup.ps1 : robocopy /B', 'Ajouter le gMSA aux Opérateurs de sauvegarde de SRV-FIC', 'Le retirer des Admins du domaine', 'Relancer la tâche : 0'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -16403,7 +16410,7 @@ def('get-adcomputer', { p: ['identity', 'filter', 'properties'], pos: ['identity
 });
 def('move-adobject', { p: ['identity', 'targetpath'], pos: ['identity'], sw: [] }, (ctx, P) => {
   const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad;
-  const id = typeof P.identity === 'object' ? P.identity.DistinguishedName : String(P.identity); const nm = (id.match(/^CN=([^,]+),/i) || [])[1]; const tgt = String(P.targetpath || '');
+  const idv = P.identity !== undefined ? P.identity : ctx.input && ctx.input[0]; const id = idv && typeof idv === 'object' ? idv.DistinguishedName : String(idv || ''); const nm = (id.match(/^CN=([^,]+),/i) || [])[1]; const tgt = String(P.targetpath || '');
   if (!A.ous.some(o => lc(o.dn) === lc(tgt)) && lc(tgt) !== lc('CN=Users,' + A.ous[0].dn.replace(/^.*?(DC=.*)$/, '$1'))) return { err: psError(ctx.name, 'Le chemin de destination est introuvable : « ' + tgt + ' ».', 'ObjectNotFound: (' + tgt + ':String) [Move-ADObject], ADIdentityNotFoundException', 'ActiveDirectoryServer:8240,Microsoft.ActiveDirectory.Management.Commands.MoveADObject', ctx.text) };
   const c = AD.compOf(A, nm); const u = A.users.find(x => lc(x.name) === lc(nm)); const o = c || u; if (!o) return { err: psError(ctx.name, 'Impossible de trouver un objet avec l’identité : « ' + id + ' ».', 'ObjectNotFound: (' + id + ':ADObject) [Move-ADObject], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.MoveADObject', ctx.text) };
   o.ou = tgt; ctx.s.env.touch('adou'); return { objs: [], mutated: true };
@@ -17280,9 +17287,9 @@ const luSet = on => (ctx, P) => { const e = needElev(ctx); if (e) return e; cons
 def('Enable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(true)); def('Disable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(false));
 
 /* ================================================================== GroupPolicy (clés de registre LAPS seulement) */
-U.av('gpo-ps', 'New-GPO, New-GPLink, Set-GPLink, Set-GPRegistryValue, Get-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
+U.av('gpo-ps', 'New-GPO, New-GPLink, Set-GPLink, Remove-GPLink, Get-GPInheritance, Set-GPRegistryValue, Get-GPRegistryValue, Remove-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
 const KEY_LAPS = 'hklm\\software\\microsoft\\windows\\currentversion\\policies\\laps', KEY_ADM = 'hklm\\software\\policies\\microsoft services\\admpwd';
-K.LISTS.add('gpobj'); K.LISTS.add('gplink'); K.LISTS.add('gpreg');
+K.LISTS.add('gpobj'); K.LISTS.add('gplink'); K.LISTS.add('gpreg'); K.LISTS.add('gpinh');
 const gpObj = (ctx, A, x) => ({ __t: 'gpobj', DisplayName: x.name, DomainName: A.domain, Owner: A.netbios + '\\Admins du domaine', Id: W_.gpoGuid(x).replace(/[{}]/g, '').toLowerCase(), GpoStatus: x.enabled === false ? 'AllSettingsDisabled' : x.compEnabled === false ? 'ComputerSettingsDisabled' : x.userEnabled === false ? 'UserSettingsDisabled' : 'AllSettingsEnabled', Description: '' });
 const gpFind = (ctx, A, P) => { const n = idOf(P.name) || (ctx.input[0] && ctx.input[0].DisplayName); const x = A.gpos.find(q => lc(q.name) === lc(n)); return x ? { x } : { err: psError(ctx.name, 'La stratégie de groupe « ' + (n || '') + ' » est introuvable dans le domaine ' + A.domain + '.', 'ObjectNotFound: (Microsoft.Group...tGpoByName:' + cls(ctx) + ') [' + ctx.name + '], ArgumentException', 'GpoWithNameNotFound,Microsoft.GroupPolicy.Commands.' + cls(ctx) + 'Command', ctx.text) }; };
 const gp = (name, spec, write, fn) => def(name, spec, (ctx, P) => { const c = adCtx(ctx); if (c.err) return c; if (write && !adAdmin(ctx, c.A)) return adDenied(ctx); return fn(ctx, P, c.A); });
@@ -17317,6 +17324,23 @@ gp('Get-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], 
   return { objs: l.map(s => ({ __t: 'gpreg', KeyPath: String(P.key).replace(/^[^\\]+\\/, ''), FullKeyPath: String(P.key).replace(/^hklm/i, 'HKEY_LOCAL_MACHINE'), Hive: 'LocalMachine', PolicyState: 'Set', Value: s.value, Type: typeof s.value === 'number' ? 'DWord' : 'String', ValueName: s.id.slice(k.pre.length), HasValue: true })) };
 });
 
+gp('Remove-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
+  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const hit = s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(s.id.slice(k.pre.length)) === lc(P.valuename));
+  if (!(f.x.settings || []).some(hit)) return { err: psError(ctx.name, 'Le chemin d’accès au Registre suivant est introuvable : « ' + P.key + ' ».', 'InvalidArgument: (:) [Remove-GPRegistryValue], ArgumentException', 'UnableToRetrievePolicyRegistryItem,Microsoft.GroupPolicy.Commands.RemoveGPRegistryValueCommand', ctx.text) };
+  f.x.settings = f.x.settings.filter(s => !hit(s)); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
+});
+gp('Remove-GPLink', { p: ['name', 'target', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
+  const f = gpFind(ctx, A, P); if (f.err) return f; const l = (f.x.links || []).find(q => lc(q.target) === lc(P.target)); if (!l) return adNotFound(ctx, P.target || '');
+  f.x.links = f.x.links.filter(q => q !== l); ctx.s.env.touch('gpo'); return { objs: [linkObj(A, f.x, l)], mutated: true };
+});
+/* liens posés sur le conteneur (tous, même désactivés) et stratégies héritées dans l'ordre d'application (la première l'emporte) */
+gp('Get-GPInheritance', { p: ['target', 'domain'], pos: ['target'], sw: [] }, false, (ctx, P, A) => {
+  const t = String(P.target || (ctx.input[0] && ctx.input[0].DistinguishedName) || ''); const root = lc(t) === lc(AD.containerChain(A.ous[0].dn)[0]); const o = root ? { dn: t } : A.ous.find(x => lc(x.dn) === lc(t)); if (!o) return adNotFound(ctx, t);
+  const own = []; A.gpos.forEach(x => (x.links || []).forEach(l => { if (lc(l.target) === lc(o.dn)) own.push([x, l]); })); own.sort((a, b) => a[1].order - b[1].order);
+  const row = (x, l, i) => Object.assign(linkObj(A, x, l), { Name: x.name, Order: i + 1 }); const inh = AD.collectGposFor(A, o.dn).filter(e => e.link.enabled !== false).reverse();
+  return { objs: [{ __t: 'gpinh', Name: root ? A.domain : ouName(o.dn).toLowerCase(), ContainerType: root ? 'Domain' : 'OU', Path: o.dn.toLowerCase(), GpoInheritanceBlocked: o.block ? 'Yes' : 'No', GpoLinks: own.map((e, i) => row(e[0], e[1], i)), InheritedGpoLinks: inh.map((e, i) => row(e.gpo, e.link, i)) }] };
+});
+
 /* ================================================================== dossiers */
 def('New-Item', { p: ['path', 'itemtype', 'name', 'type', 'value'], pos: ['path'], sw: ['force'] }, (ctx, P) => {
   const p = W_.normPath(ctx.s.cwd, String(P.path || '.') + (P.name ? '\\' + P.name : '')); const mk = /^\s*mkdir\b/i.test(ctx.text); const ty = lc(P.itemtype || P.type || (mk ? 'directory' : ''));
@@ -17335,7 +17359,7 @@ const showScript = (s, r) => {
   if (r.unsupported) return { out: [L(U.av('ch14-limits', 'Non géré par le simulateur : ') + 'le script n’a pas été exécuté (' + r.unsupported + ').', 'w'), L('')], ok: false };
   if (r.why === 'scriptdenied') return { out: [L('Accès refusé.', 'e'), L('')], ok: false };
   s.psVars = s.psVars || {}; s.psVars.LASTEXITCODE = r.code; s.env.touch('script'); const out = r.robo && !r.robo.log ? (r.robo.text || 'ERREUR : ' + graveWhy(r.robo)).split('\r\n').map(x => L(x)) : r.robo ? [L(''), L('   Fichier journal : ' + r.robo.log), L('')] : [];
-  return { out, ok: r.code === 0, mutated: true };
+  return { out, ok: r.code === 0 };   /* un essai : si des fichiers changent, l'état le montre */
 };
 W_.runPs = function (s, text, args) {
   const f = String(args[0] || ''); if (!/\.ps1$/i.test(f)) return null; const p = W_.normPath(s.cwd, f); if (TK.fileText(s.d, p) === null || !/[\\/]/.test(f)) return null;
@@ -17401,7 +17425,7 @@ def('Get-ScheduledTaskInfo', TP, (ctx, P) => {
 });
 def('Start-ScheduledTask', TP, (ctx, P) => {
   const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; if (f.t.enabled === false) return tErr(ctx, 'La tâche est désactivée.', 'HRESULT 0x80041326');
-  const r = TK.run(ctx.W, ctx.d, f.t); if (r.unsupported) return notHandled('la tâche n’a pas été exécutée : ' + r.unsupported + '.'); ctx.s.env.advance(5); ctx.s.env.touch('task'); return { objs: [], mutated: true };
+  const r = TK.run(ctx.W, ctx.d, f.t); if (r.unsupported) return notHandled('la tâche n’a pas été exécutée : ' + r.unsupported + '.'); ctx.s.env.advance(5); ctx.s.env.touch('task'); return { objs: [] };   /* un essai, pas une modification */
 });
 def('Unregister-ScheduledTask', { p: TP.p, pos: ['taskname'], sw: ['confirm'] }, (ctx, P) => { const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; const run = () => { ctx.d.win.tasks = TK.list(ctx.d).filter(x => x !== f.t); ctx.s.env.touch('task'); return { objs: [], mutated: true }; }; return P.confirm === false ? run() : { objs: [], confirm: { text: ctx.text, steps: [{ op: 'Supprimer', target: '\\' + f.t.name, run }] } }; });
 def('Set-ScheduledTask', { p: ['taskname', 'action', 'trigger', 'principal', 'settings', 'user', 'password', 'taskpath'], pos: ['taskname'], sw: [] }, (ctx, P) => {
@@ -23314,7 +23338,7 @@ P.openStart = function (focusSearch) {
 /* ------------------------------------------------------------------ session */
 P.lock = function () { this.run.act(this.devId, 'Verrouillage de la session', { kind: 'ui', mutates: false }); if (this.opts.onLock) this.opts.onLock(); };
 P.signOut = function () {
-  AD.sessionEnd(this.W, this.devId); this.run.act(this.devId, 'Fermeture de session (' + this.user() + ')', { kind: 'ui', mutates: true, impact: undefined }); this.env.touch('logoff');
+  AD.sessionEnd(this.W, this.devId); this.run.act(this.devId, 'Fermeture de session (' + this.user() + ')', { kind: 'ui', mutates: false, impact: undefined }); this.env.touch('logoff');
 };
 P.restart = function () {
   const self = this;
@@ -23786,7 +23810,7 @@ UI.app('taskschd', {
     const run = r => {
       if (r.t.enabled === false) { desk.msg({ title: 'Planificateur de tâches', icon: 'error', owner: win, text: 'La tâche est désactivée.' }); return; }
       const x = TK.run(W, d, r.t); if (x.unsupported) { desk.msg({ title: 'Planificateur de tâches', icon: 'warning', owner: win, text: 'Non géré par le simulateur : la tâche n’a pas été exécutée (' + x.unsupported + ').' }); return; }
-      desk.env.advance(5); desk.env.touch('task'); desk.change('Planificateur de tâches : exécution de « ' + r.t.name + ' »', { dev: d.id }); refresh();
+      desk.env.advance(5); desk.env.touch('task'); desk.act('Planificateur de tâches : exécution de « ' + r.t.name + ' »', { kind: 'ui' }); refresh(); desk.act('Planificateur de tâches : dernier résultat de « ' + r.t.name + ' » = ' + resTxt(r.t), { kind: 'read' });
     };
     const toggle = r => { r.t.enabled = r.t.enabled === false; desk.env.touch('task'); desk.change('Planificateur de tâches : « ' + r.t.name + ' » ' + (r.t.enabled ? 'activée' : 'désactivée'), { dev: d.id }); refresh(); };
     const del = r => UI.confirm(desk, win, { title: 'Planificateur de tâches', text: 'Voulez-vous supprimer cette tâche ?', onYes: () => { d.win.tasks = TK.list(d).filter(x => x !== r.t); desk.env.touch('task'); desk.change('Planificateur de tâches : « ' + r.t.name + ' » supprimée', { dev: d.id }); refresh(); } });
@@ -24032,7 +24056,7 @@ UI.app('explorer', {
     const user = () => desk.user() || 'Public';
     const home = 'C:\\Users\\' + user();
     /* volumes locaux : C: toujours, les autres d'après les dossiers déclarés sur le serveur */
-    const volumes = () => { const has = l => Object.keys(d.win.ntfs || {}).some(k => k.slice(0, 2).toUpperCase() === l); return [{ l: 'C:', name: 'Disque local (C:)' }].concat([{ l: 'D:', name: 'Données (D:)' }, { l: 'E:', name: 'Sauvegardes (E:)' }].filter(v => has(v.l))); };
+    const volumes = () => { const has = l => Object.keys(d.win.ntfs || {}).concat(Object.keys(d.win.files || {})).some(k => k.slice(0, 2).toUpperCase() === l); return [{ l: 'C:', name: 'Disque local (C:)' }].concat([{ l: 'D:', name: 'Données (D:)' }, { l: 'E:', name: 'Sauvegardes (E:)' }].filter(v => has(v.l))); };
     const nodes = () => {
       const kids = (p) => W_.userDirs.map(n => ({ key: p + '\\' + n, label: n, icon: 'folder', path: p + '\\' + n }));
       const maps = W_.driveMaps ? W_.driveMaps(d) : [];
