@@ -1,8 +1,13 @@
 # Historique des versions
 
-## Non publié — HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
+## 3.1.0 — décembre 2026
 
-### Nouveau
+### Corrections
+- Quatre plantages de terminaux : `ip route add default via …` sans « dev » sur Debian, applets Active Directory sur une machine sans les outils, `Test-Connection` sans cible, `show interfaces description` sur les commutateurs.
+
+### HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
+
+#### Nouveau
 - **Passerelle redondante HSRP à Colomiers** : deux routeurs, R-CA1 (principal, priorité 110, preempt) et R-CA2 (secours), adresse virtuelle .254 pour les VLAN 10 et 20. Élection, préemption, bascule, adresse et MAC virtuelles sont calculées par le moteur ; `standby …` et `show standby brief` dans la console IOS.
 - **Mise en place avant les pannes** : `hsrp_setup` (niveau 2, 2 variantes : rien de configuré, ou configuration commencée sur R-CA1 seulement) est la première panne HSRP proposée par la campagne. Elle se valide par une **sonde de bascule** (« si R-CA1 tombait, les postes joindraient-ils encore l'autre VLAN ? »).
 - 3 pannes associées (niveau 3) : `hsrp_priority` (le secours est devenu actif), `hsrp_preempt` (R-CA1 réparé ne reprend pas la main), `hsrp_gateway` (un poste sur l'adresse réelle d'un routeur en panne). Total : 191 pannes, compétence `hsrp`, chapitre 10 à 16 pannes.
@@ -14,32 +19,32 @@
 - **HSRP version 2** (`standby version 2`, groupes 0-4095, MAC virtuelle 0000.0c9f.fXXX, ligne `standby version 2` dans le running-config) et journal état par état (Init → Listen → Speak → Standby → Active, Active → Speak → Standby) ; référence : l'IOS réel. Deux routeurs de versions différentes ne forment pas un groupe (chacun reste Active de son côté).
 - **`Get-ADDomain`** (sous-ensemble : `ComputersContainer`, `DistinguishedName`, `DNSRoot`, `Name`, `NetBIOSName`, `ObjectClass`, `PDCEmulator`, `UsersContainer`) : permet de contrôler `redircmp`.
 
-### Modifié
+#### Modifié
 - Les postes de Colomiers ont maintenant une passerelle (.254) : les VLAN 10 et 20 se joignent par le routage HSRP (`tests/assert-world.js` mis à jour en conséquence).
 
-### Inchangé
+#### Inchangé
 - Les pannes d’origine, les 11 chapitres et tous les tirages d'origine (`SIM.mainDraw` écarte les missions de sécurisation du bac à sable, de l'astreinte, des missions composées et des événements).
 
-### Tests
+#### Tests
 - `tests/hsrp.js` : moteur, console, postes, chaque panne réparée au terminal jusqu'à la clôture, contournements reconnus, ordre de la campagne.
 
-## Non publié — écran d'entrée en 3D
+### Écran d'entrée en 3D
 
-### Nouveau
+#### Nouveau
 - **Écran d'entrée en 3D** : un bureau d'administrateur la nuit, rendu sous Blender et livré en images WebP embarquées dans le fichier unique (aucune ressource externe). Écran « Commencer » (pseudo, sweat, teint, coiffure, couleur des cheveux), cinématique de 5 s (2,5 s aux visites suivantes) qui zoome dans l'écran pour arriver sur l'accueil, « Passer » toujours visible, parallaxe à la souris, mise en page mobile dédiée. Désactivable avec `#sans-entree`. Le bandeau de l'accueil montre le look choisi et un bouton « Changer d'avatar » rouvre le sélecteur.
 - **Avatar hybride** : tête, cheveux et main droite du pack Quaternius « Universal Base Characters » (version gratuite, CC0) posés sur le corps, le sweat et la chaise du dépôt. Dix sweats, cinq teints, sept coiffures (Court, Bouclé, Long, Queue, Chignon, Carré, Rasé) en cinq couleurs, libellés sans genre.
 - **Chat endormi** (pack Quaternius « Animal Pack Vol.2 », CC0) sur le bureau, en sept robes au choix : noir, blanc, roux, gris, tigré, tricolore, siamois.
 - **Crédits** : `docs/CREDITS.md` et section « Crédits » du README (packs Quaternius, CC0, ce qui a été modifié).
 - Sources de rendu dans `tools/blender/` (scène, avatar, avatar hybride, chat) et script `tools/sync-entry-assets.sh` ; contrat des images dans `docs/ASSETS-ENTREE.md`.
 
-### Modifié
+#### Modifié
 - Poids de la page : environ +1,6 Mo (1 089 Kio de WebP embarqués en base64 plus le code de l'écran) ; le build minifie le JavaScript avec esbuild quand il est installé (`npm install`), ce qui retire environ 0,7 Mo (livrable de 3,7 Mo au lieu de 4,6 Mo) ; le garde-fou du build (2,0 Mo de WebP au plus, aucune ressource externe) est inchangé.
 - Le look enregistré (clé `look`) porte désormais aussi `cat` ; un look enregistré sans `cat` reçoit la robe par défaut. Le profil de jeu (`cv`) n'est pas touché.
 - Fluidité de l'écran d'entrée : l'accueil est construit avant le départ du zoom (plus de saccade au début de la cinématique), les calques en mouvement (décor, avatar, respiration, rotation de la tête, vignette, barre de chargement) sont promus en couches GPU et la carte n'utilise plus de flou d'arrière-plan. Le suivi de la souris (parallaxe) est inchangé.
 - Pendant le zoom dans l'écran, les lignes de balayage du moniteur s'estompent : elles faisaient scintiller (moiré) les lettres « Session de … » et « Connexion en cours ».
 - Le sweat par défaut s'appelle « Lavande » (il paraissait lavande, pas blanc). Le calque de coiffure arrière (`hairback`), jamais produit, est retiré du build, du front et du manifeste.
 
-### Tests
+#### Tests
 - `tests/ui/entry.js` (nouveau, ajouté à `tests/all.js`) : parcours « Commencer », « Passer », Échap, cinématique, mouvement réduit, images en échec, dix tailles d'écran (carte entière dans la fenêtre, tête non couverte), sélecteur (sweats, coiffures, couleurs, robes du chat), clavier, enregistrement du look, bandeau d'accueil, chargement à la demande (dix images au démarrage sur 372 variantes).
 
 ## 3.0.1 — décembre 2026

@@ -31,8 +31,10 @@ jobs:
           p = '_site/index.html'
           s = open(p, encoding='utf-8').read()
           url = 'https://djalson.github.io/EDIVN-LAB/'
+          import re
+          n = re.search(r'pannes de base : (\d+)', open('docs/ETAT-DU-BUILD.md', encoding='utf-8').read()).group(1)
           titre = 'EDIVN Lab — simulateur de pannes d’infrastructure'
-          desc = 'Le ticket est flou, la panne est réelle. 187 pannes (AD, DNS, DHCP, Linux, Cisco, pfSense…) à diagnostiquer depuis des interfaces simulées. Jouable dans le navigateur, sans installation.'
+          desc = f'Le ticket est flou, la panne est réelle. {n} pannes (AD, DNS, DHCP, Linux, Cisco, pfSense…) à diagnostiquer depuis des interfaces simulées. Jouable dans le navigateur, sans installation.'
           tags = '\n'.join([
               f'<meta name="description" content="{desc}">',
               '<meta property="og:type" content="website">',
