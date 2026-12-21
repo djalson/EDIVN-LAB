@@ -19,9 +19,10 @@ function Terminal(opts) {
   this.out = h('div.tout'); this.line = h('div.tline'); this.pEl = h('span.tp'); this.bEl = h('span.tb'); this.cEl = h('span.tc', ' ');
   this.line.append(this.pEl, this.bEl);
   this.scroll.append(this.out, this.line);
-  this.ta = h('textarea.tin', { autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': 'Saisie du terminal' });
+  this.ta = h('textarea.tin', { autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': 'Saisie du terminal (Maj + Tab pour en sortir)' });
   this.el.append(this.scroll, this.ta);
   this._bind();
+  if (UI.soft) UI.soft.attach(this);          /* écran tactile : barre de touches et saisie par comparaison */
   if (opts.session) this.start(opts.session, opts.banner !== false);
   if (UI.cmdHelp && opts.help !== false) UI.cmdHelp.attach(this);
   if (UI.vault && UI.vault.termAttach) UI.vault.termAttach(this);
@@ -35,7 +36,11 @@ P.start = function (sess, banner) {
   if (banner !== false) this.print(sess.banner ? sess.banner() : []);
   this.render();
 };
-P.focus = function () { this.ta.focus({ preventScroll: true }); };
+P.focus = function () {
+  /* un éditeur est ouvert : c'est lui qui reçoit la frappe (sinon un clic dans nano ou vi rendait le clavier au terminal caché) */
+  if (this.edit && this.full) { if (this.full.contains(document.activeElement)) return; (this.full.querySelector('.ninput, .ntext, .tin') || this.full).focus({ preventScroll: true }); return; }
+  this.ta.focus({ preventScroll: true });
+};
 P.destroy = function () { this._stopStream(); this.destroyed = true; };
 
 /* ------------------------------------------------------------------ rendu */
@@ -88,6 +93,7 @@ P.render = function () {
   if (this.helpBtn && UI.cmdHelp) UI.cmdHelp.refresh(this);
   if (this.vaultBtn && UI.vault) UI.vault.termRefresh(this);
   const s = this.session(); if (!s) return;
+  if (this.soft) UI.soft.sync(this);
   const prompt = this.more ? ' --More-- ' : (this.busy ? '' : (this.stream ? '' : s.prompt()));
   this.pEl.textContent = prompt;
   const secret = this.more ? true : (s.secret && s.secret());
@@ -106,7 +112,7 @@ P._bind = function () {
   const self = this;
   this.el.addEventListener('mousedown', function (e) { if (window.getSelection && String(window.getSelection()).length) return; setTimeout(() => self.focus(), 0); });
   this.el.addEventListener('click', function () { if (!(window.getSelection && String(window.getSelection()).length)) self.focus(); });
-  this.ta.addEventListener('input', function () { const v = self.ta.value; self.ta.value = ''; if (v && self._acceptsText()) self._insert(v.replace(/\r?\n/g, ' ').replace(/\t/g, ' ')); });
+  this.ta.addEventListener('input', function () { if (self.soft) { UI.soft.input(self); return; } const v = self.ta.value; self.ta.value = ''; if (v && self._acceptsText()) self._insert(v.replace(/\r?\n/g, ' ').replace(/\t/g, ' ')); });
   this.ta.addEventListener('paste', function (e) {
     const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t) return; e.preventDefault();
     if (!self._acceptsText()) return;
@@ -147,7 +153,7 @@ P._key = function (e) {
   if (k === 'PageUp') { e.preventDefault(); this.scroll.scrollTop -= this.scroll.clientHeight * 0.8; return; }
   if (k === 'PageDown') { e.preventDefault(); this.scroll.scrollTop += this.scroll.clientHeight * 0.8; return; }
   if (k === 'Escape') { e.preventDefault(); if (this.theme === 'cmd' || this.theme === 'ps') { this.buf = ''; this.pos = 0; this.render(); } return; }
-  if (k === 'Tab') { e.preventDefault(); this._tab(); return; }
+  if (k === 'Tab') { if (e.shiftKey) return; e.preventDefault(); this._tab(); return; }   /* Maj + Tab : sortir du terminal au clavier */
   if (ctrl && k === 'l') { e.preventDefault(); if (this.theme === 'bash' || this.theme === 'ios') { this.clearScreen(); this.render(); } return; }
   if (ctrl && k === 'u') { e.preventDefault(); this.buf = this.buf.slice(this.pos); this.pos = 0; this.render(); return; }
   if (ctrl && k === 'k') { e.preventDefault(); this.buf = this.buf.slice(0, this.pos); this.render(); return; }
@@ -250,7 +256,7 @@ P._openPager = function (pg) {
   this.pager = { lines: pg.lines.map(x => typeof x === 'string' ? x : x.t), title: pg.title || '', top: 0, search: null, cmd: null };
   this.full = h('div.tfull'); this.el.appendChild(this.full); this._pagerDraw(); this.render();
 };
-P._rows = function () { return Math.max(5, Math.floor(this.el.clientHeight / (this.opts.lineH || 17))) - 1; };
+P._rows = function () { return Math.max(5, Math.floor((this.el.clientHeight - (this.kbar ? this.kbar.offsetHeight : 0)) / (this.opts.lineH || 17))) - 1; };
 P._pagerDraw = function () {
   const pg = this.pager; const rows = this._rows(); const max = Math.max(0, pg.lines.length - rows);
   pg.top = Math.max(0, Math.min(pg.top, max));

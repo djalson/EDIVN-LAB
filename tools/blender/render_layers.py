@@ -108,7 +108,7 @@ class Scene:
                 lc = self.lcs.get(id(c))
                 if lc: lc.holdout = False
                 c.hide_render = False; c.hide_viewport = False
-                for o in self.objs(c): o.visible_camera = True
+                for o in self.objs(c): o.visible_camera = not o.get("shadow_only")   # chat du bureau : seulement son ombre (room.py)
         if self.look is not None: self.look.hide_render = True; self.look.hide_viewport = True
         for k, c in enumerate(self.arms): c.hide_render = (k != 0)
 

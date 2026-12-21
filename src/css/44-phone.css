@@ -1,0 +1,112 @@
+/* ============================================================================
+   Accès : repère visible au clavier, écran tactile (html.touch) et écran étroit (html.phone).
+   Les classes sont posées par src/ui/05-device.js. Une seule colonne : le ticket, la carte et chaque équipement
+   occupent tour à tour toute la largeur, on passe de l'un à l'autre par la rangée d'onglets.
+   ============================================================================ */
+
+/* ---------- repère de focus : seulement au clavier ---------- */
+.gbar .btn:focus-visible, .side .btn:focus-visible, .fbar .btn:focus-visible, .pop .btn:focus-visible, .modal .btn:focus-visible, .screen .btn:focus-visible, .screen button:focus-visible,
+.tabs .tab:focus-visible, .rig [role=button]:focus-visible, .rmb:focus-visible, .pnode:focus-visible, .side summary:focus-visible { outline: 3px solid var(--hc); outline-offset: 2px; }
+.tabs .tab:focus-visible { outline-offset: -3px; }
+.node:focus { outline: none; }
+.node:focus-visible .ic { outline: 3px solid var(--hc); outline-offset: 3px; border-radius: 12px; }
+.modal:focus { outline: none; }
+html:not(.phone) .gbar .gmore { display: none; }
+.gtools { display: contents; }
+
+/* ---------- écran tactile : barre de touches des terminaux ---------- */
+.kbar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; z-index: 5; display: flex; gap: 5px; padding: 4px 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: #1c1f26; border-top: 1px solid #3a3f4b; }
+.kbar::-webkit-scrollbar { display: none; }
+.kbk { flex: 0 0 auto; min-width: 38px; height: 36px; padding: 0 9px; border: 1px solid #4a5160; border-radius: 7px; background: #2c313c; color: #f0f2f6; font: 600 15px/1 var(--mono); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.kbk.w { font-size: 13px; }
+.kbk:active, .kbk.on { background: #4a90d9; border-color: #8fc2f5; color: #fff; }
+.term.soft .tscroll, .term.soft .tfull { bottom: 44px; }
+/* champ caché : resté dans l'écran, sinon le navigateur fait défiler la page pour l'atteindre ; 16 px évite le zoom automatique */
+.term.soft .tin { left: 0; top: auto; bottom: 44px; font-size: 16px; pointer-events: none; }
+.touch .nkey { padding: 5px 0; }
+.touch .desk, .touch .frig { -webkit-touch-callout: none; }
+
+/* ---------- écran étroit ---------- */
+.phone body { overscroll-behavior: none; }
+.phone #app { height: 100vh; height: var(--app-h, 100dvh); }
+.phone .screen { padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); }
+.phone .grid.c2, .phone .grid.c3, .phone .grid.c5 { grid-template-columns: minmax(0, 1fr); }
+.phone .screen, .phone .modal { overflow-wrap: anywhere; }
+
+/* barre du haut : temps, indice, clôture ; le reste derrière « ⋯ » */
+.phone .gbar { gap: 8px; padding: 6px 8px; min-height: 48px; z-index: 40; position: relative; }
+.phone .gbar .brand { font-size: 0; gap: 0; letter-spacing: 0; }
+.phone .gbar > .pill { display: none; }
+.phone .gbar .btn { min-height: 36px; padding: 4px 11px; white-space: nowrap; }
+.phone .gbar .gcx { display: none; }
+@media (max-width: 350px) { .phone .gbar .brand, .phone .gbar .gclose .ico { display: none; } .phone .gbar { gap: 6px; } }
+.phone .gmore { display: inline-block; font-size: 18px; line-height: 1; min-width: 40px; }
+.phone .gtools { display: none; }
+.phone .gbar.open .gtools { display: grid; gap: 8px; position: absolute; right: 8px; top: calc(100% + 4px); width: min(280px, calc(100vw - 16px)); padding: 10px; z-index: 60; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px -8px #000; }
+.phone .gbar.open .gtools .btn { min-height: 42px; text-align: left; font-size: 14px; }
+
+/* une colonne : onglets en haut, puis soit le ticket, soit la vue */
+.phone .main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.phone .stage { display: contents; }
+.phone .tabs { grid-row: 1; grid-column: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 5px 6px 0; min-width: 0; }
+.phone .tabs::-webkit-scrollbar { display: none; }
+.phone .tabs .tab { flex: 0 0 auto; min-height: 38px; padding: 6px 12px; white-space: nowrap; }
+.phone .tabs .tab .x { padding: 6px 4px 6px 8px; margin: -6px -8px -6px 0; }
+.phone .view, .phone .side { grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; }
+.phone .side { display: none; border-right: 0; padding: 10px 10px calc(20px + env(safe-area-inset-bottom)); font-size: 14.5px; }
+.phone .main.pticket .side { display: flex; }
+.phone .main.pticket .view { visibility: hidden; }
+.phone .toasts { left: 8px; right: 8px; top: 100px; bottom: auto; pointer-events: none; }
+.phone .toast { max-width: none; }
+
+/* carte : liste par zone, ou schéma que l'on fait défiler */
+.pmap { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.pmaph { flex: 0 0 auto; display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.pmaph .btn { flex: 1; min-height: 38px; } .pmaph .btn.on { background: var(--accent2); border-color: var(--accent); color: var(--onaccent); }
+.pmapb { position: relative; flex: 1 1 auto; min-height: 0; }
+.plist { position: absolute; inset: 0; overflow: auto; padding: 4px 10px calc(20px + env(safe-area-inset-bottom)); }
+.plist .pzone { margin: 14px 2px 6px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--hc) 70%, var(--text)); }
+.plist .mapscope { position: static; margin: 12px 0; max-width: none; }
+.pnode { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin: 0 0 8px; padding: 6px 12px; text-align: left; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; touch-action: manipulation; }
+.pnode:active { border-color: var(--hc); }
+.pnode img { flex: 0 0 52px; object-fit: contain; }
+.pnt { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; } .pnt b { font-size: 15px; } .pnl { font-size: 12px; color: var(--muted); }
+.pna { font-size: 22px; color: var(--muted); }
+.psheet { position: fixed; inset: 0; z-index: 9000; background: #0009; display: flex; align-items: flex-end; }
+.psheet .pop { position: static; width: 100%; max-height: 80vh; overflow: auto; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; }
+.psheet .pop h4 { font-size: 17px; }
+.psheet .pop .btn { min-height: 48px; margin: 8px 0 0; font-size: 15px; } .psheet .pop .pclose { text-align: center; }
+
+/* cadre d'un équipement */
+.phone .fbar { gap: 6px; padding: 5px 8px; }
+.phone .fbar > .muted { display: none; }
+.phone .fbar b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.phone .fbar .btn { flex: 0 0 auto; min-height: 36px; }
+.phone .fbar .flong { display: none; }
+
+/* fenêtres du jeu */
+.phone .modal { min-width: 0; width: calc(100vw - 16px); max-width: 640px; max-height: calc(var(--app-h, 100dvh) - 20px); padding: 16px 14px; }
+.phone .modal .actions { flex-wrap: wrap; } .phone .modal .actions .btn { min-height: 42px; flex: 1 1 auto; }
+
+/* poste physique, baie */
+.phone .rig { padding: 12px 10px 28px; }
+.phone .rgrid { grid-template-columns: minmax(0, 1fr); gap: 46px; }
+.phone .rbottom { gap: 26px 18px; margin-top: 90px; }
+.phone .rface, .phone .rpanel { overflow-x: auto; }
+.phone .rjacks { gap: 8px; }
+.phone .prnbody { width: min(420px, calc(100vw - 16px)); }
+
+/* bureau Windows simulé : les fenêtres agrandies prennent l'écran, commandes un peu plus hautes pour le doigt */
+.phone .taskbar .search, .phone .tray .ti:not(.clock):not(:has(.netic)) { display: none; }   /* la recherche reste dans le menu Démarrer */
+.phone .taskbar .tbtn { min-width: 38px; padding: 0 6px; } .phone .taskbar .tbtn .tl { display: none; }
+.phone .tray .ti { padding: 0 4px; }
+.phone .startmenu { width: 100%; } .phone .startmenu .stiles { display: none; } .phone .startmenu .si { padding: 10px 14px; }
+.phone .mmcleft { flex-basis: 38%; min-width: 90px; } .phone .mmcact { display: none; }
+@media (orientation: portrait) {   /* console d'administration debout : l'arbre au-dessus, le contenu dessous, chacun sur toute la largeur */
+  .phone .mmcbody { flex-direction: column; } .phone .mmcleft { flex: 0 0 40%; width: auto; max-width: none; resize: none; border-right: 0; border-bottom: 3px solid #c5c5c5; } .phone .mmcmid { min-height: 0; }
+}
+.phone .wtb { height: 36px; } .phone .ctxi { padding-top: 9px; padding-bottom: 9px; } .phone .mbar-item { padding: 8px 9px; }
+.phone .lvr .lvd { padding-top: 6px; padding-bottom: 6px; } .phone .tvr { padding-top: 6px; padding-bottom: 6px; }
+.phone .w10btn { min-height: 30px; }
+.phone .ctx { max-width: calc(100vw - 8px); max-height: 80vh; overflow: auto; } .phone .ctxi { flex-wrap: wrap; white-space: normal; }
+.phone .ctx.sub { position: static; width: 100%; max-height: none; border: 0; box-shadow: none; padding-left: 14px; background: #e6e6e6; }   /* sous-menu : déplié sous son entrée */

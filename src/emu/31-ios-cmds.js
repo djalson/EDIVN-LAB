@@ -213,29 +213,54 @@ def('C', 'hostname <word>', 'Set system\'s network name', function (a, rest, o, 
   this.d.hostname = a[0]; this.mut(r, 'hostname');
 });
 def('C', 'no hostname', 'Set system\'s network name', function (a, rest, o, r) { this.d.hostname = this.d.kind === 'ios-sw' ? 'Switch' : 'Router'; this.mut(r, 'hostname'); });
+/* « password [0|7] xxx » : un mot de passe collé en type 7 est déchiffré (pour l'authentification) et reste affiché en type 7 */
+function typedPwd(rest, o) {
+  const last = rest[rest.length - 1];
+  if (rest.length > 1 && rest[rest.length - 2] === '7') {
+    const clear = I.type7decode(last); if (clear === null) { o.l(U.av('ios-type7-bad', 'Invalid encrypted password: ') + last); return null; }
+    return { pw: clear, enc: last.toUpperCase() };
+  }
+  return { pw: last };
+}
+def('C', 'service password-encryption', 'Encrypt system passwords', function (a, rest, o, r) { this.d.pwdEncrypt = true; this.mut(r, 'service'); });
+def('C', 'no service password-encryption', 'Encrypt system passwords', function (a, rest, o, r) {
+  const d = this.d; if (!d.pwdEncrypt) return;
+  /* les mots de passe déjà chiffrés le restent : seuls les suivants seront en clair */
+  if (d.enablePwd !== undefined && !d.enableSecret) d.enablePwdEnc = d.enablePwdEnc || true;
+  (d.users || []).forEach(u => { if (u.kind === 'password') u.enc = u.enc || true; });
+  Object.keys(d.lines || {}).forEach(k => { const c = d.lines[k]; if (c.password) c.passwordEnc = c.passwordEnc || true; });
+  delete d.pwdEncrypt; this.mut(r, 'service');
+});
 def('C', 'enable secret *rest', 'Assign the privileged level secret', function (a, rest, o, r) {
   if (!rest.length) { o.l('% Incomplete command.'); o.l(''); return; }
   let v = rest[rest.length - 1]; if (rest.length === 1 && /^[0-9]$/.test(rest[0])) { o.l('% Incomplete command.'); return; }
   if (rest[0] === '4' || rest[0] === '3') { o.l('% Invalid type specified'); return; }
-  this.d.enablePwd = v; this.d.enableSecret = true; this.mut(r, 'enable');
+  this.d.enablePwd = v; this.d.enableSecret = true; delete this.d.enablePwdEnc; this.mut(r, 'enable');
 });
 def('C', 'enable password *rest', 'Assign the privileged level password (UNSAFE)', function (a, rest, o, r) {
   if (!rest.length) { o.l('% Incomplete command.'); return; }
-  this.d.enablePwd = rest[rest.length - 1]; this.d.enableSecret = false; this.mut(r, 'enable');
+  const t = typedPwd(rest, o); if (t === null) return;
+  this.d.enablePwd = t.pw; this.d.enableSecret = false; if (t.enc) this.d.enablePwdEnc = t.enc; else delete this.d.enablePwdEnc; this.mut(r, 'enable');
 });
 def('C', 'no enable secret', 'Assign the privileged level secret', function (a, rest, o, r) { if (this.d.enableSecret) { this.d.enableSecret = false; this.d.enablePwd = undefined; this.mut(r, 'enable'); } });
 def('C', 'no enable password', 'Assign the privileged level password (UNSAFE)', function (a, rest, o, r) { if (!this.d.enableSecret) { this.d.enablePwd = undefined; this.mut(r, 'enable'); } });
 def('C', 'username <word> *rest', 'Establish User Name Authentication', function (a, rest, o, r) {
-  let priv = 1, pwd; const t = rest.slice();
+  let priv = 1, pwd, kind, enc; const t = rest.slice();
   while (t.length) {
     const w = t.shift().toLowerCase();
     if (w === 'privilege') { const n = +t.shift(); if (!(n >= 0 && n <= 15)) { o.l('% Invalid input detected'); return; } priv = n; }
-    else if (w === 'secret' || w === 'password') { if (/^[0578]$/.test(t[0] || '') && t.length > 1) t.shift(); pwd = t.shift(); }
+    else if (w === 'secret' || w === 'password') {
+      let type = ''; if (/^[0578]$/.test(t[0] || '') && t.length > 1) type = t.shift();
+      pwd = t.shift(); kind = w;
+      if (w === 'password' && type === '7' && pwd !== undefined) { const tp = typedPwd(['7', pwd], o); if (tp === null) return; pwd = tp.pw; enc = tp.enc; }
+    }
     else if (w === 'nopassword') pwd = undefined;
     else { o.l("% Invalid input detected at '^' marker."); return; }
   }
   const us = this.d.users = this.d.users || []; const ex = us.find(x => x.name === a[0]);
-  if (ex) { ex.priv = priv; if (pwd !== undefined) ex.pwd = pwd; } else us.push({ name: a[0], priv, pwd });
+  const u = ex || { name: a[0] }; if (!ex) us.push(u);
+  u.priv = priv;
+  if (pwd !== undefined) { u.pwd = pwd; if (enc) u.enc = enc; else delete u.enc; if (kind === 'password') u.kind = 'password'; else delete u.kind; }
   this.mut(r, 'user');
 });
 def('C', 'no username <word>', 'Establish User Name Authentication', function (a, rest, o, r) { this.d.users = (this.d.users || []).filter(x => x.name !== a[0]); this.mut(r, 'user'); });
@@ -260,6 +285,8 @@ D('ip domain', 'IP DNS Resolver'); D('no ip domain', 'IP DNS Resolver'); D('no i
 def('C', 'ip ssh version <num>', 'Specify protocol version supported', function (a, rest, o, r) { if (a[0] !== 1 && a[0] !== 2) { o.l('% Invalid input detected at \'^\' marker.'); return; } this.d.ssh = this.d.ssh || {}; this.d.ssh.version = a[0]; this.mut(r, 'ssh'); });
 def('C', 'no ip ssh version', 'Specify protocol version supported', function (a, rest, o, r) { if (this.d.ssh) delete this.d.ssh.version; this.mut(r, 'ssh'); });
 def('C', 'ip ssh time-out <num>', 'Specify SSH time-out interval', function (a, rest, o, r) { this.d.ssh = this.d.ssh || {}; this.d.ssh.timeout = a[0]; this.mut(r, 'ssh'); });
+def('C', 'no ip ssh time-out *rest', 'Specify SSH time-out interval', function (a, rest, o, r) { if (this.d.ssh) delete this.d.ssh.timeout; this.mut(r, 'ssh'); });
+def('C', 'no ip ssh authentication-retries *rest', 'Specify number of authentication retries', function (a, rest, o, r) { if (this.d.ssh) delete this.d.ssh.retries; this.mut(r, 'ssh'); });
 def('C', 'ip ssh authentication-retries <num>', 'Specify number of authentication retries', function (a, rest, o, r) { this.d.ssh = this.d.ssh || {}; this.d.ssh.retries = a[0]; this.mut(r, 'ssh'); });
 D('ip ssh', 'Configure ssh options');
 def('C', 'crypto key generate rsa', 'Generate RSA keys', function (a, rest, o, r) { genKeys(this, null, o, r); });
@@ -348,6 +375,8 @@ def('C', 'no vlan <vlan>', 'VLAN commands', function (a, rest, o, r) {
   delete d.vlans[a[0]]; this.mut(r, 'vlan');
 }, { sw: true });
 def('V', 'name <word>', 'Ascii name of the VLAN', function (a, rest, o, r) { this.d.vlans[this.ctx.vlan].name = a[0]; this.mut(r, 'vlan'); });
+def('V', 'no name', 'Ascii name of the VLAN', function (a, rest, o, r) { this.d.vlans[this.ctx.vlan].name = 'VLAN' + String(this.ctx.vlan).padStart(4, '0'); this.mut(r, 'vlan'); });
+def('V', 'no state suspend', 'VLAN not transmitting packets', function (a, rest, o, r) { delete this.d.vlans[this.ctx.vlan].suspend; this.mut(r, 'vlan'); });
 def('V', 'state active', 'VLAN transmitting', function (a, rest, o, r) { delete this.d.vlans[this.ctx.vlan].suspend; this.mut(r, 'vlan'); });
 def('V', 'state suspend', 'VLAN not transmitting packets', function (a, rest, o, r) { this.d.vlans[this.ctx.vlan].suspend = true; this.mut(r, 'vlan'); });
 D('state', 'Operational state of the VLAN');
@@ -392,9 +421,17 @@ def('I', 'shutdown', 'Shutdown the selected interface', function (a, rest, o, r)
 def('I', 'no shutdown', 'Shutdown the selected interface', function (a, rest, o, r) { eachIf(this, x => setShut(this, x, false, o, r)); });
 D('no switchport', 'Set switching mode characteristics'); D('no switchport port-security', 'Disable port security on the interface');
 function onlyPorts(s, o) { const refs = curRef(s); if (refs.some(x => x.kind !== 'port')) { o.l("% Invalid input detected at '^' marker."); return false; } return true; }
-def('I', 'switchport mode access', 'Set trunking mode to ACCESS unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'access'; }); this.mut(r, 'port'); }, { sw: true });
-def('I', 'switchport mode trunk', 'Set trunking mode to TRUNK unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'trunk'; if (x.obj.allowed === undefined) x.obj.allowed = 'all'; if (x.obj.native === undefined) x.obj.native = 1; }); this.mut(r, 'port'); }, { sw: true });
+def('I', 'switchport mode access', 'Set trunking mode to ACCESS unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'access'; x.obj.modeAccess = true; }); this.mut(r, 'port'); }, { sw: true });   /* modeAccess : mode saisi explicitement, réaffiché même sur le VLAN 1 */
+def('I', 'switchport mode trunk', 'Set trunking mode to TRUNK unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'trunk'; delete x.obj.modeAccess; if (x.obj.allowed === undefined) x.obj.allowed = 'all'; if (x.obj.native === undefined) x.obj.native = 1; }); this.mut(r, 'port'); }, { sw: true });
 D('switchport mode', 'Set trunking mode of the interface');
+/* retour au mode par défaut (dynamic auto) et au VLAN d'accès 1 */
+const modeDefault = function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'access'; delete x.obj.modeAccess; }); this.mut(r, 'port'); };
+['no switchport mode', 'no switchport mode access', 'no switchport mode trunk'].forEach(sp => def('I', sp, 'Set trunking mode of the interface', modeDefault, { sw: true }));
+const vlanDefault = function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.vlan = 1; }); this.mut(r, 'port'); };
+def('I', 'no switchport access vlan', 'Set VLAN when interface is in access mode', vlanDefault, { sw: true });
+def('I', 'no switchport access vlan <vlan>', 'Set VLAN when interface is in access mode', vlanDefault, { sw: true });
+def('I', 'no switchport nonegotiate', 'Device will not engage in negotiation protocol on this interface', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.extra = (x.obj.extra || []).filter(e => e !== 'switchport nonegotiate'); }); this.mut(r, 'port'); }, { sw: true });
+def('I', 'no switchport port-security violation *rest', 'Security violation mode', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { if (x.obj.psec) x.obj.psec.violation = 'shutdown'; }); this.mut(r, 'psec'); }, { sw: true });
 def('I', 'switchport access vlan <vlan>', 'Set VLAN when interface is in access mode', function (a, rest, o, r) {
   if (!onlyPorts(this, o)) return;
   const d = this.d; if (!d.vlans[a[0]]) { d.vlans[a[0]] = { name: 'VLAN' + String(a[0]).padStart(4, '0') }; o.l('% Access VLAN does not exist. Creating vlan ' + a[0]); }
@@ -492,12 +529,14 @@ D('transport input', 'Define which protocols to use when connecting to the termi
 def('L', 'login local', 'Local password checking', function (a, rest, o, r) { ln(this).login = 'local'; this.mut(r, 'line'); });
 def('L', 'login', 'Enable password checking', function (a, rest, o, r) { ln(this).login = 'login'; this.mut(r, 'line'); });
 def('L', 'no login', 'Enable password checking', function (a, rest, o, r) { ln(this).login = 'none'; this.mut(r, 'line'); });
-def('L', 'password *rest', 'Set a password', function (a, rest, o, r) { if (!rest.length) { o.l('% Incomplete command.'); return; } ln(this).password = rest[rest.length - 1]; this.mut(r, 'line'); });
-def('L', 'no password', 'Set a password', function (a, rest, o, r) { delete ln(this).password; this.mut(r, 'line'); });
+def('L', 'password *rest', 'Set a password', function (a, rest, o, r) { if (!rest.length) { o.l('% Incomplete command.'); return; } const t = typedPwd(rest, o); if (t === null) return; const c = ln(this); c.password = t.pw; if (t.enc) c.passwordEnc = t.enc; else delete c.passwordEnc; this.mut(r, 'line'); });
+def('L', 'no password', 'Set a password', function (a, rest, o, r) { delete ln(this).password; delete ln(this).passwordEnc; this.mut(r, 'line'); });
 def('L', 'access-class <word> in', 'Filter incoming connections', function (a, rest, o, r) { ln(this).accessClass = a[0]; this.mut(r, 'line'); });
 def('L', 'no access-class <word> in', 'Filter incoming connections', function (a, rest, o, r) { delete ln(this).accessClass; this.mut(r, 'line'); });
 def('L', 'no access-class <word>', 'Filter connections', function (a, rest, o, r) { delete ln(this).accessClass; this.mut(r, 'line'); });
 def('L', 'exec-timeout <minute> *rest', 'Set the EXEC timeout', function (a, rest, o, r) { ln(this).execTimeout = a[0] + (rest[0] ? ' ' + rest[0] : ''); this.mut(r, 'line'); });
+def('L', 'no exec-timeout', 'Set the EXEC timeout', function (a, rest, o, r) { delete ln(this).execTimeout; this.mut(r, 'line'); });
+def('L', 'no logging synchronous', 'Synchronized message output', function (a, rest, o, r) { delete ln(this).loggingSync; this.mut(r, 'line'); });
 def('L', 'logging synchronous', 'Synchronized message output', function (a, rest, o, r) { ln(this).loggingSync = true; this.mut(r, 'line'); });
 D('logging', 'Modify message logging facilities');
 
@@ -550,6 +589,9 @@ function pool(s) { return s.d.dhcp.pools.find(x => x.name === s.ctx.pool); }
 def('D', 'network <ip> <mask>', 'Network number and mask', function (a, rest, o, r) { if (!I.maskOk(a[1])) { o.l('Bad mask'); return; } const p = pool(this); p.net = U.netAddr(a[0], a[1]); p.mask = a[1]; this.mut(r, 'dhcp'); });
 def('D', 'network <ip>', 'Network number and mask', function (a, rest, o, r) { const p = pool(this); p.net = a[0]; p.mask = '255.255.255.0'; this.mut(r, 'dhcp'); });
 def('D', 'default-router <ip> *rest', 'Default routers', function (a, rest, o, r) { pool(this).gw = a[0]; this.mut(r, 'dhcp'); });
+def('D', 'no network *rest', 'Network number and mask', function (a, rest, o, r) { const p = pool(this); delete p.net; delete p.mask; this.mut(r, 'dhcp'); });
+def('D', 'no domain-name *rest', 'Domain name', function (a, rest, o, r) { delete pool(this).domain; this.mut(r, 'dhcp'); });
+def('D', 'no lease', 'Address lease time', function (a, rest, o, r) { delete pool(this).leaseDays; this.mut(r, 'dhcp'); });
 def('D', 'no default-router', 'Default routers', function (a, rest, o, r) { delete pool(this).gw; this.mut(r, 'dhcp'); });
 def('D', 'dns-server <ip> *rest', 'DNS servers', function (a, rest, o, r) { const l = [a[0]].concat(rest.filter(t => U.isIP(t))); pool(this).dns = l; this.mut(r, 'dhcp'); });
 def('D', 'no dns-server', 'DNS servers', function (a, rest, o, r) { pool(this).dns = []; this.mut(r, 'dhcp'); });
@@ -569,6 +611,7 @@ def('C', 'ip nat inside source list <word> pool <word> *rest', 'Name pool of glo
   const ov = rest.some(t => /^overload$/i.test(t)); if (!nat.rules.some(x => x.type === 'dynamic' && x.acl === String(a[0]) && x.pool === a[1])) nat.rules.push({ type: 'dynamic', acl: String(a[0]), pool: a[1], overload: ov });
   this.mut(r, 'nat');
 }, { rt: true });
+def('C', 'no ip nat pool <word> *rest', 'Define pool of addresses', function (a, rest, o, r) { const nat = this.d.nat; if (!nat || !nat.pools || !nat.pools[a[0]]) { o.l(U.av('ios-nat-nopool', '%Pool ' + a[0] + ' not found')); return; } delete nat.pools[a[0]]; this.mut(r, 'nat'); }, { rt: true });
 def('C', 'ip nat pool <word> <ip> <ip> netmask <mask>', 'Define pool of addresses', function (a, rest, o, r) { const nat = (this.d.nat = this.d.nat || { pools: {}, rules: [] }); nat.pools[a[0]] = { start: a[1], end: a[2], mask: a[3] }; this.mut(r, 'nat'); }, { rt: true });
 def('C', 'ip nat inside source static <ip> <ip>', 'Inside static translation', function (a, rest, o, r) { natStatic(this, null, a[0], null, a[1], null, r); }, { rt: true });
 def('C', 'ip nat inside source static <word> <ip> <port> <ip> <port>', 'Inside static translation', function (a, rest, o, r) {
