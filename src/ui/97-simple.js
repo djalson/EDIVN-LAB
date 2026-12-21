@@ -40,6 +40,7 @@ US.debrief = function (app, m, rec, d, r, B) {
   second.forEach(b => { if (b.classList) b.classList.remove('primary'); });
   const hero = h('section.dhero.' + state,
     h('div.dhres',
+      UI.artImg('cup_' + (['ko', 'bronze', 'argent', 'or'][r.passed ? Math.max(1, r.stars || 0) : 0]), '.dhcup'),
       h('div.stars.dhstars', { 'aria-label': (r.stars || 0) + ' étoile(s) sur 3' }, UI.stars(r.stars || 0)),
       h('div.dhnote', String(r.total), h('small', ' / 100')),
       h('div.dhsub', sub)),

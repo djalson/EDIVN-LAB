@@ -56,6 +56,8 @@ const SITES = {
   }
 };
 UI.SITES = SITES;
+/* place de la maquette 3D de chaque site : une zone sans équipement, liaison ni libellé */
+const ART_AT = { toulouse: { x: 90, y: 396, w: 336 }, bordeaux: { x: 556, y: 36, w: 292 }, ramonville: { x: 560, y: 16, w: 286 }, labege: { x: 318, y: 128, w: 232 }, colomiers: { x: 288, y: 212, w: 236 }, exterieur: { x: 56, y: 186, w: 262 } };
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 
 function MapView(run, onOpen) {
@@ -84,6 +86,9 @@ MapView.prototype.siteView = function (id) {
   if (flat) { const ns = S.nodes.filter(n => vis(n[0])).map(n => n[0]).sort(); ns.forEach((id, i) => { flatPos[id] = [30 + (i % 5) * 150, 30 + Math.floor(i / 5) * 110]; }); ox = 0; oy = 0; MW = 800; MH = Math.max(300, 60 + Math.ceil(ns.length / 5) * 110); }
   inner.style.width = MW + 'px'; inner.style.height = MH + 'px';
   S.zones.filter(z => !flat && (!scope || inZone(z))).forEach(z => inner.append(h('div.zone', { style: { left: (z.x - ox) + 'px', top: (z.y - oy) + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.t)));
+  /* maquette du site, dans un coin libre de la carte (décor seul, jamais un état du réseau) ; absente si le périmètre resserré ne la contient pas */
+  const A = ART_AT[id], ah = A ? A.w * 0.75 : 0;
+  if (A && !flat && A.x >= ox && A.y >= oy && A.x + A.w <= ox + MW && A.y + ah <= oy + MH) { const im = UI.artImg('site_' + id, '.siteart'); if (im) { im.style.left = (A.x - ox) + 'px'; im.style.top = (A.y - oy) + 'px'; im.style.width = A.w + 'px'; inner.append(im); } }
   const svgNS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'links'); svg.setAttribute('width', MW); svg.setAttribute('height', MH);
   inner.append(svg);
   S.nodes.filter(n => vis(n[0])).forEach(([nid, x, y, type, sub]) => {
@@ -91,8 +96,8 @@ MapView.prototype.siteView = function (id) {
     const dev = run.W.dev[nid];
     const label = type === 'patch' ? 'Baie de brassage' : nid;
     /* hors jeu d'origine : illustration 3D de l'équipement (assets/ui/), sinon l'icône dessinée */
-    const art = UI.ART && document.documentElement.classList.contains('v3ui') && UI.ART['node_' + TYPE_ICON[type]];
-    const ic = h('div.ic' + (art ? '.ic3d' : ''), art ? h('img', { src: art, alt: '', width: 72, height: 72, draggable: false }) : UI.icon(TYPE_ICON[type], 36));
+    const art = UI.artImg('node_' + TYPE_ICON[type], '', { width: 72, height: 72 });
+    const ic = h('div.ic' + (art ? '.ic3d' : ''), art || UI.icon(TYPE_ICON[type], 36));
     const n = h('div.node', { style: { left: x + 'px', top: y + 'px' }, title: label, on: { click: ev => { ev.stopPropagation(); self.popup(nid, type, n, inner, sub); } } }, ic, h('div.nm', label), h('div.sub', sub));
     inner.append(n);
   });

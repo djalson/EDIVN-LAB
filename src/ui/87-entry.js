@@ -500,13 +500,15 @@ E.show = function (app, opts) {
 
   /* ---- boucle d'animation (< 4 ms par image, en pause quand l'onglet est caché) : avatar, courbes, parallaxe ou cinématique ---- */
   let armState = { mode: 'rest', until: 1.2, frame: 0, nextFrame: 0 };
-  let lastSide = 0;
+  let lastSide = 0, odd = false;
   function tick(now) {
     raf = 0; if (done || !visible) return;
     const s0 = performance.now(); if (!t0) { t0 = now; last = now; }
     const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000);
     if (now > last && phase === 'start' && !still) { measure(now - last); if (still) return; }
     last = now;
+    /* au repos (ni cinématique ni souris en mouvement), une image sur deux suffit : la respiration et la tête bougent lentement */
+    if (!(cine && !cine.wait) && Math.abs(tgt.x - cur.x) + Math.abs(tgt.y - cur.y) < 0.002) { odd = !odd; if (odd) { raf = requestAnimationFrame(tick); return; } }
     /* parallaxe lissée (souris / inclinaison) */
     const k = 1 - Math.exp(-dt * 5); cur.x += (tgt.x - cur.x) * k; cur.y += (tgt.y - cur.y) * k;
     if (cine && !cine.wait) { if (!cine.t0) cine.t0 = now; stepCine((now - cine.t0) / 1000); if (done) return; }
@@ -577,6 +579,11 @@ const paintScene = (ctx, c, L, I, withCat) => {
   (M.leds || []).forEach(l => { if (l.x >= c.x && l.x <= c.x + c.w && l.y >= c.y && l.y <= c.y + c.h) { ctx.fillStyle = l.color; ctx.shadowColor = l.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(l.x - c.x, l.y - c.y, l.r || 2.5, 0, 6.2832); ctx.fill(); } });
   ctx.shadowBlur = 0;
 };
+/* thème coloré : le décor de l'accueil prend sa teinte (une seule passe au dessin, rien à l'affichage) ; Néon et le thème clair gardent les couleurs du rendu */
+const grade = (ctx, w, hh) => {
+  const t = UI.themes && UI.themes.current(); if (!t || t.id === 'neon' || t.id === 'paper') return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = 0.62; const g2 = ctx.createLinearGradient(0, 0, w, 0); g2.addColorStop(0, t.vars['--hv']); g2.addColorStop(1, t.vars['--accent']); ctx.fillStyle = g2; ctx.fillRect(0, 0, w, hh); ctx.restore();
+};
 const sceneAssets = () => Promise.all([E.load(), E.lookImages(E.currentLook())]);
 
 E.banner = function (band, wire, fallback) {
@@ -612,7 +619,7 @@ E.banner = function (band, wire, fallback) {
   g.requestAnimationFrame(fit);
   wire(band);
   sceneAssets().then(R => {
-    paintScene(cv.getContext('2d'), c, R[0], R[1], !E.mascot()); band.classList.add('hb3-on'); fit(); E.backdrop();
+    paintScene(cv.getContext('2d'), c, R[0], R[1], !E.mascot()); grade(cv.getContext('2d'), c.w, c.h); band.classList.add('hb3-on'); fit(); E.backdrop();
   }, () => { if (fallback) fallback(); });
   return true;
 };
@@ -626,23 +633,23 @@ E.floor = function (floor, wire) {
     inner.appendChild(hiddenCat(id, label, i, { left: ((x - c.x) / c.w * 100).toFixed(2) + '%', top: ((y - c.y) / c.h * 100).toFixed(2) + '%' }));
   });
   floor.classList.add('hf3'); floor.appendChild(inner); wire(floor);
-  sceneAssets().then(R => { paintScene(cv.getContext('2d'), c, R[0], R[1], true); floor.classList.add('hb3-on'); }, () => { /* décodage impossible : pied vide, les chats restent trouvables */ });
+  sceneAssets().then(R => { paintScene(cv.getContext('2d'), c, R[0], R[1], true); grade(cv.getContext('2d'), c.w, c.h); floor.classList.add('hb3-on'); }, () => { /* décodage impossible : pied vide, les chats restent trouvables */ });
   return true;
 };
 /* fond flouté du décor pour le reste du jeu (variable CSS --da-room) : calculé une seule fois, en tout petit, puis étiré par le navigateur (aucun flou CSS) */
-let backdropDone = false;
+let backdropDone = '';
 E.backdrop = function () {
-  if (backdropDone || !doc || !E.hasAssets()) return; backdropDone = true;
+  const tid = UI.themes ? UI.themes.saved() : 'neon'; if (backdropDone === tid || !doc || !E.hasAssets()) return; backdropDone = tid;
   sceneAssets().then(R => {
     const full = doc.createElement('canvas'); full.width = 480; full.height = 270; const fx = full.getContext('2d');
     fx.setTransform(.25, 0, 0, .25, 0, 0); const M = UI.ENTRY.manifest, byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
     ['bg', 'desk'].forEach(id => { const l = byId[id]; fx.drawImage(R[0][baseName(l.file)], l.x, l.y, l.w, l.h); });
-    const small = doc.createElement('canvas'); small.width = 160; small.height = 90; const sx = small.getContext('2d'); sx.drawImage(full, 0, 0, 160, 90);
+    const small = doc.createElement('canvas'); small.width = 160; small.height = 90; const sx = small.getContext('2d'); sx.drawImage(full, 0, 0, 160, 90); grade(sx, 160, 90);
     const img = sx.getImageData(0, 0, 160, 90), d = img.data, tmp = new Uint8ClampedArray(d.length);
     const pass = (from, to, dx, dy) => { for (let y = 0; y < 90; y++) for (let x = 0; x < 160; x++) for (let k = 0; k < 4; k++) { let t = 0; for (let j = -2; j <= 2; j++) { const xx = clamp(x + j * dx, 0, 159), yy = clamp(y + j * dy, 0, 89); t += from[(yy * 160 + xx) * 4 + k]; } to[(y * 160 + x) * 4 + k] = t / 5; } };
     for (let i = 0; i < 2; i++) { pass(d, tmp, 1, 0); pass(tmp, d, 0, 1); }
     sx.putImageData(img, 0, 0);
     doc.documentElement.style.setProperty('--da-room', 'url(' + small.toDataURL('image/png') + ')');
-  }).catch(() => { backdropDone = false; });
+  }).catch(() => { backdropDone = ''; });
 };
 })(typeof window !== 'undefined' ? window : globalThis);
