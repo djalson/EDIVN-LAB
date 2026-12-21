@@ -1,6 +1,6 @@
 # Chantiers : construire un service, puis le dépanner (chapitres de sécurisation)
 
-Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Pilote livré : chapitre 13, le moindre privilège.** Les chapitres suivants réutilisent exactement ce qui est décrit ici ; rien n'est à réécrire dans le moteur pour en ajouter un.
+Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Livrés : chapitre 13, le moindre privilège (pilote) ; chapitre 14, secrets et comptes de service.** Les chapitres suivants réutilisent exactement ce qui est décrit ici ; rien n'est à réécrire dans le moteur pour en ajouter un.
 
 ## Principe
 
@@ -32,7 +32,7 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
    - `verify: [...]` + `verifyAll: true` : **toutes** les observations sont exigées (cahier de tests). Sans `verifyAll`, une seule suffit (comportement d'origine).
    - `verifyText` : décrit le cahier de tests **sans donner les commandes de construction**.
    - `checks: [...]` : commandes affichées au débrief (« Pour vérifier toi-même »).
-3. **Pannes du chapitre** : `add({ id: 'xxx_…', base: 'chNN', track: 'securisation', … })`, format de scénario habituel (`docs/FORMAT-SCENARIO.md`). Le ticket est écrit comme un utilisateur, pas comme un technicien. Marquer l'origine dans le commit ou `docs/` (vécue dans un compte rendu, ou classique).
+3. **Pannes du chapitre** : `add({ id: 'xxx_…', base: 'chNN', track: 'securisation', … })`, format de scénario habituel (`docs/FORMAT-SCENARIO.md`). Le ticket est écrit comme un utilisateur, pas comme un technicien. Marquer l'origine avec le champ `origin` : `'vecue'` (incident écrit dans un compte rendu de TP) ou `'classique'`.
    - Minimum **4 pannes** par chapitre : la fiche d'intervention tire ses fausses réponses parmi les autres pannes du même `track` (mise en place exclue), il en faut 3 de plus que la panne jouée.
    - Une panne qui a un contournement courant le déclare (`workarounds`) : il doit donner le statut `workaround`, jamais `resolved`.
 4. **Le chapitre** : `SIM.CHAPTERS_EXT.push({ n: NN, id, title, kicker, story, learn, devices, sites, world: 'chNN', setup: '<id mise en place>', need: <pannes à valider>, examParts: 1 })` et `SIM.CHAPTER_RULES.prefix['xxx_'] = NN` (rattachement par préfixe : les pannes touchent des machines déjà connues et ne doivent pas tomber dans les chapitres 1 à 11).
@@ -48,6 +48,8 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
 | `kind: 'setup'` | panne | mission de mise en place : objectifs au départ tous en échec, pas de fiche, hors tirage et examens du chapitre |
 | `par: <s>` | panne | temps cible déclaré (sinon calculé d'après le niveau et le chemin optimal) |
 | `verifyAll: true` | panne | toutes les observations de `verify` sont exigées |
+| `origin: 'vecue' \| 'classique'` | panne | d'où vient l'incident (compte rendu de TP, ou panne connue du domaine) |
+| `steps: ['motif', …]` | panne, mise en place | actions préparatoires du bon chemin qui n'ont pas d'effet visible toutes seules (ex. entrer dans Administrateurs du schéma avant d'étendre le schéma) : elles ne comptent pas comme une fausse manipulation. Expressions régulières comparées au texte de l'action, à garder étroites |
 | `checks: [...]` | mise en place | commandes de vérification montrées au débrief |
 
 `SIM.mainDraw(d)` (`!d.track`) est le filtre unique des tirages d'origine : `Game.pick`, `Game.levelPar`, `F.bundleCandidates` (missions composées, niveaux Admin / Cyber / Chaos), compétence imposée, événements, accueil. Une panne d'un parcours à part reste servie quand on la demande par son identifiant (« Panne précise », formateur) et par son chapitre.
@@ -78,7 +80,8 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 5. **Chaque panne** : symptôme lu au terminal, indices utiles, correction au terminal, clôture par la preuve, **chaque contournement déclaré donne `workaround`**, retester sans corriger ne résout rien.
 6. **Terminaux** : droits de la console runas, messages d'erreur, aide-mémoire (`src/content/17-cmdhelp.js` : chaque exemple est exécuté par `tests/cmdhelp.js`).
 7. **Tests génériques** : `tests/faults.js` et `src/engine/76-validate.js` savent déjà jouer `base`, `kind: 'setup'` et `verifyAll` ; `tests/report.js` attend « pas de fiche » pour une mise en place ; `tests/scoring.js` met les missions `setup` à part.
-8. Enregistrer les deux tests dans `tests/all.js` (et le motif `chantier-13` dans le palier rapide).
+8. **Le chemin conseillé** ne doit produire ni recul ni détour (`counters.regress` et `counters.detour` à 0) : sinon le bonus « Aucune fausse manip » est impossible à obtenir en travaillant bien.
+9. Enregistrer les deux tests dans `tests/all.js` (et le motif `chantier-1[34]` dans le palier rapide).
 
 ## Règles à garder
 
@@ -87,9 +90,42 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 - La mise en place ne se note pas comme un dépannage : pas de fiche, temps cible déclaré, le débrief liste les objectifs.
 - Un chapitre de sécurisation ne touche jamais aux chapitres 1 à 11. Si un changement de moteur est nécessaire (ex. la PSO résultante dans l'ouverture de session), ses valeurs par défaut doivent donner exactement l'ancien comportement : `tests/chantier-13.js` (section A) vérifie que le monde sain ne porte aucun champ nouveau.
 
+## Chapitre 14 : secrets et comptes de service
+
+Deux chantiers dans une mission : supprimer le mot de passe Administrateur partagé (Windows LAPS), puis faire tourner une sauvegarde sans mot de passe à gérer (gMSA et tâche planifiée).
+
+| Rôle | Fichier |
+|---|---|
+| Monde de référence, mise en place, 13 pannes | `src/content/28c-chantier-14.js` |
+| Chapitre | `src/content/31c-chapter-14.js` |
+| Aide-mémoire des commandes | `src/content/17b-cmdhelp-ch14.js` |
+| Moteur : LAPS, gMSA, robocopy, tâches | `src/engine/37-laps-gmsa.js`, sondes `src/engine/79b-fault-laps.js` |
+| Commandes | `src/emu/15-laps-gmsa.js` |
+| Fenêtre | `src/ui/60b-app-taches.js` (Planificateur de tâches) ; onglet LAPS dans `67-app-aduc.js`, réglages LAPS et statut du compte Administrateur dans `68-app-gpmc.js`, journal LAPS dans `60-app-svc-evt.js` |
+
+**Deux LAPS à ne pas confondre.** Windows LAPS est intégré à Windows (mises à jour d'avril 2023) : attributs `ms-LAPS-*`, clé `Policies\LAPS`, module `LAPS`, mot de passe chiffré possible. L'ancien « Microsoft LAPS » s'installe à part : attributs `ms-Mcs-AdmPwd*`, clé `AdmPwd`, mot de passe toujours en clair dans l'annuaire. Quand aucune stratégie Windows LAPS n'est reçue, Windows LAPS applique celle de l'ancien : c'est la panne `laps_ancien`.
+
+| Panne | Niveau | Origine | Cause |
+|---|---|---|---|
+| `laps_admin_desactive` | 1 | classique | la GPO désactive le compte Administrateur local |
+| `laps_sauvegarde` | 2 | classique | répertoire de sauvegarde non configuré |
+| `laps_droit_ecriture` | 2 | classique | nouvelle OU sans droit SELF |
+| `laps_schema` | 2 | vécue | schéma non étendu, groupe Administrateurs du schéma vide |
+| `laps_dechiffreur` | 3 | vécue | mots de passe chiffrés pour l'ancien groupe (`Unauthorized`) |
+| `laps_nom_isole` | 3 | classique | déchiffreur écrit sans le domaine |
+| `laps_ancien` | 3 | classique | l'ancien LAPS reprend la main, mots de passe en clair |
+| `gmsa_cle_kds` | 2 | classique | clé KDS pas encore utilisable (10 heures) |
+| `gmsa_script_ouvert` | 2 | classique | script modifiable par tous |
+| `gmsa_principal` | 3 | classique | serveur retiré des comptes autorisés |
+| `gmsa_jeton` | 3 | classique | ticket du serveur antérieur à son groupe |
+| `gmsa_journal_mir` | 3 | vécue | journal de robocopy dans le dossier en miroir |
+| `gmsa_admin_domaine` | 3 | vécue | gMSA membre des Admins du domaine |
+
+**Ce qui prouve la réparation.** Le mot de passe se lit avec le compte du technicien (`runas` depuis PC-ADM), puis s'utilise sur le poste (`.\Administrateur`, écran de connexion, élévation ou `runas`). La tâche se prouve par son **dernier résultat à 0**, lu après une exécution postérieure à la correction : l'empreinte de l'état (`TK.sig`) rend caduque une exécution faite avant. Lancer le script à la main ne prouve rien, ce n'est pas le bon compte.
+
 ## Limites connues du pilote
 
 - Chapitre 13 : quatre pannes, pas les huit du plan (`priv_join_n2`, `priv_quota_n1`, `priv_pso_dl`, `priv_pso_prec`). Restent à écrire : « La PSO ne marche pas » (comportement normal, panne piège), admin T1 refusé sur son serveur (G-S-T1-Operators), poste absent du groupe `_APPLY` de la GPO HardenAD.
 - `New-ADComputer` est l'unique moyen de « joindre » un poste : la jonction réelle (`Add-Computer`, assistant graphique) n'est pas émulée.
 - Les captures réelles manquent encore pour : sortie de `dsacls`, message exact de refus de quota (`8557`), `runas` (invite et titre), PSO dans le Centre d'administration AD.
-- Les chapitres 12 et 14 à 17 ne sont pas commencés : `SIM.CHAPTERS_EXT` n'en contient qu'un, et `C.extUnlocked` suppose que les chapitres de sécurisation s'enchaînent par numéro.
+- `C.extUnlocked` suppose que les chapitres de sécurisation s'enchaînent par numéro.

@@ -44,4 +44,4 @@ Un scénario sans compétence du référentiel est refusé. Une notion hors fich
 ne doit pas être ajoutée sans arbitrage.
 
 ## Champs des chapitres de sécurisation
-`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`).
+`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks`, `origin`, `steps` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`) ; `lapsschema`, `lapsself`, `lapspolicy`, `lapspwd`, `lapsread`, `lapsaccess`, `lapsfresh`, `adminstatus`, `localadmin`, `kdskey`, `gmsa`, `gmsatest`, `svcpriv`, `acllocked`, `task` (`src/engine/79b-fault-laps.js`).

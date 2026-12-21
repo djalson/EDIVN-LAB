@@ -16,6 +16,12 @@
 - **Registre « à vérifier »** : 76 détails écrits dans des fonctions n'y figuraient pas ; le build lit maintenant les sources (282 entrées).
 - **Dépôt** : le jeu n'est publié en ligne que si les tests de main réussissent ; les tests vérifient que `dist/` correspond aux sources ; versions d'esbuild et de Playwright figées (`package-lock.json`).
 
+### Chapitre 14 : secrets et comptes de service
+- **Une mise en place et treize pannes** (parcours Sécurisation) : Windows LAPS, compte de service géré (gMSA), sauvegarde planifiée. Quatre pannes viennent d'incidents écrits dans des comptes rendus de TP, neuf sont des classiques. Le chapitre s'ouvre après l'examen du chapitre 13 et n'entre dans aucun tirage du jeu d'origine.
+- **Commandes nouvelles** : module LAPS, gMSA et clé KDS, tâches planifiées, comptes et groupes locaux, `Get-GPO`, `New-GPO`, liens et valeurs de Registre d'une GPO, `Get-GPInheritance`, `robocopy`, exécution d'un script `.ps1`.
+- **Fenêtres nouvelles** : Planificateur de tâches, onglet LAPS d'un ordinateur, réglages LAPS et « statut du compte Administrateur » dans l'éditeur de stratégie, journal LAPS, connexion locale avec `.\Administrateur`.
+- **Corrigé pour tout le jeu** : `icacls` (plusieurs entrées, héritage `(I)`, noms français, SID, erreur de nom, bilan conforme à la capture) ; `gpupdate` (ordre des lignes, `/target:`) ; dates des dossiers ; `Get-ADComputer … | Move-ADObject` ; applets Active Directory sur une machine sans les outils. Fermer sa session ne compte plus comme une fausse manipulation.
+
 ### Téléphone et clavier
 - **Téléphone** : une seule colonne. Le ticket, la carte et chaque équipement occupent tour à tour tout l'écran ; la carte devient une liste par zone (avec les liaisons), le schéma reste à un appui. Les fenêtres Windows s'ouvrent en plein écran.
 - **Terminaux tactiles** : barre de touches (Tab, flèches, Ctrl, Échap, `?`, `|`…) et saisie adaptée aux claviers virtuels. Dans nano, les raccourcis du bas de l'écran se touchent.

@@ -175,4 +175,4 @@ Règles des événements : la panne ajoutée est **obligatoire** pour clôturer 
 
 Batterie : `node tests/all.js --jobs=2` lance deux tests à la fois et rejoue seul tout test qui échoue sous charge.
 
-> Parcours Sécurisation (mise en place + pannes, hors des 11 chapitres ci-dessus) : voir `docs/CHANTIERS.md`. Seul le chapitre 13 (« Le moindre privilège », pilote) existe ; le chapitre 12 et les suivants restent à écrire.
+> Parcours Sécurisation (mise en place + pannes, hors des 11 chapitres ci-dessus) : voir `docs/CHANTIERS.md`. Chapitre 13 : « Le moindre privilège » (pilote). Chapitre 14 : « Secrets et comptes de service » (Windows LAPS, gMSA, sauvegarde planifiée), ouvert par l'examen du 13.

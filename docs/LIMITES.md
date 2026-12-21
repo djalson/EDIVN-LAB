@@ -204,8 +204,22 @@ Limites connues :
 - **Seule la délégation « créer des ordinateurs » est modélisée** : `dsacls … /G DOMAINE\groupe:CC;computer`. Les autres droits (`GA`, `CC;user`, réinitialisation de mot de passe…) répondent « non modélisé ». La sortie de `dsacls` est simplifiée (une seule ACE, pas d'ACE héritées).
 - **Jonction réelle non émulée** : `Add-Computer` et l'assistant graphique ne sont pas joués ; `New-ADComputer` depuis une console `runas` sert de preuve du droit.
 - **`runas`** n'ouvre que cmd et PowerShell. `Remove-AD*` (dont `Remove-ADFineGrainedPasswordPolicy`) s'exécute sans invite de confirmation. `Get-ADDomain` n'affiche qu'un sous-ensemble des propriétés. Les autres cmdlets RSAT non listées dans `docs/CHANTIERS.md` ne sont pas émulées (« n'est pas reconnu »).
-- **Limite générale du PowerShell émulé (antérieure à ce chapitre)** : les expressions entre parenthèses suivies d'une propriété, comme `(Get-ADUser x).Name`, ne sont pas évaluées ; utiliser `| Select-Object -ExpandProperty Name`.
 - **Quatre pannes sur les huit du plan** ; AdminSDHolder, la délégation donnée à un utilisateur parti et le ticket « rien à corriger » ne sont pas écrits (voir `docs/CHANTIERS.md`).
+
+## Parcours Sécurisation — chapitre 14, secrets et comptes de service
+
+**Relevé sur les captures des TP de l'auteur** : journal de robocopy, `Register-ScheduledTask` et `Get-ScheduledTaskInfo`, `icacls` (lignes et bilan), lecture d'un mot de passe LAPS, ordre des lignes de `gpupdate`. Le reste vient de la documentation Microsoft ou est reconstitué, et figure dans `docs/A-VERIFIER.md` (clés `laps-*`, `gmsa-*`, `gpo-ps`, `wtask-*`, `robocopy-grave`, `localgroup-errors`, `aduc-laps`, `gpo-editor-laps`).
+
+- **LAPS non modélisé** : historique des mots de passe (`-IncludeHistory`), actions après authentification, mot de passe DSRM des contrôleurs, sauvegarde dans Microsoft Entra ID, `Get-LapsDiagnostics`. Ces demandes répondent « non géré ».
+- **Version de Windows** : Windows LAPS n'existe que sur un système à jour d'avril 2023. Dans le monde de base, les postes ont une version antérieure ; le chapitre 14 les met à jour. Avant cela, les commandes LAPS n'y sont pas reconnues, comme en vrai.
+- **Déchiffrement** : un Admin du domaine n'est pas déchiffreur quand la GPO désigne un autre groupe. C'est le comportement documenté de Windows LAPS.
+- **`Set-GPRegistryValue`** ne comprend que les clés de Windows LAPS et de l'ancien LAPS. Les autres réglages se font dans la console de stratégie de groupe.
+- **Tâches planifiées** : seuls le déclencheur quotidien et l'action `powershell.exe -File script.ps1` sont exécutés. Une tâche avec gMSA se crée en PowerShell ; la fenêtre du Planificateur permet de lire, lancer, modifier, désactiver et supprimer, pas de créer. `schtasks` répond « non gérée ».
+- **Scripts `.ps1`** : le simulateur lit vraiment le fichier, mais ne comprend que les instructions du script de sauvegarde (variables, `New-Item`, `robocopy`, `if ($LASTEXITCODE …)`, `exit`). Toute autre ligne est signalée, avec son numéro, et le script n'est pas exécuté.
+- **robocopy** : une erreur grave (code 16) est expliquée en français par le simulateur ; le vrai texte « ERREUR n (0x…) » n'est pas reproduit.
+- **`icacls`** : droits `F`, `M`, `RX`, `R`, `W` et héritage `(OI)(CI)`, `(IO)`. Les noms sont ceux d'un Windows français : « Administrators » ou « Everyone » sont refusés, comme sur le vrai système ; les SID (`*S-1-5-32-544`) sont acceptés.
+- **Clé KDS** : le délai de 10 heures est appliqué ; antidater la clé n'est juste qu'avec un seul contrôleur de domaine.
+- **Journal LAPS** : lisible ici depuis n'importe quelle console du poste. Les droits réels sur `Microsoft-Windows-LAPS/Operational` n'ont pas été vérifiés.
 
 ## Téléphone, tactile et clavier
 
