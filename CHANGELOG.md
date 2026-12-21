@@ -1,5 +1,20 @@
 # Historique des versions
 
+## Non publié — direction artistique 3D sur tout le jeu
+
+### Nouveau
+- **Entrée** : fenêtre sur la ville de nuit, ventilateurs et câbles sous le bureau, halos, pluie et poussières ; sur grand écran, la carte se pose sous l'écran principal.
+- **Accueil** : le bureau 3D sert de bandeau (titre sur l'écran, chat choisi en mascotte, chats cachés), le décor pixel-art disparaît.
+- **Reste du jeu** : mêmes panneaux, boutons et titres sur les fenêtres, la barre de partie, la colonne du ticket, les onglets et le débrief ; équipements de la carte en 3D.
+- **Réglage « Graphismes »** (Auto, Complets, Légers) pour les PC modestes, avec bascule automatique.
+
+### Corrigé
+- Le mot « null » ne s'affiche plus sous le Bac à sable.
+- Thème clair : quadrillage de la carte, bandeau d'accueil et niveau de carrière lisibles.
+
+### Inchangé
+- Le simulateur : moteur, pannes, barème, consoles et fenêtres simulées.
+
 ## Non publié — HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
 
 ### Nouveau

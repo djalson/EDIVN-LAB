@@ -170,11 +170,9 @@
 
 /* ---------- ambiance : pluie derrière la fenêtre, poussières dans la lumière (transform et opacity seulement) ---------- */
 .en-rain { position: absolute; overflow: hidden; pointer-events: none; }
-.en-rain i { position: absolute; left: -20%; right: -20%; top: -200px; bottom: 0; background:
-    repeating-linear-gradient(100deg, transparent 0 37px, rgba(190, 210, 255, .2) 37px 38px, transparent 38px 71px),
-    repeating-linear-gradient(180deg, transparent 0 46px, #000 46px 100px);
-  -webkit-mask-image: repeating-linear-gradient(180deg, transparent 0, #000 70px, transparent 100px); mask-image: repeating-linear-gradient(180deg, transparent 0, #000 70px, transparent 100px);
-  background: repeating-linear-gradient(100deg, transparent 0 37px, rgba(190, 210, 255, .22) 37px 38px, transparent 38px 71px); animation: en-rain .55s linear infinite; }
+.en-rain i { position: absolute; left: -20%; right: -20%; top: -200px; bottom: 0; animation: en-rain .55s linear infinite;
+  background: repeating-linear-gradient(100deg, transparent 0 37px, rgba(190, 210, 255, .22) 37px 38px, transparent 38px 71px);
+  -webkit-mask-image: repeating-linear-gradient(180deg, transparent 0, #000 70px, transparent 100px); mask-image: repeating-linear-gradient(180deg, transparent 0, #000 70px, transparent 100px); }
 @keyframes en-rain { to { transform: translate3d(-18px, 100px, 0); } }
 .en-mote { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(214, 204, 255, .75); opacity: 0; animation: en-mote 12s ease-in-out infinite; pointer-events: none; }
 @keyframes en-mote { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 30% { opacity: .55; } 70% { opacity: .3; } 100% { opacity: 0; transform: translate3d(34px, -76px, 0); } }

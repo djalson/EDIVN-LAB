@@ -25,7 +25,7 @@ Boîtes (trame 1920x1080, lues dans le manifeste, jamais en dur dans le code) : 
 
 Pas d'ombre portée de la coiffure sur la capuche : l'avatar hybride n'en a pas besoin, le manifeste ne porte plus `av_hairback` et ni le build ni le front ne gèrent de calque `hairback_*` (le test d'interface vérifie qu'il n'y en a aucun).
 
-Le build échoue explicitement si un fichier annoncé par `looks` manque, ou si le total des WebP dépasse 2,0 Mo (1,6 Mo sans variantes). État actuel : 1 089 Kio de WebP (3 calques communs 126 Kio, 372 variantes encodées en qualité 72, sans différence visible par rapport à la qualité 80 : écart moyen 1/255 sur une capture 1920×1080), soit environ 1,5 Mo une fois embarqués en base64. La qualité se règle par la variable `AV_Q` de `render_hybrid.py post`. Les variantes sont embarquées en data: URI dans `UI.ENTRY.av` et décodées à la demande (`Image.decode()`) quand l'utilisateur les choisit ; seuls le look affiché et le chat sont décodés au démarrage (10 images : 3 calques communs, corps, tête, 4 avant-bras, chat).
+Le build échoue explicitement si un fichier annoncé par `looks` manque, ou si le total des WebP dépasse 2,0 Mo (1,6 Mo sans variantes). État actuel : 1 162 Kio de WebP (3 calques communs environ 200 Kio, 372 variantes encodées en qualité 72, sans différence visible par rapport à la qualité 80 : écart moyen 1/255 sur une capture 1920×1080), soit environ 1,5 Mo une fois embarqués en base64. La qualité se règle par la variable `AV_Q` de `render_hybrid.py post`. Les variantes sont embarquées en data: URI dans `UI.ENTRY.av` et décodées à la demande (`Image.decode()`) quand l'utilisateur les choisit ; seuls le look affiché et le chat sont décodés au démarrage (10 images : 3 calques communs, corps, tête, 4 avant-bras, chat).
 Remplacer les assets : `sh tools/sync-entry-assets.sh /chemin/vers/out_v6` (copie `manifest.json`, `bg/desk/fg` et `av/`, compare les calques de base au look par défaut, reconstruit, affiche le poids). La production des images est décrite dans `tools/blender/README.md` et `tools/blender/hybride/LISEZ-MOI.md`.
 
 ## Sélecteur d'apparence (src/ui/87-entry.js, src/css/34-entry.css)
@@ -42,6 +42,14 @@ Remplacer les assets : `sh tools/sync-entry-assets.sh /chemin/vers/out_v6` (copi
 - Le pseudo est écrit dans le profil du jeu (`Game.profile().name`), le look dans le stockage du jeu (clé `look` : `{hoodie, skin, hair, cat}`, identifiants inconnus ramenés au défaut, `cat` absent = robe par défaut). « Changer d'avatar » (accueil) rouvre le sélecteur (`UI.entry.show(app, {edit:true})`).
 - Cinématique : le conteneur de trame est translaté et mis à l'échelle pour que le quadrilatère de l'écran principal couvre la fenêtre ; chaque calque reçoit en plus Z^(k-1), avec k tiré de sa profondeur (les proches grandissent plus vite). La page de l'écran (« Session de <pseudo> », barre de progression) grossit avec lui ; l'accueil, construit dessous, apparaît en fondu à la fin. Chronologie dans `TL_FULL` / `TL_SHORT`.
 - Ignoré avec `#legacy`, `#sans-entree` et par un navigateur piloté (`navigator.webdriver`, donc les tests) ; `#entree` le force.
+
+## Décor enrichi, accueil et icônes
+
+- `window` (manifeste) : les quatre coins de la fenêtre en pixels de la trame ; la pluie de l'entrée s'y découpe. `leds[]` avec `room:1` : voyants ajoutés par `render_room.py`.
+- Bandeau d'accueil : le titre est posé sur l'écran `main`, le chat mascotte sur le haut de l'écran `side`.
+- Carte d'entrée : sur grand écran (au moins 1000×640, hors personnalisation), elle se pose sous l'écran principal (`.en-dock`), sinon elle reste à sa place d'origine.
+- `assets/ui/node_<type>.webp` (176 px) : icônes 3D de la carte, embarquées dans `UI.ART` par `build.js` (200 Kio au plus).
+- Graphismes légers (`html.gfx-light`) : scène immobile, ni pluie ni poussières, pas de cinématique.
 
 ## Divers
 

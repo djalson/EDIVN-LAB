@@ -13,6 +13,8 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     if (o.human !== false) await p.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     if (o.noDecode) await p.addInitScript(() => { Image.prototype.decode = () => Promise.reject(new Error('x')); });
     if (o.look) await p.addInitScript(l => { try { if (!sessionStorage.getItem('edivn-seed')) { localStorage.setItem('edivn.look', JSON.stringify(l)); sessionStorage.setItem('edivn-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.look);
+    /* graphismes fixés : sinon, sur une machine lente, le mode automatique figerait la scène et les mesures changeraient */
+    await p.addInitScript(m => { try { if (!sessionStorage.getItem('edivn-gfx-seed')) { localStorage.setItem('edivn.gfx', JSON.stringify(m)); sessionStorage.setItem('edivn-gfx-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.gfx || 'full');
     await p.goto(URL0 + (hash || '')); return { ctx, p };
   };
   const LOOK2 = { hoodie: 'violet', skin: 's3', hair: 'boucle-roux' };
@@ -165,6 +167,19 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   /* 8. homographie : les quatre coins du rectangle tombent sur le quadrilatère */
   s = await open('#legacy', { human: false }); p = s.p; await p.waitForFunction(() => window.SIM_APP);
   chk('quadToMatrix3d : coins du rectangle envoyés sur le quadrilatère (< 0,01 px)', await p.evaluate(() => { const q = [[1073.5, 353.5], [1457.7, 353.4], [1451.9, 568.3], [1072.2, 568]], m = SIM.ui.entry.quadToMatrix3d(q, 520, 292.5); const a = m.slice(9, -1).split(',').map(Number); const ap = (x, y) => { const w = a[3] * x + a[7] * y + a[15]; return [(a[0] * x + a[4] * y + a[12]) / w, (a[1] * x + a[5] * y + a[13]) / w]; }; return [[0, 0], [520, 0], [520, 292.5], [0, 292.5]].every((c, i) => { const r = ap(c[0], c[1]); return Math.hypot(r[0] - q[i][0], r[1] - q[i][1]) < 0.01; }); }));
+  await s.ctx.close();
+  /* 9. graphismes : carte posée sous l'écran sur grand écran, mascotte et icônes 3D, mode léger figé, réglage dans « Outils et options » */
+  s = await open(''); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700);
+  chk('grand écran : la carte se pose sous l’écran principal, qui reste lisible', await p.evaluate(() => { const c = document.querySelector('.en-root.en-dock .en-card'); if (!c) return false; const r = c.getBoundingClientRect(); return r.top > innerHeight * 0.4 && r.bottom <= innerHeight + 1; }));
+  await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForTimeout(500);
+  chk('accueil : mascotte = le chat 3D choisi', !!(await p.$('.hcat3d .hcatimg')));
+  chk('accueil : la mascotte est entière dans le bandeau', await p.evaluate(() => { const h = document.querySelector('.hhero').getBoundingClientRect(), m = document.querySelector('.hcat3d').getBoundingClientRect(); return m.top >= h.top && m.bottom <= h.top + h.height * 0.85; }));
+  await p.evaluate(() => SIM_APP.begin({ level: 2, mode: 'free', seed: '3' })); await p.waitForSelector('.node .ic.ic3d img'); chk('carte du réseau : équipements en 3D, images décodées', await p.evaluate(() => [...document.querySelectorAll('.node .ic.ic3d img')].every(i => i.naturalWidth > 0))); await s.ctx.close();
+  s = await open('', { gfx: 'light' }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700);
+  chk('mode léger : scène figée, ni pluie ni poussières visibles', await p.evaluate(() => document.documentElement.classList.contains('gfx-light') && [...document.querySelectorAll('.en-rain, .en-mote')].every(e => !e.getClientRects().length)));
+  await p.click('.en-go'); await p.waitForSelector('.screen.home'); await p.waitForTimeout(1200);
+  chk('mode léger : « Jouer » mène à l’accueil, plus aucune animation en cours', !(await p.$('.en-root')) && await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length === 0));
+  chk('réglage « Graphismes » : auto, complet, léger, retenu et appliqué', await p.evaluate(() => { const G = SIM.ui.gfx, seen = []; for (let i = 0; i < 3; i++) { G.set(G.next()); seen.push(G.setting() + ':' + document.documentElement.classList.contains('gfx-light')); } return !!document.querySelector('.hgfx') && seen.length === 3 && seen.some(x => x === 'full:false') && seen.some(x => x === 'light:true') && seen.some(x => x.startsWith('auto:')); }));
   await s.ctx.close();
   console.log(errs.join('\n') || 'no errors'); await b.close(); console.log(ok && !errs.length ? 'OK' : 'ÉCHEC'); process.exit(ok && !errs.length ? 0 : 1);
 })();

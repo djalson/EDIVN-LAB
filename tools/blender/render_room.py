@@ -71,7 +71,7 @@ def main():
     man['leds'] = [l for l in man.get('leds', []) if not l.get('room')] + [
         dict(x=common.px(sc, S.cam, p)[0], y=common.px(sc, S.cam, p)[1], color=c, period_s=round(float(rng.uniform(1.2, 2.8)), 2), phase=round(float(rng.random()), 2), r=2.5, layer='desk', room=1)
         for p, c in S.info['desk_leds']]
-    json.dump(man, open(os.path.join(od, 'manifest.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(man, open(os.path.join(od, 'manifest.json'), 'w'), indent=1, ensure_ascii=False)
     for f in ('bg.webp', 'desk.webp'): print(f, os.path.getsize(os.path.join(od, f)))
 
 
