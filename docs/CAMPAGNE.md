@@ -175,4 +175,4 @@ Règles des événements : la panne ajoutée est **obligatoire** pour clôturer 
 
 Batterie : `node tests/all.js --jobs=2` lance deux tests à la fois et rejoue seul tout test qui échoue sous charge.
 
-> Parcours Sécurisation (mise en place + pannes, hors des 11 chapitres ci-dessus) : voir `docs/CHANTIERS.md`. Seul le chapitre 13 (« Le moindre privilège », pilote) existe ; le chapitre 12 et les suivants restent à écrire.
+> Parcours Sécurisation (mise en place + pannes, hors des 11 chapitres ci-dessus) : voir `docs/CHANTIERS.md`. Écrits sur cette branche : chapitre 13 (« Le moindre privilège », pilote) et chapitre 15 (« Voir et prouver », audit et centralisation des journaux).

@@ -78,7 +78,7 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 5. **Chaque panne** : symptôme lu au terminal, indices utiles, correction au terminal, clôture par la preuve, **chaque contournement déclaré donne `workaround`**, retester sans corriger ne résout rien.
 6. **Terminaux** : droits de la console runas, messages d'erreur, aide-mémoire (`src/content/17-cmdhelp.js` : chaque exemple est exécuté par `tests/cmdhelp.js`).
 7. **Tests génériques** : `tests/faults.js` et `src/engine/76-validate.js` savent déjà jouer `base`, `kind: 'setup'` et `verifyAll` ; `tests/report.js` attend « pas de fiche » pour une mise en place ; `tests/scoring.js` met les missions `setup` à part.
-8. Enregistrer les deux tests dans `tests/all.js` (et le motif `chantier-13` dans le palier rapide).
+8. Enregistrer les deux tests dans `tests/all.js` (et leur motif dans le palier rapide). Ne pas compter les missions des autres chapitres : filtrer par `track`, par préfixe ou par `data-ch`.
 
 ## Règles à garder
 
@@ -92,4 +92,34 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 - Chapitre 13 : quatre pannes, pas les huit du plan (`priv_join_n2`, `priv_quota_n1`, `priv_pso_dl`, `priv_pso_prec`). Restent à écrire : « La PSO ne marche pas » (comportement normal, panne piège), admin T1 refusé sur son serveur (G-S-T1-Operators), poste absent du groupe `_APPLY` de la GPO HardenAD.
 - `New-ADComputer` est l'unique moyen de « joindre » un poste : la jonction réelle (`Add-Computer`, assistant graphique) n'est pas émulée.
 - Les captures réelles manquent encore pour : sortie de `dsacls`, message exact de refus de quota (`8557`), `runas` (invite et titre), PSO dans le Centre d'administration AD.
-- Les chapitres 12 et 14 à 17 ne sont pas commencés : `SIM.CHAPTERS_EXT` n'en contient qu'un, et `C.extUnlocked` suppose que les chapitres de sécurisation s'enchaînent par numéro.
+- `C.extUnlocked` suppose que les chapitres de sécurisation s'enchaînent par numéro.
+
+## Chapitre 15 : voir et prouver (audit, journaux, WEF)
+
+| Rôle | Fichier |
+|---|---|
+| Monde de référence, mise en place, 9 pannes | `src/content/28d-chantier-15.js` |
+| Chapitre | `src/content/31d-chapter-15.js` |
+| Moteur : stratégie d'audit, journal, transfert | `src/engine/74-audit-wef.js` (`SIM.audit`) |
+| Commandes | `src/emu/15-audit-cmd.js` |
+| Fenêtres | `src/ui/69b-audit-ui.js` (`UI.audit`), appelé par `60-app-svc-evt.js`, `67-app-aduc.js`, `68-app-gpmc.js` |
+| Tests | `tests/chantier-15.js`, `tests/ui/chantier-15.js` |
+
+Source SRV-DC1, collecteur SRV-FIC. Rien n'est modélisé tant que `dev.win.audit` n'existe pas : les chapitres 1 à 11 gardent leur comportement.
+
+| Mission | Niv. | Origine | Ce qu'on apprend |
+|---|---|---|---|
+| `audit_mise_en_place` | 3 | vécue | construire la chaîne complète |
+| `audit_journal_ecrase` | 1 | classique | taille du journal = durée des preuves |
+| `audit_sans_verrouillage` | 2 | constat | des 4625 sans 4740 : seuil de verrouillage à 0 |
+| `audit_wef_injoignable` | 2 | classique | 105 : adresse, service ou pare-feu |
+| `audit_filtre_etroit` | 2 | classique | ce que l'abonnement ne demande pas n'arrive pas |
+| `audit_wef_muet` | 3 | vécue | 102 / 5004 : droit de lecture, et redémarrage |
+| `audit_wef_source` | 3 | classique | un contrôleur n'est pas un « ordinateur du domaine » |
+| `audit_gpo_ecrasee` | 3 | classique | deux GPO d'audit ne s'additionnent pas |
+| `audit_avance_ignore` | 3 | classique | l'ancienne stratégie écrase l'avancée si l'option est désactivée |
+| `audit_effacement` | 4 | classique | reconstituer un incident depuis le collecteur |
+
+`origin` : `vécue` = incident écrit dans un compte rendu de TP ; `constat` = relevé dans un rapport d'audit, sans incident ; `classique` = piège documenté par Microsoft ou courant en production.
+
+Étapes ajoutées : `audit.gpo`, `audit.ev` (événement passé ; `live` = partira au prochain contact), `audit.member.del`, `audit.sub`, `audit.local`, `audit.age`. Sondes : `audit.pol`, `audit.gpcover`, `audit.gpval`, `audit.gpkeep`, `audit.keep`, `audit.reader`, `audit.collector`, `audit.contact`, `audit.sub`, `audit.flow`, `audit.acct`. Preuves : `fwd:<collecteur>:<id>` (événement réellement arrivé par le transfert et affiché), `auditpol:<machine>`, `evtlog:<machine>:Security`, `netacc:*`.

@@ -91,6 +91,13 @@ add('cmd', 'Délégation et tests de droits', {
   redircmp: ['Change le conteneur où arrivent les postes joints au domaine', 'redircmp "CN=Computers,DC=toulouse,DC=local"'],
   runas: ['Ouvre une console avec les droits d’un autre compte (cahier de tests)', 'runas /user:TOULOUSE\\tssr powershell']
 });
+/* chapitre 15 (audit et journaux) ; exemples exécutés par tests/cmdhelp.js */
+add('cmd', 'Audit et journaux', {
+  auditpol: ['Affiche ou règle la politique d’audit réellement en place (/get, /set ; une GPO reprend la main à l’actualisation suivante)', 'auditpol /get /category:*'],
+  wevtutil: ['Gère les journaux d’événements (el : liste, gl : configuration et taille, sl : modifier, cl : effacer)', 'wevtutil gl Security'],
+  wecutil: ['Gère la collecte d’événements sur un collecteur (qc : préparer, es : liste, gs : configuration, gr : état, cs, ss, ds)', 'wecutil es'],
+  winrm: ['Configure la gestion à distance de Windows, qui transporte les événements transférés', 'winrm']
+});
 ps('Active Directory : délégation et PSO', {
   'New-ADOrganizationalUnit': ['Crée une unité d’organisation (-Path : où la créer)', 'New-ADOrganizationalUnit -Name Exemple -Path "DC=toulouse,DC=local"'],
   'New-ADGroup': ['Crée un groupe (-GroupScope DomainLocal, Global ou Universal)', 'New-ADGroup -Name GG_Exemple -GroupScope Global -Path "OU=Groupes,DC=toulouse,DC=local"'],
@@ -106,6 +113,7 @@ ps('Active Directory : délégation et PSO', {
   'Get-ADFineGrainedPasswordPolicy': ['Liste les PSO et leur précédence', 'Get-ADFineGrainedPasswordPolicy -Filter *'],
   'Get-ADUserResultantPasswordPolicy': ['PSO qui s’applique réellement à un compte (rien : stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy -Identity tssr'],
   'Remove-ADComputer': ['Supprime un compte ordinateur (sans invite de confirmation dans le simulateur)', 'Remove-ADComputer -Identity PC-AIDE-01'],
+  'Remove-ADUser': ['Supprime un compte utilisateur (avec -Confirm:$false, sans question)', 'Remove-ADUser -Identity e.test -Confirm:$false'],
   'Remove-ADGroupMember': ['Retire un membre d’un groupe (sans invite de confirmation dans le simulateur)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
   'Remove-ADFineGrainedPasswordPolicy': ['Supprime une PSO (stratégie de mot de passe affinée)', 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Exemple'],
   'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']

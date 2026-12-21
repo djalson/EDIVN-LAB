@@ -196,3 +196,12 @@ Limites connues :
 - **`runas`** n'ouvre que cmd et PowerShell. `Remove-AD*` (dont `Remove-ADFineGrainedPasswordPolicy`) s'exécute sans invite de confirmation. `Get-ADDomain` n'affiche qu'un sous-ensemble des propriétés. Les autres cmdlets RSAT non listées dans `docs/CHANTIERS.md` ne sont pas émulées (« n'est pas reconnu »).
 - **Limite générale du PowerShell émulé (antérieure à ce chapitre)** : les expressions entre parenthèses suivies d'une propriété, comme `(Get-ADUser x).Name`, ne sont pas évaluées ; utiliser `| Select-Object -ExpandProperty Name`.
 - **Quatre pannes sur les huit du plan** ; AdminSDHolder, la délégation donnée à un utilisateur parti et le ticket « rien à corriger » ne sont pas écrits (voir `docs/CHANTIERS.md`).
+
+## Parcours Sécurisation — chapitre 15, audit et centralisation des journaux
+- **Un seul contrôleur source, un seul collecteur.** SRV-FIC sert de collecteur parce que le lab n'a pas de serveur dédié ; en production, le collecteur est une machine à part, protégée comme un contrôleur (dit dans le débrief).
+- **Volume du journal** : la durée de conservation suppose 40 Mo par heure avec l'audit activé (valeur du simulateur, choisie pour que 4 194 240 Ko tiennent plus de trois jours et 20 480 Ko une demi-heure). Un vrai contrôleur dépend de son activité.
+- **WEF** : abonnements initiés par la source, en HTTP 5985, journal Sécurité vers Événements transférés, filtre par ID. Non modélisés, et annoncés « non gérés » : HTTPS et certificats, abonnement initié par le collecteur, mode Custom, requêtes XPath autres que des ID, SID précis dans un fichier XML, `wevtutil qe`, `auditpol /backup`.
+- **Collecteur Windows Server 2019 et plus récent** : le conflit de droits d'URL entre WinRM et Wecsvc (KB 4494462), qui donne aussi un 105, n'est pas simulé.
+- **Sorties à confirmer par capture** : mise en page de `wecutil gs` et `gr`, messages d'erreur de `wevtutil` et `wecutil`, textes des 102 et 105, corps de l'événement 111 (laissé vide). Clés `audit-*` de `docs/A-VERIFIER.md`.
+- **PowerShell** : `Set-NetFirewallRule` n'est pas émulé (`Enable-NetFirewallRule` l'est) ; `(Get-WinEvent …).Count` non plus, utiliser `| Measure-Object`.
+- **Signature LDAP** (relevée dans le même rapport d'audit) : non livrée, il faudrait modéliser les liaisons LDAP des clients.

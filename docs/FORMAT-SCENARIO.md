@@ -44,4 +44,4 @@ Un scénario sans compétence du référentiel est refusé. Une notion hors fich
 ne doit pas être ajoutée sans arbitrage.
 
 ## Champs des chapitres de sécurisation
-`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`).
+`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`). Chapitre 15 : champ `origin` (`vécue`, `constat`, `classique`), étapes et sondes `audit.*` (`src/engine/74-audit-wef.js`), preuves `fwd:<collecteur>:<id>`, `auditpol:<machine>`, `evtlog:<machine>:Security`.

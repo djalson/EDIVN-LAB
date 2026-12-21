@@ -116,7 +116,7 @@ UC.campPane = function (app, redraw) {
   /* chapitres de sécurisation : un second parcours, ouvert quand la campagne est terminée */
   const ext = (S.ext || []).length ? [h('div.cpatht', 'Sécurisation'), h('div.cpath.cpathx', { 'aria-label': 'Chapitres de sécurisation' }, S.ext.map(c => {
     const cls = (c.done ? '.done' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
-    return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : 'Termine la campagne (examen du chapitre ' + C.last() + ') pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
+    return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : S.finished ? 'Réussis l’examen du chapitre ' + S.ext.find(x => x.unlocked && !x.done).n + ' pour avancer' : 'Termine la campagne (examen du chapitre ' + C.last() + ') pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
       h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
   }))] : [];
   return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.') : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);
