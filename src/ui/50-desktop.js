@@ -94,6 +94,7 @@ P.uac = function (progLabel, cb) {
     /* même grammaire que l'écran de connexion : nom, DOMAINE\nom, nom@domaine, .\nom, HÔTE\nom (compte local utilisable même si le contrôleur de domaine est injoignable) */
     let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) r = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true });
     if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { err.textContent = 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
+    if (r.local) this.env.obs('login:' + this.devId + ':' + r.user, true);   /* élévation avec le compte local (mot de passe LAPS) : preuve d’usage */
     vf.submit(); win.close(true); cb({ elevated: true, as: name });
   };
   const body = h('div.uacw', h('div.uach', 'Pour continuer, entrez un nom d’utilisateur et un mot de passe d’administrateur.'), h('div.uacb', UI.icon('shield', 40), h('div', h('div.uacn', progLabel))), h('div', { style: { padding: '0 16px' } }, u, h('div', { style: { height: '6px' } }), p, vf.btn, err), h('div.uacf', w2('Oui', go, true), w2('Non', () => { win.close(true); cb(null); })));
@@ -111,14 +112,14 @@ P.open = function (id, arg, opts) {
   return go({ elevated: opts.elevated });
 };
 /* nom NetBIOS du domaine d'une console runas */
-const W_netbios = (desk, ra) => { const dc = AD.byDomain(desk.W, ra.domain); return dc ? dc.win.ad.netbios : String(ra.domain || '').split('.')[0].toUpperCase(); };
+const W_netbios = (desk, ra) => { if (ra.local) return desk.d.name.toUpperCase(); const dc = AD.byDomain(desk.W, ra.domain); return dc ? dc.win.ad.netbios : String(ra.domain || '').split('.')[0].toUpperCase(); };
 /* terminal cmd / PowerShell */
 P.openTerminal = function (mode, elevated, cwd, as, runas) {
   const self = this; const user = as || this.user();
   const sess = E.openWinShell(this.env, this.devId, { mode, elevated: !!elevated, user, cwd, runas: runas || null });
   let win;
   /* console ouverte par runas : le titre nomme le compte (chapitre 13, cahier de tests) */
-  const title = () => (sess.elevated ? 'Administrateur : ' : '') + (mode === 'ps' ? 'Windows PowerShell' : 'Invite de commandes') + (runas ? ' (exécuté en tant que ' + W_netbios(self, runas) + '\\' + runas.user + ')' : '');
+  const title = () => (runas ? (mode === 'ps' ? 'powershell' : 'cmd') + ' (en tant qu’utilisateur ' + W_netbios(self, runas) + '\\' + runas.user + ')' : (sess.elevated ? 'Administrateur : ' : '') + (mode === 'ps' ? 'Windows PowerShell' : 'Invite de commandes'));
   const term = new UI.Terminal({ theme: mode === 'ps' ? 'ps' : 'cmd', session: sess, onExit: () => win && win.close(true), onLaunch: l => self.launch(l, sess), cols: 120, lineH: 17 });
   win = this.wm.open({ title: title(), icon: 'terminal', w: 760, h: 420, className: 'termwin', minW: 300, body: () => term.el, onClose: () => { term.destroy(); } });
   win.onFocus = () => term.focus(); setTimeout(() => term.focus(), 30);

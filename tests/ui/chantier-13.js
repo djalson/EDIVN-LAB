@@ -48,7 +48,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   await p2.keyboard.type('Mercier#Supp0rt2'); const shown = await p2.locator('.win.active').last().innerText(); await p2.keyboard.press('Enter'); await p2.waitForTimeout(700);
   chk('runas : le mot de passe tapé n’apparaît pas à l’écran', shown.indexOf('Mercier#Supp0rt2') < 0);
   const titles = await p2.$$eval('.win .titlebar, .win .wtitle, .win .title', els => els.map(e => e.textContent));
-  chk('runas : une console s’ouvre « exécuté en tant que TOULOUSE\\y.mercier »', titles.some(t => /exécuté en tant que TOULOUSE\\y\.mercier/.test(t)));
+  chk('runas : une console s’ouvre « en tant qu’utilisateur TOULOUSE\\y.mercier »', titles.some(t => /en tant qu’utilisateur TOULOUSE\\y\.mercier/.test(t)));
   await type('whoami');
   chk('console du technicien : whoami = toulouse\\y.mercier', /toulouse\\y\.mercier/.test(await p2.locator('.win.active').last().innerText()));
   await type('New-ADComputer -Name PC-UI-1');
