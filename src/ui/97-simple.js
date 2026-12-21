@@ -94,7 +94,8 @@ US.side = function (app, prof, theme, o) {
     h('button.btn', { on: { click: () => app.planModal() } }, 'Plan d’adressage'),
     h('button.btn', { on: { click: () => app.scenarioModal() } }, 'Scénarios formateur'),
     h('button.btn', { on: { click: () => UI.prog.backupModal(app) } }, 'Sauvegarde du profil'),
-    h('button.btn', { on: { click: () => app.aboutModal() } }, 'À propos et limites')));
+    h('button.btn', { on: { click: () => app.aboutModal() } }, 'À propos et limites'),
+    UI.gfx ? h('button.btn.hgfx', { title: 'Sur un PC modeste, les graphismes légers coupent les animations du décor', on: { click: e => { UI.gfx.set(UI.gfx.next()); e.currentTarget.textContent = UI.gfx.label(); } } }, UI.gfx.label()) : null));
   const passed = o.passed;
   return h('aside.hside',
     card,

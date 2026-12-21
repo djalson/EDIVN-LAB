@@ -79,7 +79,7 @@ UC.homeLeft = function (app, prof, parts) {
     UI.clear(pane);
     if (tab === 'camp') pane.append(UC.campPane(app, draw));
     else if (tab === 'duty') pane.append(UC.dutyPane(app, parts, prof));
-    else pane.append(h('p.muted.cintro', app.legacy ? 'Le jeu libre : toutes les pannes, toute l’infrastructure visible, les options du formateur. Rien de ce que tu fais ici ne fait avancer la campagne.' : 'Tout est ouvert. Rien ici ne fait avancer la campagne.'), UC.contractsFold(app, prof, ''), ...parts.sandbox);
+    else pane.append(...[h('p.muted.cintro', app.legacy ? 'Le jeu libre : toutes les pannes, toute l’infrastructure visible, les options du formateur. Rien de ce que tu fais ici ne fait avancer la campagne.' : 'Tout est ouvert. Rien ici ne fait avancer la campagne.'), UC.contractsFold(app, prof, ''), ...parts.sandbox].filter(Boolean));   /* append(null) écrirait « null » dans la page */
   };
   draw(); left.append(nav, pane); return left;
 };

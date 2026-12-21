@@ -12,6 +12,21 @@
 - **Registre « à vérifier »** : 76 détails écrits dans des fonctions n'y figuraient pas ; le build lit maintenant les sources (282 entrées).
 - **Dépôt** : le jeu n'est publié en ligne que si les tests de main réussissent ; les tests vérifient que `dist/` correspond aux sources ; versions d'esbuild et de Playwright figées (`package-lock.json`).
 
+### Direction artistique 3D sur tout le jeu
+
+#### Nouveau
+- **Entrée** : fenêtre sur la ville de nuit, ventilateurs et câbles sous le bureau, halos, pluie et poussières ; sur grand écran, la carte se pose sous l'écran principal.
+- **Accueil** : le bureau 3D sert de bandeau (titre sur l'écran, chat choisi en mascotte, chats cachés), le décor pixel-art disparaît.
+- **Reste du jeu** : mêmes panneaux, boutons et titres sur les fenêtres, la barre de partie, la colonne du ticket, les onglets et le débrief ; équipements de la carte en 3D.
+- **Réglage « Graphismes »** (Auto, Complets, Légers) pour les PC modestes, avec bascule automatique.
+
+#### Corrigé
+- Le mot « null » ne s'affiche plus sous le Bac à sable.
+- Thème clair : quadrillage de la carte, bandeau d'accueil et niveau de carrière lisibles.
+
+#### Inchangé
+- Le simulateur : moteur, pannes, barème, consoles et fenêtres simulées.
+
 ### HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
 
 #### Nouveau

@@ -22,6 +22,8 @@ Les tests d'interface lisent `dist/` : **toujours reconstruire avant**.
 - `src/emu` : terminaux (cmd, PowerShell, bash, IOS, pfSense).
 - `src/ui`, `src/css` : interfaces.
 - `assets/entry` + `tools/blender` : écran d'entrée 3D (images rendues sous Blender, embarquées par `build.js` ; scripts de rendu). Présentation seulement : il ne touche ni au moteur, ni aux pannes, ni au barème. Lire `docs/ASSETS-ENTREE.md`.
+- Habillage commun : `src/css/43-da.css`, portée `.v3ui` (jamais les interfaces simulées), couleurs du thème uniquement. `assets/ui` : icônes 3D de la carte (`tools/blender/icons.py`).
+- Performance : pas de `backdrop-filter`, pas de flou ni d'ombre animée ; on n'anime que `transform` et `opacity`. Toute nouvelle animation décorative doit s'arrêter avec `html.gfx-light` (`src/ui/86-gfx.js`) et `prefers-reduced-motion`.
 - `build.js` concatène tout, dans l'ordre alphabétique de chaque dossier.
 
 Espace de noms unique `SIM`. Ajouter une panne = ajouter une donnée ; elle rejoint son chapitre toute seule (`docs/CAMPAGNE.md`).

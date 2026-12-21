@@ -14,7 +14,7 @@
 .en-led { position: absolute; border-radius: 50%; animation: en-led 2s ease-in-out infinite; }
 @keyframes en-led { 0%, 100% { opacity: 1; } 50% { opacity: .22; } }
 .en-steam { position: absolute; width: 0; height: 0; }
-.en-steam i { position: absolute; left: -10px; bottom: 0; width: 20px; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(225, 215, 255, .55), transparent); filter: blur(5px); opacity: 0; animation: en-steam 3.6s ease-out infinite; }
+.en-steam i { position: absolute; left: -12px; bottom: 0; width: 26px; height: 42px; border-radius: 50%; background: radial-gradient(closest-side, rgba(225, 215, 255, .4), rgba(225, 215, 255, .16) 55%, transparent); opacity: 0; animation: en-steam 3.6s ease-out infinite; }
 .en-steam i:nth-child(2) { animation-delay: 1.2s; left: -4px; } .en-steam i:nth-child(3) { animation-delay: 2.4s; left: -15px; }
 @keyframes en-steam { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .75; } 100% { opacity: 0; transform: translate(10px, -62px) scale(1.7); } }
 .en-vig { position: absolute; inset: 0; pointer-events: none; will-change: opacity; }
@@ -48,7 +48,7 @@
 .en-ready.en-start .en-stage { transition: transform .55s cubic-bezier(.2, .7, .2, 1); }
 
 /* ---- carte « Commencer » : titre, accroche, pseudo, « Jouer », « Personnaliser » et le panneau (sweat, teint, cheveux) ---- */
-.en-card { position: absolute; z-index: 2; left: clamp(18px, 3.2vw, 60px); top: clamp(14px, 3.4vh, 44px); width: 500px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; padding: 16px 22px 20px; background: rgba(12, 8, 32, .9); border: 3px solid #1a1033; box-shadow: 5px 5px 0 #070412, 0 0 46px rgba(124, 58, 237, .28); }
+.en-card { position: absolute; z-index: 2; left: clamp(18px, 3.2vw, 60px); top: clamp(14px, 3.4vh, 44px); width: 500px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; padding: 17px 23px 21px; border: 1px solid transparent; border-radius: 18px; background: linear-gradient(rgba(12, 8, 32, .88), rgba(12, 8, 32, .9)) padding-box, linear-gradient(140deg, rgba(34, 211, 238, .75), rgba(96, 80, 190, .35) 32%, rgba(96, 80, 190, .25) 66%, rgba(168, 85, 247, .85)) border-box; box-shadow: 0 30px 70px -26px #000, 0 0 50px -12px rgba(124, 58, 237, .5); }
 .en-hasp.en-custom:not(.en-portrait) .en-card { width: min(900px, calc(100vw - 36px)); display: grid; column-gap: 26px; row-gap: 10px; align-content: start; grid-template-columns: 380px minmax(0, 1fr); grid-template-areas: "t p" "k p" "f p" "a p"; }
 .en-title { grid-area: t; margin: 0 0 8px; font: 800 clamp(30px, 3vw, 42px)/1 ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, monospace; letter-spacing: .08em; }
 .en-hook { grid-area: k; margin: 0; font-size: 17px; line-height: 1.3; color: #ded8f8; }
@@ -159,3 +159,32 @@
   .en-led, .en-steam i, .en-go i { animation: none !important; } .en-steam { display: none; }
   .en-scene, .en-root, .en-img, .en-go, .en-card, .en-bar3, .en-foot, .en-stage { transition: none !important; }
 }
+
+/* ---------- finitions communes avec le reste du jeu : arrondis, reflet ---------- */
+.en-name { border-radius: 12px; }
+.en-go, .en-cust, .en-skip { border-radius: 11px; }
+.en-go { position: relative; overflow: hidden; }
+.en-go::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -46%; width: 34%; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .34), transparent); animation: en-sheen 4.2s ease-in-out infinite; pointer-events: none; }
+@keyframes en-sheen { 0%, 62% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(440%) skewX(-18deg); } }
+.en-portrait .en-card { border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* ---------- ambiance : pluie derrière la fenêtre, poussières dans la lumière (transform et opacity seulement) ---------- */
+.en-rain { position: absolute; overflow: hidden; pointer-events: none; }
+.en-rain i { position: absolute; left: -20%; right: -20%; top: -200px; bottom: 0; animation: en-rain .55s linear infinite;
+  background: repeating-linear-gradient(100deg, transparent 0 37px, rgba(190, 210, 255, .22) 37px 38px, transparent 38px 71px);
+  -webkit-mask-image: repeating-linear-gradient(180deg, transparent 0, #000 70px, transparent 100px); mask-image: repeating-linear-gradient(180deg, transparent 0, #000 70px, transparent 100px); }
+@keyframes en-rain { to { transform: translate3d(-18px, 100px, 0); } }
+.en-mote { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(214, 204, 255, .75); opacity: 0; animation: en-mote 12s ease-in-out infinite; pointer-events: none; }
+@keyframes en-mote { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 30% { opacity: .55; } 70% { opacity: .3; } 100% { opacity: 0; transform: translate3d(34px, -76px, 0); } }
+.en-still .en-rain, .en-still .en-mote, .en-still .en-steam, .en-cine .en-rain, .en-cine .en-mote { display: none; }
+.en-still .en-led, .en-still .en-go::after, .gfx-light .en-go::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .en-rain, .en-mote { display: none; } .en-go::after { display: none; } }
+
+/* ---------- carte rangée sous l'écran principal : le titre est sur la dalle (celui de la carte reste lu par les lecteurs d'écran) ---------- */
+.en-dock .en-card { gap: 8px; padding: 14px 20px 18px; }
+.en-dock .en-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.en-dock .en-hook { text-align: center; font-size: 16px; } .en-dock .en-hook b { display: inline; margin-left: .25em; }
+.en-dock .en-field { margin-top: 2px; } .en-dock .en-name { height: 52px; font-size: 22px; }
+.en-dock .en-actions { flex-wrap: nowrap; } .en-dock .en-go { flex: 1 1 auto; justify-content: center; }
+.en-start.en-dock .en-lg { opacity: 1; } .en-start.en-dock .en-lg-bar, .en-start.en-dock .en-lg-st { visibility: hidden; }
+.en-dock .en-lg-logo { font-size: 56px; color: #f4f1ff; }

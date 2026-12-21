@@ -1,0 +1,215 @@
+/* ============================================================================
+   Direction artistique commune : celle de l'entrée 3D (bureau la nuit), sur tout l'habillage du jeu.
+   Portée par .v3ui (hors #legacy). Ne touche à AUCUNE interface simulée (fenêtres Windows, consoles, pfSense, baie) :
+   seulement l'accueil, les fenêtres du jeu, la barre et la colonne de partie, la carte, le débrief.
+   Économe par principe : ni backdrop-filter, ni flou CSS, ni ombre animée ; les animations ne jouent que sur transform et opacity,
+   et s'arrêtent avec « mouvement réduit » ou les graphismes légers (html.gfx-light).
+   Couleurs : uniquement les variables du thème, pour que les neuf thèmes en profitent.
+   ============================================================================ */
+.v3ui {
+  --da-r: 14px; --da-r2: 10px;
+  --da-glass: color-mix(in srgb, var(--panel) 90%, transparent);
+  --da-glass2: color-mix(in srgb, var(--panel2) 86%, transparent);
+  --da-rim: linear-gradient(140deg, color-mix(in srgb, var(--hc) 62%, var(--line)) 0, var(--line) 30%, color-mix(in srgb, var(--line) 70%, transparent) 62%, color-mix(in srgb, var(--hv) 70%, var(--line)) 100%);
+  --da-shadow: 0 14px 34px -18px rgba(0, 0, 0, .85), 0 2px 8px -4px rgba(0, 0, 0, .6);
+  --da-glow: 0 0 0 1px color-mix(in srgb, var(--hc) 55%, transparent), 0 10px 30px -10px color-mix(in srgb, var(--hv) 75%, transparent);
+}
+
+/* ---------- fond : le décor de l'entrée, flouté une fois pour toutes (--da-room), sous un voile aux couleurs du thème ---------- */
+.v3ui .screen, .v3ui .screen.home {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 60%, transparent), color-mix(in srgb, var(--bg) 88%, transparent) 55%, color-mix(in srgb, var(--bg) 94%, transparent)),
+    var(--da-room, none) center top / cover no-repeat, var(--bg);
+}
+.v3ui .main { background: linear-gradient(color-mix(in srgb, var(--bg) 88%, transparent), color-mix(in srgb, var(--bg) 92%, transparent)), var(--da-room, none) center / cover no-repeat, var(--bg); }
+
+/* ---------- panneaux de verre à liseré ---------- */
+.v3ui .screen.home .hcard, .v3ui .screen.home .ccard, .v3ui .screen.home .hcta, .v3ui .screen.home .htuto, .v3ui .screen.home .pdaily,
+.v3ui .side .card, .v3ui .dhero, .v3ui .dfold, .v3ui .screen .dfound .card, .v3ui .modal, .v3ui .pgscr, .v3ui .pop, .v3ui .screen .thcard, .v3ui .modal .thcard {
+  border: 1px solid transparent; border-radius: var(--da-r);
+  background: linear-gradient(var(--da-glass), var(--da-glass)) padding-box, var(--da-rim) border-box;
+  box-shadow: var(--da-shadow);
+}
+.v3ui .screen.home .hcard::before { display: none; }
+.v3ui .modal, .v3ui .pgscr, .v3ui .pop { background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--da-rim) border-box; }
+.v3ui .modal { box-shadow: 0 30px 80px -20px #000, 0 0 60px -20px color-mix(in srgb, var(--hv) 60%, transparent); }
+.v3ui .pgscr { overflow: hidden; }
+.v3ui .overlay { background: radial-gradient(ellipse 80% 70% at 50% 40%, rgba(8, 4, 24, .72), rgba(2, 1, 10, .9)); }
+
+/* ---------- titres : la petite capitale à chasse fixe de l'entrée ---------- */
+.v3ui .screen h2, .v3ui .hmain h2, .v3ui .cpatht, .v3ui .side .card h3, .v3ui .hcard h3, .v3ui .dfound h2 {
+  font: 700 12px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, var(--hc) 70%, var(--text));
+}
+.v3ui .modal h2 { font: 800 21px var(--mono); letter-spacing: .06em; text-shadow: 2px 0 0 color-mix(in srgb, var(--hc) 45%, transparent), -2px 0 0 color-mix(in srgb, var(--hv) 55%, transparent); }
+.v3ui .hn { border: 0; border-radius: 7px; box-shadow: 0 0 14px color-mix(in srgb, var(--hv) 60%, transparent); }
+
+/* ---------- boutons ---------- */
+.v3ui .screen .btn, .v3ui .screen.home .btn, .v3ui .gbar .btn, .v3ui .side .btn, .v3ui .modal .btn, .v3ui .pop .btn, .v3ui .pgscr .btn {
+  border: 1px solid color-mix(in srgb, var(--hv) 45%, var(--line)); border-radius: var(--da-r2); box-shadow: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 7%, var(--panel2)), var(--panel2));
+  transition: transform .12s ease, border-color .12s ease, background-color .12s ease;
+}
+.v3ui .screen .btn:hover:not([disabled]), .v3ui .screen.home .btn:hover:not([disabled]), .v3ui .gbar .btn:hover:not([disabled]), .v3ui .side .btn:hover:not([disabled]), .v3ui .modal .btn:hover:not([disabled]), .v3ui .pop .btn:hover:not([disabled]), .v3ui .pgscr .btn:hover:not([disabled]) {
+  transform: translateY(-1px); border-color: var(--hc); box-shadow: none; background: linear-gradient(180deg, color-mix(in srgb, var(--hv) 30%, var(--panel2)), var(--panel2));
+}
+.v3ui .screen .btn.primary, .v3ui .screen.home .btn.primary, .v3ui .gbar .btn.primary, .v3ui .side .btn.primary, .v3ui .modal .btn.primary, .v3ui .pgscr .btn.primary,
+.v3ui .screen .btn.primary:hover:not([disabled]), .v3ui .screen.home .btn.primary:hover:not([disabled]), .v3ui .gbar .btn.primary:hover:not([disabled]), .v3ui .side .btn.primary:hover:not([disabled]), .v3ui .modal .btn.primary:hover:not([disabled]), .v3ui .pgscr .btn.primary:hover:not([disabled]) {
+  color: var(--onaccent); border-color: color-mix(in srgb, #fff 28%, var(--accent)); background: linear-gradient(135deg, var(--accent2), var(--accent) 70%, color-mix(in srgb, var(--hv) 70%, var(--hc)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 22px -8px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+.v3ui .btn.danger, .v3ui .modal .btn.danger { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 40%, var(--panel2)); }
+.v3ui .btn.csec, .v3ui .screen.home .btn.csec { background: transparent; border: 1px solid var(--line); }
+.v3ui .screen.home .btn:active { transform: translateY(1px); }
+/* l'action principale : un reflet qui traverse, en transform seulement */
+.v3ui .cact .cgo, .v3ui .screen.home .hgo { position: relative; overflow: hidden; animation: none; border-radius: var(--da-r2); }
+.v3ui .cact .cgo::after, .v3ui .screen.home .hgo::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 34%; left: -44%; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .3), transparent); animation: da-sheen 4.2s ease-in-out infinite; pointer-events: none; }
+@keyframes da-sheen { 0%, 62% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(440%) skewX(-18deg); } }
+
+/* ---------- champs ---------- */
+.v3ui .screen.home input.txt, .v3ui .screen.home select.txt, .v3ui .modal input.txt, .v3ui .modal select.txt, .v3ui .modal textarea.txt, .v3ui .pgscr input.txt, .v3ui .pgscr select.txt {
+  border: 1px solid var(--line); border-radius: var(--da-r2); background: color-mix(in srgb, var(--bg) 82%, #000);
+}
+
+/* ---------- accueil : en-tête ---------- */
+@media (min-width: 761px) { .v3ui .hhero.h3d { height: clamp(260px, min(28vw, 44vh), 480px); } }
+.v3ui .hband.hb3 { -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 80%, transparent 100%); }
+.v3ui .hband.hb3::after { background: linear-gradient(180deg, rgba(8, 5, 24, .35), transparent 22%); }
+.v3ui .hhero.h3d .hb3-cv { filter: none; }
+/* thème clair : le décor reste la nuit, seul le fondu du bas rejoint la page */
+.v3ui .hhero.h3d.light .hband.hb3::after { background: linear-gradient(180deg, rgba(8, 5, 24, .35), transparent 22%); }
+@media (min-width: 761px) {
+  .v3ui .hhero.h3d .hheroin { position: absolute; inset: 0; padding: 0; display: block; }
+  /* titre sur l'écran principal du décor */
+  .v3ui .hhero.h3d .htitle { position: absolute; left: var(--sx, 50%); top: var(--sy, 20px); width: var(--sw, 440px); height: calc(var(--sh, 240px) - var(--sh, 240px) * .08); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 0 12px; }
+  .v3ui .hhero.h3d .htitle h1 { font-size: calc(var(--sw, 440px) * .112); color: #efeaff; justify-content: center; }
+  .v3ui .hhero.h3d .htitle .hsub { font-size: clamp(12px, calc(var(--sw, 440px) * .034), 19px); color: #e4defb; max-width: 92%; text-shadow: 0 1px 6px #0a0622; }
+  .v3ui .hhero.h3d .htitle .hsub b { display: block; color: #22d3ee; }
+  /* la mascotte : le chat endormi sur le petit écran, sa bulle en dessous de lui */
+  .v3ui .hhero.h3d .hmasc { position: absolute; left: var(--cx, 80%); top: var(--cy, 60px); width: var(--cw, 110px); height: var(--ch, 108px); display: block; }
+  .v3ui .hhero.h3d .hcat3d { width: 100%; height: 100%; }
+  .v3ui .hhero.h3d .hmasc .hbubble { position: absolute; right: 0; top: calc(100% + 8px); bottom: auto; width: 228px; max-width: 228px; }
+  .v3ui .hhero.h3d .hbubble::before { left: auto; right: 44px; top: auto; bottom: 100%; border: 7px solid transparent; border-bottom: 8px solid var(--bubble); border-top: 0; }
+  .v3ui .hhero.h3d .hbubble::after { display: none; }
+  .v3ui .hhero.h3d .hwho { position: absolute; left: 18px; top: 14px; min-width: 0; flex-direction: row; align-items: center; gap: 8px; padding: 7px 9px; border-radius: var(--da-r); background: rgba(10, 6, 30, .82); border: 1px solid rgba(150, 130, 255, .3); }
+  .v3ui .hhero.h3d .hwho label { display: none; }
+  .v3ui .hhero.h3d .hwho .hname { width: 150px; }
+  .v3ui .hhero.h3d .hwho .btn { margin: 0; white-space: nowrap; }
+}
+.v3ui .hcat3d { filter: none; }
+.hcatimg { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.v3ui .hcat3d:hover .hcatimg { filter: brightness(1.18); }
+.v3ui .hcat3d.hop { animation: hhop .45s cubic-bezier(.3, 1.6, .5, 1); }
+.v3ui .hbubble { border: 1px solid color-mix(in srgb, var(--hv) 55%, var(--bubble)); border-radius: 12px; box-shadow: 0 10px 24px -10px #000; }
+@media (max-width: 760px) { .v3ui .hcat3d { width: 76px; height: 74px; } }
+/* chats cachés : de vrais petits chats, à peine visibles tant qu'on ne les a pas trouvés */
+.v3ui .hspot.hcatg { width: 44px; height: 40px; border-radius: 10px; }
+.hspot-cat { width: 36px; height: 35px; opacity: .16; pointer-events: none; transition: opacity .15s, transform .15s; }
+.hspot:hover .hspot-cat, .hspot:focus-visible .hspot-cat { opacity: .85; transform: translateY(-2px); }
+.hspot.found .hspot-cat { opacity: 1; }
+/* pied d'accueil : le dessous du bureau */
+.v3ui .hfloor.hf3 { height: clamp(150px, 15.6vw, 300px); border-top: 0; margin-top: 10px; }
+.hf3 .hf3-in { position: absolute; left: 0; bottom: 0; width: 100%; min-width: 960px; opacity: 0; transition: opacity .6s ease; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 45%); mask-image: linear-gradient(180deg, transparent 0, #000 45%); }
+.hf3.hb3-on .hf3-in { opacity: 1; }
+
+/* ---------- accueil : onglets, carte du chapitre, parcours ---------- */
+.v3ui .cnav { gap: 8px; padding: 6px; border-radius: var(--da-r); background: var(--da-glass); border: 1px solid var(--line); }
+.v3ui .cnavb { border: 1px solid transparent; border-radius: var(--da-r2); background: transparent; box-shadow: none; transform: none; }
+.v3ui .cnavb:hover { border-color: var(--line); transform: none; box-shadow: none; }
+.v3ui .cnavb.on { border-color: color-mix(in srgb, var(--hc) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--hv) 36%, var(--panel2)), var(--panel2)); box-shadow: inset 0 -2px 0 var(--hc); }
+.v3ui .screen.home .ccard { border: 1px solid transparent; }
+.v3ui .screen.home .ccard.done { background: linear-gradient(var(--da-glass), var(--da-glass)) padding-box, linear-gradient(140deg, var(--ok), var(--line) 40%, var(--ok)) border-box; }
+.v3ui .ctitle { font-family: var(--font); font-weight: 800; letter-spacing: -.01em; }
+.v3ui .cpips i { border: 1px solid var(--line); border-radius: 5px; height: 12px; }
+.v3ui .cpips i.on { border-color: var(--ok); box-shadow: 0 0 10px color-mix(in srgb, var(--ok) 55%, transparent); }
+.v3ui .cpipx { border-radius: 8px; }
+.v3ui .cmode { border: 1px solid var(--line); border-radius: var(--da-r2); overflow: hidden; }
+.v3ui .cnode { border: 1px solid var(--line); border-radius: var(--da-r2); box-shadow: none; background: var(--da-glass2); }
+.v3ui .cnode.sel { border-color: var(--hc); box-shadow: var(--da-glow); }
+.v3ui .cnode .cnn { border-radius: 8px; }
+.v3ui .cdutyb, .v3ui .screen.home .hlv, .v3ui .screen.home .hmd { border: 1px solid var(--line); border-radius: var(--da-r); box-shadow: var(--da-shadow); background: var(--da-glass2); }
+.v3ui .screen.home .hlv { border-top: 3px solid var(--c); }
+.v3ui .cdutyb { border-top: 3px solid var(--bad); }
+.v3ui .screen.home .hlv:hover, .v3ui .screen.home .hmd:hover, .v3ui .cdutyb:hover:not([disabled]) { transform: translateY(-3px); box-shadow: var(--da-shadow); border-color: color-mix(in srgb, var(--hc) 60%, var(--line)); }
+.v3ui .screen.home .hlv.on { border-color: var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, var(--panel2)), var(--da-glass2)); box-shadow: 0 0 0 1px var(--c), 0 14px 30px -14px var(--c); }
+.v3ui .screen.home .hlv.on::after { left: 0; right: 0; bottom: 0; border-radius: 0 0 var(--da-r) var(--da-r); }
+.v3ui .screen.home .hmd.on { border-color: var(--hc); background: color-mix(in srgb, var(--hc) 16%, var(--panel2)); box-shadow: var(--da-glow); }
+.v3ui .hstat { border: 1px solid var(--line); border-radius: var(--da-r2); }
+.v3ui .lvchip { border-radius: 10px; box-shadow: 0 0 16px -4px var(--hc); background: color-mix(in srgb, var(--panel2) 88%, var(--hc)); }
+.v3ui .xpbar, .v3ui .hbar, .v3ui .hbar i { border-radius: 999px; }
+.v3ui .screen.home .tag { border-radius: 999px; }
+.v3ui .pdaily { border-width: 1px; border-radius: var(--da-r); box-shadow: var(--da-shadow); }
+.v3ui .thprev { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+
+/* ---------- partie : barre du haut, colonne, onglets de site ---------- */
+.v3ui .gbar { background: linear-gradient(180deg, color-mix(in srgb, var(--hv) 16%, var(--panel)), var(--panel)); border-bottom: 1px solid color-mix(in srgb, var(--hv) 45%, var(--line)); box-shadow: 0 6px 18px -12px var(--hv); position: relative; z-index: 3; }
+.v3ui .gbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--hc) 22%, var(--hv) 70%, transparent); }
+.v3ui .gbar .brand { font: 800 15px var(--mono); letter-spacing: .1em; text-transform: uppercase; text-shadow: 2px 0 0 color-mix(in srgb, var(--hc) 45%, transparent), -2px 0 0 color-mix(in srgb, var(--hv) 55%, transparent); }
+.v3ui .gbar .pill { background: color-mix(in srgb, var(--bg) 55%, transparent); border-color: color-mix(in srgb, var(--hv) 35%, var(--line)); }
+.v3ui .gbar .timer { padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 75%, #000); border: 1px solid color-mix(in srgb, var(--hc) 35%, var(--line)); color: var(--hc); }
+.v3ui .gbar .timer.low { color: var(--bad); border-color: var(--bad); }
+.v3ui .side { background: color-mix(in srgb, var(--panel) 72%, transparent); border-right: 1px solid color-mix(in srgb, var(--hv) 30%, var(--line)); }
+.v3ui .side .card { background: linear-gradient(var(--da-glass2), var(--da-glass2)) padding-box, var(--da-rim) border-box; box-shadow: none; flex: 0 0 auto; }
+.v3ui .ticket .subject { font-size: 15px; }
+.v3ui .hintbox { border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); }
+.v3ui .stage > .tabs { background: color-mix(in srgb, var(--panel) 72%, transparent); }
+.v3ui .stage > .tabs .tab.on { background: color-mix(in srgb, var(--hv) 24%, var(--bg)); border-color: color-mix(in srgb, var(--hv) 55%, var(--line)); box-shadow: inset 0 2px 0 var(--hc); }
+
+/* ---------- carte du réseau : sol en perspective, zones lumineuses, équipements en 3D ---------- */
+.v3ui .map {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 30%, color-mix(in srgb, var(--hv) 17%, transparent), transparent 75%), var(--bg);
+}
+.v3ui .map .zone { border: 1px solid color-mix(in srgb, var(--hv) 30%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--hv) 11%, transparent), color-mix(in srgb, var(--hc) 3%, transparent) 70%); color: color-mix(in srgb, var(--hc) 55%, var(--muted)); font: 700 10.5px var(--mono); letter-spacing: .14em; }
+.v3ui .map svg.links :where(line:not([data-led])) { stroke: color-mix(in srgb, var(--hc) 38%, var(--line)); }
+.v3ui .node .ic.ic3d { width: 84px; height: 66px; margin-top: -10px; margin-bottom: -4px; background: radial-gradient(ellipse 50% 18% at 50% 86%, color-mix(in srgb, var(--hv) 55%, transparent), transparent 100%); border: 0; }
+.v3ui .node .ic.ic3d img { width: 76px; height: 76px; max-width: none; pointer-events: none; transition: transform .14s ease; }
+.v3ui .node:hover .ic.ic3d { background: radial-gradient(ellipse 58% 24% at 50% 84%, var(--hc), transparent 100%); }
+.v3ui .node:hover .ic.ic3d img { transform: translateY(-4px) scale(1.07); }
+.v3ui .node .nm { text-shadow: 0 1px 4px var(--bg), 0 0 8px var(--bg); }
+.v3ui .node .sub { text-shadow: 0 1px 4px var(--bg); }
+.v3ui .mapscope { border-radius: var(--da-r2); }
+
+/* le quadrillage du sol suit le thème (en thème clair, celui d'origine sortait en noir) ; les fonds de carte gagnés gardent le leur */
+.v3ui .mapin { background: linear-gradient(color-mix(in srgb, var(--hv) 9%, transparent) 1px, transparent 1px) 0 0 / 100% 40px, linear-gradient(90deg, color-mix(in srgb, var(--hv) 9%, transparent) 1px, transparent 1px) 0 0 / 40px 100%; }
+html[data-map].v3ui .node .nm, html[data-map].v3ui .node .sub { text-shadow: none; }
+
+/* thème clair : le bouton des récompenses reste lisible, et le voile du décor est presque opaque sous la carte */
+html[data-theme=paper].v3ui .rwbtn, html[data-theme=paper].v3ui .rwnext b { color: color-mix(in srgb, var(--track) 45%, var(--text)) !important; }
+html[data-theme=paper].v3ui .main { background: var(--bg); }
+
+/* ---------- débrief ---------- */
+.v3ui .dhero { border-width: 2px; }
+.v3ui .dhero.ok, .v3ui .dhero.perfect { background: linear-gradient(var(--da-glass), var(--da-glass)) padding-box, linear-gradient(140deg, var(--ok), var(--line) 45%, var(--hc)) border-box; }
+.v3ui .dhero.ko { background: linear-gradient(var(--da-glass), var(--da-glass)) padding-box, linear-gradient(140deg, var(--bad), var(--line) 45%, var(--hv)) border-box; }
+.v3ui .dhnote { text-shadow: 0 0 24px color-mix(in srgb, var(--hv) 60%, transparent); }
+.v3ui .dchip { border-radius: 999px; }
+.v3ui .dfold > summary { border-radius: var(--da-r); }
+
+/* ---------- notifications, fiche d'intervention ---------- */
+.v3ui .toast { border-radius: var(--da-r2); background: linear-gradient(135deg, color-mix(in srgb, var(--hv) 20%, var(--panel)), var(--panel)); }
+.v3ui .fmodal .fopt { border-radius: var(--da-r2); }
+
+/* ---------- barres de défilement assorties ---------- */
+.v3ui .screen, .v3ui .side, .v3ui .modal, .v3ui .pgscr * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hv) 55%, var(--line)) transparent; }
+
+/* ---------- apparition des écrans : un seul mouvement, court ---------- */
+.v3ui .hcols > *, .v3ui .htuto, .v3ui .dsimple > * { animation: da-rise .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.v3ui .hcols > :nth-child(2), .v3ui .dsimple > :nth-child(2) { animation-delay: .07s; }
+.v3ui .dsimple > :nth-child(n+3) { animation-delay: .13s; }
+.v3ui .modal { animation: da-rise .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes da-rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---------- mobile ---------- */
+@media (max-width: 760px) {
+  .v3ui .cnav { flex-direction: column; }
+}
+
+/* ---------- moins de mouvement, ou graphismes légers : plus rien ne bouge tout seul ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .v3ui .cact .cgo::after, .v3ui .screen.home .hgo::after { display: none; }
+  .v3ui .hcols > *, .v3ui .htuto, .v3ui .dsimple > *, .v3ui .modal { animation: none; }
+}
+html.gfx-light.v3ui .screen, html.gfx-light.v3ui .screen.home, html.gfx-light.v3ui .main { background: var(--bg); }
+html.gfx-light.v3ui * { box-shadow: none !important; text-shadow: none !important; }
+html.gfx-light.v3ui .screen *, html.gfx-light.v3ui .gbar *, html.gfx-light.v3ui .side *, html.gfx-light.v3ui .map *, html.gfx-light.v3ui .modal, html.gfx-light.v3ui .en-root * { animation: none !important; transition: none !important; }
+html.gfx-light.v3ui .cact .cgo::after, html.gfx-light.v3ui .hgo::after, html.gfx-light .en-rain, html.gfx-light .en-mote, html.gfx-light .en-steam { display: none; }
