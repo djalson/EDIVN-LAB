@@ -276,7 +276,7 @@ P.begin = function (opts) {
   this.showTicket = () => { if (phone()) select('ticket'); };
   if (UI.device) { if (this._offDevice) this._offDevice(); this._offDevice = UI.device.onChange(() => { if (self.run !== run || run.ended || !main.isConnected) return; mv.views = {}; select(phone() && !current ? 'ticket' : !phone() && current === 'ticket' ? 'site:' + firstSite : current); }); }
   /* bandeau d'accueil du ticket */
-  UI.toast('Nouveau ticket ' + run.id + ' : ' + t.subject, 'ok', 6000);
+  if (!phone()) UI.toast('Nouveau ticket ' + run.id + ' : ' + t.subject, 'ok', 6000);   /* écran étroit : le ticket est déjà à l'écran */
   if (opts.tour && UI.Tour) setTimeout(() => UI.Tour.start(self, run), 350);
 };
 

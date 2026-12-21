@@ -135,6 +135,8 @@ LxShell.prototype.subst = function (sub) { const sv = this.vars; const o = this.
 LxShell.prototype.run = function (line) { return this.runLine(line, {}); };
 LxShell.prototype.runLine = function (line, opts) {
   opts = opts || {};
+  /* boucles, conditions, fonctions, sous-shell, rappel d'historique : syntaxe valide de bash, que l'interpréteur ne modélise pas */
+  if (B.isShellSyntax(line)) { this.status = 1; const t = U.av('lx-shell-syntax', 'Syntaxe réelle de bash non gérée par le simulateur') + ' (boucle, condition, fonction, sous-shell ou rappel « ! »). Tape les commandes une par une.'; return { out: [L(t, 'w')], mutated: false, ok: false, text: '' }; }
   const ctx = { env: n => this.envVar(n), subst: s => this.subst(s), status: this.status, home: this.home() };
   const segs = E.parseSh(line, ctx);
   const res = { out: [], mutated: false };
@@ -220,15 +222,20 @@ LxShell.prototype.dispatch = function (name, args, o, r, stdin, opts) {
     if (typeof ret === 'number') r.status = ret;
     return;
   }
+  if (B.SHELL_WORDS.has(name)) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + name + ' (commande interne de bash). Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.', 'w'); r.status = 1; r.ok = false; return; }
   /* commande présente sur une Debian de base mais non modélisée : ne pas prétendre qu'elle n'existe pas */
   if (B.realPath(this, name)) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.', 'w'); r.status = 1; r.ok = false; return; }
   /* alias de répertoire (cd implicite non pris en charge) */
   o.l('bash: ' + name + ': command not found', 'e'); r.status = 127; r.ok = false;
 };
 /* commandes réelles non modélisées, par dossier. Seules y figurent celles des paquets installés d'office (coreutils, util-linux, procps, passwd, dpkg, apt, e2fsprogs, systemd…) */
-const REAL_BIN = 'tar gunzip bzip2 xz cmp seq nice renice nohup md5sum sha256sum base64 mktemp dd od paste column nl expr umask jobs fg bg unalias watch pkill pgrep pidof vmstat lspci localectl loginctl chage dpkg dpkg-query apt-cache apt-mark openssl ssh-copy-id chattr lsattr'.split(' ');
-const REAL_SBIN = 'useradd userdel deluser groupadd addgroup groupdel fdisk mkfs mkfs.ext4 swapon swapoff visudo'.split(' ');
+const REAL_BIN = 'tar gunzip bzip2 xz cmp seq nice renice nohup md5sum sha256sum base64 mktemp dd od paste column nl expr watch pkill pgrep pidof vmstat lspci localectl loginctl chage dpkg dpkg-query apt-cache apt-mark openssl ssh-copy-id chattr lsattr'.split(' ');
+const REAL_SBIN = 'useradd userdel deluser groupadd addgroup groupdel fdisk nft mkfs mkfs.ext4 swapon swapoff visudo'.split(' ');
 B.REAL_UNSUPPORTED = REAL_BIN.concat(REAL_SBIN);
+/* commandes internes de bash : non modélisées (SHELL_WORDS) ou gérées plus haut ; aucune n'a de chemin */
+B.SHELL_WORDS = new Set('set ulimit umask jobs fg bg unalias exec eval trap let declare typeset local readonly time pushd popd dirs shopt hash builtin bind disown suspend getopts shift return break continue caller compgen complete enable mapfile readarray times'.split(' '));
+B.BUILTINS = new Set([...B.SHELL_WORDS].filter(x => x !== 'time').concat('cd echo pwd export unset exit logout read test [ kill type alias source . history printf true false : wait command help'.split(' ')));
+B.isShellSyntax = line => /^\s*(?:(?:if|while|until|for|case|select|function)\s+\S|[({]\s*\S|[A-Za-z_][\w-]*\s*\(\)|!!|!-?\d+\s*$|![A-Za-z]\w*)/.test(line);
 /* chemin d'une commande réelle non modélisée pour l'utilisateur courant ; /usr/sbin est hors du PATH d'un utilisateur ordinaire */
 B.realPath = (s, n) => REAL_BIN.indexOf(n) >= 0 ? '/usr/bin/' + n : REAL_SBIN.indexOf(n) >= 0 && s.euser() === 'root' ? '/usr/sbin/' + n : null;
 B.sbinUser = { ip: 1, ss: 1, ifconfig: 0, ping: 1, sysctl: 0 };
@@ -330,8 +337,14 @@ C.logout = C.exit;
 C.clear = (s, a, o, r) => { r.clear = true; };
 C.history = (s, a, o) => { s.history.forEach((h, i) => o.l(B.padL(i + 1, 5) + '  ' + h)); };
 C.sleep = (s, a, o) => { s.env.advance(Math.round(parseFloat(a[0]) || 0)); };
-C.type = (s, a, o, r) => { a.forEach(n => { if (C[n]) o.l(n + ' is /usr/bin/' + n); else if (B.sbin[n]) o.l(n + ' is /usr/sbin/' + n); else if (B.realPath(s, n)) o.l(n + ' is ' + B.realPath(s, n)); else { o.l('bash: type: ' + n + ': not found', 'e'); r.ok = false; } }); };
-C.which = (s, a, o, r) => { a.forEach(n => { if (C[n] && n !== 'cd' && B.available(s, n)) o.l('/usr/bin/' + n); else if (B.sbin[n] && s.euser() === 'root') o.l('/usr/sbin/' + n); else if (B.realPath(s, n)) o.l(B.realPath(s, n)); else r.ok = false; }); if (!r.ok) r.status = 1; };
+C.command = (s, a, o, r) => {
+  if (a[0] !== '-v' || a.length !== 2) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + 'command' + (a.length ? ' ' + a.join(' ') : '') + ' (seul « command -v nom » est géré).', 'w'); return 1; }
+  const n = a[1]; if (B.BUILTINS.has(n)) { o.l(n); return 0; } return C.which(s, [n], o, r);
+};
+C.type = (s, a, o, r) => {
+  if (/^-/.test(a[0] || '')) { o.l(U.av('lx-unsupported', 'Commande réelle non gérée par le simulateur : ') + 'type ' + a[0] + '.', 'w'); r.ok = false; return; }
+  a.forEach(n => { if (B.BUILTINS.has(n)) o.l(n + ' is a shell builtin'); else if (C[n]) o.l(n + ' is /usr/bin/' + n); else if (B.sbin[n]) o.l(n + ' is /usr/sbin/' + n); else if (B.realPath(s, n)) o.l(n + ' is ' + B.realPath(s, n)); else { o.l('bash: type: ' + n + ': not found', 'e'); r.ok = false; } }); };
+C.which = (s, a, o, r) => { a.forEach(n => { if (B.BUILTINS.has(n) && !/^(echo|pwd|kill|test|\[|printf|true|false)$/.test(n)) r.ok = false; else if (C[n] && B.available(s, n)) o.l('/usr/bin/' + n); else if (B.sbin[n] && s.euser() === 'root') o.l('/usr/sbin/' + n); else if (B.realPath(s, n)) o.l(B.realPath(s, n)); else r.ok = false; }); if (!r.ok) r.status = 1; };
 C.source = (s, a, o) => { };
 C['.'] = C.source;
 C.bash = (s, a, o, r) => { if (a[0] === '-n' && a[1] !== undefined) { const abs = s.abs(a[1]); const n = s.d.fs[LX.resolve(s.d, abs)]; if (!n) { o.l('bash: ' + a[1] + ': No such file or directory', 'e'); r.status = 127; return; } const rf = s.readFile(abs); if (rf.err) { o.l('bash: ' + a[1] + ': ' + rf.err, 'e'); r.status = 126; return; } const sc = LX.shCheck(n.c, a[1]); if (sc && sc.stage === 'syntax') { String(sc.msg + (sc.msg2 ? '\n' + sc.msg2 : '')).split('\n').forEach(l => o.l(l, 'e')); r.status = 2; } else r.status = 0; return; } if (a[0] === '-c' && a[1] !== undefined) { const x = s.runLine(a[1], {}); x.out.forEach(l => o.lines.push(l)); r.status = x.ok ? 0 : 1; if (x.mutated) r.mutated = true; return; } if (a.length && a[0][0] !== '-') { const abs = s.abs(a[0]); const n = s.d.fs[LX.resolve(s.d, abs)]; if (!n) { o.l('bash: ' + a[0] + ': No such file or directory', 'e'); r.status = 127; return; } const rf = s.readFile(abs); if (rf.err) { o.l('bash: ' + a[0] + ': ' + rf.err, 'e'); r.status = 126; return; } return s.runScript(LX.resolve(s.d, abs), n, a.slice(1), o, r); } const ns = new LxShell(s.env, s.devId, { user: s.user, cwd: s.cwd, remote: s.remote }); ns.eff = s.eff; r.push = ns; };

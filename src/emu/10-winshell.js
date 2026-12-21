@@ -265,6 +265,8 @@ WinShell.prototype.readFile = function (path) {
 };
 
 /* Filtres de tube : findstr, find, more, sort */
+const FIND_BAD = 'FIND : format de paramètre incorrect';
+U.av('win-find-quotes', '« find » sans guillemets autour du texte (ou appelé depuis PowerShell, qui les retire) : échec certain, mais le libellé français exact « ' + FIND_BAD + ' » est reconstitué.');
 WinShell.prototype.runFilter = function (cmd, input) {
   const args = E.splitWin(cmd, this.mode === 'ps'); const name = lc((args[0] || '').replace(/\.exe$/, ''));
   const lines = input.map(x => x.t);
@@ -278,7 +280,16 @@ WinShell.prototype.runFilter = function (cmd, input) {
     }
     if (name === 'find') ci = args.some(a => a.toLowerCase() === '/i');
     if (name === 'select-string' || name === 'sls') ci = !args.some(a => /^-CaseSensitive$/i.test(a));
-    pat = literal !== null ? literal : rest[0]; if (pat === undefined) { res.out.push(L('FINDSTR : mot de passe ou chaîne de recherche manquante.', 'e')); return res; }
+    pat = literal !== null ? literal : rest[0]; if (pat === undefined && name === 'findstr') { res.out.push(L('FINDSTR : ligne de commande incorrecte', 'e')); res.ok = false; return res; }
+    /* find exige des guillemets autour du texte ; PowerShell les retire avant de l'appeler, d'où l'échec bien connu de « | find "x" » dans PowerShell */
+    if (name === 'find' && (pat === undefined || !(this.mode === 'ps' ? /'"[^']*"'|`"/ : /"/).test(cmd))) { res.out.push(L(FIND_BAD, 'e')); res.ok = false; return res; }
+    if (pat === undefined) { res.out.push(L(U.av('win-unsupported-option', 'Commande réelle non gérée par le simulateur sous cette forme : ') + name + ' sans motif', 'w')); res.ok = false; return res; }
+    if (name === 'find' && this.mode === 'ps') pat = pat.replace(/^"|"$/g, '');
+    /* un mot de plus après le motif : findstr et find y voient un nom de fichier, et ne lisent plus le tube */
+    if (name === 'findstr' || name === 'find') {
+      const files = literal !== null ? rest : rest.slice(1);
+      if (files.length) { const out = new Out(), r = { ok: true }; W_.cmds[name](this, args.slice(1), out, r, cmd); return { out: out.lines, ok: r.ok }; }
+    }
     const pats = (name === 'findstr' && !regex && literal === null) ? pat.split(' ') : [pat];
     lines.forEach(l => {
       const hay = ci ? l.toLowerCase() : l;
@@ -430,10 +441,10 @@ C.findstr = (s, a, o, r) => {
   });
   if (!hits) r.ok = false;
 };
-C.find = (s, a, o, r) => {
+C.find = (s, a, o, r, text) => {
   const sw = a.filter(x => /^\//.test(x)); const words = a.filter(x => !/^\//.test(x));
   const bad = sw.find(x => !/^\/(i|v|c|n)$/i.test(x)); if (bad) { notHandled(o, r, 'find ' + bad); return; }
-  if (!words.length) { o.l('FIND : format de paramètre incorrect', 'e'); r.ok = false; return; }
+  if (!words.length || !(s.mode === 'ps' ? /'"[^']*"'|`"/ : /"/).test(text === undefined ? '"' : text)) { o.l(FIND_BAD, 'e'); r.ok = false; return; }
   if (words.length < 2) { notHandled(o, r, 'find sans fichier ni tube (saisie au clavier)'); return; }
   const has = c => sw.some(x => x.toLowerCase() === '/' + c); const needle = has('i') ? words[0].toLowerCase() : words[0]; let hits = 0;
   words.slice(1).forEach(f => {

@@ -279,6 +279,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **wf-gui-limits** — Pare-feu avancé : règles de programme, personnalisées, de sécurité de connexion, analyse, filtrage par profil/groupe et export non simulés ; règles sortantes listées sans création.
 - **whoami-groups-format** — Sortie whoami /groups : mise en forme simplifiée (colonnes SID absentes), à valider par capture. (10-winshell.js)
 - **win-cmd-banner** — Bannière cmd.exe : « Microsoft Windows [version 10.0.<build>] » + « (c) Microsoft Corporation. Tous droits réservés. » ; numéro de révision de build non connu (19045.x / 20348.x).
+- **win-find-quotes** — « find » sans guillemets autour du texte (ou appelé depuis PowerShell, qui les retire) : échec certain, mais le libellé français exact « FIND : format de paramètre incorrect » est reconstitué.
 - **win-fr-syntax-errors** — Messages d’erreur cmd.exe en français : « n’est pas reconnu en tant que commande interne ou externe, un programme exécutable ou un fichier de commandes. », « Le chemin d’accès spécifié est introuvable. », « Accès refusé. » — reconstitués de mémoire, à valider par capture.
 - **win-logon-ui** — Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture.
 - **win-nosignal** — Écran « aucun signal » : le texte exact varie selon le moniteur (marque inconnue) ; le simulateur affiche un message générique en français avec le nom de l’entrée active.

@@ -308,7 +308,7 @@ function showSwitchport(s, n, o) {
   o.l('Administrative Native VLAN tagging: enabled'); o.l('Voice VLAN: none');
   ['host-association: none', 'mapping: none', 'trunk native VLAN: none', 'trunk Native VLAN tagging: enabled', 'trunk encapsulation: dot1q', 'trunk normal VLANs: none', 'trunk associations: none', 'trunk mappings: none'].forEach(x => o.l('Administrative private-vlan ' + x));
   o.l('Operational private-vlan: none'); o.l('Trunking VLANs Enabled: ' + list); o.l('Pruning VLANs Enabled: 2-1001');
-  o.l('Capture Mode Disabled'); o.l('Capture VLANs Allowed: ALL'); o.l(''); o.l('Protected: false'); o.l('Appliance trust: none');
+  o.l('Capture Mode Disabled'); o.l('Capture VLANs Allowed: ALL'); o.l(''); o.l('Protected: false'); o.l('Unknown unicast blocked: disabled'); o.l('Unknown multicast blocked: disabled'); o.l('Appliance trust: none');
   U.av('ios-switchport', 'show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier.');
 }
 function showIf(s, n, o) {

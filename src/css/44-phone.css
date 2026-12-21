@@ -102,6 +102,9 @@
 .phone .tray .ti { padding: 0 4px; }
 .phone .startmenu { width: 100%; } .phone .startmenu .stiles { display: none; } .phone .startmenu .si { padding: 10px 14px; }
 .phone .mmcleft { flex-basis: 38%; min-width: 90px; } .phone .mmcact { display: none; }
+@media (orientation: portrait) {   /* console d'administration debout : l'arbre au-dessus, le contenu dessous, chacun sur toute la largeur */
+  .phone .mmcbody { flex-direction: column; } .phone .mmcleft { flex: 0 0 40%; width: auto; max-width: none; resize: none; border-right: 0; border-bottom: 3px solid #c5c5c5; } .phone .mmcmid { min-height: 0; }
+}
 .phone .wtb { height: 36px; } .phone .ctxi { padding-top: 9px; padding-bottom: 9px; } .phone .mbar-item { padding: 8px 9px; }
 .phone .lvr .lvd { padding-top: 6px; padding-bottom: 6px; } .phone .tvr { padding-top: 6px; padding-bottom: 6px; }
 .phone .w10btn { min-height: 30px; }

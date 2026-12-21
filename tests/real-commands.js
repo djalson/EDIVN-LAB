@@ -98,4 +98,15 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
   ok(x('diff /tmp/f1 /tmp/f2').trim() === '2c2\n< b\n---\n> B\n3a4\n> d', 'diff : format normal');
   ok(x('diff /tmp/f1 /tmp/f1') === '' && /differ/.test(x('diff -q /tmp/f1 /tmp/f2')), 'diff identiques et -q');
 }
+/* ------------------------------------------------------------------ commandes internes et syntaxe de bash ; find et findstr après un tube */
+{
+  const { env } = fresh(); const s = SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'root', tty: 'tty1' }); const x = c => text(s.exec(c));
+  ['set -e', 'ulimit -n', 'exec bash', 'eval ls', 'time ls', 'pushd /tmp', 'if true; then echo a; fi', 'for i in 1 2; do echo $i; done', 'f() { ls; }', '(cd /tmp; ls)', '!!'].forEach(c => ok(NOTE.test(x(c)) && !/command not found/.test(x(c)), 'bash : « ' + c + ' » → non gérée, jamais « command not found »'));
+  ok(/^cd is a shell builtin$/m.test(x('type cd')) && x('which cd').trim() === '' && x('command -v cd').trim() === 'cd' && x('command -v ls').trim() === '/usr/bin/ls' && x('type ls').trim() === 'ls is /usr/bin/ls', 'type, which et command -v distinguent commande interne et programme');
+  ok(/^a$/m.test(x('echo "(test)" > /tmp/p; echo a')) && x('echo {ok}').trim() === '{ok}' && !NOTE.test(x('[ -f /etc/passwd ] && echo oui')), 'parenthèses et accolades ailleurs qu’en tête : inchangées');
+  const cmd = SIM.emu.openWinShell(env, 'PC-01', { mode: 'cmd', user: 'a.martin' }), ps = SIM.emu.openWinShell(env, 'PC-01', { mode: 'ps', user: 'a.martin' }); const c = l => text(cmd.exec(l)), p = l => text(ps.exec(l));
+  ok(/IPv4/.test(c('ipconfig | find "IPv4"')) && /format de paramètre/.test(c('ipconfig | find IPv4')) && /format de paramètre/.test(c('find ipv4 c:\\x.txt')), 'cmd : find exige des guillemets');
+  ok(/format de paramètre/.test(p('ipconfig | find "IPv4"')) && /IPv4/.test(p("ipconfig | find '\"IPv4\"'")) && /IPv4/.test(p('ipconfig | findstr IPv4')), 'PowerShell retire les guillemets : find "x" échoue, find \'"x"\' et findstr marchent');
+  ok(/ouvrir Masque/.test(c('ipconfig | findstr IPv4 Masque')) && /incorrecte/.test(c('ipconfig | findstr')), 'findstr : un second mot est un nom de fichier');
+}
 console.log(fails ? fails + ' échec(s)' : '0 échec'); process.exit(fails ? 1 : 0);
