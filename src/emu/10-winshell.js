@@ -14,7 +14,7 @@ U.av('win-fr-syntax-errors', 'Messages d’erreur cmd.exe en français : « n’
 
 /* ------------------------------------------------------------------ utilitaires hôte */
 const lc = s => String(s).toLowerCase();
-const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'wevtutil', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
+const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'wevtutil', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk', 'dism', 'bcdedit'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
 E.REAL_CMD_UNSUPPORTED = REAL_CMD_UNSUPPORTED;
 W_.fqdn = d => (d.win && d.win.domain ? d.name.toLowerCase() + '.' + d.win.domain.toLowerCase() : d.name);
 W_.sessionUser = d => (d._rt.session && d._rt.session.user) || d.user || null;

@@ -1,6 +1,6 @@
 /* ============================================================================
    Commandes du chapitre 16 (déploiement de postes), au-dessus de src/engine/38-wds.js :
-   - wdsutil : /Initialize-Server, /Get-Server, /Set-Server, /Start-Server, /Stop-Server, /Add-Image, /Set-Image ; le reste répond « non géré » ;
+   - wdsutil : /Initialize-Server, /Uninitialize-Server, /Get-Server, /Set-Server, /Start-Server, /Stop-Server, /Add-Image, /Set-Image ; le reste répond « non géré » ;
    - module WDS (Import-, Get-, Set-, Export-, Remove-, Enable-, Disable-Wds…) ; Install-WindowsFeature WDS, Get-WindowsFeature ;
    - reg.exe (clés du chapitre), copy et Copy-Item (vraies copies), Remove-DhcpServerv4OptionValue ;
    - console de Windows PE (Maj+F10) sur un poste nu : ipconfig, ping, type, wpeutil reboot.
@@ -8,7 +8,7 @@
    ============================================================================ */
 (function (g) {
 'use strict';
-const SIM = g.SIM, U = SIM.U, N = SIM.net, WIN = SIM.win, WD = SIM.wds, E = SIM.emu; const L = E.L, W_ = E.win, C = W_.cmds, K = W_.psKit;
+const SIM = g.SIM, U = SIM.U, N = SIM.net, AD = SIM.ad, WIN = SIM.win, WD = SIM.wds, E = SIM.emu; const L = E.L, W_ = E.win, C = W_.cmds, K = W_.psKit;
 const lc = s => String(s === undefined || s === null ? '' : s).toLowerCase();
 const isServer = d => /server/i.test(d.os || '');
 
@@ -40,6 +40,18 @@ K.def('Copy-Item', { p: ['path', 'destination'], pos: ['path', 'destination'], s
   return { err: K.psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + (x === 'path' ? P.destination : src) + ' », car il n’existe pas.', 'ObjectNotFound: (' + src + ':String) [Copy-Item], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.CopyItemCommand', ctx.text) };
 });
 
+/* ------------------------------------------------------------------ chemins réseau (\\\\serveur\\partage) dans dir, type et cd : mêmes contrôles que l'Explorateur (AD.shareAccess) */
+const unc = (W, d, p) => { const m = /^\\\\([^\\]+)\\([^\\]+)(?:\\(.*))?$/.exec(p); if (!m) return null; const a = AD.shareAccess(W, d.id, p, 'read'); if (!a.ok && a.code !== 'denied') return null;
+  const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); const c = rs.ok ? N.connect(W, d.id, rs.ip, 'tcp', 445) : null; if (!c || c.state !== 'open') return null;
+  const srv = W.d(c.dstDev); const sh = (srv.win.shares || []).find(x => lc(x.name) === lc(m[2])); return sh ? { srv, path: sh.path.replace(/\\$/, '') + (m[3] ? '\\' + m[3] : ''), rights: a.ok ? a.rights : 0 } : null; };
+const dirNode0 = W_.dirNode, rights0 = W_.localRights, read0 = E.WinShell.prototype.readFile; const isUnc = p => String(p).indexOf('\\\\') === 0;
+W_.dirNode = (W, d, p) => { if (!isUnc(p)) return dirNode0(W, d, p); const u = unc(W, d, p); const n = u && dirNode0(W, u.srv, u.path); return n ? Object.assign({}, n, { name: p }) : null; };
+W_.localRights = (W, d, p) => { if (!isUnc(p)) return rights0(W, d, p); const u = unc(W, d, p); return u ? u.rights : 0; };
+E.WinShell.prototype.readFile = function (path) {
+  if (!isUnc(path)) return read0.call(this, path); const u = unc(this.W, this.d, path); if (!u) return { err: 'path' }; if (!(u.rights & 1)) return { err: 'denied' };
+  const t = WD.text(u.srv, u.path); if (t !== null) return { text: t }; const i = u.path.lastIndexOf('\\'); const n = dirNode0(this.W, u.srv, u.path.slice(0, i)); const f = n && [...n.files.keys()].find(x => lc(x) === lc(u.path.slice(i + 1))); return f ? { text: '[contenu du fichier ' + f + ']' } : { err: 'file' };
+};
+
 /* ------------------------------------------------------------------ rôle */
 W_.features = W_.features || {};
 W_.features.wds = (ctx, P) => {
@@ -55,9 +67,19 @@ K.def('Get-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw: []
   return { objs: [], raw: ['', E.padR('Display Name', 56) + E.padR('Name', 24) + 'Install State', E.padR('------------', 56) + E.padR('----', 24) + '-------------'].concat(hit.map(r => E.padR(' '.repeat(r[3] ? 4 : 0) + '[' + (r[2] ? 'X' : ' ') + '] ' + r[1], 56) + E.padR(r[0], 24) + '    ' + (r[2] ? 'Installed' : 'Available')), ['']) };
 });
 
+/* contenu d'un .wim : le numéro et le nom servent à choisir l'image à importer */
+U.av('ps-windows-image', 'Get-WindowsImage : propriétés ImageIndex, ImageName et ImageDescription exactes (Microsoft Learn) ; ImageSize n’est pas affichée, le simulateur ne connaît pas la taille des images.');
+K.def('Get-WindowsImage', { p: ['imagepath', 'index', 'name'], pos: [], sw: [] }, (ctx, P) => {
+  if (P.imagepath === undefined) return K.badArg(ctx, 'le paramètre -ImagePath est obligatoire (les images montées ne sont pas simulées)');
+  if (!ctx.s.elevated) return { err: K.psError(ctx.name, 'L’opération demandée nécessite une élévation.', 'NotSpecified: (:) [Get-WindowsImage], COMException', 'Microsoft.Dism.Commands.GetWindowsImageCommand') };
+  const path = W_.normPath(ctx.s.cwd, String(P.imagepath)), w = WD.wim(ctx.d, path); if (!w) return { err: K.psError(ctx.name, 'Le fichier spécifié est introuvable.', 'NotSpecified: (:) [Get-WindowsImage], COMException', 'Microsoft.Dism.Commands.GetWindowsImageCommand') };
+  const l = w.images.filter(x => (P.index === undefined || +P.index === x.index) && (P.name === undefined || lc(P.name) === lc(x.name)));
+  return { objs: l.map(x => ({ ImageIndex: x.index, ImageName: x.name, ImageDescription: x.name, __t: 'wimimage' })) };
+});
+
 /* ------------------------------------------------------------------ wdsutil */
 U.av('wdsutil-output', 'wdsutil : bannière, titres de /Get-Server /Show:Config, « La commande s’est terminée correctement. » et messages d’erreur traduits de l’anglais ; /Show:Config réduit aux rubriques que le simulateur calcule.');
-U.av('wdsutil-unsupported', 'Option réelle de wdsutil non gérée par le simulateur. Gérées : /Initialize-Server, /Get-Server, /Set-Server (/AnswerClients, /UseDhcpPorts, /DhcpOption60, /NewMachineNamingPolicy, /WdsUnattend), /Start-Server, /Stop-Server, /Add-Image, /Set-Image.');
+U.av('wdsutil-unsupported', 'Option réelle de wdsutil non gérée par le simulateur. Gérées : /Initialize-Server, /Uninitialize-Server, /Get-Server, /Set-Server (/AnswerClients, /UseDhcpPorts, /DhcpOption60, /NewMachineNamingPolicy, /WdsUnattend), /Start-Server, /Stop-Server, /Add-Image, /Set-Image.');
 const REAL_VERB = /^\/(add|approve|convert|copy|create|delete|disable|disconnect|enable|export|get|initialize|new|prestage|reject|remove|replace|set|start|stop|uninitialize|update)-[a-z]+$/i;
 C.wdsutil = (s, a, o) => {
   const d = s.d, W = s.W; if (!isServer(d) || !WD.installed(d)) { o.l('\'wdsutil\' n’est pas reconnu en tant que commande interne', 'e'); o.l('ou externe, un programme exécutable ou un fichier de commandes.', 'e'); o.blank(); return { ok: false }; }
@@ -65,11 +87,12 @@ C.wdsutil = (s, a, o) => {
   const verb = '/' + (flags.find(f => /-/.test(f) && !/^(progress|verbose)$/.test(f)) || flags[0] || ''); o.blank(); o.l('Services de déploiement Windows - Utilitaire de gestion [version ' + W_.build(d) + ']'); o.l('© Microsoft Corporation. Tous droits réservés.'); o.blank();
   const end = (mut) => { o.l('La commande s’est terminée correctement.'); o.blank(); return { ok: true, mutated: !!mut }; };
   const err = m => { o.e('Une erreur s’est produite lors de l’exécution de la commande.'); o.e('Description de l’erreur : ' + m); o.blank(); return { ok: false }; };
-  const nope = x => { o.w(U.av('wdsutil-unsupported', 'Option réelle de wdsutil non gérée par le simulateur : ' + x + '. Gérées : /Initialize-Server, /Get-Server, /Set-Server, /Start-Server, /Stop-Server, /Add-Image, /Set-Image. La console Services de déploiement Windows et les applets …-Wds… font le reste.')); o.blank(); return { ok: false }; };
+  const nope = x => { o.w(U.av('wdsutil-unsupported', 'Option réelle de wdsutil non gérée par le simulateur : ' + x + '. Gérées : /Initialize-Server, /Uninitialize-Server, /Get-Server, /Set-Server, /Start-Server, /Stop-Server, /Add-Image, /Set-Image. La console Services de déploiement Windows et les applets …-Wds… font le reste.')); o.blank(); return { ok: false }; };
   if (opt.server && lc(opt.server).split('.')[0] !== lc(d.name)) return nope('/Server:' + opt.server);
   if (!s.elevated) return err('Accès refusé.');
   const c = WD.cfg(d); const bool = v => (/^(yes|oui)$/i.test(v) ? true : /^(no|non)$/i.test(v) ? false : null);
   if (verb === '/initialize-server') { if (typeof opt.reminst !== 'string') return err('Le paramètre /RemInst:<chemin> est obligatoire.'); const r = WD.initialize(W, d, opt.reminst); if (!r.ok) return err(WD.msg(r)); s.env.advance(20); s.env.touch('wds'); return end(true); }
+  if (verb === '/uninitialize-server') { const r = WD.uninitialize(W, d); if (!r.ok) return err(WD.msg(r)); s.env.advance(10); s.env.touch('wds'); return end(true); }
   if (verb === '/start-server') { if (!c.init) return err(WD.msg({ code: 'noinit' })); if (d.win.svc.WDSServer.start === 'disabled') return err('Le service ne peut pas être démarré, car il est désactivé.'); WIN.setSvc(W, d.id, 'WDSServer', 'running'); s.env.touch('wds'); return end(true); }
   if (verb === '/stop-server') { WIN.setSvc(W, d.id, 'WDSServer', 'stopped'); s.env.touch('wds'); return end(true); }
   if (verb === '/get-server') { if (!opt.show) return err('Le paramètre /Show:{Config | Images | All} est obligatoire.'); const what = lc(opt.show); if (['config', 'images', 'all'].indexOf(what) < 0) return err('Valeur non valide pour /Show.'); if (what !== 'images') showConfig(o, W, d); if (what !== 'config') showImages(o, d); return end(); }
@@ -157,12 +180,13 @@ wds('Import-WdsDriverPackage', { p: ['path', 'architecture', 'displayname', 'gro
   const r = WD.addDriver(ctx.W, ctx.d, p0, { arch: P.architecture && String(P.architecture), name: P.displayname && String(P.displayname) }); return r.ok ? done(ctx, [dObj(r.pkg)], 10) : fail(ctx, r);
 });
 wds('Get-WdsDriverPackage', { p: ['name', 'id', 'architecture'], pos: ['name'], sw: [] }, (ctx, P, c) => ({ objs: c.drivers.filter(x => (!P.name || lc(x.name) === lc(P.name)) && (!P.id || lc(x.id) === lc(P.id))).map(dObj) }));
-const drvOf = (ctx, P, c) => { const i = ctx.input[0]; const nm = P.name !== undefined ? P.name : i && i.Name, id = P.id !== undefined ? P.id : i && !P.name && i.Id; return c.drivers.find(x => (id ? lc(x.id) === lc(id) : lc(x.name) === lc(nm))); };
+const drvOf = (ctx, P, c) => { const i = ctx.input[0]; const nm = P.name !== undefined ? P.name : i && i.Name, id = P.id !== undefined ? P.id : i && !P.name && i.Id; return c.drivers.find(x => (id ? lc(x.id) === lc(id) : lc(x.name) === lc(nm)) && (P.architecture === undefined || lc(x.arch) === lc(P.architecture))); };
 wds('Add-WdsDriverPackage', { p: ['name', 'id', 'architecture', 'imagename', 'filename', 'groupname'], pos: ['name'], sw: [] }, (ctx, P, c) => {
   if (P.groupname) return K.badArg(ctx, '-GroupName : les groupes de pilotes ne sont pas gérés par le simulateur'); if (!P.imagename) return K.badArg(ctx, '-ImageName (image de démarrage) et -Architecture sont obligatoires'); const x = drvOf(ctx, P, c); if (!x) return fail(ctx, { code: 'nofile' });
   const b = c.boot.find(y => lc(y.name) === lc(P.imagename)); if (!b) return fail(ctx, { code: 'noimage' }); const r = WD.injectDriver(ctx.W, ctx.d, x, b); return r.ok ? done(ctx, [dObj(x)], 60) : fail(ctx, r);
 });
-wds('Remove-WdsDriverPackage', { p: ['name', 'id'], pos: ['name'], sw: ['confirm'] }, (ctx, P, c) => { const x = drvOf(ctx, P, c); if (!x) return fail(ctx, { code: 'nofile' }); c.drivers = c.drivers.filter(y => y !== x); return done(ctx); });
+wds('Remove-WdsDriverPackage', { p: ['name', 'id', 'architecture'], pos: ['name'], sw: ['confirm'] }, (ctx, P, c) => { const x = drvOf(ctx, P, c); if (!x) return fail(ctx, { code: 'nofile' }); c.drivers = c.drivers.filter(y => y !== x); return done(ctx); });
+K.unsupported('Select-String', 'le Bloc-notes (notepad suivi du nom du fichier)');
 /* applets réelles du module, non émulées : dit comme tel */
 ['Get-WdsClient', 'Approve-WdsClient', 'Deny-WdsClient', 'New-WdsClient', 'Set-WdsClient', 'Remove-WdsClient', 'Set-WdsBootImage', 'Set-WdsInstallImageGroup', 'Remove-WdsInstallImageGroup', 'Copy-WdsInstallImage', 'Export-WdsBootImage', 'Enable-WdsDriverPackage', 'Disable-WdsDriverPackage'].forEach(n => K.unsupported(n, 'la console « Services de déploiement Windows »'));
 

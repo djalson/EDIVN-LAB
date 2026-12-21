@@ -66,13 +66,20 @@ WD.initialize = function (W, d, remInst) {
   const c = WD.cfg(d); if (!c) return no('norole'); if (c.init) return no('already');
   const p = String(remInst || '').replace(/\\+$/, ''); if (!/^[A-Za-z]:\\[^\\]/.test(p)) return no('badpath');
   if (!(d.win.volumes || ['C:']).some(v => lc(v) === lc(p.slice(0, 2)))) return no('novolume', { vol: p.slice(0, 2) });
-  c.init = true; c.remInst = p[0].toUpperCase() + p.slice(1); c.answer = 'None';
+  c.init = true; c.remInst = p[0].toUpperCase() + p.slice(1); c.answer = 'None'; const old = (d.win.wdsStores || {})[lc(c.remInst)]; if (old) Object.assign(c, U.clone(old));
   const nt = d.win.ntfs = d.win.ntfs || {}; const ace = (who, rights) => ({ who, type: 'allow', rights, applies: 'this+sub' });
   nt[c.remInst] = { inherit: false, owner: 'BUILTIN\\Administrateurs', acl: [ace('NT AUTHORITY\\Système', 'FullControl'), ace('BUILTIN\\Administrateurs', 'FullControl'), ace('Utilisateurs authentifiés', 'ReadAndExecute')] };
   ['Boot', 'Images', 'WdsClientUnattend'].forEach(x => { nt[c.remInst + '\\' + x] = { inherit: true, acl: [] }; });
   ['bootmgfw.efi', 'wdsmgfw.efi', 'wdsnbp.com', 'pxeboot.n12'].forEach(f => WD.addFile(d, c.remInst + '\\Boot\\x64\\' + f));
   d.win.shares = d.win.shares || []; if (!d.win.shares.some(s => s.name === 'REMINST')) d.win.shares.push({ name: 'REMINST', path: c.remInst, comment: U.av('wds-reminst-comment', 'Partage des services de déploiement Windows'), perms: [{ who: 'Utilisateurs authentifiés', access: 'Read' }] });
   WIN.setSvc(W, d.id, 'WDSServer', 'running'); W.touch('wds'); return yes();
+};
+/* annuler la configuration : le service s'arrête, le partage disparaît ; le dossier RemoteInstall reste sur le disque, et ses images reviennent si on le reprend */
+WD.uninitialize = function (W, d) {
+  const c = WD.cfg(d); if (!c) return no('norole'); if (!c.init) return no('noinit');
+  (d.win.wdsStores = d.win.wdsStores || {})[lc(c.remInst)] = U.clone({ boot: c.boot, groups: c.groups, drivers: c.drivers });
+  d.win.shares = d.win.shares.filter(x => x.name !== 'REMINST'); Object.assign(c, { init: false, remInst: '', answer: 'None', naming: WD.NAMING, boot: [], groups: [], drivers: [], unattend: { enabled: false, file: '' } });
+  WIN.setSvc(W, d.id, 'WDSServer', 'stopped'); W.touch('wds'); return yes();
 };
 WD.addBoot = function (W, d, path, o) {
   o = o || {}; const c = WD.cfg(d); if (!c || !c.init) return no('noinit'); const w = WD.wim(d, path); if (!w) return no('nofile');
@@ -224,7 +231,7 @@ WD.auto = function (srv) { const c = WD.cfg(srv); if (!c.unattend.enabled || !c.
 
 /* ------------------------------------------------------------------ 3. nom du poste, jonction, installation */
 WD.nextName = function (A, policy, user) {
-  let s = String(policy || WD.NAMING).replace(/%(\d*)Username%/i, (m, n) => user.slice(0, n ? +n : undefined)).replace(/%(\d*)(First|Last)%/ig, '');
+  let s = String(policy || WD.NAMING).replace(/%(\d*)Username/i, (m, n) => user.slice(0, n ? +n : undefined)).replace(/%(\d*)(First|Last)/ig, '');
   const m = s.match(/%(0?)(\d*)#/); const mk = k => (m ? s.replace(m[0], m[1] ? String(k).padStart(+m[2] || 1, '0') : String(k)) : s).toUpperCase().slice(0, 15);
   let k = 1; if (m) while (AD.compOf(A, mk(k)) && k < 500) k++; return mk(k);
 };

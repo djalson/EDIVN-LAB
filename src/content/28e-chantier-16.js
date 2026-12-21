@@ -42,7 +42,7 @@ const clientUnatt = (user, pwd) => ['<?xml version="1.0" encoding="utf-8"?>', '<
 /* ------------------------------------------------------------------ les machines du chapitre */
 SIM.steps['ch16.machines'] = W => {
   const U = SIM.U, WB = SIM.WB; const d = WB.winServer(S, { ip: IPW, gw: '10.10.10.1', dns: [IPDC], domain: 'toulouse.local', suffix: 'toulouse.local', roles: ['rdp'], rdp: true });
-  d.id = S; d._rt = {}; Object.assign(d.win, { shares: [], iis: null, volumes: ['C:', 'D:'], adk: true, localUsers: [{ name: 'Administrateur', enabled: true, admin: true }] }); d.win.svc.TermService = { state: 'running', start: 'auto' };
+  d.id = S; d._rt = {}; Object.assign(d.win, { shares: [], iis: null, volumes: ['C:', 'D:'], adk: true, localUsers: [{ name: 'Administrateur', enabled: true, admin: true, pwd: 'Loc@l-2026' }] }); d.win.svc.TermService = { state: 'running', start: 'auto' };
   const b10 = '10.0.19045.2006', b11 = '10.0.26200.6584', boot = (os, build) => ({ kind: 'boot', os, build, res: true, images: [{ index: 1, name: 'Microsoft Windows PE (x64)' }, { index: 2, name: SETUP }] });
   d.win.wims = {
     [W10 + 'boot.wim']: boot('Windows 10', b10), [W10 + 'install.wim']: { kind: 'install', os: 'Windows 10', build: b10, res: true, images: ['Windows 10 Famille', 'Windows 10 Éducation', PRO].map((name, i) => ({ index: i + 1, name })) },

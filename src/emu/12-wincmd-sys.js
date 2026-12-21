@@ -525,8 +525,8 @@ C.icacls = (s, a, o, r) => {
     const tok = W_.token(W, d); if (s.elevated) tok.add('builtin\\administrateurs');
     const lines = []; if (fd.inherit) { /* ACE héritées marquées (I) */ }
     const own = (fd.acl || []).map(x => ({ who: x.who, rights: x.rights, type: x.type, applies: x.applies, inh: false }));
-    let parent = null; if (fd.inherit) { const pk = Object.keys(nt).filter(k => lc(path).indexOf(lc(k) + '\\') === 0).sort((x, y) => y.length - x.length)[0]; parent = pk ? nt[pk] : null; }
-    const inh = parent ? (parent.acl || []).filter(x => (x.applies || 'this+sub').indexOf('sub') >= 0).map(x => ({ who: x.who, rights: x.rights, type: x.type, applies: x.applies, inh: true })) : [];
+    /* l'héritage remonte tant que rien ne l'arrête : un parent qui n'a que des droits hérités transmet ceux de son propre parent */
+    const inh = []; for (let cur = path, fc = fd; fc && fc.inherit;) { const pk = Object.keys(nt).filter(k => lc(cur).indexOf(lc(k) + '\\') === 0).sort((x, y) => y.length - x.length)[0]; if (!pk) break; (nt[pk].acl || []).filter(x => (x.applies || 'this+sub').indexOf('sub') >= 0).forEach(x => inh.push({ who: x.who, rights: x.rights, type: x.type, applies: x.applies, inh: true })); cur = pk; fc = nt[pk]; }
     own.concat(inh).forEach(x => { const flags = (x.inh ? '(I)' : '') + ((x.applies || 'this+sub').indexOf('sub') >= 0 ? '(OI)(CI)' : '') + (x.type === 'deny' ? '(DENY)' : '') + (ACE_CODE[x.rights] || '(' + x.rights + ')'); lines.push(x.who + ':' + flags); });
     lines.forEach((ln, i) => o.l(i === 0 ? path + ' ' + ln : ' '.repeat(path.length + 1) + ln)); o.blank(); o.l('1 fichiers ont été correctement traités ; échec du traitement de 0 fichiers'); return;
   }
