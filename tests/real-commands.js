@@ -40,6 +40,9 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
   o = text(sw.exec('sh int gi0/1 sw')); ok(/^Administrative Mode: trunk$/m.test(o) && /^Operational Trunking Encapsulation: dot1q$/m.test(o), 'switchport : trunk');
   sw.exec('conf t'); sw.exec('int fa0/8'); sw.exec('switchport mode access');
   ok(/^Administrative Mode: static access$/m.test(text(sw.exec('do sh int fa0/8 sw'))) && /interface FastEthernet0\/8\n switchport mode access/.test(text(sw.exec('do show run'))), '« switchport mode access » sur le VLAN 1 est visible dans show et dans la configuration');
+  sw.exec('switchport access vlan 10'); sw.exec('no switchport mode access'); sw.exec('no switchport access vlan');
+  ok(/^Administrative Mode: dynamic auto$/m.test(text(sw.exec('do sh int fa0/8 sw'))) && !INVALID.test(text(sw.exec('no switchport nonegotiate'))), '« no switchport mode » et « no switchport access vlan » reviennent aux valeurs par défaut');
+  const v = ios('SW-T2', 'conf t', 'vlan 10', 'name TEST', 'no name'); ok(/VLAN0010/.test(text(v.exec('do show vlan brief'))), '« no name » rend le nom par défaut du VLAN');
 }
 
 /* ------------------------------------------------------------------ cmd et PowerShell */
@@ -71,7 +74,19 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
   p('Get-Service | Out-File C:\\services.txt'); ok(/Netlogon/.test(p('Get-Content C:\\services.txt')), 'Out-File écrit le fichier');
   p('Get-Service > C:\\services2.txt'); ok(/Netlogon/.test(p('Get-Content C:\\services2.txt')), 'redirection « > » en PowerShell');
   ok(p('Write-Output "a > b"').trim() === 'a > b', '« > » entre guillemets : pas une redirection');
+  ok(p('Get-Service > $null').trim() === '' && /Netlogon/.test(p('Get-Service 2>$null')) && /Netlogon/.test(p('Get-Service 2>&1')), 'redirections de flux PowerShell');
+  ok(text(c.exec('ipconfig >nul')).trim() === '' && /IPv4/.test(text(c.exec('ipconfig 2>nul'))) && /IPv4/.test(text(c.exec('ipconfig 2>&1'))) && /introuvable/.test(text(c.exec('type nul'))), 'redirections de flux cmd : rien n’est écrit dans un fichier « nul »');
+  ok(NOTE.test(text(c.exec('echo a | clip'))), 'filtre réel non modélisé après un tube : « non gérée »');
+  ok(/Get-Zzz/.test(p('(Get-Zzz).Name')), '(applet inconnue).Propriété : une erreur, pas un écran vide');
 }
+/* ------------------------------------------------------------------ console MariaDB */
+{
+  const { env } = fresh(); const s = SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'root', tty: 'tty1' }).exec('mysql').push; const q = x => text(s.exec(x));
+  ['SHOW PROCESSLIST;', 'SHOW VARIABLES LIKE "port";', 'SHOW ENGINES;', 'status', '\\s', 'help'].forEach(c => ok(NOTE.test(q(c)) && !/ERROR 1064/.test(q(c)), 'mysql : « ' + c + ' » → non gérée'));
+  ok(/ERROR 1064/.test(q('shwo tables;')) && /ERROR 1064/.test(q('show databasess;')), 'mysql : une faute de frappe reste une erreur de syntaxe');
+  ok(/Database changed/.test(q('use intranet')), 'mysql : « use » sans point-virgule'); q('select * from'); q('\\c'); ok(/Database|information_schema/.test(q('show databases;')), 'mysql : « \\c » abandonne la saisie en cours');
+}
+
 /* ------------------------------------------------------------------ Debian */
 {
   const { env } = fresh(); const root = () => SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'root', tty: 'tty1' });

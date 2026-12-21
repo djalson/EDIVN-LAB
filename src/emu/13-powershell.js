@@ -194,12 +194,12 @@ const REAL_PS_UNSUPPORTED = {}; ['get-hotfix', 'get-computerinfo', 'get-netroute
   'get-alias', 'get-member', 'set-executionpolicy', 'get-executionpolicy', 'export-csv', 'import-csv', 'new-item', 'set-content', 'add-content', 'copy-item', 'move-item', 'rename-item', 'remove-item',
   'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-smbsession', 'get-smbopenfile', 'get-netadapterstatistics',
   'new-localuser', 'add-localgroupmember', 'get-localgroup', 'get-localgroupmember', 'get-timezone', 'set-timezone', 'get-credential', 'get-partition', 'get-physicaldisk', 'get-pnpdevice',
-  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
+  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
 E.REAL_PS_UNSUPPORTED = REAL_PS_UNSUPPORTED;
 /* applets réelles liées à un rôle ou à RSAT, non modélisées : signalées seulement sur une machine qui les aurait (ailleurs « n'est pas reconnu » est la vraie réponse) */
 const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', 'remove-aduser': 'ad', 'remove-adgroup': 'ad', 'set-adgroup': 'ad', 'remove-adorganizationalunit': 'ad', 'set-adcomputer': 'ad', 'get-addefaultdomainpasswordpolicy': 'ad', 'test-adserviceaccount': 'ad',
   'get-gporeport': 'ad', 'get-gpinheritance': 'ad', 'invoke-gpupdate': 'ad', 'get-windowsfeature': 'server', 'install-windowsfeature': 'server', 'uninstall-windowsfeature': 'server',
-  'get-dnsserver': 'dns', 'get-dnsserverdiagnostics': 'dns', 'get-dhcpserverv4scopestatistics': 'dhcp', 'get-dhcpserverv4statistics': 'dhcp' };
+  'get-dnsserver': 'dns', 'get-dnsserverdiagnostics': 'dns', 'get-dhcpserverindc': 'dhcp', 'get-dhcpserverv4scopestatistics': 'dhcp', 'get-dhcpserverv4statistics': 'dhcp' };
 E.REAL_PS_ROLE = REAL_PS_ROLE;
 const roleOk = (d, role) => role === 'server' ? W_.isServer(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
 const psNotHandled = typed => [L(U.av('ps-unsupported', 'Applet de commande réelle non gérée par le simulateur : ' + typed + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')];
@@ -528,7 +528,7 @@ def('get-adgroupmember', { p: ['identity', 'recursive', 'server'], pos: ['identi
   return { objs: grp.members.map(m => { const u = AD.userOf(A, m); const g2 = A.groups.find(x => lc(x.name) === lc(m)); return { __t: 'adgrp', DistinguishedName: u ? 'CN=' + u.name + ',' + u.ou : g2 ? 'CN=' + g2.name + ',' + g2.ou : m, Name: u ? u.name : m, ObjectClass: u ? 'user' : g2 ? 'group' : '', SamAccountName: u ? u.sam : m }; }) };
 });
 def('get-adgroup', { p: ['identity', 'filter'], pos: ['identity'], sw: [] }, (ctx, P) => { const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad; let gs = A.groups; if (P.identity) gs = gs.filter(x => lc(x.name) === lc(P.identity));
-  else if (P.filter) { const test = adFilter(P.filter, { name: x => x.name, samaccountname: x => x.name }); if (!test) return { err: filterNotHandled(ctx) }; gs = gs.filter(test); } return { objs: gs.map(x => ({ __t: 'adgroup', DistinguishedName: 'CN=' + x.name + ',' + x.ou, GroupCategory: 'Security', GroupScope: x.scope === 'DomainLocal' ? 'DomainLocal' : 'Global', Name: x.name, ObjectClass: 'group', SamAccountName: x.name })) }; });
+  else if (P.filter) { const test = adFilter(P.filter, { name: x => x.name, samaccountname: x => x.name, groupscope: x => (x.scope === 'DomainLocal' ? 'DomainLocal' : 'Global'), groupcategory: () => 'Security', distinguishedname: x => 'CN=' + x.name + ',' + x.ou }); if (!test) return { err: filterNotHandled(ctx) }; gs = gs.filter(test); } return { objs: gs.map(x => ({ __t: 'adgroup', DistinguishedName: 'CN=' + x.name + ',' + x.ou, GroupCategory: 'Security', GroupScope: x.scope === 'DomainLocal' ? 'DomainLocal' : 'Global', Name: x.name, ObjectClass: 'group', SamAccountName: x.name })) }; });
 const adList = x => ({ __t: 'adgroup', DistinguishedName: 'CN=' + x.name + ',' + x.ou, GroupCategory: 'Security', GroupScope: x.scope === 'DomainLocal' ? 'DomainLocal' : 'Global', Name: x.name, ObjectClass: 'group', SamAccountName: x.name });
 def('search-adaccount', { p: ['server', 'searchbase'], pos: [], sw: ['lockedout', 'accountdisabled', 'accountexpired', 'passwordexpired', 'passwordneverexpires', 'usersonly', 'computersonly'] }, (ctx, P) => {
   const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad;
@@ -1057,7 +1057,10 @@ W_.psPipeline = function (s, text) {
     if (/^[A-Za-z]+-[A-Za-z]+$/.test(psTokens(segs[0])[0] || '') && !W_.cmds[firstTok]) return { out: render({ err: psError(psTokens(segs[0])[0], 'Le terme «' + psTokens(segs[0])[0] + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + psTokens(segs[0])[0] + ':String) [], CommandNotFoundException', 'CommandNotFoundException', segs[0]) }), ok: false };
     return null;
   }
-  let res = runStatement(segs[0], ctx, null) || { objs: [] };
+  /* « (applet).Propriété » : si l'applet n'est pas modélisée, on répond comme à l'applet seule (jamais un écran vide) */
+  const par = segs[0].match(/^\((.+)\)\.[\w.]+$/s);
+  if (par) { const inner = lc(psTokens(splitTop(par[1], '|')[0] || '')[0] || ''); if (inner && !CMD[ALIAS[inner] || inner] && !/^[$("']/.test(inner)) return W_.psPipeline(s, par[1]); }
+  let res = runStatement(segs[0], ctx, null) || { err: [L(U.av('ps-expression', 'Expression réelle non gérée par le simulateur : seules les formes « (applet).Propriété » avec des filtres simples sont comprises.'), 'w'), L('')] };
   if (res.err) { const o = render(res); return { out: o, ok: false, mutated: res.mutated }; }
   let objs = res.objs || []; let mutated = !!res.mutated; let impact = res.impact; let fmt = null; const outLines = []; let head = res;
   const errAcc = [].concat(res.errLines || []); const warnAcc = [].concat(res.warn || []); const rawAcc = [].concat(res.raw || []); let clear = !!res.clear;
@@ -1086,7 +1089,7 @@ W_.psPipeline = function (s, text) {
       const lines = objs.map(o => typeof o === 'string' ? o : (o && typeof o === 'object' ? formatDefault([o]).map(x => (typeof x === 'string' ? x : x.t)).join('\n') : String(o))).join('\n').split('\n').map(x => L(x));
       const r3 = s.runFilter(segs[i], lines); r3.out.forEach(x => outLines.push(x)); objs = []; head = { objs: [] }; continue;
     }
-    if (unsupportedHere(d, nm, fn)) return { out: psNotHandled(toks[0]), ok: false, mutated };
+    if (unsupportedHere(d, nm, fn) || E.REAL_CMD_UNSUPPORTED[fn]) return { out: psNotHandled(toks[0]), ok: false, mutated };
     return { out: render({ err: psError(nameCase(nm), 'Le terme «' + toks[0] + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable.', 'ObjectNotFound: (' + toks[0] + ':String) [], CommandNotFoundException', 'CommandNotFoundException', segs[i]) }), ok: false };
   }
   const final = render({ objs, raw: rawAcc, errLines: errAcc, warn: warnAcc, table: head.table, head: head.head, fmt: head.fmt }, fmt);

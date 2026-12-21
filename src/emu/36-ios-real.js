@@ -21,11 +21,12 @@ add('UP', '', 'show inventory|show environment|show lldp|show sessions|show host
 add('UP', '', 'show ip cef|show ipv~6|show ip route =|show ip dhcp snooping|show ip arp inspection');
 add('UP', 'sw', 'show power inline|show sdm prefer|show vtp|show udld|show errdisable|show interfaces counters|show interfaces * counters|show interfaces * trunk|show interfaces status err-disabled');
 add('UP', 'sw', 'show spanning-tree summary|show spanning-tree interface|show spanning-tree detail|show spanning-tree root|show spanning-tree bridge|show etherchannel port-channel|show etherchannel detail|show etherchannel protocol');
-add('UP', 'rt', 'show ip ospf database|show ip sla|show track');
+add('UP', 'sw', 'show ip interface fastethernet#|show ip interface gigabitethernet#|show ip igmp snooping|show ip dhcp binding|show ip dhcp pool|show ip dhcp conflict|show ip dhcp server');
+add('UP', 'rt', 'show ip eigrp|show ip bgp|show ip ospf database|show ip sla|show track');
 add('UP', '', 'ping * source|ping * size|ping * timeout|ping * df-bit|traceroute * numeric|traceroute * source|traceroute * probe');
 
 /* ---- mode privilégié ---- */
-add('P', '', 'show boot|show flash|show crypto|show tech-support|show file systems|show archive|dir~|verify /md5|verify flash:|more flash:|more nvram:|more system:');
+add('P', '', 'reload in|reload at|reload cancel|show controllers|show boot|show flash|show crypto|show tech-support|show file systems|show archive|dir~|verify /md5|verify flash:|more flash:|more nvram:|more system:');
 add('P', 'sw', 'show monitor|test cable-diagnostics');
 add('P', 'rt', 'show license');
 add('P', '', 'clock set|clear ip dhcp binding|undebug all|no debug all');
@@ -35,16 +36,17 @@ add('P', '', 'copy running-config tftp|copy running-config ftp|copy startup-conf
 /* ---- configuration globale ---- */
 add('C', '', 'security passwords|login block-for|login on-success|login on-failure|login delay|errdisable recovery|errdisable detect|aaa|radius server|radius-server|tacacs server|tacacs-server|dot1x|lldp|archive|alias|boot system|clock summer-time|kerberos|key chain|control-plane|class-map|policy-map|banner login|banner exec');
 add('C', '', 'ip name-server|ip http|ip scp|ip cef|ip classless|ip subnet-zero|ip access-list resequence|ip prefix-list|ip tftp source-interface|ip ftp|route-map');
-add('C', 'sw', 'ip dhcp snooping|ip arp inspection|ip routing|vtp|mac address-table|monitor session|sdm prefer|mls qos|power inline|system mtu');
+add('C', 'sw', 'udld enable|udld aggressive|ip igmp snooping|ip dhcp snooping|ip arp inspection|ip routing|vtp|mac address-table|monitor session|sdm prefer|mls qos|power inline|system mtu');
 add('C', 'rt', 'config-register|router rip|router eigrp|router bgp|ipv~6|interface loopback#|interface tunnel#|crypto isakmp|crypto ipsec|crypto map|ip sla|track|ip flow-export|line aux|voice-port|zone security|zone-pair|object-group');
 
 /* ---- configuration d'interface ---- */
-add('I', '', 'cdp enable|lldp transmit|lldp receive|load-interval|keepalive|service-policy|arp timeout|logging event');
+add('I', '', 'bandwidth|delay|cdp enable|lldp transmit|lldp receive|load-interval|keepalive|service-policy|arp timeout|logging event');
 add('I', 'sw', 'switchport voice|switchport mode dynamic|switchport protected|switchport block|switchport port-security aging|mdix|storm-control|ip dhcp snooping|ip arp inspection|udld port|authentication|dot1x|power inline|mls qos|priority-queue|srr-queue|macro');
 add('I', 'rt', 'mtu|ip mtu|ip tcp adjust-mss|ip proxy-arp|ip redirects|ip unreachables|ip directed-broadcast|ip ospf network|ip ospf authentication|ip ospf message-digest-key|ipv~6|negotiation|media-type|zone-member|crypto map');
 
 /* ---- sous-modes ---- */
 add('L', '', 'privilege level|history|session-limit|absolute-timeout|flowcontrol|stopbits|autocommand|motd-banner|length|width|ipv~6 access-class');
+add('L', '', 'login local|transport input');   /* formes « no … » dont l'effet exact n'est pas modélisé */
 add('R', '', 'redistribute|maximum-paths|area|timers|distance|default-metric|neighbor|summary-address');
 add('D', '', 'option|client-identifier|host|next-server|netbios-name-server|bootfile|update|import');
 

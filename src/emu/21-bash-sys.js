@@ -557,7 +557,10 @@ function sqlSession(s, p, tgt, row) {
     const out = new E.Out(); const t = line.trim();
     if (!t) return { out: [] };
     if (/^(exit|quit|\\q)\s*;?$/i.test(t)) { out.l('Bye'); return { out: out.lines, pop: true, exit: false }; }
-    this.buf += (this.buf ? ' ' : '') + t; if (!/;\s*$/.test(this.buf) && !/\\g$/.test(this.buf)) return { out: [] };
+    /* commandes du client mysql : sans « ; », comme sur le vrai */
+    if (/\\c\s*;?$/.test(t)) { this.buf = ''; return { out: [] }; }
+    if (!this.buf && /^(help|status|\\s|\\h|\\\?|\?)\s*;?$/i.test(t)) { out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + t.slice(0, 40)), 'w'); return { out: out.lines }; }
+    this.buf += (this.buf ? ' ' : '') + t; if (!/;\s*$/.test(this.buf) && !/\\g$/.test(this.buf) && !/^use\s+`?\w+`?$/i.test(this.buf)) return { out: [] };
     const q = this.buf.replace(/;\s*$/, '').replace(/\\g$/, '').trim(); this.buf = ''; let m;
     if (/^show\s+databases$/i.test(q)) { const dbs = dev.db.databases.filter(x => row.db === '*' ? true : x === row.db || x === 'information_schema').slice().sort(); table(['Database'], dbs.map(x => [x])).forEach(l => out.l(l)); }
     else if ((m = q.match(/^use\s+`?(\w+)`?$/i))) { if (!dev.db.databases.includes(m[1])) out.l('ERROR 1049 (42000): Unknown database \'' + m[1] + '\'', 'e'); else if (!canSee(m[1]) && m[1] !== 'information_schema') out.l("ERROR 1044 (42000): Access denied for user '" + p.user + "'@'" + tgt.ip + "' to database '" + m[1] + "'", 'e'); else { cur = m[1]; out.l('Database changed'); } }
@@ -597,7 +600,8 @@ function sqlSession(s, p, tgt, row) {
       }
       else if (/^flush\s+privileges$/i.test(q)) out.l('Query OK, 0 rows affected (0.001 sec)\n');
       else out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + q.slice(0, 40)), 'w');
-    } else if (/^(select|insert|update|delete|set|describe|desc|explain|truncate|replace|call|source)\b/i.test(q)) out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + q.slice(0, 40)), 'w');
+    } else if (/^show\s+((full\s+)?(processlist|columns|tables)|(global\s+|session\s+)?(variables|status)|create|engines?|character\s+set|charset|collation|warnings|errors|index(es)?|keys|table\s+status|triggers|events|plugins|privileges|master\s+status|slave\s+status|open\s+tables|(procedure|function)\s+status)\b/i.test(q)
+      || /^(select|insert|update|delete|set|describe|desc|explain|truncate|replace|call|source|begin|commit|rollback|start\s+transaction|lock|unlock|optimize|analyze|check|repair|kill|reset)\b/i.test(q)) out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + q.slice(0, 40)), 'w');
     else out.l('ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near \'' + q.slice(0, 30) + '\' at line 1', 'e');
     const res = { out: out.lines }; if (this.changedFlag) { res.mutated = true; this.changedFlag = false; } return res;
   };

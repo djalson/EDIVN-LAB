@@ -66,6 +66,15 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - **Écarts assumés** : les réglages s'appliquent à l'enregistrement (la vraie interface demande de redémarrer l'instance dans certains cas) ; un fichier `custom.rules` invalide est accepté à l'enregistrement mais l'instance ne démarre pas (texte d'erreur propre au jeu, pas celui de Snort) ; « default » pour HOME_NET et la liste de passage = adresses/sous-réseaux des interfaces, passerelles, DNS, routes et VPN (contenu exact à vérifier).
 - **Textes à confirmer sur capture** (`docs/A-VERIFIER.md`, clés `pfsense-gui-snort*`, `snort-*`) : libellés et colonnes de tous les écrans, messages d'enregistrement, ligne « Snort IDS/IPS Daemon » de Status ▸ Services, libellés des classtype, journal de pare-feu d'un blocage. Captures demandées : lot E (E1 à E6) de `docs/CAPTURES-A-DEMANDER-V21.md`.
 
+## Commandes réelles non modélisées
+
+Les trois terminaux distinguent une commande qui n'existe pas d'une commande qui existe mais que le simulateur ne modélise pas. Les listes sont volontairement limitées aux commandes sûres : une commande réelle absente des listes répond encore comme une commande inconnue.
+
+- IOS : la liste n'est consultée que lorsque l'interpréteur allait refuser la ligne. Les abréviations acceptées pour ces commandes sont approximatives (deux lettres au moins par mot), et « ? » ne les propose pas.
+- Un mode de configuration non modélisé (`router rip`, `interface loopback 0`…) n'est pas ouvert : les lignes tapées ensuite sont lues en configuration globale.
+- PowerShell : les filtres AD ne comprennent que « Champ -eq|-ne|-like|-notlike valeur », reliés par `-and`.
+- `findstr` sans `/l` ni `/c:` traite ici la chaîne comme un texte exact (le vrai `findstr` l'interprète comme une expression régulière simple).
+
 ## Accueil, décor et thèmes
 - Illustrations pixel-art, mascotte et **décor de salle serveur** dessinés dans le code (SVG, couleurs tirées du thème actif), aucune police ni asset tiers ; la pile de polices est celle du système (la police monospace de l'accueil dépend donc de l'OS).
 - Le décor est ancré à gauche et pensé pour des fenêtres de **1280 px de large ou plus** ; en dessous il est simplement rogné (les 4 chats cachés restent dans les 1 100 premiers pixels). Testé à 1024, 1280 et 1440 px.

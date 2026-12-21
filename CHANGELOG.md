@@ -4,6 +4,11 @@
 
 ### Corrections
 - Quatre plantages de terminaux : `ip route add default via …` sans « dev » sur Debian, applets Active Directory sur une machine sans les outils, `Test-Connection` sans cible, `show interfaces description` sur les commutateurs.
+- **Commandes réelles refusées** : un terminal ne répond plus « Invalid input », « n'est pas reconnu » ou « command not found » à une commande qui existe sur le matériel. Il dit « commande réelle non gérée par le simulateur » (IOS : `src/emu/36-ios-real.js` ; Windows : tables `REAL_CMD_UNSUPPORTED`, `REAL_PS_UNSUPPORTED`, `REAL_PS_ROLE` ; Debian : paquets installés d'office).
+- **Cisco** : `service password-encryption` (type 7), `show interfaces [<if>] switchport`, `no switchport mode`, `no switchport access vlan`, `no name`, `no network` / `no lease` / `no domain-name` (DHCP), `no exec-timeout`, `no logging synchronous`, `no ip nat pool`. « switchport mode access » saisi sur le VLAN 1 apparaît dans la configuration.
+- **Windows** : `findstr`, `find`, `more` sur des fichiers ; `Search-ADAccount`, `Get-ADPrincipalGroupMembership`, `Import-Module`, `Select-String`, `Out-File`, `(commande).Propriété` ; redirections `>nul`, `2>nul`, `2>&1`, `>$null`, et `>` / `>>` en PowerShell.
+- **PowerShell, pièges corrigés** : un filtre entre accolades (`-Filter {Enabled -eq $false}`) était ignoré et renvoyait tous les comptes ; une action sur un tube (`… | Disable-ADAccount`) ne traitait que le premier objet ; `Select-Object -ExpandProperty` numérotait les valeurs.
+- **Debian** : `diff`.
 
 ### HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
 

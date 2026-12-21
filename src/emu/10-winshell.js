@@ -183,7 +183,7 @@ WinShell.prototype.splitChain = function (line) {
     if (c === '"') q = !q;
     if (!q && c === '&' && line[i + 1] === '&') { parts.push({ text: cur, op }); cur = ''; op = '&&'; i++; continue; }
     if (!q && c === '|' && line[i + 1] === '|') { parts.push({ text: cur, op }); cur = ''; op = '||'; i++; continue; }
-    if (!q && c === '&') { parts.push({ text: cur, op }); cur = ''; op = '&'; continue; }
+    if (!q && c === '&' && line[i - 1] !== '>') { parts.push({ text: cur, op }); cur = ''; op = '&'; continue; }
     if (!q && c === ';' && this.mode === 'ps') { parts.push({ text: cur, op }); cur = ''; op = ';'; continue; }
     cur += c;
   }
@@ -191,7 +191,26 @@ WinShell.prototype.splitChain = function (line) {
   return parts.filter(p => p.text.trim());
 };
 WinShell.prototype.splitPipe = function (s) { const out = []; let cur = '', q = false; for (const c of s) { if (c === '"') q = !q; if (c === '|' && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
+/* « >nul », « 2>nul », « 2>&1 » (en PowerShell : $null) et « 2>fichier » : redirections de flux en fin de ligne, hors guillemets */
+WinShell.prototype.streamRedirect = function (text) {
+  const nul = this.mode === 'ps' ? '\\$null' : 'nul';
+  const re = new RegExp('^(.*?)\\s*(?:(2>&1)|(2)>>?\\s*(' + nul + ')|[1*]?>>?\\s*(' + nul + ')|\\s2>(>?)\\s*("[^"]+"|[^\\s>&]+))\\s*$', 'i');
+  let rest = text, quietOut = false, quietErr = false, errFile = null, errAppend = false, found = false, m;
+  while ((m = rest.match(re)) && m[1].split('"').length % 2 === 1 && m[1].trim()) {
+    found = true; rest = m[1];
+    if (m[3]) quietErr = true; else if (m[5]) quietOut = true; else if (m[7]) { errFile = m[7].replace(/^"|"$/g, ''); errAppend = m[6] === '>'; }
+  }
+  return found ? { rest, quietOut, quietErr, errFile, errAppend } : null;
+};
 WinShell.prototype.runPipeline = function (text) {
+  const sr = this.streamRedirect(text);
+  if (sr) {
+    const r = this.runPipeline(sr.rest);
+    if (sr.errFile) { const errs = r.out.filter(x => x.k === 'e').map(x => x.t); const w = this.writeFile(W_.normPath(this.cwd, sr.errFile), errs.join('\r\n') + (errs.length ? '\r\n' : ''), sr.errAppend, r); if (!w.ok) return w; r.out = r.out.filter(x => x.k !== 'e'); r.mutated = true; }
+    if (sr.quietErr) r.out = r.out.filter(x => x.k !== 'e');
+    if (sr.quietOut) r.out = r.out.filter(x => x.k === 'e');
+    return r;
+  }
   /* redirection >, >> en PowerShell (en cmd : plus bas) ; un « > » entre guillemets n'en est pas une */
   if (this.mode === 'ps') {
     const m = text.match(/^(.*?[^-\s=]\s*)(>>?)\s*("[^"]+"|'[^']+'|[^\s>'"]+)\s*$/);
@@ -275,6 +294,7 @@ WinShell.prototype.runFilter = function (cmd, input) {
     const first = args.indexOf('-First'); if (first >= 0) { const n = +args[first + 1]; return { out: input.slice(0, n + 2), ok: true }; }
     return { out: input.slice(), ok: true };
   }
+  if (REAL_CMD_UNSUPPORTED[name]) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   return { out: [L('\'' + args[0] + '\' n’est pas reconnu en tant que commande interne ou externe,', 'e'), L('un programme exécutable ou un fichier de commandes.', 'e')], ok: false };
 };
 
