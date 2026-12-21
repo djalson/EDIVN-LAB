@@ -20,7 +20,7 @@ UI.Frame = function (run, devId, main, opts) {
   body.append(main, rigHost);
   let rigBuilt = false;
   const bMain = h('button.btn.small.on', { on: { click: () => show('main') } }, opts.mainLabel || 'Écran');
-  const bRig = h('button.btn.small', { on: { click: () => show('rig') } }, 'Poste physique (arrière, câbles, alimentation)');
+  const bRig = h('button.btn.small', { on: { click: () => show('rig') } }, 'Poste physique', h('span.flong', ' (arrière, câbles, alimentation)'));
   const state = h('span.fstate');
   bar.append(UI.icon(opts.icon || 'server', 18), h('b', devId), h('span.muted', { style: { marginLeft: '6px' } }, opts.subtitle || ''), h('div.grow'), state, bMain, bRig);
   function show(w) {

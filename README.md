@@ -35,6 +35,8 @@ Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Syst�
 
 **PC modeste.** Rien n'est calculé en 3D pendant le jeu : ce sont des images préparées à l'avance, sans flou en direct. Le réglage « Graphismes » (accueil, « Outils et options ») a trois positions : Auto (défaut), Complets, Légers. En automatique, le jeu passe en graphismes légers sur une très petite machine (2 cœurs ou 2 Go au plus) ou si l'écran d'entrée mesure des images trop lentes : plus aucune animation décorative, scène immobile.
 
+**Téléphone et clavier.** Sous 760 px de large, le jeu passe en une colonne : ticket, liste des équipements, puis chaque console en plein écran, avec une barre de touches (Tab, flèches, Ctrl, `?`) dans les terminaux. Sur ordinateur, la carte, la baie et les fenêtres du jeu se pilotent aussi sans souris.
+
 ## Trois façons de jouer
 - **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`. Un second parcours **Sécurisation** (pilote : chapitre 13, « Le moindre privilège ») fait d'abord construire un service (mission de mise en place), puis le dépanner ; il s'ouvre après la campagne. Détail : `docs/CHANTIERS.md`.
 - **Astreinte** : ticket du jour et incidents à plusieurs pannes.
@@ -45,7 +47,7 @@ Après chaque ticket résolu, une **fiche d'intervention** demande la cause raci
 ## Jouer (bac à sable)
 Au premier lancement, un **tutoriel de prise en main** (≈ 2 min, passable) propose de découvrir le ticket, la carte,
 le bureau Windows, les indices et la clôture. Il se relance depuis l'accueil (« Revoir le tutoriel »).
-1. Sur l'accueil (le bureau en 3D, le chat en mascotte), choisir le niveau (Junior → Chaos) et le mode (guidé, libre, évaluation chronométrée). La graine est tirée au hasard (le formateur peut la fixer dans « Options formateur ») ; elle est rappelée au débrief avec « Rejouer cet incident ». La mascotte donne un conseil au clic ; 4 chats se cachent dans le décor. Le thème de l'interface se change depuis l'accueil (7 thèmes).
+1. Sur l'accueil (le bureau en 3D, le chat en mascotte), choisir le niveau (Junior → Chaos) et le mode (guidé, libre, évaluation chronométrée). La graine est tirée au hasard (le formateur peut la fixer dans « Options formateur ») ; elle est rappelée au débrief avec « Rejouer cet incident ». La mascotte donne un conseil au clic ; 4 chats se cachent dans le décor. Le thème de l'interface se change depuis l'accueil (8 thèmes, et 2 de prestige aux niveaux 30 et 40).
 2. « Prendre le ticket » : un utilisateur décrit la panne comme dans la vraie vie (vague, parfois faux). **Admin = 2 pannes dans le même ticket, Cyber = 3, Chaos = 4** (tirées de tous les modules, natures différentes, parfois masquées entre elles).
 3. Diagnostiquer et réparer **depuis les vraies interfaces** : bureau Windows (Server 2022 et postes clients : MMC, services, observateur
    d'événements, cmd, PowerShell, connexions réseau, pare-feu), consoles Debian (bash), Cisco IOS, interface web pfSense,

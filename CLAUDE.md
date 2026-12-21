@@ -23,6 +23,7 @@ Les tests d'interface lisent `dist/` : **toujours reconstruire avant**.
 - `src/ui`, `src/css` : interfaces.
 - `assets/entry` + `tools/blender` : écran d'entrée 3D (images rendues sous Blender, embarquées par `build.js` ; scripts de rendu). Présentation seulement : il ne touche ni au moteur, ni aux pannes, ni au barème. Lire `docs/ASSETS-ENTREE.md`.
 - Habillage commun : `src/css/43-da.css`, portée `.v3ui` (jamais les interfaces simulées), couleurs du thème uniquement. `assets/ui` : icônes 3D de la carte (`tools/blender/icons.py`).
+- Écran étroit et tactile : `src/ui/05-device.js` pose `html.phone` et `html.touch` ; mise en page dans `src/css/44-phone.css`, saisie tactile des terminaux dans `src/ui/32-softkeys.js`. Un élément dessiné et cliquable passe par `UI.keyable` pour rester atteignable au clavier (`tests/ui/keyboard.js` le vérifie).
 - Performance : pas de `backdrop-filter`, pas de flou ni d'ombre animée ; on n'anime que `transform` et `opacity`. Toute nouvelle animation décorative doit s'arrêter avec `html.gfx-light` (`src/ui/86-gfx.js`) et `prefers-reduced-motion`.
 - `build.js` concatène tout, dans l'ordre alphabétique de chaque dossier.
 

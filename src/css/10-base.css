@@ -51,8 +51,9 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 .stepitem::before { content: "▸ "; color: var(--accent); }
 
 /* ---- onglets de site ---- */
-.tabs { display: flex; gap: 2px; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; align-items: flex-end; }
-.tabs .tab { padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; cursor: pointer; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; align-items: flex-end; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs .tab { flex: 0 0 auto; white-space: nowrap; padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; cursor: pointer; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .tabs .tab:hover { color: var(--text); }
 .tabs .tab.on { background: var(--bg); border-color: var(--line); color: var(--text); }
 .tabs .tab .x { margin-left: 4px; opacity: .6; }
