@@ -14,6 +14,7 @@
 - Le jeton d'un contrôleur de domaine contient « Contrôleurs de domaine », plus « Ordinateurs du domaine ».
 - Supprimer un objet d'annuaire créé pendant la mission (compte de test) ne compte plus comme une action dangereuse.
 - Une adresse très longue dans un ticket ne déborde plus de sa carte.
+- `net accounts /lockoutthreshold:…` était ignoré en silence : l'option est annoncée « non gérée ». `Get-WinEvent -FilterHashtable` accepte les clés en minuscules et annonce celles qu'il ne gère pas. Ajouts : `Get-WinEvent -ListLog`, `Set-ADUser -Enabled`, `Set-NetFirewallRule -Enabled`.
 
 ## Non publié — HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
 
