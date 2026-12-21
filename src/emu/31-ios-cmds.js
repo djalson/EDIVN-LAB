@@ -213,29 +213,54 @@ def('C', 'hostname <word>', 'Set system\'s network name', function (a, rest, o, 
   this.d.hostname = a[0]; this.mut(r, 'hostname');
 });
 def('C', 'no hostname', 'Set system\'s network name', function (a, rest, o, r) { this.d.hostname = this.d.kind === 'ios-sw' ? 'Switch' : 'Router'; this.mut(r, 'hostname'); });
+/* « password [0|7] xxx » : un mot de passe collé en type 7 est déchiffré (pour l'authentification) et reste affiché en type 7 */
+function typedPwd(rest, o) {
+  const last = rest[rest.length - 1];
+  if (rest.length > 1 && rest[rest.length - 2] === '7') {
+    const clear = I.type7decode(last); if (clear === null) { o.l(U.av('ios-type7-bad', 'Invalid encrypted password: ') + last); return null; }
+    return { pw: clear, enc: last.toUpperCase() };
+  }
+  return { pw: last };
+}
+def('C', 'service password-encryption', 'Encrypt system passwords', function (a, rest, o, r) { this.d.pwdEncrypt = true; this.mut(r, 'service'); });
+def('C', 'no service password-encryption', 'Encrypt system passwords', function (a, rest, o, r) {
+  const d = this.d; if (!d.pwdEncrypt) return;
+  /* les mots de passe déjà chiffrés le restent : seuls les suivants seront en clair */
+  if (d.enablePwd !== undefined && !d.enableSecret) d.enablePwdEnc = d.enablePwdEnc || true;
+  (d.users || []).forEach(u => { if (u.kind === 'password') u.enc = u.enc || true; });
+  Object.keys(d.lines || {}).forEach(k => { const c = d.lines[k]; if (c.password) c.passwordEnc = c.passwordEnc || true; });
+  delete d.pwdEncrypt; this.mut(r, 'service');
+});
 def('C', 'enable secret *rest', 'Assign the privileged level secret', function (a, rest, o, r) {
   if (!rest.length) { o.l('% Incomplete command.'); o.l(''); return; }
   let v = rest[rest.length - 1]; if (rest.length === 1 && /^[0-9]$/.test(rest[0])) { o.l('% Incomplete command.'); return; }
   if (rest[0] === '4' || rest[0] === '3') { o.l('% Invalid type specified'); return; }
-  this.d.enablePwd = v; this.d.enableSecret = true; this.mut(r, 'enable');
+  this.d.enablePwd = v; this.d.enableSecret = true; delete this.d.enablePwdEnc; this.mut(r, 'enable');
 });
 def('C', 'enable password *rest', 'Assign the privileged level password (UNSAFE)', function (a, rest, o, r) {
   if (!rest.length) { o.l('% Incomplete command.'); return; }
-  this.d.enablePwd = rest[rest.length - 1]; this.d.enableSecret = false; this.mut(r, 'enable');
+  const t = typedPwd(rest, o); if (t === null) return;
+  this.d.enablePwd = t.pw; this.d.enableSecret = false; if (t.enc) this.d.enablePwdEnc = t.enc; else delete this.d.enablePwdEnc; this.mut(r, 'enable');
 });
 def('C', 'no enable secret', 'Assign the privileged level secret', function (a, rest, o, r) { if (this.d.enableSecret) { this.d.enableSecret = false; this.d.enablePwd = undefined; this.mut(r, 'enable'); } });
 def('C', 'no enable password', 'Assign the privileged level password (UNSAFE)', function (a, rest, o, r) { if (!this.d.enableSecret) { this.d.enablePwd = undefined; this.mut(r, 'enable'); } });
 def('C', 'username <word> *rest', 'Establish User Name Authentication', function (a, rest, o, r) {
-  let priv = 1, pwd; const t = rest.slice();
+  let priv = 1, pwd, kind, enc; const t = rest.slice();
   while (t.length) {
     const w = t.shift().toLowerCase();
     if (w === 'privilege') { const n = +t.shift(); if (!(n >= 0 && n <= 15)) { o.l('% Invalid input detected'); return; } priv = n; }
-    else if (w === 'secret' || w === 'password') { if (/^[0578]$/.test(t[0] || '') && t.length > 1) t.shift(); pwd = t.shift(); }
+    else if (w === 'secret' || w === 'password') {
+      let type = ''; if (/^[0578]$/.test(t[0] || '') && t.length > 1) type = t.shift();
+      pwd = t.shift(); kind = w;
+      if (w === 'password' && type === '7' && pwd !== undefined) { const tp = typedPwd(['7', pwd], o); if (tp === null) return; pwd = tp.pw; enc = tp.enc; }
+    }
     else if (w === 'nopassword') pwd = undefined;
     else { o.l("% Invalid input detected at '^' marker."); return; }
   }
   const us = this.d.users = this.d.users || []; const ex = us.find(x => x.name === a[0]);
-  if (ex) { ex.priv = priv; if (pwd !== undefined) ex.pwd = pwd; } else us.push({ name: a[0], priv, pwd });
+  const u = ex || { name: a[0] }; if (!ex) us.push(u);
+  u.priv = priv;
+  if (pwd !== undefined) { u.pwd = pwd; if (enc) u.enc = enc; else delete u.enc; if (kind === 'password') u.kind = 'password'; else delete u.kind; }
   this.mut(r, 'user');
 });
 def('C', 'no username <word>', 'Establish User Name Authentication', function (a, rest, o, r) { this.d.users = (this.d.users || []).filter(x => x.name !== a[0]); this.mut(r, 'user'); });
@@ -392,8 +417,8 @@ def('I', 'shutdown', 'Shutdown the selected interface', function (a, rest, o, r)
 def('I', 'no shutdown', 'Shutdown the selected interface', function (a, rest, o, r) { eachIf(this, x => setShut(this, x, false, o, r)); });
 D('no switchport', 'Set switching mode characteristics'); D('no switchport port-security', 'Disable port security on the interface');
 function onlyPorts(s, o) { const refs = curRef(s); if (refs.some(x => x.kind !== 'port')) { o.l("% Invalid input detected at '^' marker."); return false; } return true; }
-def('I', 'switchport mode access', 'Set trunking mode to ACCESS unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'access'; }); this.mut(r, 'port'); }, { sw: true });
-def('I', 'switchport mode trunk', 'Set trunking mode to TRUNK unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'trunk'; if (x.obj.allowed === undefined) x.obj.allowed = 'all'; if (x.obj.native === undefined) x.obj.native = 1; }); this.mut(r, 'port'); }, { sw: true });
+def('I', 'switchport mode access', 'Set trunking mode to ACCESS unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'access'; x.obj.modeAccess = true; }); this.mut(r, 'port'); }, { sw: true });   /* modeAccess : mode saisi explicitement, réaffiché même sur le VLAN 1 */
+def('I', 'switchport mode trunk', 'Set trunking mode to TRUNK unconditionally', function (a, rest, o, r) { if (!onlyPorts(this, o)) return; eachIf(this, x => { x.obj.mode = 'trunk'; delete x.obj.modeAccess; if (x.obj.allowed === undefined) x.obj.allowed = 'all'; if (x.obj.native === undefined) x.obj.native = 1; }); this.mut(r, 'port'); }, { sw: true });
 D('switchport mode', 'Set trunking mode of the interface');
 def('I', 'switchport access vlan <vlan>', 'Set VLAN when interface is in access mode', function (a, rest, o, r) {
   if (!onlyPorts(this, o)) return;
@@ -492,8 +517,8 @@ D('transport input', 'Define which protocols to use when connecting to the termi
 def('L', 'login local', 'Local password checking', function (a, rest, o, r) { ln(this).login = 'local'; this.mut(r, 'line'); });
 def('L', 'login', 'Enable password checking', function (a, rest, o, r) { ln(this).login = 'login'; this.mut(r, 'line'); });
 def('L', 'no login', 'Enable password checking', function (a, rest, o, r) { ln(this).login = 'none'; this.mut(r, 'line'); });
-def('L', 'password *rest', 'Set a password', function (a, rest, o, r) { if (!rest.length) { o.l('% Incomplete command.'); return; } ln(this).password = rest[rest.length - 1]; this.mut(r, 'line'); });
-def('L', 'no password', 'Set a password', function (a, rest, o, r) { delete ln(this).password; this.mut(r, 'line'); });
+def('L', 'password *rest', 'Set a password', function (a, rest, o, r) { if (!rest.length) { o.l('% Incomplete command.'); return; } const t = typedPwd(rest, o); if (t === null) return; const c = ln(this); c.password = t.pw; if (t.enc) c.passwordEnc = t.enc; else delete c.passwordEnc; this.mut(r, 'line'); });
+def('L', 'no password', 'Set a password', function (a, rest, o, r) { delete ln(this).password; delete ln(this).passwordEnc; this.mut(r, 'line'); });
 def('L', 'access-class <word> in', 'Filter incoming connections', function (a, rest, o, r) { ln(this).accessClass = a[0]; this.mut(r, 'line'); });
 def('L', 'no access-class <word> in', 'Filter incoming connections', function (a, rest, o, r) { delete ln(this).accessClass; this.mut(r, 'line'); });
 def('L', 'no access-class <word>', 'Filter connections', function (a, rest, o, r) { delete ln(this).accessClass; this.mut(r, 'line'); });
