@@ -187,7 +187,8 @@ const DONE = 'La commande s’est terminée correctement.', DASH = '------------
 const usersOf = (s, args) => { const d = s.d; const lent = !d._rt.session; if (lent) { const u = (s.runas && s.runas.user) || s.user || 'Administrateur'; d._rt.session = { user: u, token: [...AD.token(s.W, d.win.domain, u)] }; } try { return net0.call(C, s, args[0], args[1], args[2]); } finally { if (lent) d._rt.session = null; } };
 C.net = C.net1 = function (s, a, o, r) {
   const d = s.d; const A = d.win && d.win.ad; const verb = lc(a[0]); const has = f => a.some(x => lc(x) === f);
-  if (verb === 'accounts' && AU.on(s.W)) { const res = net0.apply(this, arguments); if (has('/domain')) { const dc = AD.byDomain(s.W, d.win.domain); s.env.obs('netacc:' + d.id, !!dc && AD.passwordPolicy(s.W, dc.win.ad).lockoutThreshold > 0); } return res; }
+  if (verb === 'accounts' && (A || AU.on(s.W))) { const res = net0.call(this, s, A && a.length === 1 ? ['accounts', '/domain'] : a, o, r); if (A || has('/domain')) { const dc = AD.byDomain(s.W, d.win.domain); s.env.obs('netacc:' + d.id, !!dc && AD.passwordPolicy(s.W, dc.win.ad).lockoutThreshold > 0); } return res; }
+  if (A && verb === 'group' && !d._rt.session) return usersOf(s, [has('/domain') ? a : a.concat('/domain'), o, r]);
   if (!A || (verb !== 'user' && verb !== 'localgroup')) return net0.apply(this, arguments);
   const args = a.slice(1).filter(x => !/^\//.test(x)).map(unq); const add = has('/add'), del = has('/delete');
   const err = (n, t) => { o.e('L’erreur système ' + n + ' s’est produite.'); o.blank(); o.e(t); o.blank(); return { ok: false }; };

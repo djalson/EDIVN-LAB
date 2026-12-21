@@ -120,10 +120,10 @@ const T = {
 };
 /* o : { actor, target (compte), member, group, sub } */
 AU.text = function (A, id, o) {
-  const nb = A.netbios; const line = (k, v) => '\t' + k + ' :\t\t' + v; const actor = o.actor || 'Administrateur';
+  const nb = A.netbios; const line = (k, v) => '\t' + k + ' :\t\t' + v; const actor = o.actor || 'Administrateur'; const bg = o.group && A.groups.find(x => x.name === o.group), gnb = bg && bg.builtin ? 'BUILTIN' : nb;
   const L = [T[id] || '', '', 'Sujet :', line('ID de sécurité', nb + '\\' + actor), line('Nom du compte', actor), line('Domaine du compte', nb), line('ID d’ouverture de session', '0x' + U.hash8(actor + id).slice(0, 6).toUpperCase())];
   if (o.member) L.push('', 'Membre :', line('ID de sécurité', o.member.indexOf('\\') >= 0 ? o.member : nb + '\\' + o.member));
-  if (o.group) L.push('', 'Groupe :', line('ID de sécurité', nb + '\\' + o.group), line('Nom du groupe', o.group), line('Domaine du groupe', nb));
+  if (o.group) L.push('', 'Groupe :', line('ID de sécurité', gnb + '\\' + o.group), line('Nom du groupe', o.group), line('Domaine du groupe', gnb));
   if (o.target) L.push('', (id === 4720 ? 'Nouveau compte' : 'Compte cible') + ' :', line('ID de sécurité', nb + '\\' + o.target), line('Nom du compte', o.target), line('Domaine du compte', nb));
   if (o.sub) L.push('', 'Modification de la stratégie d’audit :', line('Sous-catégorie', o.sub));
   if (id !== 1102 && id !== 4719) L.push('', 'Informations supplémentaires :', line('Privilèges', '-'));
@@ -224,7 +224,7 @@ AU.forward = function (W, d) {
       const key = c.code + '|' + v; if (st.err !== key || t - (st.errAt || 0) >= 900) { const m = MSG105[c.code]; plug(W, d, 105, 'Avertissement', 'Le redirecteur rencontre un problème de communication avec le gestionnaire d’abonnements à l’adresse ' + (mgr ? mgr.url : v) + '.' + (m[0] ? ' Le code d’erreur est ' + m[0] + ' et' : '') + ' le message d’erreur est : ' + m[1]); st.err = key; st.errAt = t; }
       st.state = c.code; st.dev = null;
     } else {
-      st.err = null; st.state = 'ok'; st.dev = c.dev.id; const seen = {};
+      st.err = null; st.state = 'ok'; st.dev = st.was = c.dev.id; const seen = {};
       (c.dev.win.wec.subs || []).filter(s => s.enabled !== false && AU.allowed(W, s, d)).forEach(s => {
         seen[s.id] = 1; const can = AU.canReadSecurity(d); const prev = st.subs[s.id];
         if (!prev || prev.can !== can) {
@@ -252,8 +252,8 @@ AU.forward = function (W, d) {
 AU.status = function (W, col, sub) {
   const out = []; const en = sub.enabled !== false; const svc = WIN.svcRunning(col, 'Wecsvc');
   for (const id of Object.keys(W.dev)) {
-    const d = W.dev[id]; const w = d._rt && d._rt.wef; if (!w || w.dev !== col.id && !(w.seen || {})[sub.id]) continue;
-    const s = w.subs[sub.id]; if (!s) continue; w.seen = w.seen || {}; w.seen[sub.id] = 1;
+    const d = W.dev[id]; const w = d._rt && d._rt.wef; if (!w || w.was !== col.id) continue;
+    const s = w.subs[sub.id]; if (!s) continue;
     const link = w.state === 'ok'; out.push({ host: AU.fqdn(d), state: !en ? 'Disabled' : link && s.can ? 'Active' : 'Inactive', err: s.can ? 0 : 5004, last: s.last });
   }
   return { state: !svc ? 'Inactive' : en ? 'Active' : 'Disabled', sources: out };
@@ -275,20 +275,25 @@ SIM.World.prototype.touch = function (why) {
 const gp0 = AD.applyGP;
 AD.applyGP = function (W, hostId, sam, opts) { const r = gp0(W, hostId, sam, opts); const d = W.dev[hostId]; if (AU.has(d) && r && r.ok) { AU.refresh(W, d); if (d._rt.wef) d._rt.wef.next = 0; } return r; };
 const reboot0 = S.reboot;
-S.reboot = function (W, s) { const r = reboot0(W, s); const d = W.d(s.dev); if (d.win && (AU.has(d) || d.win.wec)) { AU.onBoot(W, d); W.touch('reboot'); } return r; };
+S.reboot = function (W, s) { const d = W.d(s.dev); if (AU.has(d)) d._rt.nsReader = AU.nsMember(domA(W, d)); const r = reboot0(W, s); if (d.win && (AU.has(d) || d.win.wec)) { AU.onBoot(W, d); W.touch('reboot'); } return r; };
 /* injection et corrections scriptées : l'état change sans auteur, aucun événement d'annuaire n'est fabriqué */
 const run0 = F.runSteps;
 F.runSteps = function (W, steps, ctx) { const q = W._quiet; W._quiet = true; try { return run0(W, steps, ctx); } finally { W._quiet = q; } };
 
 /* ------------------------------------------------------------------ étapes */
-/* événement passé (récit d'une panne) : { dev, id, ageSec, actor, target, member, group, from (poste), fwd: collecteur, only: 'fwd' } */
+/* événement passé (récit d'une panne) : { dev, id, ageSec, actor, target, member, group, from (poste), fwd: collecteur, only: 'fwd', live: partira au prochain contact } */
+/* 4625 sur un contrôleur = ouverture de session RÉSEAU (type 3) refusée par lui, ici en NTLM ; un échec Kerberos y laisserait un 4771 */
+const text4625 = (W, A, s) => {
+  const line = (k, v) => '\t' + k + ' :\t\t' + v; const from = s.from || 'PC-02', ip = W.dev[from] && N.l3up(W, W.dev[from])[0];
+  return ['Échec d’ouverture de session d’un compte.', '', line('Type d’ouverture de session', 3), '', 'Compte pour lequel l’ouverture de session a échoué :', line('Nom du compte', s.target), line('Domaine du compte', A.netbios), '', 'Informations sur l’échec :', line('Raison de l’échec', 'Nom d’utilisateur inconnu ou mot de passe incorrect.'), line('État', '0xC000006D'), line('Sous-état', '0xC000006A'), '', 'Informations sur le réseau :', line('Nom de la station de travail', from), line('Adresse du réseau source', ip ? ip.ip : '-'), '', 'Informations détaillées sur l’authentification :', line('Package d’authentification', 'NTLM')].join('\n');
+};
 S['audit.ev'] = function (W, s) {
   const d = W.d(s.dev), A = domA(W, d); let e;
-  if (s.id === 4625 || s.id === 4771) e = { id: s.id, level: 'Audit des échecs', source: SRC_AUDIT, msg: s.id === 4771 ? 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + s.target + '\nCode d’échec : 0x18' : 'Échec d’ouverture de session d’un compte.\n\nCompte : ' + s.target + '\nStation de travail : ' + (s.from || 'PC-02') + '\nÉtat : 0xC000006D\nSous-état : 0xC000006A' };
+  if (s.id === 4625) e = { id: 4625, level: 'Audit des échecs', source: SRC_AUDIT, msg: text4625(W, A, s) };
   else e = { id: s.id, level: 'Succès de l’audit', source: s.id === 1102 ? SRC_LOG : SRC_AUDIT, msg: AU.text(A, s.id, s) };
   const n = s.n || 1; for (let i = 0; i < n; i++) {
     const age = Math.max(0, s.ageSec - i * (s.every || 2));
-    if (s.only !== 'fwd') W.log(s.dev, SEC, Object.assign({ _quiet: 1 }, e), age);
+    if (s.only !== 'fwd') W.log(s.dev, SEC, Object.assign(s.live ? {} : { _quiet: 1 }, e), age);
     if (s.fwd) W.log(s.fwd, FWD, Object.assign({ host: AU.fqdn(d) }, e), age);
   }
 };

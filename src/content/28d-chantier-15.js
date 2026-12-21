@@ -36,6 +36,9 @@ const START = [
   { do: 'set', path: 'SRV-FIC.win.svc.Wecsvc', value: { state: 'stopped', start: 'manual' } },
   { do: 'push', path: 'SRV-FIC.win.fw.rules', item: { id: 'winrm-http', name: U.av('audit-regle-winrm', 'Gestion à distance de Windows (HTTP-Entrée)'), enabled: true, dir: 'in', action: 'allow', profiles: ['domain', 'private'], proto: 'TCP', lport: '5985', group: 'Gestion à distance de Windows' } },
   { do: 'push', path: AD + '.groups', item: { name: AU.READERS, scope: 'DomainLocal', builtin: true, ou: 'CN=Builtin,' + ROOT, members: [] } },
+  /* deux groupes prédéfinis, absents du monde sain : un contrôleur n'est pas membre des ordinateurs du domaine */
+  { do: 'push', path: AD + '.groups', item: { name: AU.G_COMP, scope: 'Global', ou: 'CN=Users,' + ROOT, members: ['SRV-FIC$', 'PC-01$', 'PC-02$', 'PC-ADM$'] } },
+  { do: 'push', path: AD + '.groups', item: { name: AU.G_DC, scope: 'Global', ou: 'CN=Users,' + ROOT, members: ['SRV-DC1$'] } },
   { do: 'push', path: AD + '.gpos', item: gpo('GPO5', DDCP, 1, []) },
   { do: 'set', path: 'SRV-FIC._rt.userFiles', value: { ['C:\\WEF\\' + SUB + '.xml']: XML } },
   GPUP
@@ -48,7 +51,7 @@ const BUILD = [].concat(
     { do: 'push', path: AD + '.groups[name=' + AU.READERS + '].members', item: AU.NS },
     { do: 'set', path: 'SRV-FIC.win.wec', value: { subs: [{ id: SUB, desc: 'Événements de sécurité des contrôleurs de domaine', enabled: true, mode: 'MinLatency', ids: IDS, sources: ['SRV-DC1'], existing: false }] } },
     { do: 'set', path: 'SRV-FIC.win.svc.Wecsvc', value: { state: 'running', start: 'auto-delayed' } },
-    GPUP, BOOT]);
+    BOOT]);
 /* le monde de référence tourne depuis deux jours quand la panne arrive */
 SIM.WORLDS.ch15 = { ch: 15, title: 'Voir et prouver : stratégie d’audit, journaux et transfert d’événements', steps: START.concat(BUILD, [{ do: 'audit.age', sec: 2 * D }]) };
 
@@ -57,6 +60,9 @@ const READ = 'journal Événements transférés de SRV-FIC (Observateur d’év�
 const flow = evs => ({ t: 'audit.flow', src: DC, dev: COL, evs });
 const policy = { t: 'audit.pol', dev: DC, subs: REQ };
 const seen = (id, ageSec, o) => Object.assign({ do: 'audit.ev', dev: DC, id, ageSec, fwd: COL }, o);
+
+/* le contact est perdu depuis cette nuit ; un groupe a été créé ce matin sur le contrôleur, l'événement attend de partir */
+const NIGHT = [GPUP, { do: 'audit.age', sec: 6 * H }, { do: 'push', path: AD + '.groups', item: { name: 'GG_Prestataires', scope: 'Global', ou: 'OU=Groupes,' + ROOT, members: ['d.moreau'] } }, { do: 'audit.ev', dev: DC, id: 4727, ageSec: 50 * 60, actor: 'tssr', group: 'GG_Prestataires', live: 1 }, { do: 'audit.ev', dev: DC, id: 4728, ageSec: 48 * 60, actor: 'tssr', group: 'GG_Prestataires', member: 'd.moreau', live: 1 }];
 
 /* ======================= MISSION DE MISE EN PLACE ======================= */
 add({ id: 'audit_mise_en_place', kind: 'setup', track: SEC, origin: 'vécue', level: 3, par: 3000, title: 'Mise en place : audit du contrôleur et centralisation des journaux', skills: ['gpo', 'diag-gpo', 'ad-compte', 'diag'],
@@ -115,7 +121,7 @@ add({ id: 'audit_sans_verrouillage', base: 'ch15', track: SEC, origin: 'constat'
   cause: 'Le seuil de verrouillage du compte vaut 0 dans la Default Domain Policy : 0 veut dire « jamais verrouillé ». On peut essayer autant de mots de passe qu’on veut, et l’événement 4740 ne peut pas apparaître.',
   solution: 'Default Domain Policy (liée à la racine du domaine) › Stratégies de comptes › Stratégie de verrouillage du compte › Seuil de verrouillage du compte : 5. Vérifier avec net accounts /domain.',
   hints: ['L’audit fonctionne : les 4625 arrivent. L’absence de 4740 dit quelque chose du domaine, pas du collecteur.', 'net accounts /domain affiche la stratégie de verrouillage réelle du domaine.', 'Le seuil est à 0 (« Jamais ») dans la Default Domain Policy. Remets 5.'],
-  inject: [{ do: 'push', path: AD + '.gpos[name=Default Domain Policy].settings', item: { scope: 'computer', id: 'acct.lockoutThreshold', value: 0, label: 'Seuil de verrouillage du compte' } }, seen(4771, 95 * 60, { target: 'svc-backup', n: 60, every: 3 }), seen(4625, 95 * 60, { target: 'svc-backup', from: 'PC-02', n: 60, every: 3 })],
+  inject: [{ do: 'push', path: AD + '.gpos[name=Default Domain Policy].settings', item: { scope: 'computer', id: 'acct.lockoutThreshold', value: 0, label: 'Seuil de verrouillage du compte' } }, seen(4625, 95 * 60, { target: 'svc-backup', from: 'PC-02', n: 60, every: 3 })],
   probes: [{ t: 'policy', domain: 'toulouse.local', key: 'lockoutThreshold', eq: 5 }],
   roots: [{ any: [{ path: AD + '.gpos[name=Default Domain Policy].settings[id=acct.lockoutThreshold].value', eq: 5 }, { path: AD + '.gpos[name=Default Domain Policy].settings[id=acct.lockoutThreshold]', isNull: true }] }],
   fix: [{ do: 'set', path: AD + '.gpos[name=Default Domain Policy].settings[id=acct.lockoutThreshold].value', value: 5 }],
@@ -127,13 +133,13 @@ add({ id: 'audit_sans_verrouillage', base: 'ch15', track: SEC, origin: 'constat'
 add({ id: 'audit_wef_injoignable', base: 'ch15', track: SEC, origin: 'classique', level: 2, title: 'Le collecteur ne reçoit plus rien', skills: ['gpo', 'pare-feu-win', 'dns', 'diag'],
   vary: { v: [
     { key: 'adresse', cause: 'La GPO-WEF-Sources donne encore le nom d’un ancien collecteur, SRV-LOG, qui n’existe pas dans le DNS : le contrôleur ne sait pas où envoyer ses événements.', fixTxt: 'GPO-WEF-Sources › Modèles d’administration › Composants Windows › Transfert d’événements › Configurer le Gestionnaire d’abonnements cible : ' + URL_OK + ', puis gpupdate /force sur SRV-DC1.', hint: 'Le nom écrit dans l’événement 105 est-il celui du collecteur ? Corrige l’adresse dans GPO-WEF-Sources, puis gpupdate /force sur SRV-DC1.',
-      inject: [set(WEFG, 'wef.submgr', URL_OK.replace('SRV-FIC', 'SRV-LOG')), GPUP], fix: [set(WEFG, 'wef.submgr', URL_OK), GPUP] },
+      inject: [set(WEFG, 'wef.submgr', URL_OK.replace('SRV-FIC', 'SRV-LOG'))].concat(NIGHT), fix: [set(WEFG, 'wef.submgr', URL_OK), GPUP] },
     { key: 'service', cause: 'Le service de collecte (Wecsvc) de SRV-FIC est resté en démarrage manuel. Le serveur a redémarré cette nuit pour ses mises à jour : WinRM est revenu, Wecsvc non.', fixTxt: 'Sur SRV-FIC : wecutil qc /q (démarrage automatique différé, puis démarrage du service).', hint: 'Le port 5985 répond, mais qui collecte derrière ? Regarde l’état ET le type de démarrage de Wecsvc sur SRV-FIC, puis wecutil qc /q.',
-      inject: [{ do: 'set', path: 'SRV-FIC.win.svc.Wecsvc', value: { state: 'stopped', start: 'manual' } }, GPUP], fix: [{ do: 'set', path: 'SRV-FIC.win.svc.Wecsvc', value: { state: 'running', start: 'auto-delayed' } }, GPUP] },
+      inject: [{ do: 'set', path: 'SRV-FIC.win.svc.Wecsvc', value: { state: 'stopped', start: 'manual' } }].concat(NIGHT), fix: [{ do: 'set', path: 'SRV-FIC.win.svc.Wecsvc', value: { state: 'running', start: 'auto-delayed' } }, GPUP] },
     { key: 'pare-feu', cause: 'La règle de pare-feu « Gestion à distance de Windows (HTTP-Entrée) » a été désactivée sur SRV-FIC : le port 5985 n’est plus joignable.', fixTxt: 'Sur SRV-FIC, réactiver la règle entrante « Gestion à distance de Windows (HTTP-Entrée) » (TCP 5985).', hint: 'Test-NetConnection SRV-FIC -Port 5985 depuis SRV-DC1 échoue. Réactive la règle entrante « Gestion à distance de Windows (HTTP-Entrée) » de SRV-FIC.',
-      inject: [{ do: 'set', path: 'SRV-FIC.win.fw.rules[id=winrm-http].enabled', value: false }, GPUP], fix: [{ do: 'set', path: 'SRV-FIC.win.fw.rules[id=winrm-http].enabled', value: true }, GPUP] }] },
+      inject: [{ do: 'set', path: 'SRV-FIC.win.fw.rules[id=winrm-http].enabled', value: false }].concat(NIGHT), fix: [{ do: 'set', path: 'SRV-FIC.win.fw.rules[id=winrm-http].enabled', value: true }, GPUP] }] },
   ticket: tk('Responsable sécurité', 'Plus rien n’arrive sur le collecteur depuis cette nuit',
-    'Bonjour, le journal Événements transférés de SRV-FIC est muet depuis cette nuit. Ce n’est pas le calme : un groupe a été créé ce matin sur l’annuaire et je ne le vois pas. Je n’ai plus aucune trace du contrôleur en dehors de lui-même. Il me faut ces événements, y compris ceux qui manquent.'),
+    'Bonjour, le journal Événements transférés de SRV-FIC est muet depuis cette nuit. Ce n’est pas le calme : le groupe GG_Prestataires a été créé ce matin sur l’annuaire et je ne le vois pas. Je n’ai plus aucune trace du contrôleur en dehors de lui-même. Il me faut ces événements, y compris ceux qui manquent.'),
   cause: '{{v.cause}}', solution: '{{v.fixTxt}} Les événements en attente sur le contrôleur partent dès que le contact revient. Vérifier avec wecutil gr WEF-DC-Securite et le journal Événements transférés.',
   hints: ['L’événement existe sur le contrôleur et pas sur le collecteur : le problème est entre les deux.', 'C’est la source qui appelle : lis sur SRV-DC1 le journal Microsoft-Windows-Forwarding/Operational. L’événement 105 donne l’adresse appelée et l’erreur.', '{{v.hint}}'],
   inject: '{{v.inject}}',
@@ -237,7 +243,7 @@ add({ id: 'audit_effacement', base: 'ch15', track: SEC, origin: 'classique', lev
   inject: [
     { do: 'push', path: AD + '.users', item: { sam: 'svc-maj', name: 'svc-maj', ou: 'CN=Users,' + ROOT, enabled: true, pwd: 'Maj-Nuit#0227', pwdSetDays: 0, pwdNeverExpires: true } },
     { do: 'push', path: AD + '.groups[name=Admins du domaine].members', item: 'svc-maj' }, { do: 'push', path: AD + '.groups[name=Administrateurs].members', item: 'svc-maj' },
-    seen(4771, 5 * H + 10 * 60, { only: 'fwd', target: 'Administrateur', n: 9, every: 15 }), seen(4625, 5 * H + 10 * 60, { only: 'fwd', target: 'Administrateur', from: 'PC-02', n: 9, every: 15 }),
+    seen(4625, 5 * H + 10 * 60, { only: 'fwd', target: 'Administrateur', from: 'PC-02', n: 9, every: 15 }),
     seen(4720, 4 * H + 58 * 60, { only: 'fwd', actor: 'Administrateur', target: 'svc-maj' }), seen(4728, 4 * H + 57 * 60, { only: 'fwd', actor: 'Administrateur', group: 'Admins du domaine', member: 'svc-maj' }), seen(4732, 4 * H + 55 * 60, { only: 'fwd', actor: 'Administrateur', group: 'Administrateurs', member: 'svc-maj' }),
     seen(1102, 4 * H + 51 * 60, { actor: 'svc-maj' })],
   probes: [{ t: 'audit.acct', user: 'svc-maj', disabled: true, notIn: ['Admins du domaine', 'Administrateurs'] }, flow([1102, 4720, 4728, 4732])],
