@@ -11,7 +11,7 @@
 .node:focus { outline: none; }
 .node:focus-visible .ic { outline: 3px solid var(--hc); outline-offset: 3px; border-radius: 12px; }
 .modal:focus { outline: none; }
-.gmore { display: none; }
+html:not(.phone) .gbar .gmore { display: none; }
 .gtools { display: contents; }
 
 /* ---------- écran tactile : barre de touches des terminaux ---------- */
@@ -38,7 +38,7 @@
 .phone .gbar .brand { font-size: 0; gap: 0; letter-spacing: 0; }
 .phone .gbar > .pill { display: none; }
 .phone .gbar .btn { min-height: 36px; padding: 4px 11px; white-space: nowrap; }
-.phone .gbar .glong { display: none; }
+.phone .gbar .gcx { display: none; }
 @media (max-width: 350px) { .phone .gbar .brand, .phone .gbar .gclose .ico { display: none; } .phone .gbar { gap: 6px; } }
 .phone .gmore { display: inline-block; font-size: 18px; line-height: 1; min-width: 40px; }
 .phone .gtools { display: none; }

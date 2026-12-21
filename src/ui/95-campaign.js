@@ -56,8 +56,9 @@ UC.contractsFold = function (app, prof, off) {
 UC.chantier = function (app, n, then) {
   const ch = C.chapter(n); const p = Game.profile(); const st = C.chapterState(p, n);
   C.markSeen(p, n); Game.saveProfile(p);
-  const devs = ch.devices.map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
+  const devs = ch.devices.map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.artImg('node_' + (TYPE_ICON[nd.type] || 'pc'), '.chdi3') || UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
   const body = h('div.chantier',
+    UI.artImg('ch_' + ch.id, '.chart'),
     h('div.chkick', chLabel(n) + ' · ' + ch.kicker),
     h('p.chstory', ch.story),
     devs.length ? [h('h3', n === 1 ? 'Ton périmètre' : 'Nouveau dans ton périmètre'), h('div.chdevs', devs)] : [h('h3', 'Ton périmètre'), h('p.muted', 'Aucun nouvel équipement : tu approfondis ceux que tu connais déjà.')],
@@ -108,16 +109,19 @@ UC.campPane = function (app, redraw) {
     h('div.cact', acts[0], h('div.cmode', modeBtn('guided', 'Accompagné', 'Indices gratuits, assistant pas à pas'), modeBtn('free', 'Autonome', 'Indices payants, plus d’XP'))),
     h('div.cmore', acts[1], h('button.flink', { 'data-act': 'chantier', on: { click: () => UC.chantier(app, sel, null) } }, 'Voir le chantier')),
     contracts);
+  const cart = UI.artImg('ch_' + ch.id, '.cart'); if (cart) { card.classList.add('art'); card.prepend(cart); }
+  /* vignette du chapitre dans le parcours ; un chapitre verrouillé reste dans l'ombre */
+  const thumb = c => UI.artImg('ch_' + c.id, '.cnart', { loading: 'lazy' });
   const path = h('div.cpath', { 'aria-label': 'Chapitres de la campagne' }, S.chapters.map(c => {
     const cls = (c.done ? '.done' : '') + (c.n === S.current && !c.done ? '.cur' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
     return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : 'Réussis l’examen du chapitre ' + (c.n - 1) + ' pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
-      h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title), h('small', c.done ? 'Terminé' : c.unlocked ? Math.min(c.validated, c.need) + ' / ' + c.need : 'Verrouillé'));
+      thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title), h('small', c.done ? 'Terminé' : c.unlocked ? Math.min(c.validated, c.need) + ' / ' + c.need : 'Verrouillé'));
   }));
   /* chapitres de sécurisation : un second parcours, ouvert quand la campagne est terminée */
   const ext = (S.ext || []).length ? [h('div.cpatht', 'Sécurisation'), h('div.cpath.cpathx', { 'aria-label': 'Chapitres de sécurisation' }, S.ext.map(c => {
     const cls = (c.done ? '.done' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
     return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : 'Termine la campagne (examen du chapitre ' + C.last() + ') pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
-      h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
+      thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
   }))] : [];
   return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.') : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);
 };
@@ -131,7 +135,7 @@ UC.dutyPane = function (app, parts, prof) {
       h('p.muted.cintro', 'Plusieurs pannes dans le même ticket, dans toute l’infrastructure.'),
       /* le choix du mode est au-dessus des incidents qu'il concerne, sous la même forme que « Accompagné / Autonome » de la campagne */
       h('div.cmode.cdutymode', { role: 'group', 'aria-label': 'Mode des incidents' }, [[false, 'Libre'], [true, 'Chronométré, sans indice']].map(x => h('button.cmodeb' + (timed === x[0] ? '.on' : ''), { 'data-timed': String(x[0]), 'aria-pressed': String(timed === x[0]), on: { click: () => { timed = x[0]; app._dutyTimed = timed; draw(); } } }, h('b', x[1])))),
-      h('div.cduty', [[3, 'Incident double', '2 pannes'], [4, 'Incident critique', '3 pannes, dont une subtile'], [5, 'Nuit noire', '4 pannes, parfois masquées entre elles']].map(x => { const open = SIM.rewards.dutyOpen(prof, x[0]); const need = (SIM.rewards.DUTY.find(d => d.level === x[0]) || {}).lv; return h('button.cdutyb' + (open ? '' : '.lock'), { 'data-level': x[0], disabled: !open, title: open ? '' : 'S’ouvre au niveau ' + need, on: { click: () => go(x[0]) } }, h('b', (open ? '' : '🔒 ') + x[1]), h('small', x[2]), h('span.muted', open ? 'Cible ≈ ' + Math.round(Game.levelPar(x[0]) / 60) + ' min' : 'S’ouvre au niveau ' + need)); })),
+      h('div.cduty', [[3, 'Incident double', '2 pannes'], [4, 'Incident critique', '3 pannes, dont une subtile'], [5, 'Nuit noire', '4 pannes, parfois masquées entre elles']].map(x => { const open = SIM.rewards.dutyOpen(prof, x[0]); const need = (SIM.rewards.DUTY.find(d => d.level === x[0]) || {}).lv; return h('button.cdutyb' + (open ? '' : '.lock'), { 'data-level': x[0], disabled: !open, title: open ? '' : 'S’ouvre au niveau ' + need, on: { click: () => go(x[0]) } }, UI.artImg('lv_' + x[0], '.cdart'), h('b', (open ? '' : '🔒 ') + x[1]), h('small', x[2]), h('span.muted', open ? 'Cible ≈ ' + Math.round(Game.levelPar(x[0]) / 60) + ' min' : 'S’ouvre au niveau ' + need)); })),
       UC.contractsFold(app, prof, '') || '');
   };
   draw(); return box;
@@ -205,7 +209,9 @@ UC.debriefCamp = function (app, camp) {
     : camp.examNowReady ? h('div.dcbig', 'L’examen du chapitre est ouvert.')
     : camp.examReady ? h('div', 'L’examen du chapitre t’attend.')
     : h('div', camp.passed ? 'Encore ' + plural(Math.max(0, camp.need - camp.validated), 'ticket') + ' à valider avant l’examen.' : 'Ticket non validé : il ne compte pas pour le chapitre' + (camp.review ? '' : ', et la panne reviendra dans quelques tickets') + '.');
-  return h('div.card.dcamp' + (camp.unlocked || camp.finished ? '.up' : ''), h('h3', (C.isExt(camp.ch) ? 'Sécurisation' : 'Campagne') + ' · chapitre ' + camp.ch + ' — ' + ch.title + (camp.exam ? ' · examen' : camp.setup ? ' · mise en place' : camp.review ? ' · révision' : '')),
+  /* maquette du chapitre ; celle du chapitre qui vient de s'ouvrir quand il y en a un */
+  const art = UI.artImg && UI.artImg('ch_' + (camp.unlocked ? C.chapter(camp.unlocked) : ch).id, '.dcart');
+  return h('div.card.dcamp' + (camp.unlocked || camp.finished ? '.up' : '') + (art ? '.art' : ''), art, h('h3', (C.isExt(camp.ch) ? 'Sécurisation' : 'Campagne') + ' · chapitre ' + camp.ch + ' — ' + ch.title + (camp.exam ? ' · examen' : camp.setup ? ' · mise en place' : camp.review ? ' · révision' : '')),
     h('div.cprog', h('div.cbar', h('i', { style: { width: pct + '%' } })), h('span.cprogt', h('b', Math.min(camp.validated, camp.need) + ' / ' + camp.need), ' tickets validés')), msg);
 };
 UC.debriefNext = function (app, m, camp) {

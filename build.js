@@ -59,8 +59,8 @@ function entryModule() {
   console.log('entrée 3D : ' + files.size + ' calques' + (avs ? ' + ' + Object.keys(avs).length + ' variantes d\'avatar' : '') + ', ' + (total / 1024).toFixed(0) + ' Kio de WebP embarqués');
   return '/* ===== ui/86-entry-data.js (généré depuis assets/entry/) ===== */\n(function (g) { const UI = g.SIM.ui = g.SIM.ui || {}; UI.ENTRY = ' + JSON.stringify({ manifest: man, layers, av: avs }) + '; })(typeof window !== \'undefined\' ? window : globalThis);';
 }
-/* Illustrations 3D de l'interface (assets/ui/*.webp, rendues par tools/blender/icons.py) → `SIM.ui.ART`. Dossier absent : l'interface garde ses icônes dessinées. */
-const ART_DIR = path.join(root, 'assets', 'ui'), ART_MAX = 200 * 1024;
+/* Illustrations 3D de l'interface (assets/ui/*.webp, rendues par tools/blender/icons.py, dioramas.py et sites.py) → `SIM.ui.ART`. Dossier absent : l'interface garde ses icônes dessinées. */
+const ART_DIR = path.join(root, 'assets', 'ui'), ART_MAX = 800 * 1024;
 function artModule() {
   if (!fs.existsSync(ART_DIR)) return null;
   const art = {}; let total = 0;

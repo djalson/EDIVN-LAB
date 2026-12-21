@@ -829,7 +829,7 @@ def build_cat_q(coll, M, info, z):
             q = [tuple(fr @ Vector(tuple(np.array(p) - off))) for p in pts]
             objs.append(tube(coll, f'cat_{kind}{i}', q, rad * k, mt, radii=[1.0, 0.8, 0.6, 0.35][:len(q)] if kind == 'whisker' else None, res=4))
     if os.environ.get('CAT_SHADOW_ONLY') == '1':          # calque du bureau : le chat ne projette que son ombre (il est rendu à part, une image par robe)
-        for o_ in objs: o_.visible_camera = False
+        for o_ in objs: o_.visible_camera = False; o_['shadow_only'] = 1
     info['cat_frame'] = fr; info['cat_objs'] = objs
 
 
