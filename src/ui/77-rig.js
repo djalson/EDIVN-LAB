@@ -76,7 +76,7 @@ function jack(label, cls, title, onClick) { const j = h('div.rjack' + (cls ? '.'
 
 /* ------------------------------------------------------------------ PC / serveur Windows / serveur Linux */
 function buildHost(run, d) {
-  const W = run.W; const sc = new Scene(); const hasScreen = d.kind === 'win'; const ph = d.phys = d.phys || {};
+  const W = run.W; const sc = new Scene(); const hasScreen = d.kind === 'win' || d.kind === 'bare'; const ph = d.phys = d.phys || {};
   const isServer = /Server/i.test(d.os || '') || d.kind === 'linux';
   const powered = N.powered(d); const stripOn = ph.strip !== false; const lan = physPorts(d)[0];
   /* multiprise + prise secteur */
@@ -149,7 +149,7 @@ function buildMonitor(run, d, sc) {
   const rebuild = () => run.emit('world');
   const scr = h('div.rmonscr.' + (!monOn ? 'off' : st.k));
   if (monOn) {
-    if (st.k === 'ok') scr.append(h('div.rmonok', 'Bureau'));
+    if (st.k === 'ok') scr.append(h('div.rmonok', d.kind === 'bare' ? 'Démarrage' : 'Bureau'));
     else scr.append(h('div.rmonnosig', h('div', 'Entrée : ' + st.src), h('div.big', 'Aucun signal')));
     if (osd.open) {
       const box = h('div.rosd', h('div.rosdt', osd.sub ? 'Source d’entrée' : 'Menu'));
@@ -253,7 +253,7 @@ Rig.build = function (run, devId, back) {
   const make = () => {
     UI.clear(wrap);
     let el;
-    if (d.kind === 'win' || d.kind === 'linux') el = buildHost(run, d);
+    if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'bare') el = buildHost(run, d);
     else if (d.kind === 'ios-sw' || d.kind === 'ios-rt' || d.kind === 'sw-dumb') el = buildNet(run, d);
     else if (d.kind === 'printer') el = buildPrinter(run, d);
     else if (d.kind === 'pf') el = h('div.rig', h('div.rinfo', h('b', d.id), ' — pare-feu virtualisé : les interfaces sont des cartes virtuelles reliées par l’hyperviseur ; il n’y a pas de câble ni d’alimentation à manipuler ici.'));

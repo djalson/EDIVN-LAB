@@ -212,7 +212,7 @@ P.begin = function (opts) {
     let o = open.find(x => x.key === 'dev:' + id);
     if (!o) {
       const s = run.surface(id); const d = run.W.d(id);
-      o = { key: 'dev:' + id, label: id, icon: d.kind === 'win' ? (/Server/i.test(d.os || '') ? 'server' : 'pc') : d.kind === 'linux' ? 'linux' : d.kind === 'pf' ? 'firewall' : d.kind === 'ios-rt' ? 'router' : d.kind === 'printer' ? 'printer' : 'switch', el: s.el, focus: () => s.focus && s.focus(), surf: s };
+      o = { key: 'dev:' + id, label: id, icon: d.kind === 'win' ? (/Server/i.test(d.os || '') ? 'server' : 'pc') : d.kind === 'bare' ? 'pc' : d.kind === 'linux' ? 'linux' : d.kind === 'pf' ? 'firewall' : d.kind === 'ios-rt' ? 'router' : d.kind === 'printer' ? 'printer' : 'switch', el: s.el, focus: () => s.focus && s.focus(), surf: s };
       open.push(o);
     }
     select(o.key);

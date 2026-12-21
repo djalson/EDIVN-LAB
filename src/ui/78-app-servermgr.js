@@ -19,6 +19,7 @@ function roles(d) {
   if (s.DNS) out.push({ id: 'dns', name: 'DNS', svcs: ['DNS'], chan: ['DNS-Server'], tool: 'dns' });
   if (s.DHCPServer) out.push({ id: 'dhcp', name: 'DHCP', svcs: ['DHCPServer'], chan: ['DHCP-Server'], tool: 'dhcp' });
   if (s.W3SVC) out.push({ id: 'iis', name: 'IIS', svcs: ['W3SVC', 'WAS'].filter(x => s[x]), chan: ['Application'], tool: 'iis' });
+  if (s.WDSServer) out.push({ id: 'wds', name: 'Services de déploiement Windows', svcs: ['WDSServer'], chan: [], tool: 'wds' });
   out.push({ id: 'file', name: 'Services de fichiers et de stockage', svcs: ['LanmanServer'].filter(x => s[x]), chan: [], tool: 'compmgmt' });
   return out;
 }
@@ -28,6 +29,8 @@ function toolList(desk) {
   else if (s.DNS) t.push(['dns', 'DNS']);
   if (s.DHCPServer) t.push(['dhcp', 'DHCP']);
   if (s.NTDS || d.win.domain) t.push(['gpmc', 'Gestion de stratégie de groupe']);
+  if (s.WDSServer) t.push(['wds', 'Services de déploiement Windows']);
+  if (d.win.adk) t.push(['wsim', 'Assistant Gestion d’installation (WSIM)']);
   if (s.W3SVC) t.push(['iis', 'Gestionnaire des services Internet (IIS)']);
   t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
   return t.filter(x => UI.apps[x[0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
@@ -66,7 +69,7 @@ UI.app('servermgr', {
   title: 'Gestionnaire de serveur', icon: 'server', single: true,
   open: (desk) => {
     const d = desk.d, W = desk.W; let win, content = h('div.smmain'); let page = 'dash';
-    const nav = h('div.smnav'); const rl = roles(d);
+    const nav = h('div.smnav'); let rl = roles(d);
     const open = (id, arg) => desk.open(id, arg);
     const count = (r) => {
       const stopped = r.svcs.filter(k => d.win.svc[k] && d.win.svc[k].start !== 'disabled' && d.win.svc[k].state !== 'running' && d.win.svc[k].start !== 'manual').length;
@@ -80,10 +83,12 @@ UI.app('servermgr', {
         r.svcs.length ? h('div.smtr.lk', { on: { click: () => open('services') } }, h('span', 'Services'), h('b.smn' + (c.stopped ? '.bad' : ''), c.stopped || '')) : null);
     };
     const dash = () => {
-      const c = h('div'); c.append(h('div.smwelcome', h('div.smwt', 'BIENVENUE DANS GESTIONNAIRE DE SERVEUR'), h('div.smwb', h('div.smwq', h('b', 'DÉMARRAGE RAPIDE')), h('div.lnk', { on: { click: () => page = pick('local') } }, '1  Configurer ce serveur local'), h('div.lnk', { on: { click: () => unsim('Ajouter des rôles et des fonctionnalités') } }, '2  Ajouter des rôles et des fonctionnalités'), h('div.lnk', { on: { click: () => unsim('Ajouter d’autres serveurs à gérer') } }, '3  Ajouter d’autres serveurs à gérer'))));
+      const c = h('div'); c.append(h('div.smwelcome', h('div.smwt', 'BIENVENUE DANS GESTIONNAIRE DE SERVEUR'), h('div.smwb', h('div.smwq', h('b', 'DÉMARRAGE RAPIDE')), h('div.lnk', { on: { click: () => page = pick('local') } }, '1  Configurer ce serveur local'), h('div.lnk', { on: { click: () => addRoles() } }, '2  Ajouter des rôles et des fonctionnalités'), h('div.lnk', { on: { click: () => unsim('Ajouter d’autres serveurs à gérer') } }, '3  Ajouter d’autres serveurs à gérer'))));
       c.append(h('div.smsec', h('div.smsh', 'RÔLES ET GROUPES DE SERVEURS'), h('div.smsub', 'Rôles : ' + rl.length + ' | Groupes de serveurs : 1 | Serveurs : 1')), h('div.smtiles', h('div.smtile', h('div.smth', h('b', 'Serveur local'), h('span.muted', ' 1')), h('div.smtr', h('span', 'Facilité de gestion'), h('i.smok', '✔')), h('div.smtr.lk', { on: { click: () => open('eventvwr') } }, h('span', 'Événements'), h('b.smn', '')), h('div.smtr.lk', { on: { click: () => open('services') } }, h('span', 'Services'), h('b.smn', ''))), rl.map(tile)));
       return c;
     };
+    /* l'assistant n'installe que ce que le simulateur sait faire vivre (WDS, chapitre 16) ; ailleurs, il reste annoncé comme non simulé */
+    const addRoles = () => { if (d.win.volumes && UI.addRoles) UI.addRoles(desk, win, () => { rl = roles(d); pick(page); }); else unsim('Ajouter des rôles et des fonctionnalités'); };
     const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : l’assistant n’est pas simulé dans cette version. Les rôles de ce serveur sont déjà installés.' });
     const local = () => {
       const net = d.ifaces && d.ifaces.Ethernet0; const cfg = net ? N.effCfg(d, 'Ethernet0') : null;
@@ -99,7 +104,7 @@ UI.app('servermgr', {
     const pick = (p) => { page = p; UI.clear(content); content.append(h('div.smhead', h('b', 'Gestionnaire de serveur'), h('span.muted', ' › ' + (p === 'dash' ? 'Tableau de bord' : 'Serveur local'))), p === 'dash' ? dash() : local()); drawNav(); return p; };
     const drawNav = () => { UI.clear(nav); [['dash', 'Tableau de bord', 'home'], ['local', 'Serveur local', 'server']].forEach(([id, l, ic]) => nav.append(h('div.smni' + (page === id ? '.on' : ''), { on: { click: () => pick(id) } }, UI.icon(ic, 16), l))); rl.forEach(r => nav.append(h('div.smni.sub', { on: { click: () => open(r.tool) } }, r.name))); };
     const menu = [
-      { label: 'Gérer', items: [{ label: 'Ajouter des rôles et des fonctionnalités', fn: () => unsim('Ajouter des rôles et des fonctionnalités') }, { label: 'Supprimer des rôles et des fonctionnalités', fn: () => unsim('Supprimer des rôles et des fonctionnalités') }] },
+      { label: 'Gérer', items: [{ label: 'Ajouter des rôles et des fonctionnalités', fn: () => addRoles() }, { label: 'Supprimer des rôles et des fonctionnalités', fn: () => unsim('Supprimer des rôles et des fonctionnalités') }] },
       { label: 'Outils', items: () => toolList(desk).map(([id, l]) => ({ label: l, fn: () => open(id) })) },
       { label: 'Afficher', items: [{ label: 'Actualiser', fn: () => pick(page) }] },
       { label: 'Aide', items: [{ label: 'À propos', fn: () => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: 'Reproduction fonctionnelle, sans logo ni code d’origine.' }) }] }];

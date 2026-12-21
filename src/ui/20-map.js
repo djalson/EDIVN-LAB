@@ -18,11 +18,11 @@ const SITES = {
       ['ISP', 60, 30, 'cloud', 'Internet (FAI)'], ['pfsense-tls', 360, 30, 'firewall', 'Pare-feu pfSense'],
       ['SW-DMZ', 740, 30, 'switch', 'Commutateur DMZ'], ['SRV-WEB', 940, 30, 'linux', 'Serveur web (DMZ)'],
       ['SW-T1', 360, 170, 'switch', 'Cœur de réseau (L3)'],
-      ['SRV-DC1', 70, 275, 'server', 'Contrôleur de domaine'], ['SRV-FIC', 230, 275, 'server', 'Serveur de fichiers / web'], ['SRV-LNX', 400, 275, 'linux', 'Serveur Debian'], ['SRV-DC3', 505, 275, 'server', 'Second contrôleur'],
+      ['SRV-DC1', 70, 275, 'server', 'Contrôleur de domaine'], ['SRV-FIC', 230, 275, 'server', 'Serveur de fichiers / web'], ['SRV-LNX', 400, 275, 'linux', 'Serveur Debian'], ['SRV-DC3', 505, 275, 'server', 'Second contrôleur'], ['SRV-WDS', 505, 275, 'server', 'Déploiement'],
       ['SW-T2', 690, 275, 'switch', 'Étage 1'], ['SW-T3', 930, 275, 'switch', 'Étage 2'],
-      ['PC-ADM', 550, 460, 'pc', 'Administration'], ['PATCH-T', 690, 460, 'patch', 'Prises murales / baie'], ['PC-01', 810, 460, 'pc', 'Poste T-114'], ['PC-02', 930, 460, 'pc', 'Poste RH'], ['IMP-T1', 1040, 460, 'printer', 'Imprimante']
+      ['PC-ADM', 550, 460, 'pc', 'Administration'], ['PATCH-T', 690, 460, 'patch', 'Prises murales / baie'], ['PC-01', 810, 460, 'pc', 'Poste T-114'], ['PC-NEUF', 400, 460, 'pc', 'Atelier, prise T-115'], ['PC-02', 930, 460, 'pc', 'Poste RH'], ['IMP-T1', 1040, 460, 'printer', 'Imprimante']
     ],
-    links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SRV-DC3'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
+    links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SRV-DC3'], ['SW-T1', 'SRV-WDS'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-NEUF'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
   },
   bordeaux: {
     label: 'Bordeaux', w: 900, h: 560,
@@ -57,7 +57,7 @@ const SITES = {
 };
 UI.SITES = SITES;
 /* équipements qui n'existent que dans le monde d'un chapitre : absents de la carte partout ailleurs */
-const OPTIONAL = { 'SRV-DC3': true };
+const OPTIONAL = { 'SRV-DC3': true, 'SRV-WDS': true, 'PC-NEUF': true };
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 
 function MapView(run, onOpen) {
@@ -120,6 +120,7 @@ MapView.prototype.popup = function (nid, type, nodeEl, inner, sub) {
   if (type === 'patch') items.push(btn('Ouvrir la baie de brassage', () => self.onOpen(nid, 'patch')));
   else if (nid === 'ISP') items.push(h('div.muted', 'Réseau de l’opérateur : hors périmètre d’intervention.'));
   else if (dev && dev.kind === 'win') { items.push(btn(dev.win.server || /Server/i.test(dev.os || '') ? 'Ouvrir la session (écran du serveur)' : 'Utiliser le poste (écran)', () => self.onOpen(nid, 'main'))); items.push(btn('Poste physique (arrière, câbles, alimentation)', () => self.onOpen(nid, 'rig'))); }
+  else if (dev && dev.kind === 'bare') { items.push(btn('Allumer et regarder l’écran', () => self.onOpen(nid, 'main'))); items.push(btn('Poste physique (arrière, câbles, alimentation)', () => self.onOpen(nid, 'rig'))); }
   else if (dev && dev.kind === 'linux') { items.push(btn('Console (écran / clavier)', () => self.onOpen(nid, 'main'))); items.push(btn('Alimentation et câblage', () => self.onOpen(nid, 'rig'))); }
   else if (dev && (dev.kind === 'ios-sw' || dev.kind === 'ios-rt')) { items.push(btn('Brancher le câble console', () => self.onOpen(nid, 'main'))); items.push(btn('Voyants, câbles et alimentation', () => self.onOpen(nid, 'rig'))); }
   else if (dev && dev.kind === 'pf') { items.push(btn('Console de la VM (menu pfSense)', () => self.onOpen(nid, 'main'))); items.push(btn('Alimentation et câblage', () => self.onOpen(nid, 'rig'))); }
