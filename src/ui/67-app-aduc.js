@@ -41,7 +41,10 @@ ad.resolve = function (W, A, text, kinds, o) {
   let t = text.trim(); if (!t) return null;
   if (o && o.wellKnown) { const wk = WELLKNOWN.find(x => lc(x) === lc(t)); if (wk) return { kind: 'group', obj: { name: wk }, member: wk, label: wk, dom: A }; } kinds = kinds || ['user', 'group', 'computer']; let dom = A, name = t;
   const m1 = /^([^\\]+)\\(.+)$/.exec(t), m2 = /^(.+)@(.+)$/.exec(t);
-  if (m1) { const d2 = AD.domains(W).find(d => lc(d.win.ad.netbios) === lc(m1[1])); if (!d2) return null; dom = d2.win.ad; name = m1[2]; }
+  /* domaine de la console : on reste sur la copie du contrôleur interrogé (deux contrôleurs, chapitre 12) */
+  if (m1 && lc(m1[1]) === lc(A.netbios)) name = m1[2];
+  else if (m2 && lc(m2[2]) === lc(A.domain)) name = m2[1];
+  else if (m1) { const d2 = AD.domains(W).find(d => lc(d.win.ad.netbios) === lc(m1[1])); if (!d2) return null; dom = d2.win.ad; name = m1[2]; }
   else if (m2) { const d2 = AD.byDomain(W, m2[2]); if (!d2) return null; dom = d2.win.ad; name = m2[1]; }
   const qual = dom === A ? null : dom;
   if (kinds.indexOf('user') >= 0) { const u = dom.users.find(x => lc(x.sam) === lc(name) || lc(x.name) === lc(name)); if (u) return { kind: 'user', obj: u, member: qual ? dom.netbios + '\\' + u.sam : u.sam, label: u.name, dom }; }

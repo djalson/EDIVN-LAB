@@ -13,17 +13,17 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   await p.goto(URL); await p.waitForFunction(() => window.SIM_APP); await p.waitForTimeout(300);
 
   /* ---- 1. campagne */
-  chk('profil neuf : 11 chapitres, aucun chapitre de sécurisation ouvert', (await p.$$('.cpath:not(.cpathx) .cnode')).length === 11 && (await p.$$('.cpathx .cnode')).length === 1 && await p.$eval('.cpathx .cnode', e => e.disabled));
+  chk('profil neuf : 11 chapitres, aucun chapitre de sécurisation ouvert', (await p.$$('.cpath:not(.cpathx) .cnode')).length === 11 && await p.$eval('.cpathx .cnode[data-ch="13"]', e => e.disabled) && await p.$$eval('.cpathx .cnode', l => l.every(e => e.disabled)));
   chk('le parcours de sécurisation est annoncé à part', /sécurisation/i.test(await p.textContent('.cpatht >> nth=1')));
-  const nOrig = await p.evaluate(() => SIM.faults.filter(d => !/^priv_/.test(d.id)).length);
+  const nOrig = await p.evaluate(() => SIM.faults.filter(d => d.track !== 'securisation').length);
   chk('accueil d’origine : « ' + nOrig + ' pannes au catalogue »', new RegExp('(^|[^0-9])' + nOrig + ' pannes au catalogue').test(await p.innerText('.hfoot')));
   await p.click('.cnavb[data-tab=sandbox]');
-  chk('bac à sable : les niveaux ne comptent que les pannes d’origine', await p.evaluate(() => SIM.faults.filter(SIM.mainDraw).length === SIM.faults.filter(d => !/^priv_/.test(d.id)).length) && !/priv_|moindre privilège|mise en place/i.test(await p.innerText('.cpane')));
+  chk('bac à sable : les niveaux ne comptent que les pannes d’origine', await p.evaluate(() => SIM.faults.filter(SIM.mainDraw).length === SIM.faults.filter(d => d.track !== 'securisation').length) && !/priv_|moindre privilège|mise en place/i.test(await p.innerText('.cpane')));
   await p.click('.cnavb[data-tab=camp]');
-  await p.evaluate(() => { const q = SIM.game.profile(); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80; SIM.game.saveProfile(q); SIM_APP.home(); });
+  await p.evaluate(() => { const q = SIM.game.profile(); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80; SIM.CHAPTERS_EXT.filter(c => c.n < 13).forEach(c => { q.camp.exams[c.n] = 80; }); SIM.game.saveProfile(q); SIM_APP.home(); });
   await p.waitForTimeout(300); await p.click('.cnavb[data-tab=camp]');
-  chk('campagne terminée : message de fin et chapitre 13 ouvert', !!(await p.$('.cfin')) && await p.$eval('.cpathx .cnode', e => !e.disabled));
-  await p.click('.cpathx .cnode'); await p.waitForTimeout(200);
+  chk('campagne terminée : message de fin et chapitre 13 ouvert', !!(await p.$('.cfin')) && await p.$eval('.cpathx .cnode[data-ch="13"]', e => !e.disabled));
+  await p.click('.cpathx .cnode[data-ch="13"]'); await p.waitForTimeout(200);
   chk('carte du chapitre 13 : « Sécurisation · chapitre 13 (pilote) », mise en place à faire', /sécurisation · chapitre 13/i.test(await p.textContent('.ccard .ckick')) && /Le moindre privilège/.test(await p.innerText('.ccard .ctitle')) && (await p.getAttribute('.ccard [data-setup]', 'data-setup')) === 'todo');
   chk('bouton principal « Mise en place », examen fermé', /Mise en place/.test(await p.innerText('.ccard .cgo')) && await p.$eval('.ccard [data-act=exam]', e => e.disabled));
   await p.click('.ccard [data-act=ticket]'); await p.waitForSelector('.chmodal');

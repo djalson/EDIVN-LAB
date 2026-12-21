@@ -127,6 +127,8 @@ K.def('Install-ADDSDomainController', { p: ADDS_P, sw: ['installdns', 'force', '
   const loc = AD.locateDC(W, d.id, dom); if (!loc.ok || !d.win.domain || lc(d.win.domain) !== lc(dom)) return pre('Impossible de contacter un contrôleur de domaine Active Directory pour le domaine « ' + dom + ' ». Vérifiez que le nom DNS du domaine est correct et que ce serveur utilise un serveur DNS du domaine.', 25);
   if (P.replicationsourcedc && !R.byName(W, dom, P.replicationsourcedc)) return pre('Le contrôleur source « ' + P.replicationsourcedc + ' » est introuvable.', 32);
   const src = P.replicationsourcedc ? R.byName(W, dom, P.replicationsourcedc) : loc.dev;
+  /* la promotion se fait avec le compte de la session : un administrateur local du serveur n'a aucun droit dans l'annuaire */
+  if (d._rt.session && !K.adAdmin(ctx, src.win.ad)) return pre('La session ouverte sur ce serveur n’a pas les droits d’administrateur du domaine. Ouvrez-la avec un compte membre d’Admins du domaine (par exemple ' + src.win.ad.netbios.toUpperCase() + '\\Administrateur).', 5);
   const doit = () => {
     ctx.s.env.advance(240); R.promote(W, d.id, src, { dns: !isOff(P.installdns) });   /* -InstallDns absent : la vraie valeur par défaut est calculée selon l'environnement ; ici la zone est intégrée à l'annuaire, donc oui */
     SIM.steps.reboot(W, { dev: d.id }); ctx.s.env.touch('promote');

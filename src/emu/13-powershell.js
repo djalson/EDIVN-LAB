@@ -77,8 +77,18 @@ function evalExpr(expr, ctx) {
   expr = expr.trim();
   if (!expr) return null;
   const r = runStatement(expr, ctx, null);
+  /* commande entre parenthèses inconnue de l'émulateur : signalée par la commande qui l'emploie (voir subErr) */
+  if (!r) { if (ctx.sub) ctx.sub.bad = ctx.sub.bad || psTokens(expr)[0]; return null; }
   if (r.objs !== undefined) return r.objs.length === 1 ? r.objs[0] : r.objs;
   return null;
+}
+
+/* « Commande (Get-Credential) » : la sous-commande n'est pas émulée ; on le dit au lieu d'exécuter la commande avec une valeur vide */
+function subErr(nm, text) {
+  const cn = lc(nm);
+  if (cn === 'get-credential') return [L(U.av('ps-getcredential-sub', 'Get-Credential : applet de commande réelle non gérée par le simulateur. Sans -Credential, la commande utilise le compte de la session ouverte. La commande n’a pas été exécutée.'), 'w'), L('')];
+  if (cn === 'read-host' || REAL_PS_UNSUPPORTED[cn] || REAL_UNSUPPORTED[cn] || W_.cmds[cn] || !/^[a-z]+-[a-z]+$/.test(cn)) return [L(U.av('ps-unsupported-sub', 'Expression entre parenthèses non gérée par le simulateur : ' + nm + '. La commande n’a pas été exécutée.'), 'w'), L('')];
+  return psError(nm, 'Le terme «' + nm + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + nm + ':String) [], CommandNotFoundException', 'CommandNotFoundException', text);
 }
 
 /* condition d'un Where-Object : comparaisons chaînées par -and / -or */
@@ -852,9 +862,9 @@ function runStatement(text, ctx, input) {
   const cn = ALIAS[name] !== undefined ? ALIAS[name] : name;
   const cmd = cn ? CMD[cn] : null;
   if (cmd) {
-    const c2 = Object.assign({}, ctx, { name: cn.split('-').map(x => x[0].toUpperCase() + x.slice(1)).join('-'), text, input: input || [], args0: args[0] });
+    const c2 = Object.assign({}, ctx, { name: cn.split('-').map(x => x[0].toUpperCase() + x.slice(1)).join('-'), text, input: input || [], args0: args[0], sub: ctx.sub || {} });
     if (cn === 'get-service' || true) c2.name = nameCase(cn);
-    const P = bind(cmd.spec, args, c2); c2.P = P;
+    const P = bind(cmd.spec, args, c2); c2.P = P; if (c2.sub.bad) { const b = c2.sub.bad; c2.sub.bad = null; return { err: subErr(b, text) }; }
     if (P.__unknown && !(cmd.spec.p || []).length && !(cmd.spec.sw || []).length) { /* paramètres libres */ }
     else if (P.__unknown) return { err: psError(c2.name, 'Un paramètre correspondant au nom « ' + P.__unknown.slice(1) + ' » est introuvable.', 'InvalidArgument: (:) [' + c2.name + '], ParameterBindingException', 'NamedParameterNotFound,Microsoft.PowerShell.Commands.' + c2.name.replace('-', '') + 'Command', text) };
     return cmd.fn(c2, P) || { objs: [] };

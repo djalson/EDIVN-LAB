@@ -141,6 +141,9 @@ if (want('D')) {
   m = mission('dc_mise_en_place'); o = mkPlay(m); o.run(D3, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 8.8.8.8'); t = promote(o); ok(!A(m.W, D3) && /Impossible de contacter/.test(t), 'DNS public : promotion refusée, avec la raison');
   /* mot de passe DSRM trop faible */
   m = mission('dc_mise_en_place'); o = mkPlay(m); o.run(D3, 'Install-WindowsFeature AD-Domain-Services'); t = o.run(D3, 'Install-ADDSDomainController -DomainName toulouse.local -InstallDns', 'abc', 'abc'); ok(!A(m.W, D3) && /DSRM/.test(t), 'mot de passe DSRM trop faible : refusé');
+  /* droits : l'administrateur local du serveur ne peut pas promouvoir ; Get-Credential n'est pas émulée et le dit, sans rien exécuter */
+  m = mission('dc_mise_en_place'); o = mkPlay(m); o.run(D3, 'Install-WindowsFeature AD-Domain-Services'); t = o.run(D3, 'Install-ADDSDomainController -DomainName toulouse.local -InstallDns -Force -Credential (Get-Credential)'); ok(!A(m.W, D3) && /non gérée/.test(t), '-Credential (Get-Credential) : « non gérée », rien n’est exécuté');
+  m.W.d(D3)._rt.session = { user: 'Administrateur', local: true, token: [] }; t = o.run(D3, 'Install-ADDSDomainController -DomainName toulouse.local -InstallDns -Force', DSRM, DSRM); ok(!A(m.W, D3) && /droits d’administrateur du domaine/.test(t), 'session d’administrateur local : promotion refusée');
   /* le KCC tout seul, sans commande */
   m = mission('dc_mise_en_place'); o = mkPlay(m); promote(o); o.wait(960); ok(R.link(m.W, m.W.d(D1), m.W.d(D3)) && R.link(m.W, m.W.d(D1), m.W.d(D3)).ok, 'attendre 15 minutes suffit : le KCC établit le second sens tout seul');
   /* enregistrement */
@@ -225,6 +228,7 @@ if (want('F')) {
   /* « ; » dans une table de hachage : un élément, pas une commande ; hors accolades : deux commandes */
   t = o.run(D1, 'Write-Output un; Write-Output deux'); ok(/un\ndeux/.test(t), 'PowerShell : « ; » hors accolades sépare deux commandes');
   ok(!/n’est pas reconnu/.test(o.run(D1, 'Get-WinEvent -FilterHashtable @{LogName="Security";Id=4724}')), 'PowerShell : « ; » dans @{…} ne coupe pas la commande');
+  ok(/un \( ; deux\ntrois/.test(o.run(D1, "Write-Output 'un ( ; deux'; Write-Output trois")), 'PowerShell : « ; » et parenthèse entre apostrophes font partie du texte');
   /* suppression confirmée */
   o.run(D1, 'New-ADUser -Name t.sup -SamAccountName t.sup'); o.run(D1, 'Remove-ADUser -Identity t.sup', 'N'); ok(!!usr(m.W, D1, 't.sup'), 'Remove-ADUser refusé à l’invite : le compte reste'); o.run(D1, 'Remove-ADUser -Identity t.sup', 'O'); ok(!usr(m.W, D1, 't.sup'), 'Remove-ADUser confirmé : le compte est supprimé');
   /* monde d'origine, un seul contrôleur : mêmes réponses qu'avant le chapitre */
