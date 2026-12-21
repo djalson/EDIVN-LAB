@@ -90,7 +90,9 @@ MapView.prototype.siteView = function (id) {
     if (flat) { x = flatPos[nid][0]; y = flatPos[nid][1]; if (type !== 'patch') sub = ''; } else { x -= ox; y -= oy; } pos[nid] = { x: x + 56, y: y + 26 };
     const dev = run.W.dev[nid];
     const label = type === 'patch' ? 'Baie de brassage' : nid;
-    const ic = h('div.ic', UI.icon(TYPE_ICON[type], 36));
+    /* hors jeu d'origine : illustration 3D de l'équipement (assets/ui/), sinon l'icône dessinée */
+    const art = UI.ART && document.documentElement.classList.contains('v3ui') && UI.ART['node_' + TYPE_ICON[type]];
+    const ic = h('div.ic' + (art ? '.ic3d' : ''), art ? h('img', { src: art, alt: '', width: 72, height: 72, draggable: false }) : UI.icon(TYPE_ICON[type], 36));
     const n = h('div.node', { style: { left: x + 'px', top: y + 'px' }, title: label, on: { click: ev => { ev.stopPropagation(); self.popup(nid, type, n, inner, sub); } } }, ic, h('div.nm', label), h('div.sub', sub));
     inner.append(n);
   });
