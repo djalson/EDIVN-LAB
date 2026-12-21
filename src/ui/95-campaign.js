@@ -53,10 +53,12 @@ UC.contractsFold = function (app, prof, off) {
 };
 
 /* ------------------------------------------------------------------ écran « chantier » : ce que le chapitre ajoute */
+/* ce qui manque pour ouvrir un chapitre de sécurisation : la campagne d'abord, puis le chapitre de sécurisation précédent */
+const lockWhy = n => { const prev = C.ext().map(c => c.n).filter(x => x < n).pop(); return prev ? 'Réussis l’examen du chapitre ' + prev + ' pour l’ouvrir' : 'Termine la campagne (examen du chapitre ' + C.last() + ') pour l’ouvrir'; };
 UC.chantier = function (app, n, then) {
   const ch = C.chapter(n); const p = Game.profile(); const st = C.chapterState(p, n);
   C.markSeen(p, n); Game.saveProfile(p);
-  const devs = ch.devices.map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.artImg('node_' + (TYPE_ICON[nd.type] || 'pc'), '.chdi3') || UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
+  const devs = ch.devices.concat(ch.extraDevices || []).map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.artImg('node_' + (TYPE_ICON[nd.type] || 'pc'), '.chdi3') || UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
   const body = h('div.chantier',
     UI.artImg('ch_' + ch.id, '.chart'),
     h('div.chkick', chLabel(n) + ' · ' + ch.kicker),
@@ -120,7 +122,7 @@ UC.campPane = function (app, redraw) {
   /* chapitres de sécurisation : un second parcours, ouvert quand la campagne est terminée */
   const ext = (S.ext || []).length ? [h('div.cpatht', 'Sécurisation'), h('div.cpath.cpathx', { 'aria-label': 'Chapitres de sécurisation' }, S.ext.map(c => {
     const cls = (c.done ? '.done' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
-    return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : 'Termine la campagne (examen du chapitre ' + C.last() + ') pour l’ouvrir', on: { click: () => { app.campSel = c.n; redraw(); } } },
+    return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : lockWhy(c.n), on: { click: () => { app.campSel = c.n; redraw(); } } },
       thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
   }))] : [];
   return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.') : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);

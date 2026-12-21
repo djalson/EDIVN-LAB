@@ -118,4 +118,6 @@ add('evt:Microsoft-Windows-Security-Auditing:4624', NV, 'engine/30-win.js, engin
 add('evt:Microsoft-Windows-Security-Auditing:4625', NV, 'engine/30-win.js, engine/35-ad.js');
 add('evt:Microsoft-Windows-Security-Auditing:4740', NV, 'engine/30-win.js, engine/35-ad.js');
 add('evt:Microsoft-Windows-Security-Auditing:4771', NV, 'engine/30-win.js, engine/35-ad.js');
+/* gestion des comptes (chapitre 12) : 4724 relevé sur une capture de TP ; les autres d'après la documentation Microsoft. Le statut reste au projet. */
+[4720, 4722, 4724, 4725, 4726].forEach(id => add('evt:Microsoft-Windows-Security-Auditing:' + id, NV, 'engine/37-ad-repl.js'));
 })(typeof globalThis !== 'undefined' ? globalThis : window);

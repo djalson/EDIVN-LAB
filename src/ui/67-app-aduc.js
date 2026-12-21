@@ -41,7 +41,10 @@ ad.resolve = function (W, A, text, kinds, o) {
   let t = text.trim(); if (!t) return null;
   if (o && o.wellKnown) { const wk = WELLKNOWN.find(x => lc(x) === lc(t)); if (wk) return { kind: 'group', obj: { name: wk }, member: wk, label: wk, dom: A }; } kinds = kinds || ['user', 'group', 'computer']; let dom = A, name = t;
   const m1 = /^([^\\]+)\\(.+)$/.exec(t), m2 = /^(.+)@(.+)$/.exec(t);
-  if (m1) { const d2 = AD.domains(W).find(d => lc(d.win.ad.netbios) === lc(m1[1])); if (!d2) return null; dom = d2.win.ad; name = m1[2]; }
+  /* domaine de la console : on reste sur la copie du contrôleur interrogé (deux contrôleurs, chapitre 12) */
+  if (m1 && lc(m1[1]) === lc(A.netbios)) name = m1[2];
+  else if (m2 && lc(m2[2]) === lc(A.domain)) name = m2[1];
+  else if (m1) { const d2 = AD.domains(W).find(d => lc(d.win.ad.netbios) === lc(m1[1])); if (!d2) return null; dom = d2.win.ad; name = m1[2]; }
   else if (m2) { const d2 = AD.byDomain(W, m2[2]); if (!d2) return null; dom = d2.win.ad; name = m2[1]; }
   const qual = dom === A ? null : dom;
   if (kinds.indexOf('user') >= 0) { const u = dom.users.find(x => lc(x.sam) === lc(name) || lc(x.name) === lc(name)); if (u) return { kind: 'user', obj: u, member: qual ? dom.netbios + '\\' + u.sam : u.sam, label: u.name, dom }; }
@@ -123,16 +126,18 @@ UI.app('aduc', {
     let curDn = rootDn; let lv;
 
     /* --- actions sur objets --- */
-    const setEnabled = (r, on) => { if (!need()) return; r.obj.enabled = on; changed('AD : compte ' + r.name + (on ? ' activé' : ' désactivé')); desk.msg({ title: 'Active Directory', icon: 'info', owner: win, text: 'L’objet ' + r.name + ' a été ' + (on ? 'activé.' : 'désactivé.') }); };
+    /* l'événement de sécurité s'écrit sur le contrôleur que cette console modifie, et sur lui seul (src/engine/37-ad-repl.js) */
+    const audit = (id, sam) => { SIM.adRepl.audit(W, t.dev, id, desk.d.win.ad ? 'Administrateur' : (desk.d._rt.session && desk.d._rt.session.user) || 'Administrateur', sam); };
+    const setEnabled = (r, on) => { if (!need()) return; r.obj.enabled = on; if (r.kind === 'user') audit(on ? 4722 : 4725, r.obj.sam); changed('AD : compte ' + r.name + (on ? ' activé' : ' désactivé')); desk.msg({ title: 'Active Directory', icon: 'info', owner: win, text: 'L’objet ' + r.name + ' a été ' + (on ? 'activé.' : 'désactivé.') }); };
     const delObj = r => {
       if (!need()) return; if (r.kind === 'ou' || r.kind === 'cn') { desk.msg({ title: 'Active Directory', icon: 'error', owner: win, text: 'Vous ne disposez pas des autorisations suffisantes pour supprimer ' + r.name + ', ou cet objet est protégé contre une suppression accidentelle.' }); return; }
       UI.confirm(desk, win, { title: 'Active Directory', text: 'Êtes-vous sûr de vouloir supprimer l’objet ' + (r.kind === 'user' ? 'utilisateur' : r.kind === 'group' ? 'groupe' : 'ordinateur') + ' ' + r.name + ' ?', onYes: () => {
-        if (r.kind === 'user') { A.users = A.users.filter(x => x !== r.obj); A.groups.forEach(g2 => { g2.members = (g2.members || []).filter(m => lc(m) !== lc(r.obj.sam)); }); }
+        if (r.kind === 'user') { audit(4726, r.obj.sam); A.users = A.users.filter(x => x !== r.obj); A.groups.forEach(g2 => { g2.members = (g2.members || []).filter(m => lc(m) !== lc(r.obj.sam)); }); }
         else if (r.kind === 'group') { A.groups = A.groups.filter(x => x !== r.obj); } else A.computers = A.computers.filter(x => x !== r.obj);
         changed('AD : objet ' + r.name + ' supprimé'); } });
     };
     const moveObj = r => { if (!need()) return; ad.pickContainer(desk, win, t, dn => { if (r.obj.ou === dn) return; r.obj.ou = dn; changed('AD : objet ' + r.name + ' déplacé vers ' + dn); }); };
-    const setPwd = (r, pw, must, unlock) => { AD.setPassword(W, A.domain, r.obj.sam, pw, must); if (unlock) { r.obj.locked = false; r.obj._bad = 0; } };
+    const setPwd = (r, pw, must, unlock) => { AD.setPassword(W, A.domain, r.obj.sam, pw, must, t.dev); audit(4724, r.obj.sam); if (unlock) { r.obj.locked = false; r.obj._bad = 0; } };
     const resetPwdDlg = r => {
       if (!need()) return; const p1 = UI.w.text('', { password: true, w: 240 }), p2 = UI.w.text('', { password: true, w: 240 }); const must = UI.w.check('L’utilisateur doit changer de mot de passe à la prochaine ouverture de session', true); const unl = UI.w.check('Déverrouiller le compte de l’utilisateur', !!r.obj.locked); const err = h('div', { style: { color: '#b00020', minHeight: '16px', marginTop: '6px' } });
       UI.dialog(desk, win, { title: 'Réinitialiser le mot de passe', w: 520, h: 330, body: h('div', UI.w.field('Nouveau mot de passe :', p1, { lw: 170 }), UI.w.field('Confirmer le mot de passe :', p2, { lw: 170 }), h('div', { style: { margin: '8px 0 4px' } }, must), unl, err),
@@ -181,7 +186,7 @@ UI.app('aduc', {
       const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + gp.name, icon: 'users', w: 460, h: 440, tabs: [{ label: 'Général', content: () => general }, { label: 'Membres', content: () => mem }], onOk: save, onApply: save }); ps.owner = win;
     };
     const compProps = r => { const c = r.obj; UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + c.name, icon: 'pc', w: 440, h: 380, tabs: [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom de l’ordinateur (antérieur à Windows 2000) :', h('span', c.name.toUpperCase()), { lw: 260 }), UI.w.field('Nom DNS :', h('span', c.name.toLowerCase() + '.' + A.domain), { lw: 260 }), UI.w.field('Rôle de l’ordinateur :', h('span', c.dc ? 'Contrôleur de domaine' : 'Station de travail ou serveur'), { lw: 260 })) }], okOnly: true }); };
-    const props = r => { if (r.kind === 'user') userProps(r); else if (r.kind === 'group') groupProps(r); else if (r.kind === 'computer') compProps(r); else if (r.kind === 'ou') ouProps(r); };
+    const props = r => { SIM.adRepl.seen(desk.env, t.dev, r.obj); if (r.kind === 'user') userProps(r); else if (r.kind === 'group') groupProps(r); else if (r.kind === 'computer') compProps(r); else if (r.kind === 'ou') ouProps(r); };
     const ouProps = r => { UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'ou', w: 400, h: 340, tabs: [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom :', h('span', r.name), { lw: 120 }), UI.w.field('Chemin :', h('span', r.dn), { lw: 120 })) }], okOnly: true }); };
 
     /* --- nouveaux objets --- */
@@ -198,7 +203,7 @@ UI.app('aduc', {
         if (p1.value !== p2.value) { err.textContent = 'Les mots de passe ne correspondent pas.'; return false; }
         if (!ad.pwdOk(AD.passwordPolicy(W, A), p1.value)) { err.textContent = ad.PWD_ERR; return false; }
         A.users.push({ sam: sam.value.trim(), name: full.value.trim(), ou: cdn, enabled: !dis.querySelector('input').checked, pwd: p1.value, pwdSetDays: -W.clock.elapsed / 86400, pwdNeverExpires: never.querySelector('input').checked, mustChange: must.querySelector('input').checked && !never.querySelector('input').checked, _bad: 0 });
-        changed('AD : utilisateur ' + sam.value.trim() + ' créé dans ' + cdn); } }, { label: 'Annuler' }] });
+        audit(4720, sam.value.trim()); changed('AD : utilisateur ' + sam.value.trim() + ' créé dans ' + cdn); } }, { label: 'Annuler' }] });
     };
     const newGroup = () => {
       if (!need()) return; const cdn = container(); if (!cdn) return; const nm = UI.w.text('', { w: 260 }); let scope = 'Global'; const err = h('div', { style: { color: '#b00020', minHeight: '16px' } });

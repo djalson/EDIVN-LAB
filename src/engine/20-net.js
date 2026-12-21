@@ -452,7 +452,9 @@ N.dhcpRelease = function (W, hostId, ifn) {
 /* Requête DNS depuis srcId vers serverIp. Retour {state, rcode, answers[]}
    state : 'ok' | 'timeout' | 'refused-port' (ICMP port unreachable) | 'nolink' */
 N.dnsQuery = function (W, srcId, serverIp, qname, qtype) {
-  const c = N.connect(W, srcId, serverIp, 'udp', 53, {});
+  /* 127.0.0.1 sur un hôte Windows : son propre serveur DNS (contrôleurs aux DNS croisés, chapitre 12) */
+  const me = /^127\./.test(serverIp) && W.d(srcId).kind === 'win' ? N.l3up(W, W.d(srcId))[0] : null;
+  const c = N.connect(W, srcId, me ? me.ip : serverIp, 'udp', 53, {});
   if (c.state === 'nolink' || c.state === 'noroute') return { state: 'nolink' };
   if (c.state === 'timeout' || c.state === 'unreach') return { state: 'timeout' };
   if (c.state === 'refused') return { state: 'refused-port' };

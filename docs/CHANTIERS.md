@@ -1,6 +1,6 @@
 # Chantiers : construire un service, puis le dépanner (chapitres de sécurisation)
 
-Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Pilote livré : chapitre 13, le moindre privilège.** Les chapitres suivants réutilisent exactement ce qui est décrit ici ; rien n'est à réécrire dans le moteur pour en ajouter un.
+Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Écrits : chapitre 12 (deux contrôleurs de domaine) et chapitre 13 (le moindre privilège, pilote).** Les chapitres suivants réutilisent ce qui est décrit ici.
 
 ## Principe
 
@@ -18,6 +18,8 @@ Le jeu d'origine dépanne un monde déjà sain. Un chantier ajoute une étape av
 | Contenu : le chapitre | `src/content/31b-chapter-13.js` | entrée dans `SIM.CHAPTERS_EXT` + règle de préfixe |
 | Moteur : ce que le chapitre ajoute au simulateur | `src/engine/36-ad-priv.js`, `src/emu/14-ad-priv-cmd.js`, cmdlets dans `src/emu/13-powershell.js` | état du monde, sondes, commandes |
 
+Chapitre 12 : `src/content/28a-chantier-12.js`, `src/content/31a-chapter-12.js`, `src/engine/37-ad-repl.js` (réplication), `src/emu/15-ad-repl-cmd.js` (repadmin, promotion, applets de réplication).
+
 L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se charge avant `31-chapters.js` (qui fige `SIM.BASE_FAULT_IDS`), le chapitre (`31b…`) après lui.
 
 ## Ajouter un chapitre de sécurisation (pas à pas)
@@ -32,10 +34,10 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
    - `verify: [...]` + `verifyAll: true` : **toutes** les observations sont exigées (cahier de tests). Sans `verifyAll`, une seule suffit (comportement d'origine).
    - `verifyText` : décrit le cahier de tests **sans donner les commandes de construction**.
    - `checks: [...]` : commandes affichées au débrief (« Pour vérifier toi-même »).
-3. **Pannes du chapitre** : `add({ id: 'xxx_…', base: 'chNN', track: 'securisation', … })`, format de scénario habituel (`docs/FORMAT-SCENARIO.md`). Le ticket est écrit comme un utilisateur, pas comme un technicien. Marquer l'origine dans le commit ou `docs/` (vécue dans un compte rendu, ou classique).
+3. **Pannes du chapitre** : `add({ id: 'xxx_…', base: 'chNN', track: 'securisation', … })`, format de scénario habituel (`docs/FORMAT-SCENARIO.md`). Le ticket est écrit comme un utilisateur, pas comme un technicien. Marquer l'origine avec `origin` : `'vécue'` (incident écrit dans un compte rendu de TP) ou `'classique'` (panne courante du sujet, non vécue).
    - Minimum **4 pannes** par chapitre : la fiche d'intervention tire ses fausses réponses parmi les autres pannes du même `track` (mise en place exclue), il en faut 3 de plus que la panne jouée.
    - Une panne qui a un contournement courant le déclare (`workarounds`) : il doit donner le statut `workaround`, jamais `resolved`.
-4. **Le chapitre** : `SIM.CHAPTERS_EXT.push({ n: NN, id, title, kicker, story, learn, devices, sites, world: 'chNN', setup: '<id mise en place>', need: <pannes à valider>, examParts: 1 })` et `SIM.CHAPTER_RULES.prefix['xxx_'] = NN` (rattachement par préfixe : les pannes touchent des machines déjà connues et ne doivent pas tomber dans les chapitres 1 à 11).
+4. **Le chapitre** : `SIM.CHAPTERS_EXT.push({ n: NN, id, title, kicker, story, learn, devices, sites, world: 'chNN', setup: '<id mise en place>', need: <pannes à valider>, examParts: 1 })` (`extraDevices: ['SRV-DC3']` si le chapitre ajoute une machine qui n'existe que dans son monde : voir plus bas) et `SIM.CHAPTER_RULES.prefix['xxx_'] = NN` (rattachement par préfixe : les pannes touchent des machines déjà connues et ne doivent pas tomber dans les chapitres 1 à 11).
 5. **Moteur** : seulement ce que les nouvelles commandes ou les nouveaux états exigent (état dans `win.ad` ou l'appareil concerné, sondes dans `SIM.probes`, commandes émulées). Un état nouveau n'existe **que** dans le monde de référence : le monde sain ne le porte pas, et ses valeurs par défaut doivent reproduire l'ancien comportement.
 6. **Tests** (voir ci-dessous), puis `npm run build` et la batterie.
 
@@ -49,6 +51,7 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
 | `par: <s>` | panne | temps cible déclaré (sinon calculé d'après le niveau et le chemin optimal) |
 | `verifyAll: true` | panne | toutes les observations de `verify` sont exigées |
 | `checks: [...]` | mise en place | commandes de vérification montrées au débrief |
+| `origin: 'vécue'` ou `'classique'` | panne | d'où vient la panne ; documentaire, non affiché au joueur |
 
 `SIM.mainDraw(d)` (`!d.track`) est le filtre unique des tirages d'origine : `Game.pick`, `Game.levelPar`, `F.bundleCandidates` (missions composées, niveaux Admin / Cyber / Chaos), compétence imposée, événements, accueil. Une panne d'un parcours à part reste servie quand on la demande par son identifiant (« Panne précise », formateur) et par son chapitre.
 
@@ -58,6 +61,14 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
 - Un chapitre de sécurisation s'ouvre quand l'examen du chapitre 11 est réussi **et** que les chapitres de sécurisation précédents sont validés (`C.extUnlocked`). Aucun chapitre de sécurisation ne déverrouille quoi que ce soit d'autre.
 - `C.next(profil, n, graine)` renvoie **la mise en place tant qu'elle n'est pas validée** (note ≥ 75), puis les pannes. L'examen exige la mise en place validée **et** `need` pannes validées. La mise en place n'entre ni dans `C.pool` ni dans la série d'examen ni dans la révision espacée.
 - Interface : un second parcours « Sécurisation » sous le parcours d'origine (`src/ui/95-campaign.js`), pastille « Mise en place à faire / faite », bouton « Mise en place », débrief avec les objectifs atteints ou non et les commandes de vérification (`UC.debriefSetup`).
+
+### Une machine qui n'existe que dans un chapitre
+
+`devices` d'un chapitre agrandit le périmètre pour toujours et suppose que la machine existe dans l'infrastructure d'origine. Une machine **propre au monde du chapitre** se déclare dans `extraDevices` :
+
+- le monde (`START`) la crée, la câble et l'inscrit dans l'annuaire et le DNS (modèle : étape `ch12.serveur`) ;
+- `src/ui/20-map.js` : une ligne dans `nodes` et `links`, et son nom dans `OPTIONAL` (dessinée seulement si le monde de la mission la contient) ;
+- `C.missionScope` l'ajoute au périmètre des missions du chapitre, `C.worldOf(mission)` donne à la fiche de l'infra (adressage, brassage) le monde de référence du chapitre au lieu du monde d'origine.
 
 ## La preuve : le cahier de tests
 
@@ -78,7 +89,7 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 5. **Chaque panne** : symptôme lu au terminal, indices utiles, correction au terminal, clôture par la preuve, **chaque contournement déclaré donne `workaround`**, retester sans corriger ne résout rien.
 6. **Terminaux** : droits de la console runas, messages d'erreur, aide-mémoire (`src/content/17-cmdhelp.js` : chaque exemple est exécuté par `tests/cmdhelp.js`).
 7. **Tests génériques** : `tests/faults.js` et `src/engine/76-validate.js` savent déjà jouer `base`, `kind: 'setup'` et `verifyAll` ; `tests/report.js` attend « pas de fiche » pour une mise en place ; `tests/scoring.js` met les missions `setup` à part.
-8. Enregistrer les deux tests dans `tests/all.js` (et le motif `chantier-13` dans le palier rapide).
+8. Enregistrer les deux tests dans `tests/all.js` (et le motif `chantier-NN` dans le palier rapide). Un test propre à un chapitre ne compte jamais le total des missions de sécurisation : un autre chapitre peut s'ajouter.
 
 ## Règles à garder
 
@@ -87,9 +98,30 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 - La mise en place ne se note pas comme un dépannage : pas de fiche, temps cible déclaré, le débrief liste les objectifs.
 - Un chapitre de sécurisation ne touche jamais aux chapitres 1 à 11. Si un changement de moteur est nécessaire (ex. la PSO résultante dans l'ouverture de session), ses valeurs par défaut doivent donner exactement l'ancien comportement : `tests/chantier-13.js` (section A) vérifie que le monde sain ne porte aucun champ nouveau.
 
+## Chapitre 12 : deux contrôleurs de domaine
+
+Mise en place (`dc_mise_en_place`) : promouvoir SRV-DC3, croiser les DNS, obtenir la réplication dans les deux sens, annoncer les deux DNS par DHCP, prouver par un test croisé dans les deux sens. Le nom SRV-DC2 est déjà celui du contrôleur de bordeaux.local.
+
+| Panne | Niveau | Origine | Ce qu'elle apprend |
+|---|---|---|---|
+| `dc_journal` | 2 | **vécue** (TP1 de durcissement) | le journal Sécurité n'est pas répliqué : chercher l'événement 4724 sur le contrôleur qui a traité la demande |
+| `dc_option006` | 2 | classique | un second contrôleur ne sert à rien si les postes ne connaissent qu'un DNS |
+| `dc_parefeu` | 2 | classique | 1722 : RPC filtré ; un compte désactivé d'un côté reste actif de l'autre |
+| `dc_sens_unique` | 3 | classique (symptôme vécu : un seul sens réplique) | 8457 : `DISABLE_INBOUND_REPL` oublié |
+| `dc_dns_public` | 3 | classique | 8524 : DNS public sur la carte d'un contrôleur |
+| `dc_heure` | 3 | classique | 1398 : horloge décalée, W32Time désactivé |
+
+Le sens manquant juste après la promotion, réglé par `repadmin /kcc`, est lui aussi vécu : il fait partie de la mise en place.
+
+**Pannes du plan écartées**, et pourquoi :
+- sous-réseau non déclaré dans Sites et services : un seul site modélisé, aucune conséquence visible à montrer ;
+- contrôleur promu sans SYSVOL : demande DFSR, non modélisé ; l'inventer aurait produit de fausses sorties ;
+- poste mal nommé à la jonction : la jonction réelle n'est pas émulée (déjà dit pour le chapitre 13) ;
+- « îlot DNS » (contrôleur qui ne pointe que vers lui-même) : dans le simulateur comme dans un Windows récent, un seul domaine déjà répliqué continue de fonctionner ; la panne ne se verrait pas.
+
 ## Limites connues du pilote
 
 - Chapitre 13 : quatre pannes, pas les huit du plan (`priv_join_n2`, `priv_quota_n1`, `priv_pso_dl`, `priv_pso_prec`). Restent à écrire : « La PSO ne marche pas » (comportement normal, panne piège), admin T1 refusé sur son serveur (G-S-T1-Operators), poste absent du groupe `_APPLY` de la GPO HardenAD.
 - `New-ADComputer` est l'unique moyen de « joindre » un poste : la jonction réelle (`Add-Computer`, assistant graphique) n'est pas émulée.
 - Les captures réelles manquent encore pour : sortie de `dsacls`, message exact de refus de quota (`8557`), `runas` (invite et titre), PSO dans le Centre d'administration AD.
-- Les chapitres 12 et 14 à 17 ne sont pas commencés : `SIM.CHAPTERS_EXT` n'en contient qu'un, et `C.extUnlocked` suppose que les chapitres de sécurisation s'enchaînent par numéro.
+- `C.extUnlocked` suppose que les chapitres de sécurisation s'enchaînent par numéro : **depuis l'arrivée du chapitre 12, le chapitre 13 ne s'ouvre qu'après l'examen du 12** (ordre des chapitres conservé à la demande du projet).

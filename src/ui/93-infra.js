@@ -36,14 +36,15 @@ INF.credsView = function (scope) {
 
 /* ------------------------------------------------------------------ plan d'adressage */
 let cache = null;
-INF.plan = function (seed) {
-  const key = String(seed || 1); if (cache && cache.key === key) return cache.plan;
-  const world = SIM.buildHealthyWorld({ seed: seed || 1 }); const plan = SIM.plan(world); cache = { key, plan, world }; return plan;
+/* base : monde de référence d'un chapitre (SIM.WORLDS, « ch12 ») ; sans base, l'infrastructure d'origine */
+INF.plan = function (seed, base) {
+  const steps = base && SIM.WORLDS && SIM.WORLDS[base] ? SIM.WORLDS[base].steps : null; const key = String(seed || 1) + (steps ? '|' + base : ''); if (cache && cache.key === key) return cache.plan;
+  const world = SIM.buildHealthyWorld({ seed: seed || 1 }); if (steps) SIM.fault.runSteps(world, steps); const plan = SIM.plan(world); cache = { key, plan, world }; return plan;
 };
-INF.world = function (seed) { INF.plan(seed); return cache.world; };
+INF.world = function (seed, base) { INF.plan(seed, base); return cache.world; };
 INF.siteOf = dev => { const ids = Object.keys(UI.SITES); for (const sid of ids) { const n = UI.SITES[sid].nodes.find(x => x[0] === dev); if (n) return { sid, role: n[4] || '' }; } return { sid: '', role: '' }; };
-INF.planView = function (seed, scope) {
-  const full = INF.plan(seed); const plan = scope ? { rows: full.rows.filter(r => scope.devs.indexOf(r.dev) >= 0), devices: full.devices.filter(d => scope.devs.indexOf(d) >= 0) } : full; const box = h('div'); const q = h('input.txt', { placeholder: 'Filtrer : machine, IP, VLAN…', 'aria-label': 'Filtrer le plan d’adressage', style: { width: '260px' } });
+INF.planView = function (seed, scope, base) {
+  const full = INF.plan(seed, base); const plan = scope ? { rows: full.rows.filter(r => scope.devs.indexOf(r.dev) >= 0), devices: full.devices.filter(d => scope.devs.indexOf(d) >= 0) } : full; const box = h('div'); const q = h('input.txt', { placeholder: 'Filtrer : machine, IP, VLAN…', 'aria-label': 'Filtrer le plan d’adressage', style: { width: '260px' } });
   const sites = Object.keys(UI.SITES); const bySite = {}; plan.rows.forEach(r => { const s = INF.siteOf(r.dev); r._role = s.role; (bySite[s.sid || '_'] = bySite[s.sid || '_'] || []).push(r); });
   const draw = () => {
     UI.clear(box); const f = q.value.trim().toLowerCase(); let shown = 0;
@@ -68,8 +69,8 @@ INF.planView = function (seed, scope) {
    Ce qu'on trouverait dans le dossier d'exploitation : port, ce qui y est relié, mode, VLAN, description. Rien sur la sécurité de port
    (adresses MAC apprises), qui se vérifie en console. */
 const shortP = n => String(n).replace(/^FastEthernet/, 'Fa').replace(/^GigabitEthernet/, 'Gi').replace(/^TenGigabitEthernet/, 'Te').replace(/^Ethernet/, 'Eth');
-INF.patchRows = function (seed, scope) {
-  const W = INF.world(seed); const rows = [];
+INF.patchRows = function (seed, scope, base) {
+  const W = INF.world(seed, base); const rows = [];
   Object.keys(W.dev).sort().forEach(id => { const d = W.dev[id]; if (d.kind !== 'ios-sw' || (scope && scope.devs.indexOf(id) < 0)) return;
     Object.keys(d.ports || {}).forEach(n => { const p = d.ports[n]; const to = p.cable && p.cable.to; if (!to && !p.desc) return; const logical = /^Port-channel/i.test(n) || p.virtual;
       let link = logical ? 'interface logique (agrégat EtherChannel)' : '—'; if (to) { if (to.indexOf('patch:') === 0 || to.indexOf('wall:') === 0) link = 'prise murale ' + to.replace(/^\w+:/, ''); else { const i = to.indexOf(':'); link = to.slice(0, i) + ' ' + shortP(to.slice(i + 1)); } }
@@ -79,8 +80,8 @@ INF.patchRows = function (seed, scope) {
     .filter(w => !scope || !w.sw || scope.devs.indexOf(w.sw) >= 0);
   return { rows, walls };
 };
-INF.patchView = function (seed, scope) {
-  const data = INF.patchRows(seed, scope); const box = h('div'); const q = h('input.txt', { placeholder: 'Filtrer : commutateur, port, prise, VLAN…', 'aria-label': 'Filtrer le tableau de brassage', style: { width: '260px' } });
+INF.patchView = function (seed, scope, base) {
+  const data = INF.patchRows(seed, scope, base); const box = h('div'); const q = h('input.txt', { placeholder: 'Filtrer : commutateur, port, prise, VLAN…', 'aria-label': 'Filtrer le tableau de brassage', style: { width: '260px' } });
   const draw = () => {
     UI.clear(box); const f = q.value.trim().toLowerCase(); const m = arr => !f || arr.join(' ').toLowerCase().indexOf(f) >= 0;
     const walls = data.walls.filter(w => m(['prise', w.id, w.sw, w.port]));
@@ -99,10 +100,10 @@ INF.patchView = function (seed, scope) {
 
 /* ------------------------------------------------------------------ fenêtre */
 INF.modal = function (app, tab) {
-  const seed = app && app.run && app.run.m ? app.run.m.seed : 1; const scope = app && app.run && !app.run.ended && app.run.scope ? app.run.scope : (app && app.infraScope ? app.infraScope() : null); let cur = tab || 'creds'; const body = h('div.infoscroll'); const tabs = h('div.pgtabs', { style: { padding: '0 0 8px' } }); let mm = null;
+  const seed = app && app.run && app.run.m ? app.run.m.seed : 1; const scope = app && app.run && !app.run.ended && app.run.scope ? app.run.scope : (app && app.infraScope ? app.infraScope() : null); const base = app && app.run && app.run.m && !app.run.ended && SIM.camp ? SIM.camp.worldOf(app.run.m) : ''; let cur = tab || 'creds'; const body = h('div.infoscroll'); const tabs = h('div.pgtabs', { style: { padding: '0 0 8px' } }); let mm = null;
   const draw = () => {
     UI.clear(tabs); [['creds', 'Identifiants'], ['plan', 'Plan d’adressage'], ['patch', 'Brassage']].forEach(t => tabs.append(h('button.pgtab' + (cur === t[0] ? '.on' : ''), { on: { click: () => { cur = t[0]; draw(); } } }, t[1])));
-    UI.clear(body); body.append(cur === 'creds' ? INF.credsView(scope) : cur === 'patch' ? INF.patchView(seed, scope) : INF.planView(seed, scope));
+    UI.clear(body); body.append(cur === 'creds' ? INF.credsView(scope) : cur === 'patch' ? INF.patchView(seed, scope, base) : INF.planView(seed, scope, base));
     if ((cur === 'plan' || cur === 'patch') && app && app.run && app.run.m && app.run.m.aid) app.run.m.aid('plan');   /* D-94 : ouverture tracée, sans malus */
     if (mm) { mm.el.style.maxWidth = cur !== 'creds' ? 'min(1240px, 96vw)' : '860px'; mm.el.style.width = cur !== 'creds' ? '96vw' : 'auto'; }
   };
