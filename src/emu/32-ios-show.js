@@ -319,7 +319,7 @@ function statusRow(s, n, o) {
 }
 def('UP', 'show interfaces description', 'Interface description', function (a, rest, o) {
   const d = this.d; o.l('Interface                      Status         Protocol Description');
-  ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
+  ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
 });
 def('UP', 'show interfaces trunk', 'Show interface trunk information', function (a, rest, o) {
   const d = this.d; const rows = I.portNames(d).filter(n => d.ports[n].mode === 'trunk' && N.linkUp(this.W, d, n) && !H.hiddenMember(this.W, d, n)); if (!rows.length) return;
