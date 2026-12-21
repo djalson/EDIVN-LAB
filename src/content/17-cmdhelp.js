@@ -47,7 +47,7 @@ ps('Réseau (client)', {
   'Register-DnsClient': ['Réenregistre les adresses du poste dans le DNS', 'Register-DnsClient'], 'Test-NetConnection': ['Teste un hôte et un port TCP (-Port) : ping + connexion', 'Test-NetConnection 10.10.10.20 -Port 445'], 'Test-Connection': ['Envoie des requêtes ICMP (équivalent ping)', 'Test-Connection 10.10.10.10'],
   'Resolve-DnsName': ['Résout un nom DNS (-Type : A, PTR, SRV…)', 'Resolve-DnsName srv-fic.toulouse.local'], 'Invoke-WebRequest': ['Télécharge une page web', 'Invoke-WebRequest http://10.10.10.20'],
 });
-ps('Pare-feu', { 'Get-NetConnectionProfile': ['Profil réseau de chaque carte (Domaine, Privé, Public) : il décide du profil de pare-feu appliqué', 'Get-NetConnectionProfile'], 'Get-NetFirewallRule': ['Règles du pare-feu Windows', 'Get-NetFirewallRule'], 'Enable-NetFirewallRule': ['Active une règle', 'Enable-NetFirewallRule -DisplayName "*"'], 'Disable-NetFirewallRule': ['Désactive une règle', 'Disable-NetFirewallRule'], 'New-NetFirewallRule': ['Crée une règle', 'New-NetFirewallRule'], 'Get-NetFirewallProfile': ['État des profils (Domaine, Privé, Public)', 'Get-NetFirewallProfile'], 'Set-NetFirewallProfile': ['Active ou désactive un profil', 'Set-NetFirewallProfile -Profile Domain -Enabled True'] });
+ps('Pare-feu', { 'Get-NetConnectionProfile': ['Profil réseau de chaque carte (Domaine, Privé, Public) : il décide du profil de pare-feu appliqué', 'Get-NetConnectionProfile'], 'Get-NetFirewallRule': ['Règles du pare-feu Windows', 'Get-NetFirewallRule'], 'Set-NetFirewallRule': ['Active ou désactive une règle de pare-feu (-Enabled True | False)', 'Set-NetFirewallRule -DisplayName "Partage de fichiers et d’imprimantes (SMB-Entrée)" -Enabled True'], 'Enable-NetFirewallRule': ['Active une règle', 'Enable-NetFirewallRule -DisplayName "*"'], 'Disable-NetFirewallRule': ['Désactive une règle', 'Disable-NetFirewallRule'], 'New-NetFirewallRule': ['Crée une règle', 'New-NetFirewallRule'], 'Get-NetFirewallProfile': ['État des profils (Domaine, Privé, Public)', 'Get-NetFirewallProfile'], 'Set-NetFirewallProfile': ['Active ou désactive un profil', 'Set-NetFirewallProfile -Profile Domain -Enabled True'] });
 ps('Services et système', { 'Get-Service': ['Liste les services et leur état', 'Get-Service'], 'Start-Service': ['Démarre un service', 'Start-Service -Name DHCPServer'], 'Stop-Service': ['Arrête un service', 'Stop-Service -Name Spooler'], 'Restart-Service': ['Redémarre un service', 'Restart-Service -Name DNS'], 'Set-Service': ['Modifie le type de démarrage d’un service', 'Set-Service -Name DHCPServer -StartupType Automatic'],
   'Get-Process': ['Liste les processus', 'Get-Process'], 'Get-WinEvent': ['Lit les journaux d’événements (-LogName, -MaxEvents)', 'Get-WinEvent -LogName System -MaxEvents 10'], 'Get-EventLog': ['Lit un journal classique (System, Application…)', 'Get-EventLog -LogName System -Newest 10'], 'Restart-Computer': ['Redémarre la machine', 'Restart-Computer'], 'Get-Date': ['Date et heure', 'Get-Date'] });
 ps('Active Directory', { 'Get-ADUser': ['Affiche un compte utilisateur (-Properties * : tout)', 'Get-ADUser -Identity tssr -Properties *'], 'Unlock-ADAccount': ['Déverrouille un compte', 'Unlock-ADAccount -Identity tssr'], 'Enable-ADAccount': ['Active un compte désactivé', 'Enable-ADAccount -Identity tssr'], 'Disable-ADAccount': ['Désactive un compte', 'Disable-ADAccount -Identity tssr'],
@@ -94,6 +94,13 @@ add('cmd', 'Délégation et tests de droits', {
   redircmp: ['Change le conteneur où arrivent les postes joints au domaine', 'redircmp "CN=Computers,DC=toulouse,DC=local"'],
   runas: ['Ouvre une console avec les droits d’un autre compte (cahier de tests)', 'runas /user:TOULOUSE\\tssr powershell']
 });
+/* chapitre 15 (audit et journaux) ; exemples exécutés par tests/cmdhelp.js */
+add('cmd', 'Audit et journaux', {
+  auditpol: ['Affiche ou règle la politique d’audit réellement en place (/get, /set ; une GPO reprend la main à l’actualisation suivante)', 'auditpol /get /category:*'],
+  wevtutil: ['Gère les journaux d’événements (el : liste, gl : configuration et taille, sl : modifier, cl : effacer)', 'wevtutil gl Security'],
+  wecutil: ['Gère la collecte d’événements sur un collecteur (qc : préparer, es : liste, gs : configuration, gr : état, cs, ss, ds)', 'wecutil es'],
+  winrm: ['Configure la gestion à distance de Windows, qui transporte les événements transférés', 'winrm']
+});
 ps('Active Directory : délégation et PSO', {
   'New-ADOrganizationalUnit': ['Crée une unité d’organisation (-Path : où la créer)', 'New-ADOrganizationalUnit -Name Exemple -Path "DC=toulouse,DC=local"'],
   'New-ADGroup': ['Crée un groupe (-GroupScope DomainLocal, Global ou Universal)', 'New-ADGroup -Name GG_Exemple -GroupScope Global -Path "OU=Groupes,DC=toulouse,DC=local"'],
@@ -109,6 +116,7 @@ ps('Active Directory : délégation et PSO', {
   'Get-ADFineGrainedPasswordPolicy': ['Liste les PSO et leur précédence', 'Get-ADFineGrainedPasswordPolicy -Filter *'],
   'Get-ADUserResultantPasswordPolicy': ['PSO qui s’applique réellement à un compte (rien : stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy -Identity tssr'],
   'Remove-ADComputer': ['Supprime un compte ordinateur (sans invite de confirmation dans le simulateur)', 'Remove-ADComputer -Identity PC-AIDE-01'],
+  'Remove-ADUser': ['Supprime un compte utilisateur (avec -Confirm:$false, sans question)', 'Remove-ADUser -Identity e.test -Confirm:$false'],
   'Remove-ADGroupMember': ['Retire un membre d’un groupe (sans invite de confirmation dans le simulateur)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
   'Remove-ADFineGrainedPasswordPolicy': ['Supprime une PSO (stratégie de mot de passe affinée)', 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Exemple'],
   'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']

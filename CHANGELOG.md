@@ -20,6 +20,22 @@
 ### Tests
 - `tests/chantier-12.js`, `tests/ui/chantier-12.js`. `tests/hints-commands.js` essaie les commandes citées par un chapitre dans le monde de ce chapitre.
 
+## Non publié — chapitre 15, « Voir et prouver » (audit et centralisation des journaux)
+
+### Nouveau
+- **Chapitre 15 du parcours Sécurisation** : une mise en place (audit avancé par GPO, option de priorité, taille du journal Sécurité, collecteur WEF, GPO des sources, droit de lecture de SERVICE RÉSEAU, abonnement) puis 9 pannes de niveau 1 à 4 : `audit_journal_ecrase`, `audit_sans_verrouillage`, `audit_wef_injoignable` (3 causes), `audit_filtre_etroit`, `audit_wef_muet`, `audit_wef_source`, `audit_gpo_ecrasee`, `audit_avance_ignore`, `audit_effacement`. Chaque mission dit son origine (`origin` : vécue, constat, classique).
+- **La stratégie d'audit est calculée** : GPO par ordre de priorité, audit avancé contre ancienne stratégie, option « Audit : force… », `auditpol` jusqu'à la prochaine actualisation. Le contrôleur n'écrit que ce que cette stratégie demande (4720 à 4758, 4740, 4625, 4719, 1102), et ne garde que ce que la taille du journal permet.
+- **Transfert d'événements (WEF)** : contact périodique du collecteur, 100 / 102 / 105 sur la source, latence, filtre, ordinateurs autorisés, événements en attente envoyés au retour du contact.
+- Commandes : `auditpol`, `wevtutil`, `wecutil`, `winrm`, `Remove-ADUser` ; `net user`, `net localgroup`, `net group` et `net accounts` agissent sur l'annuaire quand on est sur un contrôleur. Fenêtres : audit et Journal des événements dans l'éditeur de GPO, propriétés du journal Sécurité, nœud Abonnements, journal Événements transférés.
+
+### Corrigé au passage
+- `Get-WinEvent -FilterHashtable @{LogName='…';Id=…}` : le point-virgule entre accolades coupait la commande en deux.
+- `gpresult` sur un serveur sans session ouverte provoquait une erreur interne.
+- Le jeton d'un contrôleur de domaine contient « Contrôleurs de domaine », plus « Ordinateurs du domaine ».
+- Supprimer un objet d'annuaire créé pendant la mission (compte de test) ne compte plus comme une action dangereuse.
+- Une adresse très longue dans un ticket ne déborde plus de sa carte.
+
+
 ## 3.1.0 — décembre 2026
 
 ### Corrections

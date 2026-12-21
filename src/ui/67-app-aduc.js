@@ -38,7 +38,7 @@ ad.domDn = A => A.domain.split('.').map(x => 'DC=' + x).join(',');
 /* identités spéciales (pas des groupes de l'annuaire) : utilisables dans les listes de contrôle d'accès et le filtrage de sécurité des GPO */
 const WELLKNOWN = ['Utilisateurs authentifiés', 'Tout le monde'];
 ad.resolve = function (W, A, text, kinds, o) {
-  let t = text.trim(); if (!t) return null;
+  let t = text.trim(); if (!t) return null; if (o && o.extra) { const x = o.extra(t); if (x) return x; }
   if (o && o.wellKnown) { const wk = WELLKNOWN.find(x => lc(x) === lc(t)); if (wk) return { kind: 'group', obj: { name: wk }, member: wk, label: wk, dom: A }; } kinds = kinds || ['user', 'group', 'computer']; let dom = A, name = t;
   const m1 = /^([^\\]+)\\(.+)$/.exec(t), m2 = /^(.+)@(.+)$/.exec(t);
   /* domaine de la console : on reste sur la copie du contrôleur interrogé (deux contrôleurs, chapitre 12) */
@@ -179,9 +179,9 @@ UI.app('aduc', {
       const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + u.name, icon: 'user', w: 480, h: 540, tabs: [{ label: 'Général', content: () => general }, { label: 'Compte', content: () => account }, { label: 'Membre de', content: () => memberOf }], onOk: save, onApply: save }); ps.win = ps;
     };
     const groupProps = r => {
-      const gp = r.obj; const members = (gp.members || []).slice(); const box = h('div.dlist.tall'); let sel; const draw = () => { UI.clear(box); members.forEach((m, i) => { const x = ad.resolve(W, A, m); box.append(h('div.dli' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; draw(); } } }, (x ? x.label : m) + '  —  ' + A.domain + (x && x.obj && x.obj.ou ? '/' + ad.rdnLabel(x.obj.ou) : ''))); }); }; draw();
+      const gp = r.obj; const members = (gp.members || []).slice(); const box = h('div.dlist.tall'); let sel; const draw = () => { UI.clear(box); members.forEach((m, i) => { const ns = UI.audit.resolveNS(m); const x = ns || ad.resolve(W, A, m); box.append(h('div.dli' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; draw(); } } }, (x ? x.label : m) + '  —  ' + (ns ? 'AUTORITE NT' : A.domain) + (x && x.obj && x.obj.ou ? '/' + ad.rdnLabel(x.obj.ou) : ''))); }); }; draw();
       const general = h('div.pad', UI.w.field('Nom du groupe :', h('span', gp.name), { lw: 150 }), UI.w.field('Étendue du groupe :', h('span', { Global: 'Globale', DomainLocal: 'Domaine local', Universal: 'Universelle' }[gp.scope] || gp.scope), { lw: 150 }), UI.w.field('Type de groupe :', h('span', 'Sécurité'), { lw: 150 }));
-      const mem = h('div.pad', h('div', 'Membres :'), box, h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, UI.w.btn('Ajouter…', () => ad.pick(desk, ps, t, { onOk: res => { res.forEach(x => { if (members.indexOf(x.member) < 0) members.push(x.member); }); draw(); ps.markDirty(); } })), UI.w.btn('Supprimer', () => { if (sel !== undefined) { members.splice(sel, 1); sel = undefined; draw(); ps.markDirty(); } })));
+      const mem = h('div.pad', h('div', 'Membres :'), box, h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, UI.w.btn('Ajouter…', () => ad.pick(desk, ps, t, { extra: UI.audit.isReaders(gp) ? UI.audit.resolveNS : null, onOk: res => { res.forEach(x => { if (members.indexOf(x.member) < 0) members.push(x.member); }); draw(); ps.markDirty(); } })), UI.w.btn('Supprimer', () => { if (sel !== undefined) { members.splice(sel, 1); sel = undefined; draw(); ps.markDirty(); } })));
       const save = () => { if (!need()) return false; if (JSON.stringify(members) !== JSON.stringify(gp.members || [])) { gp.members = members.slice(); changed('AD : membres du groupe ' + gp.name + ' modifiés (' + members.length + ')'); } return true; };
       const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + gp.name, icon: 'users', w: 460, h: 440, tabs: [{ label: 'Général', content: () => general }, { label: 'Membres', content: () => mem }], onOk: save, onApply: save }); ps.owner = win;
     };

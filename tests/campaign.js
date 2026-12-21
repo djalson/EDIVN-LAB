@@ -28,7 +28,7 @@ ok(total + extTotal === SIM.faults.length - retiredN, 'toute panne réparable du
 Object.keys(SIM.CHAPTER_RULES.skills).forEach(s => ok(!!SIM.skills[s], 'règle de chapitre sur une compétence existante : ' + s));
 ok(C.faultChapter(SIM.faults.find(d => d.id === 'phys_eth')) === 1 && C.faultChapter(SIM.faults.find(d => d.id === 'ospf_timers')) === 10 && C.faultChapter(SIM.faults.find(d => d.id === 'multi_share')) === 11, 'rattachements témoins');
 /* une panne n'exige jamais un équipement hors du périmètre de son chapitre (graine dérivée) */
-let out = 0; SIM.faults.forEach(d => { const ch = C.faultChapter(d); const s = C.seedInScope(d, 'x', ch); const scope = C.scope(ch); if (!C.devsOf(F.instantiate(d, s)).every(x => scope.indexOf(x) >= 0)) out++; });
+let out = 0; SIM.faults.forEach(d => { const ch = C.faultChapter(d); const s = C.seedInScope(d, 'x', ch); const scope = C.scope(ch).concat(C.extraDevs(ch));   if (!C.devsOf(F.instantiate(d, s)).every(x => scope.indexOf(x) >= 0)) out++; });
 ok(out === 0, 'toute panne a une variante jouable dans le périmètre de son chapitre (hors périmètre : ' + out + ')');
 ok(C.scope(1).length === 7 && C.scope(11).length === declared.length && C.sites(1).join() === 'toulouse' && C.sites(11).length === 6, 'périmètre : 7 équipements au chapitre 1, tout au dernier');
 

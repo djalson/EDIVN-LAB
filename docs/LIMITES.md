@@ -224,3 +224,12 @@ Limites connues :
 - Vérifiée dans Chromium en émulation tactile (390×844, 844×390, 320×640), avec un texte composé comme par un clavier virtuel. **Pas encore essayée sur un vrai téléphone**, ni dans Safari sur iPhone : l'ouverture du clavier, l'appui long et la hauteur restante au-dessus du clavier dépendent du navigateur.
 - Les écrans simulés gardent leur densité d'origine : une console MMC sur 390 px reste serrée, et son volet « Actions » est masqué (les mêmes choix sont dans le menu contextuel, par appui long).
 - Au clavier, l'habillage du jeu et la vue physique sont entièrement atteignables. L'intérieur du bureau Windows simulé (icônes, arbres MMC) ne l'est que partiellement : il se pilote surtout à la souris ou au doigt.
+
+## Parcours Sécurisation — chapitre 15, audit et centralisation des journaux
+- **Un seul contrôleur source, un seul collecteur.** SRV-FIC sert de collecteur parce que le lab n'a pas de serveur dédié ; en production, le collecteur est une machine à part, protégée comme un contrôleur (dit dans le débrief).
+- **Volume du journal** : la durée de conservation suppose 40 Mo par heure avec l'audit activé (valeur du simulateur, choisie pour que 4 194 240 Ko tiennent plus de trois jours et 20 480 Ko une demi-heure). Un vrai contrôleur dépend de son activité.
+- **WEF** : abonnements initiés par la source, en HTTP 5985, journal Sécurité vers Événements transférés, filtre par ID. Non modélisés, et annoncés « non gérés » : HTTPS et certificats, abonnement initié par le collecteur, mode Custom, requêtes XPath autres que des ID, SID précis dans un fichier XML, `wevtutil qe`, `auditpol /backup`.
+- **Collecteur Windows Server 2019 et plus récent** : le conflit de droits d'URL entre WinRM et Wecsvc (KB 4494462), qui donne aussi un 105, n'est pas simulé.
+- **Sorties à confirmer par capture** : mise en page de `wecutil gs` et `gr`, messages d'erreur de `wevtutil` et `wecutil`, textes des 102 et 105, corps de l'événement 111 (laissé vide). Clés `audit-*` de `docs/A-VERIFIER.md`.
+- **PowerShell** : `Set-NetFirewallRule` ne gère que `-Enabled` ; les autres réglages d'une règle répondent « non gérée ».
+- **Signature LDAP** (relevée dans le même rapport d'audit) : non livrée, il faudrait modéliser les liaisons LDAP des clients.

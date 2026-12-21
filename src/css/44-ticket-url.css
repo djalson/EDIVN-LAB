@@ -1,0 +1,2 @@
+/* adresses et chemins longs du ticket (chapitre 15 : adresse du collecteur) : coupés au lieu de sortir du panneau */
+.ticket { overflow-wrap: anywhere; }

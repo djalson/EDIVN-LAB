@@ -95,7 +95,8 @@ K.def('Get-ADReplicationFailure', { p: ['target', 'scope', 'server'], pos: ['tar
 K.def('Remove-ADUser', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, (ctx, P) => {
   const c = K.adCtx(ctx); if (c.err) return c; const id = String(K.idOf(P.identity !== undefined ? P.identity : ctx.input[0]) || ''); const inp = typeof (P.identity || ctx.input[0]) === 'object' ? (P.identity || ctx.input[0]).SamAccountName : id;
   if (!K.adAdmin(ctx, c.A)) return K.adDenied(ctx, id); const u = AD.userOf(c.A, inp || id); if (!u) return K.adNotFound(ctx, id, 'ADUser');
-  c.A.users = c.A.users.filter(x => x !== u); c.A.groups.forEach(gr => { gr.members = (gr.members || []).filter(m => lc(m) !== lc(u.sam)); }); K.adAudit(ctx, c.dev, 4726, u.sam); ctx.s.env.touch('aduser'); return { objs: [], mutated: true };
+  if (lc(u.sam) === 'administrateur') return { err: K.psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + id + ':ADUser) [Remove-ADUser], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.RemoveADUser', ctx.text) };
+  SIM.audit.dropUser(c.A, u); K.adAudit(ctx, c.dev, 4726, u.sam); ctx.s.env.touch('aduser'); return { objs: [], mutated: true };
 });
 K.confirm('remove-aduser', { force: false, plan: (ctx, P) => {
   const v = P.identity !== undefined ? P.identity : ctx.input[0]; const c = K.adCtx(ctx); if (c.err || !K.adAdmin(ctx, c.A)) return null; const u = AD.userOf(c.A, String((v && typeof v === 'object' ? v.SamAccountName : v) || '')); return u ? { steps: [{ target: 'CN=' + u.name + ',' + u.ou, P: { identity: u.sam } }] } : null;

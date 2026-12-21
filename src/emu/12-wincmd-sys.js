@@ -349,7 +349,7 @@ C.gpupdate = (s, a, o, r) => {
 C.gpresult = (s, a, o, r) => {
   const d = s.d, W = s.W; const fl = a.map(lc);
   if (!d.win.domain) { o.blank(); o.l('INFORMATION : cet ordinateur n’est pas joint à un domaine.'); return; }
-  const user = W_.sessionUser(d); const sc = fl.indexOf('/scope') >= 0 ? fl[fl.indexOf('/scope') + 1] : null;
+  const user = W_.sessionUser(d) || s.user || 'Administrateur'; const sc = fl.indexOf('/scope') >= 0 ? fl[fl.indexOf('/scope') + 1] : null;
   if (!fl.includes('/r') && !fl.includes('/v') && !fl.includes('/h')) { o.l('Utilisation : GPRESULT [/S système [/U nom_utilisateur [/P [mot_de_passe]]]] [/SCOPE portée] [/USER nom_utilisateur_cible] [/R | /V | /Z | /X nom_fichier | /H nom_fichier] [/F] [/?]'); return; }
   const gp = d._rt.gp || {}; const A = AD.dcFor(W, d.id, d.win.domain); const info = AD.rsop(W, d.id, user);
   const dt = W.nowOf(d.id);
