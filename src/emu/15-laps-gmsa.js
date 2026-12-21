@@ -233,16 +233,18 @@ C.klist = (s, a, o, r) => {
 };
 
 /* ================================================================== comptes et groupes locaux */
-const LG = ['Administrateurs', TK.BACKUP_OPS, 'Utilisateurs', 'Utilisateurs du Bureau à distance'];
+const RDP = 'Utilisateurs du Bureau à distance'; const LG = ['Administrateurs', TK.BACKUP_OPS, 'Utilisateurs', RDP];
 const lgName = n => LG.find(x => lc(x) === lc(n)) || null;
 /* DOMAINE\nom ou NOM$ → nom tel que l'annuaire l'affiche ; null = inconnu */
 const mapPrinc = (W, d, raw) => { const s = String(raw || ''); const m = /^([^\\]+)\\(.+)$/.exec(s); const dc = d.win.domain && AD.byDomain(W, d.win.domain); const A = dc && dc.win.ad; const n = m ? m[2] : s;
   if (!m || lc(m[1]) === lc(d.name) || m[1] === '.') { const u = (d.win.localUsers || []).find(x => lc(x.name) === lc(n)); if (u) return u.name; if (m) return null; }
   if (!A || (m && lc(m[1]) !== lc(A.netbios) && lc(m[1]) !== lc(A.domain))) return null; const x = GM.principalOf(A, n); if (x) return A.netbios + '\\' + x.name; const gr = A.groups.find(y => lc(y.name) === lc(n)), u = AD.userOf(A, n); return gr ? A.netbios + '\\' + gr.name : u ? A.netbios + '\\' + u.sam : null; };
-const lgMembers = (W, d, n) => (n === 'Administrateurs' ? ['Administrateur'].concat(d.win.domain ? [W_.netbios(W, d) + '\\Admins du domaine'] : [], (d.win.localUsers || []).filter(x => x.admin).map(x => x.name)) : n === 'Utilisateurs' && d.win.domain ? [W_.netbios(W, d) + '\\Utilisateurs du domaine'] : []).concat(TK.localGroup(d, n));
-const lgAdd = (s, n, m) => { const G = s.d.win.localGroups = s.d.win.localGroups || {}; G[n] = (G[n] || []).concat([m]); s.env.touch('localgroup'); };
-const lgDel = (s, n, m) => { const G = s.d.win.localGroups || {}; const i = (G[n] || []).findIndex(x => lc(x) === lc(m)); if (i < 0) return false; G[n] = G[n].filter((x, k) => k !== i); s.env.touch('localgroup'); return true; };
+const lgMembers = (W, d, n) => (n === 'Administrateurs' ? ['Administrateur'].concat(d.win.domain ? [W_.netbios(W, d) + '\\Admins du domaine'] : [], (d.win.localUsers || []).filter(x => x.admin).map(x => x.name)) : n === 'Utilisateurs' && d.win.domain ? [W_.netbios(W, d) + '\\Utilisateurs du domaine'] : n === RDP ? ((d.win.rdp && d.win.rdp.users) || []).map(x => (x.indexOf('\\') < 0 && d.win.domain && !(d.win.localUsers || []).some(u => lc(u.name) === lc(x)) ? W_.netbios(W, d) + '\\' + x : x)) : []).concat(TK.localGroup(d, n));
+/* le groupe « Utilisateurs du Bureau à distance » est la liste déjà utilisée par la connexion à distance (win.rdp.users) */
+const lgAdd = (s, n, m) => { if (n === RDP) { const R = s.d.win.rdp = s.d.win.rdp || { enabled: false, users: [] }; R.users = (R.users || []).concat([m]); s.env.touch('localgroup'); return; } const G = s.d.win.localGroups = s.d.win.localGroups || {}; G[n] = (G[n] || []).concat([m]); s.env.touch('localgroup'); };
+const lgDel = (s, n, m) => { if (n === RDP) { const R = s.d.win.rdp || {}; const i = lgMembers(s.W, s.d, n).findIndex(x => lc(x) === lc(m)); if (i < 0) return false; R.users = R.users.filter((x, k) => k !== i); s.env.touch('localgroup'); return true; } const G = s.d.win.localGroups || {}; const i = (G[n] || []).findIndex(x => lc(x) === lc(m)); if (i < 0) return false; G[n] = G[n].filter((x, k) => k !== i); s.env.touch('localgroup'); return true; };
 U.av('localgroup-errors', 'net localgroup /add et /delete : messages « La commande s’est terminée correctement. », erreurs système 1376, 1378, 1377 et 1332 (textes français reconstitués). Seuls les groupes locaux Administrateurs, Opérateurs de sauvegarde, Utilisateurs et Utilisateurs du Bureau à distance existent dans le simulateur ; les membres d’origine ne s’y retirent pas.');
+W_.localGroups = { names: LG, members: lgMembers, find: mapPrinc, add: lgAdd, del: lgDel };
 const net0 = C.net;
 C.net = (s, a, o, r, text) => {
   if (lc(a[0]) !== 'localgroup') return net0(s, a, o, r, text); const fl = a.slice(1).filter(x => /^\//.test(x)).map(lc); const pos = a.slice(1).filter(x => !/^\//.test(x)).map(x => x.replace(/^"(.*)"$/, '$1')); const d = s.d;

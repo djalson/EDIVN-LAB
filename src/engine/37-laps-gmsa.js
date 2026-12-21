@@ -267,7 +267,7 @@ TK.robocopy = function (W, d, tok, args, dry, made, when) {
   files.forEach(f => { if (!okDir(dirOf(f))) return; const to = dst + f.slice(src.length); if (!d._rt.userFiles || d._rt.userFiles[to] === undefined) R.copied.push([f, to]); });
   const D = walk(W, d, dst); const want = new Set(files.map(f => lc(dst + f.slice(src.length))));
   if (D) D.files.forEach(f => { if (!want.has(lc(f)) && !skip(f) && !(log && lc(f) === lc(log))) R.extras.push(f); });
-  if (log && inside(dst, log)) { R.extras.push(log); if (purge) { R.failed.push(log); R.why = 'logmirror'; } }
+  if (log && inside(dst, log) && !skip(log)) { R.extras.push(log); if (purge) { R.failed.push(log); R.why = 'logmirror'; } }
   R.code = (R.copied.length ? 1 : 0) | (R.extras.length ? 2 : 0) | (R.failed.length ? 8 : 0);
   if (!R.why && R.failed.length) R.why = 'denied';
   R.total = files.length; R.dirs = sub ? S.dirs : S.dirs.slice(0, 1); R.newDirs = R.dirs.filter(x => !T[lc(dst + x.slice(src.length))]).length; const at = when || W.nowOf(d.id);

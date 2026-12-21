@@ -81,6 +81,25 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   chk('onglet LAPS : l’administrateur du domaine ne déchiffre pas', /LAPS/.test(await top().innerText()) && !/[^\s]{16}/.test((await top().innerText()).replace(/\S*(\\|Administrateur|informations|déchiffre)\S*/gi, '')), await top().innerText());
   await dev('PC-01', 'a.martin', 'Compta#2026'); await open('PC-01', 'eventvwr'); chk('observateur d’événements ouvert', (await top().count()) === 1);
 
+  /* ---- 5. réparation à la souris : Admins du domaine → groupe local « Opérateurs de sauvegarde » */
+  await begin('gmsa_admin_domaine'); await dev('SRV-DC1', 'Administrateur', 'Adm!n2026'); await open('SRV-DC1', 'aduc'); w = await tree('CN=Users,DC=toulouse,DC=local');
+  await w.locator('.lvr', { hasText: 'Admins du domaine' }).first().dblclick(); await wait(300); await p.locator('.ttab', { hasText: /^Membres$/ }).last().click(); await wait(150);
+  await top().getByText(/gMSA-BACKUP/).first().click(); await top().locator('button', { hasText: 'Supprimer' }).click(); await wait(250);
+  for (const t of ['Oui', 'OK']) { const q = top().locator('button', { hasText: t }).first(); if (await q.count()) { await q.click(); await wait(250); } }
+  chk('ADUC : gMSA retiré des Admins du domaine', await p.evaluate(() => !SIM_APP.run.m.W.dev['SRV-DC1'].win.ad.groups.find(g => g.name === 'Admins du domaine').members.some(x => /gMSA/i.test(x))), await top().innerText());
+  await dev('SRV-FIC', 'TOULOUSE\\Administrateur', 'Adm!n2026'); await open('SRV-FIC', 'lusrmgr'); await top().getByText('Groupes', { exact: true }).first().click(); await wait(200);
+  await top().locator('.lvr', { hasText: 'Opérateurs de sauvegarde' }).dblclick(); await wait(250); await top().locator('button', { hasText: 'Ajouter…' }).click(); await wait(250);
+  await top().locator('input').first().fill('inconnu-xyz'); await top().locator('button', { hasText: 'OK' }).click(); await wait(200); chk('nom inconnu refusé', /Aucun objet/.test(await top().innerText()));
+  await top().locator('input').first().fill('gMSA-BACKUP'); await top().locator('button', { hasText: 'OK' }).click(); await wait(200);
+  chk('le compte de service est trouvé sans le $', /TOULOUSE\\gMSA-BACKUP\$/.test(await top().innerText()), await top().innerText());
+  await top().locator('button', { hasText: 'OK' }).click(); await wait(250); await open('SRV-FIC', 'cmd'); const lg = await type('net localgroup "Opérateurs de sauvegarde"'); chk('net localgroup voit le membre ajouté à la souris', /gMSA-BACKUP\$/.test(lg), lg);
+  await open('SRV-FIC', 'taskschd'); await task().click({ button: 'right' }); await wait(150); await p.locator('text=Exécuter').last().click(); await wait(600);
+  chk('gMSA ramené au strict nécessaire : mission close sans fausse manipulation', /^done resolved 0\/0/.test(await state()), await state());
+
+  /* le compte de service se saisit aussi dans les fenêtres d'autorisations, avec ou sans $ */
+  const rp = await p.evaluate(() => { const W = SIM_APP.run.m.W, s = W.dev['SRV-FIC']; return ['gMSA-BACKUP', 'TOULOUSE\\gMSA-BACKUP$', 'SRV-FIC$', 'Opérateurs de sauvegarde', 'personne$'].map(n => SIM.ui.resolvePrincipal(W, s, n)).join('|'); });
+  chk('« Sélectionner des utilisateurs » : gMSA, ordinateur et groupe local', rp === 'TOULOUSE\\gMSA-BACKUP$|TOULOUSE\\gMSA-BACKUP$|TOULOUSE\\SRV-FIC$|BUILTIN\\Opérateurs de sauvegarde|', rp);
+
   chk('aucune erreur de page', errs.length === 0); if (errs.length) console.log(errs.slice(0, 5));
   await b.close(); console.log(ok ? 'OK chapitre 14' : 'ÉCHEC'); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log('✗ ' + e.message); process.exit(1); });

@@ -243,6 +243,7 @@ add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3
   verify: [V_READ],
   verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe de PC-01 ou PC-02 : la source doit être EncryptedPassword. ' + PWD,
   traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher les applets du module AdmPwd.PS : elles appartiennent à l’ancien LAPS, à installer à part.'],
+  steps: ['GPO_LAPS_Ancien'],
   optimal: ['Get-LapsADPassword : Source LegacyLapsCleartextPassword', 'Journal LAPS du poste : Legacy LAPS', 'Lien de GPO_LAPS désactivé sur Postes', 'Réactiver le lien, gpupdate /force', 'Relire : EncryptedPassword'] });
 
 /* ======================= PANNES : gMSA ET TÂCHE PLANIFIÉE ======================= */
@@ -337,6 +338,6 @@ add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level
   workarounds: { admin: [{ do: 'ad.member.del', domain: 'toulouse.local', group: 'Admins du domaine', member: SVC + '$' }, set(FIC + '.localGroups', { Administrateurs: [SVC_FULL] })] },
   verify: [V_TASK], verifyText: 'Cahier de tests : ' + taskTest + '.',
   traps: ['Le retirer des Admins du domaine sans rien donner à la place : la sauvegarde échoue ce soir.', 'Le mettre dans Administrateurs de SRV-FIC : mieux que le domaine, mais encore bien plus que nécessaire.'],
-  steps: ['Opérateurs de sauvegarde.*gMSA-BACKUP|gMSA-BACKUP.*Opérateurs de sauvegarde'],
+  steps: ['Opérateurs de sauvegarde.*gMSA-BACKUP|gMSA-BACKUP.*Opérateurs de sauvegarde', 'Admins du domaine.*retrait de gMSA-BACKUP', '^Remove-ADGroupMember\\b.*gMSA-BACKUP'],
   optimal: ['Get-ADGroupMember "Admins du domaine"', 'Lire backup.ps1 : robocopy /B', 'Ajouter le gMSA aux Opérateurs de sauvegarde de SRV-FIC', 'Le retirer des Admins du domaine', 'Relancer la tâche : 0'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -54,7 +54,7 @@ UI.app('mstsc', {
       setTimeout(() => (u.value ? p : u).focus(), 40); return dlg;
     };
     const session = (target, name, r) => {
-      const sam = r.user; const admin = W_.isAdminUser(W, target, sam); const allowed = ((target.win.rdp && target.win.rdp.users) || []).some(x => lc(x) === lc(sam));
+      const sam = r.user; const admin = W_.isAdminUser(W, target, sam); const allowed = ((target.win.rdp && target.win.rdp.users) || []).some(x => lc(x).replace(/^.*\\/, '') === lc(sam));
       if (!admin && !allowed) { desk.env.obs('login:' + desk.devId + ':' + name, false); desk.act('Bureau à distance : ' + sam + ' n’a pas le droit de se connecter à ' + name, { kind: 'ui' }); fail('Connexion Bureau à distance', 'Pour vous connecter à distance, vous devez avoir le droit d’ouvrir une session via les services Bureau à distance. Par défaut, les membres du groupe Administrateurs disposent de ce droit. Si vous n’appartenez pas au groupe Administrateurs, ou si le groupe Administrateurs n’a pas ce droit, vous devez recevoir ce droit manuellement.'); return; }
       const start = () => {
         const prev = target._rt.session; let created = false;

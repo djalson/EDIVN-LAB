@@ -3728,7 +3728,7 @@ TK.robocopy = function (W, d, tok, args, dry, made, when) {
   files.forEach(f => { if (!okDir(dirOf(f))) return; const to = dst + f.slice(src.length); if (!d._rt.userFiles || d._rt.userFiles[to] === undefined) R.copied.push([f, to]); });
   const D = walk(W, d, dst); const want = new Set(files.map(f => lc(dst + f.slice(src.length))));
   if (D) D.files.forEach(f => { if (!want.has(lc(f)) && !skip(f) && !(log && lc(f) === lc(log))) R.extras.push(f); });
-  if (log && inside(dst, log)) { R.extras.push(log); if (purge) { R.failed.push(log); R.why = 'logmirror'; } }
+  if (log && inside(dst, log) && !skip(log)) { R.extras.push(log); if (purge) { R.failed.push(log); R.why = 'logmirror'; } }
   R.code = (R.copied.length ? 1 : 0) | (R.extras.length ? 2 : 0) | (R.failed.length ? 8 : 0);
   if (!R.why && R.failed.length) R.why = 'denied';
   R.total = files.length; R.dirs = sub ? S.dirs : S.dirs.slice(0, 1); R.newDirs = R.dirs.filter(x => !T[lc(dst + x.slice(src.length))]).length; const at = when || W.nowOf(d.id);
@@ -13920,6 +13920,7 @@ add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3
   verify: [V_READ],
   verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe de PC-01 ou PC-02 : la source doit être EncryptedPassword. ' + PWD,
   traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher les applets du module AdmPwd.PS : elles appartiennent à l’ancien LAPS, à installer à part.'],
+  steps: ['GPO_LAPS_Ancien'],
   optimal: ['Get-LapsADPassword : Source LegacyLapsCleartextPassword', 'Journal LAPS du poste : Legacy LAPS', 'Lien de GPO_LAPS désactivé sur Postes', 'Réactiver le lien, gpupdate /force', 'Relire : EncryptedPassword'] });
 
 /* ======================= PANNES : gMSA ET TÂCHE PLANIFIÉE ======================= */
@@ -14014,7 +14015,7 @@ add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level
   workarounds: { admin: [{ do: 'ad.member.del', domain: 'toulouse.local', group: 'Admins du domaine', member: SVC + '$' }, set(FIC + '.localGroups', { Administrateurs: [SVC_FULL] })] },
   verify: [V_TASK], verifyText: 'Cahier de tests : ' + taskTest + '.',
   traps: ['Le retirer des Admins du domaine sans rien donner à la place : la sauvegarde échoue ce soir.', 'Le mettre dans Administrateurs de SRV-FIC : mieux que le domaine, mais encore bien plus que nécessaire.'],
-  steps: ['Opérateurs de sauvegarde.*gMSA-BACKUP|gMSA-BACKUP.*Opérateurs de sauvegarde'],
+  steps: ['Opérateurs de sauvegarde.*gMSA-BACKUP|gMSA-BACKUP.*Opérateurs de sauvegarde', 'Admins du domaine.*retrait de gMSA-BACKUP', '^Remove-ADGroupMember\\b.*gMSA-BACKUP'],
   optimal: ['Get-ADGroupMember "Admins du domaine"', 'Lire backup.ps1 : robocopy /B', 'Ajouter le gMSA aux Opérateurs de sauvegarde de SRV-FIC', 'Le retirer des Admins du domaine', 'Relancer la tâche : 0'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -17955,16 +17956,18 @@ C.klist = (s, a, o, r) => {
 };
 
 /* ================================================================== comptes et groupes locaux */
-const LG = ['Administrateurs', TK.BACKUP_OPS, 'Utilisateurs', 'Utilisateurs du Bureau à distance'];
+const RDP = 'Utilisateurs du Bureau à distance'; const LG = ['Administrateurs', TK.BACKUP_OPS, 'Utilisateurs', RDP];
 const lgName = n => LG.find(x => lc(x) === lc(n)) || null;
 /* DOMAINE\nom ou NOM$ → nom tel que l'annuaire l'affiche ; null = inconnu */
 const mapPrinc = (W, d, raw) => { const s = String(raw || ''); const m = /^([^\\]+)\\(.+)$/.exec(s); const dc = d.win.domain && AD.byDomain(W, d.win.domain); const A = dc && dc.win.ad; const n = m ? m[2] : s;
   if (!m || lc(m[1]) === lc(d.name) || m[1] === '.') { const u = (d.win.localUsers || []).find(x => lc(x.name) === lc(n)); if (u) return u.name; if (m) return null; }
   if (!A || (m && lc(m[1]) !== lc(A.netbios) && lc(m[1]) !== lc(A.domain))) return null; const x = GM.principalOf(A, n); if (x) return A.netbios + '\\' + x.name; const gr = A.groups.find(y => lc(y.name) === lc(n)), u = AD.userOf(A, n); return gr ? A.netbios + '\\' + gr.name : u ? A.netbios + '\\' + u.sam : null; };
-const lgMembers = (W, d, n) => (n === 'Administrateurs' ? ['Administrateur'].concat(d.win.domain ? [W_.netbios(W, d) + '\\Admins du domaine'] : [], (d.win.localUsers || []).filter(x => x.admin).map(x => x.name)) : n === 'Utilisateurs' && d.win.domain ? [W_.netbios(W, d) + '\\Utilisateurs du domaine'] : []).concat(TK.localGroup(d, n));
-const lgAdd = (s, n, m) => { const G = s.d.win.localGroups = s.d.win.localGroups || {}; G[n] = (G[n] || []).concat([m]); s.env.touch('localgroup'); };
-const lgDel = (s, n, m) => { const G = s.d.win.localGroups || {}; const i = (G[n] || []).findIndex(x => lc(x) === lc(m)); if (i < 0) return false; G[n] = G[n].filter((x, k) => k !== i); s.env.touch('localgroup'); return true; };
+const lgMembers = (W, d, n) => (n === 'Administrateurs' ? ['Administrateur'].concat(d.win.domain ? [W_.netbios(W, d) + '\\Admins du domaine'] : [], (d.win.localUsers || []).filter(x => x.admin).map(x => x.name)) : n === 'Utilisateurs' && d.win.domain ? [W_.netbios(W, d) + '\\Utilisateurs du domaine'] : n === RDP ? ((d.win.rdp && d.win.rdp.users) || []).map(x => (x.indexOf('\\') < 0 && d.win.domain && !(d.win.localUsers || []).some(u => lc(u.name) === lc(x)) ? W_.netbios(W, d) + '\\' + x : x)) : []).concat(TK.localGroup(d, n));
+/* le groupe « Utilisateurs du Bureau à distance » est la liste déjà utilisée par la connexion à distance (win.rdp.users) */
+const lgAdd = (s, n, m) => { if (n === RDP) { const R = s.d.win.rdp = s.d.win.rdp || { enabled: false, users: [] }; R.users = (R.users || []).concat([m]); s.env.touch('localgroup'); return; } const G = s.d.win.localGroups = s.d.win.localGroups || {}; G[n] = (G[n] || []).concat([m]); s.env.touch('localgroup'); };
+const lgDel = (s, n, m) => { if (n === RDP) { const R = s.d.win.rdp || {}; const i = lgMembers(s.W, s.d, n).findIndex(x => lc(x) === lc(m)); if (i < 0) return false; R.users = R.users.filter((x, k) => k !== i); s.env.touch('localgroup'); return true; } const G = s.d.win.localGroups || {}; const i = (G[n] || []).findIndex(x => lc(x) === lc(m)); if (i < 0) return false; G[n] = G[n].filter((x, k) => k !== i); s.env.touch('localgroup'); return true; };
 U.av('localgroup-errors', 'net localgroup /add et /delete : messages « La commande s’est terminée correctement. », erreurs système 1376, 1378, 1377 et 1332 (textes français reconstitués). Seuls les groupes locaux Administrateurs, Opérateurs de sauvegarde, Utilisateurs et Utilisateurs du Bureau à distance existent dans le simulateur ; les membres d’origine ne s’y retirent pas.');
+W_.localGroups = { names: LG, members: lgMembers, find: mapPrinc, add: lgAdd, del: lgDel };
 const net0 = C.net;
 C.net = (s, a, o, r, text) => {
   if (lc(a[0]) !== 'localgroup') return net0(s, a, o, r, text); const fl = a.slice(1).filter(x => /^\//.test(x)).map(lc); const pos = a.slice(1).filter(x => !/^\//.test(x)).map(x => x.replace(/^"(.*)"$/, '$1')); const d = s.d;
@@ -25512,12 +25515,13 @@ UI.whoLabel = whoLabel;
 /* résolution d'un nom saisi vers l'identifiant utilisé dans les ACL */
 UI.resolvePrincipal = function (W, srv, name) {
   name = String(name || '').trim(); if (!name) return null;
-  const fixed = { 'tout le monde': 'Tout le monde', everyone: 'Tout le monde', 'utilisateurs authentifiés': 'Utilisateurs authentifiés', 'système': 'NT AUTHORITY\\Système', 'system': 'NT AUTHORITY\\Système', 'administrateurs': 'BUILTIN\\Administrateurs', 'utilisateurs': 'BUILTIN\\Utilisateurs', 'iis_iusrs': 'BUILTIN\\IIS_IUSRS' };
+  const fixed = { 'tout le monde': 'Tout le monde', everyone: 'Tout le monde', 'utilisateurs authentifiés': 'Utilisateurs authentifiés', 'système': 'NT AUTHORITY\\Système', 'system': 'NT AUTHORITY\\Système', 'administrateurs': 'BUILTIN\\Administrateurs', 'utilisateurs': 'BUILTIN\\Utilisateurs', 'iis_iusrs': 'BUILTIN\\IIS_IUSRS', 'opérateurs de sauvegarde': 'BUILTIN\\Opérateurs de sauvegarde' };
   if (fixed[lc(name)]) return fixed[lc(name)];
   const m = name.match(/^([^\\]+)\\(.+)$/);
   if (m && /^(builtin|nt authority)$/i.test(m[1]) && fixed[lc(m[2])]) return fixed[lc(m[2])];   /* « BUILTIN\\Administrateurs », « NT AUTHORITY\\Système » saisis avec leur préfixe */ const sam = m ? m[2] : name;
   const doms = AD.domains(W);
-  for (const dv of doms) { const A = dv.win.ad; if (m && lc(m[1]) !== lc(A.netbios)) continue; const gp = A.groups.find(x => lc(x.name) === lc(sam)); if (gp && !gp.builtin) return A.netbios + '\\' + gp.name; const u = AD.userOf(A, sam); if (u) return A.netbios + '\\' + u.sam; }
+  for (const dv of doms) { const A = dv.win.ad; if (m && lc(m[1]) !== lc(A.netbios)) continue; const gp = A.groups.find(x => lc(x.name) === lc(sam)); if (gp && !gp.builtin) return A.netbios + '\\' + gp.name; const u = AD.userOf(A, sam); if (u) return A.netbios + '\\' + u.sam;
+    const x = SIM.gmsa && (SIM.gmsa.principalOf(A, sam) || SIM.gmsa.principalOf(A, sam + '$')); if (x) return A.netbios + '\\' + x.name; /* compte de service géré ou ordinateur */ }
   const lu = (srv.win.localUsers || []).find(x => lc(x.name) === lc(sam)); if (lu) return srv.name.toUpperCase() + '\\' + lu.name;
   return null;
 };
@@ -25658,7 +25662,7 @@ UI.folderProps = function (desk, owner, o) {
       const t = UI.w.text('', { w: 220 }); const out = h('div'); const go = () => {
         UI.clear(out); const who = UI.resolvePrincipal(W, srv, t.value); if (!who) { out.append(h('div.muted', 'Aucun objet nommé « ' + t.value.trim() + ' » n’a été trouvé.')); return; }
         let tokSet = new Set([lc(who), 'tout le monde', 'utilisateurs authentifiés']);
-        const m = who.split('\\'); if (m.length === 2) { for (const dv of AD.domains(W)) { if (lc(dv.win.ad.netbios) !== lc(m[0])) continue; const A = dv.win.ad; if (AD.userOf(A, m[1])) tokSet = AD.token(W, dv.win.ad.domain, m[1]); } }
+        const m = who.split('\\'); if (m.length === 2) { for (const dv of AD.domains(W)) { if (lc(dv.win.ad.netbios) !== lc(m[0])) continue; const A = dv.win.ad; if (AD.userOf(A, m[1])) tokSet = AD.token(W, dv.win.ad.domain, m[1]); else if (/\$$/.test(m[1]) && SIM.gmsa) { const x = SIM.gmsa.principalOf(A, m[1]); if (x && x.kind === 'gmsa') tokSet = SIM.wtask.accountToken(W, srv, who) || tokSet; } } }
         if (srv.win.shares) { /* le résultat ne tient pas compte des autorisations de partage (comme dans l'onglet réel) */ }
         const r = AD.ntfsEffective(srv, path, tokSet); const b = r.rights || 0;
         GRANULAR.forEach(k => out.append(h('div', { style: { display: 'flex', gap: '8px' } }, h('span', { style: { width: '20px' } }, (b & k[1]) === k[1] && b ? '✔' : '✖'), h('span', k[0]))));
@@ -26213,7 +26217,7 @@ UI.app('aduc', {
       const gp = r.obj; const members = (gp.members || []).slice(); const box = h('div.dlist.tall'); let sel; const draw = () => { UI.clear(box); members.forEach((m, i) => { const x = ad.resolve(W, A, m); box.append(h('div.dli' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; draw(); } } }, (x ? x.label : m) + '  —  ' + A.domain + (x && x.obj && x.obj.ou ? '/' + ad.rdnLabel(x.obj.ou) : ''))); }); }; draw();
       const general = h('div.pad', UI.w.field('Nom du groupe :', h('span', gp.name), { lw: 150 }), UI.w.field('Étendue du groupe :', h('span', { Global: 'Globale', DomainLocal: 'Domaine local', Universal: 'Universelle' }[gp.scope] || gp.scope), { lw: 150 }), UI.w.field('Type de groupe :', h('span', 'Sécurité'), { lw: 150 }));
       const mem = h('div.pad', h('div', 'Membres :'), box, h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, UI.w.btn('Ajouter…', () => ad.pick(desk, ps, t, { onOk: res => { res.forEach(x => { if (members.indexOf(x.member) < 0) members.push(x.member); }); draw(); ps.markDirty(); } })), UI.w.btn('Supprimer', () => { if (sel !== undefined) { members.splice(sel, 1); sel = undefined; draw(); ps.markDirty(); } })));
-      const save = () => { if (!need()) return false; if (JSON.stringify(members) !== JSON.stringify(gp.members || [])) { gp.members = members.slice(); changed('AD : membres du groupe ' + gp.name + ' modifiés (' + members.length + ')'); } return true; };
+      const save = () => { if (!need()) return false; if (JSON.stringify(members) !== JSON.stringify(gp.members || [])) { const av = gp.members || [], plus = members.filter(x => av.indexOf(x) < 0), moins = av.filter(x => members.indexOf(x) < 0); gp.members = members.slice(); changed('AD : membres du groupe ' + gp.name + ' modifiés (' + members.length + ')' + (plus.length ? ', ajout de ' + plus.join(', ') : '') + (moins.length ? ', retrait de ' + moins.join(', ') : '')); } return true; };
       const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + gp.name, icon: 'users', w: 460, h: 440, tabs: [{ label: 'Général', content: () => general }, { label: 'Membres', content: () => mem }], onOk: save, onApply: save }); ps.owner = win;
     };
     /* onglet LAPS : ce que voit la personne connectée, avec ses droits de lecture et de déchiffrement (mêmes règles que Get-LapsADPassword) */
@@ -28922,7 +28926,7 @@ UI.app('mstsc', {
       setTimeout(() => (u.value ? p : u).focus(), 40); return dlg;
     };
     const session = (target, name, r) => {
-      const sam = r.user; const admin = W_.isAdminUser(W, target, sam); const allowed = ((target.win.rdp && target.win.rdp.users) || []).some(x => lc(x) === lc(sam));
+      const sam = r.user; const admin = W_.isAdminUser(W, target, sam); const allowed = ((target.win.rdp && target.win.rdp.users) || []).some(x => lc(x).replace(/^.*\\/, '') === lc(sam));
       if (!admin && !allowed) { desk.env.obs('login:' + desk.devId + ':' + name, false); desk.act('Bureau à distance : ' + sam + ' n’a pas le droit de se connecter à ' + name, { kind: 'ui' }); fail('Connexion Bureau à distance', 'Pour vous connecter à distance, vous devez avoir le droit d’ouvrir une session via les services Bureau à distance. Par défaut, les membres du groupe Administrateurs disposent de ce droit. Si vous n’appartenez pas au groupe Administrateurs, ou si le groupe Administrateurs n’a pas ce droit, vous devez recevoir ce droit manuellement.'); return; }
       const start = () => {
         const prev = target._rt.session; let created = false;
@@ -29558,10 +29562,8 @@ function lusr(desk, owner) {
   const d = desk.d; const W = desk.W;
   if (d.win.svc && d.win.svc.NTDS) { desk.msg({ title: 'Utilisateurs et groupes locaux', icon: 'warning', text: 'Cet outil peut affecter la sécurité de votre ordinateur. L’outil Utilisateurs et groupes locaux n’est pas disponible sur un contrôleur de domaine. Utilisez Utilisateurs et ordinateurs Active Directory.' }); return null; }
   d.win.localUsers = d.win.localUsers || []; let api, lv, mode = 'users';
-  const rdp = () => (d.win.rdp = d.win.rdp || { enabled: false, users: [] });
-  const admins = () => d.win.localUsers.filter(u => u.admin).map(u => u.name).concat(d.win.domain ? ['TOULOUSE\\Admins du domaine'].filter(() => false) : []);
   const userRows = () => d.win.localUsers.map(u => ({ id: u.name, name: u.name, full: u.fullName || '', desc: u.name === 'Administrateur' ? 'Compte d’utilisateur d’administration' : '', st: u.enabled === false ? 'désactivé' : '' }));
-  const groupRows = () => [{ id: 'Administrateurs', name: 'Administrateurs', desc: 'Les membres du groupe Administrateurs disposent d’un accès complet et illimité à l’ordinateur et au domaine' }, { id: 'Utilisateurs', name: 'Utilisateurs', desc: 'Les utilisateurs ne peuvent pas effectuer de modifications accidentelles ou intentionnelles à l’échelle du système' }, { id: 'Utilisateurs du Bureau à distance', name: 'Utilisateurs du Bureau à distance', desc: 'Les membres de ce groupe disposent des autorisations nécessaires pour se connecter à distance' }];
+  const groupRows = () => [{ id: 'Administrateurs', name: 'Administrateurs', desc: 'Les membres du groupe Administrateurs disposent d’un accès complet et illimité à l’ordinateur et au domaine' }, { id: 'Opérateurs de sauvegarde', name: 'Opérateurs de sauvegarde', desc: 'Les opérateurs de sauvegarde peuvent outrepasser les restrictions de sécurité dans le seul but de sauvegarder ou restaurer des fichiers' }, { id: 'Utilisateurs', name: 'Utilisateurs', desc: 'Les utilisateurs ne peuvent pas effectuer de modifications accidentelles ou intentionnelles à l’échelle du système' }, { id: 'Utilisateurs du Bureau à distance', name: 'Utilisateurs du Bureau à distance', desc: 'Les membres de ce groupe disposent des autorisations nécessaires pour se connecter à distance' }];
   const draw = () => {
     const rows = mode === 'users' ? userRows() : groupRows();
     lv = UI.w.listView({ columns: mode === 'users' ? [{ key: 'name', label: 'Nom', w: 190, icon: () => 'user' }, { key: 'full', label: 'Nom complet', w: 190 }, { key: 'desc', label: 'Description', w: 300 }] : [{ key: 'name', label: 'Nom', w: 230, icon: () => 'users' }, { key: 'desc', label: 'Description', w: 480 }], rows, key: r => r.id, onOpen: r => props(r), onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, mode === 'users' ? [{ label: 'Définir le mot de passe…', fn: () => setPwd(r) }, '-', { label: 'Propriétés', def: true, fn: () => props(r) }] : [{ label: 'Propriétés', def: true, fn: () => props(r) }]) });
@@ -29575,10 +29577,18 @@ function lusr(desk, owner) {
       const ap = () => { u.enabled = !dis; u.admin = admin; desk.env.advance(1); desk.change('Utilisateurs et groupes locaux : compte ' + u.name + (dis ? ' désactivé' : ' activé') + (admin ? ', administrateur' : ''), { dev: desk.devId }); draw(); };
       const pw = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + u.name, icon: 'user', w: 400, h: 340, tabs: [{ label: 'Général', content: h('div.pad', h('b', u.name), h('div', { style: { margin: '10px 0' } }, c1), c2) }], onOk: ap, onApply: ap });
     } else {
-      const rd = rdp(); const lines = r.id === 'Administrateurs' ? d.win.localUsers.filter(u => u.admin).map(u => d.name.toUpperCase() + '\\' + u.name) : r.id === 'Utilisateurs' ? ['NT AUTHORITY\\Utilisateurs authentifiés', 'NT AUTHORITY\\INTERACTIF'].concat(d.win.localUsers.filter(u => !u.admin).map(u => d.name.toUpperCase() + '\\' + u.name)) : (rd.users || []).slice();
-      const ta = h('textarea', { spellcheck: false, style: { width: '100%', height: '170px' }, readOnly: r.id !== 'Utilisateurs du Bureau à distance' }); ta.value = lines.join('\n');
-      const ap = () => { if (r.id === 'Utilisateurs du Bureau à distance') { rd.users = ta.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); desk.env.advance(1); desk.change('Utilisateurs et groupes locaux : membres du groupe Utilisateurs du Bureau à distance modifiés', { dev: desk.devId }); draw(); } };
-      UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'users', w: 420, h: 360, tabs: [{ label: 'Général', content: h('div.pad', h('div', { style: { marginBottom: '6px' } }, 'Membres :'), ta, r.id === 'Utilisateurs du Bureau à distance' ? h('div.muted', { style: { marginTop: '4px' } }, 'Un compte par ligne (DOMAINE\\compte).') : h('div.muted', { style: { marginTop: '4px' } }, 'Liste en lecture seule dans cette version ; modifiez le compte lui-même.')) }], onOk: ap, onApply: ap });
+      /* même liste de membres que « net localgroup » et Get-LocalGroupMember ; rien n'est écrit avant OK ou Appliquer */
+      const LG = W_.localGroups, ctx = { d, W, env: desk.env }; const full = m => (m.indexOf('\\') < 0 ? d.name.toUpperCase() + '\\' + m : m); let cur = LG.members(W, d, r.id).filter((x, i, l) => l.indexOf(x) === i), sel = -1;
+      const box = h('div.cmplist', { style: { height: '170px' } }); const paint = () => { UI.clear(box); cur.forEach((m, i) => box.append(h('div.cmpi' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; paint(); } } }, UI.icon('user', 16), h('span', full(m))))); }; paint();
+      const add = () => UI.prompt(desk, win, { title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', label: 'Entrez les noms des objets à sélectionner :', w: 500, h: 200, onOk: v => { const m = LG.find(W, d, String(v || '').trim()) || LG.find(W, d, String(v || '').trim() + '$'); if (!m) return 'Aucun objet de ce nom n’a été trouvé. Vérifiez le nom, puis réessayez.'; if (cur.some(x => x.toLowerCase() === m.toLowerCase())) return 'Cet objet est déjà membre du groupe.'; cur = cur.concat([m]); paint(); ps.markDirty(); } });
+      const rem = () => { if (sel < 0) return; cur = cur.filter((x, i) => i !== sel); sel = -1; paint(); ps.markDirty(); };
+      const ap = () => {
+        const was = LG.members(W, d, r.id); const plus = cur.filter(m => was.indexOf(m) < 0), minus = was.filter(m => cur.indexOf(m) < 0); if (!plus.length && !minus.length) return true;
+        plus.forEach(m => LG.add(ctx, r.id, m)); const kept = minus.filter(m => !LG.del(ctx, r.id, m)); desk.env.advance(1);
+        if (kept.length) desk.msg({ title: 'Utilisateurs et groupes locaux', icon: 'warning', owner: win, text: 'Non géré par le simulateur : retirer un membre d’origine (' + kept.map(full).join(', ') + ').' });
+        desk.change('Utilisateurs et groupes locaux : ' + r.name + (plus.length ? ', ajout de ' + plus.map(full).join(', ') : '') + (minus.length > kept.length ? ', retrait de ' + minus.filter(m => kept.indexOf(m) < 0).map(full).join(', ') : ''), { dev: desk.devId }); draw(); return true;
+      };
+      const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'users', w: 440, h: 380, tabs: [{ label: 'Général', content: h('div.pad', h('div', { style: { marginBottom: '8px' } }, r.desc), h('div', { style: { marginBottom: '6px' } }, 'Membres :'), box, h('div', { style: { display: 'flex', gap: '6px', marginTop: '8px' } }, UI.w.btn('Ajouter…', add), UI.w.btn('Supprimer', rem))) }], onOk: ap, onApply: ap });
     }
   };
   const win = UI.w.mmc({ wm: desk.wm, title: 'Utilisateurs et groupes locaux', icon: 'users', w: 860, h: 480, roots: [{ key: 'root', label: 'Utilisateurs et groupes locaux (local)', icon: 'users', expanded: true, children: [{ key: 'users', label: 'Utilisateurs', icon: 'folder' }, { key: 'groups', label: 'Groupes', icon: 'folder' }] }],
