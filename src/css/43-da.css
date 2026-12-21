@@ -144,7 +144,7 @@
 .cnart { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 4 / 3; margin: -4px 0 2px; pointer-events: none; }
 .v3ui .cnode:hover:not([disabled]) { transform: translateY(-3px); border-color: color-mix(in srgb, var(--hc) 60%, var(--line)); }
 .v3ui .cnode.lock { opacity: .72; } .v3ui .cnode.lock .cnart { opacity: .42; }
-.chart { display: block; width: min(78%, 420px); height: auto; margin: -14px auto -6px; }
+.chart { display: block; width: min(62%, 330px); height: auto; margin: -14px auto -6px; }
 .chdi3 { width: 44px; height: 44px; margin: -6px; display: block; }
 /* niveaux, modes et incidents : objets 3D */
 .v3ui .htutoi:has(.htuto3) { border: 0; background: none; padding: 0; } .htuto3 { width: 52px; height: 52px; display: block; }
@@ -236,8 +236,39 @@ html[data-theme=paper].v3ui .main { background: var(--bg); }
 .v3ui .modal { animation: da-rise .22s cubic-bezier(.2, .8, .2, 1); }
 @keyframes da-rise { from { opacity: 0; transform: translateY(12px); } }
 
+/* ---------- carrière : insignes de grade, objets 3D ---------- */
+.lvchip.rk { position: relative; width: 66px; height: 66px; min-width: 66px; padding: 0; border-width: 2px; border-radius: 16px; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--hv) 34%, var(--panel2)), var(--panel)); }
+.lvchip.rk img { width: 62px; height: 62px; } .lvchip.rk b { position: absolute; right: -7px; bottom: -7px; min-width: 25px; padding: 4px 5px; border-radius: 9px; background: var(--panel); border: 1px solid var(--hc); font-size: 14px; text-align: center; }
+.v3ui .pgscr { width: min(1180px, 100%); } .v3ui .pghead { padding: 14px 20px; gap: 20px; border-bottom: 0; } .v3ui .pghead .ptitle { font: 800 19px var(--mono); }
+.pgladder { list-style: none; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); margin: 0 20px; padding: 8px 6px 6px; border-radius: var(--da-r2); background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid color-mix(in srgb, var(--hv) 28%, var(--line)); }
+.pgladder li { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; text-align: center; font: 700 10.5px/1.2 var(--mono); color: var(--muted); }
+.pgladder img { width: 50px; height: 50px; opacity: .34; filter: saturate(.35); } .pgladder .got img { opacity: .85; filter: none; } .pgladder .cur img { opacity: 1; filter: none; transform: scale(1.16); } .pgladder .cur { color: var(--hc); }
+.v3ui .pgtabs { padding: 12px 20px 0; } .v3ui .pgtab { border: 1px solid color-mix(in srgb, var(--hv) 34%, var(--line)); border-radius: 999px; padding: 7px 16px; font-weight: 600; } .v3ui .pgbody { padding: 14px 20px 22px; }
+.v3ui .pgnode, .v3ui .pgac, .v3ui .rwrow { border: 1px solid color-mix(in srgb, var(--hv) 24%, var(--line)); border-radius: 12px; background: linear-gradient(155deg, color-mix(in srgb, var(--hv) 9%, var(--panel2)), var(--panel2)); align-items: center; }
+.v3ui .pgnode { gap: 12px; padding: 10px 14px 10px 10px; } .v3ui .pgnode b, .v3ui .pgac b, .v3ui .rwrow b { font-size: 14px; } .v3ui .pgnode.locked, .v3ui .rwrow { opacity: 1; } .v3ui .pgac { gap: 12px; opacity: 1; }
+.v3ui .pgnode.locked b, .v3ui .pgac:not(.on) b, .v3ui .rwrow:not(.on) b { color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
+.v3ui .pgnode.owned { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); } .v3ui .pgnode.buy { border-color: var(--hc); box-shadow: 0 0 18px -6px var(--hc); } .v3ui .pgac.on { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); } .v3ui .rwrow.on { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.v3ui .pgdesc { -webkit-line-clamp: 2; } .v3ui .pgpts { border: 1px solid color-mix(in srgb, var(--hv) 40%, var(--line)); border-radius: 12px; padding: 8px 16px; }
+.ob3 { display: block; } .ob3.off { opacity: .62; filter: saturate(.3); } .v3ui .pgnode.locked .ob3 { opacity: .62; filter: saturate(.55); }
+.v3ui .rwrow { grid-template-columns: 34px 40px 1fr auto; padding: 6px 14px 6px 10px; } .v3ui .rwnew .rwrow { grid-template-columns: 40px 1fr; } .v3ui .rwrow .rwlv { border-width: 1px; border-radius: 8px; padding: 4px 0; }
+.v3ui .rwopt { border-width: 1px; border-radius: 12px; padding: 8px 10px; } .v3ui .rwopt.lock { opacity: .72; } .v3ui .rwopt.on { box-shadow: 0 0 0 1px var(--hc); } .v3ui .rwsw { border-radius: 8px; width: 78px; } .v3ui .rwprest { border: 1px solid color-mix(in srgb, var(--track, #f5b942) 45%, var(--line)); border-radius: 14px; }
+.v3ui .pglevelup { display: flex; align-items: center; gap: 12px; border: 1px solid var(--hc); border-radius: 12px; } .pgnewrk { width: 84px; height: 84px; margin: -8px 0; }
+/* astreinte : ticket du jour, panne mystère, défi */
+.v3ui .chcard { border: 1px solid color-mix(in srgb, var(--hv) 30%, var(--line)); border-radius: var(--da-r2); background: linear-gradient(155deg, color-mix(in srgb, var(--hv) 12%, var(--panel2)), var(--panel)); } .v3ui .chcard.mys { border-color: color-mix(in srgb, var(--track, #f5b942) 60%, var(--line)); }
+.v3ui .chic.c3 { width: 64px; height: 64px; border: 0; } .v3ui .chcard.done .c3 { opacity: .5; } .v3ui .pdi { margin: -6px 0; }
+
+/* débrief : maquette du chapitre dans l'avancée de campagne */
+.v3ui .dcamp.art { position: relative; padding-left: 176px; min-height: 104px; } .dcart { position: absolute; left: 14px; top: 50%; width: 148px; height: auto; transform: translateY(-50%); } .v3ui .dcamp .cbar { border-radius: 999px; }
+/* débrief : le décor va d'un bord à l'autre de la fenêtre, seul le contenu est centré */
+.v3ui .screen.dsimple { max-width: none; padding-left: max(34px, calc((100% - 1132px) / 2)); padding-right: max(34px, calc((100% - 1132px) / 2)); }
+
+/* ordre de mission : le bouton reste visible même quand la fiche défile */
+.v3ui .modal .actions { position: sticky; bottom: -18px; z-index: 2; margin-bottom: -18px; padding: 16px 0 18px; background: linear-gradient(transparent, var(--panel) 34%); }
+
 /* ---------- mobile ---------- */
 @media (max-width: 760px) {
+  .v3ui .dcamp.art { padding-left: 14px; } .dcart { position: static; display: block; margin: 0 auto; transform: none; }
+  .pgladder { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 10px; }
   .v3ui .cnav { flex-direction: column; }
   .v3ui .ccard.art { padding-top: 6px; } .cart { position: static; transform: none; width: min(100%, 320px); margin: 0 auto; animation: none; }
   .v3ui .ccard.art .cact, .v3ui .ccard.art .ctitle, .v3ui .ccard.art .ckick { max-width: none; }

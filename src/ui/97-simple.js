@@ -88,7 +88,7 @@ US.side = function (app, prof, theme, o) {
   const btns = card.querySelector('.hbtns');
   if (btns) { UI.clear(btns); btns.append(h('button.btn' + (pts ? '.primary' : ''), { 'data-act': 'career', on: { click: () => UI.prog.screen(app, 'tree') } }, pts ? 'Ma carrière · ' + pts + ' point' + (pts > 1 ? 's' : '') + ' à dépenser' : 'Ma carrière')); }
   /* les pastilles ne restent que si elles disent quelque chose : la série en cours */
-  const chips = card.querySelector('.pchips'); if (chips) { UI.clear(chips); if (st.alive) chips.append(h('span.pchip', UI.icon('flame', 14), 'Série : ' + st.n + ' jour' + (st.n > 1 ? 's' : ''))); else chips.remove(); }
+  const chips = card.querySelector('.pchips'); if (chips) { UI.clear(chips); if (st.alive) chips.append(h('span.pchip', UI.prog.obj('flame', 20), 'Série : ' + st.n + ' jour' + (st.n > 1 ? 's' : ''))); else chips.remove(); }
   const tools = h('details.hcard.htools', h('summary', 'Outils et options'), h('div.hbtns',
     h('button.btn', { on: { click: () => app.startTour() } }, 'Revoir le tutoriel'),
     h('button.btn', { on: { click: () => app.vaultModal() } }, 'Mots de passe de l’infra'),

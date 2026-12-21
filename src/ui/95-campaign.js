@@ -209,7 +209,9 @@ UC.debriefCamp = function (app, camp) {
     : camp.examNowReady ? h('div.dcbig', 'L’examen du chapitre est ouvert.')
     : camp.examReady ? h('div', 'L’examen du chapitre t’attend.')
     : h('div', camp.passed ? 'Encore ' + plural(Math.max(0, camp.need - camp.validated), 'ticket') + ' à valider avant l’examen.' : 'Ticket non validé : il ne compte pas pour le chapitre' + (camp.review ? '' : ', et la panne reviendra dans quelques tickets') + '.');
-  return h('div.card.dcamp' + (camp.unlocked || camp.finished ? '.up' : ''), h('h3', (C.isExt(camp.ch) ? 'Sécurisation' : 'Campagne') + ' · chapitre ' + camp.ch + ' — ' + ch.title + (camp.exam ? ' · examen' : camp.setup ? ' · mise en place' : camp.review ? ' · révision' : '')),
+  /* maquette du chapitre ; celle du chapitre qui vient de s'ouvrir quand il y en a un */
+  const art = UI.artImg && UI.artImg('ch_' + (camp.unlocked ? C.chapter(camp.unlocked) : ch).id, '.dcart');
+  return h('div.card.dcamp' + (camp.unlocked || camp.finished ? '.up' : '') + (art ? '.art' : ''), art, h('h3', (C.isExt(camp.ch) ? 'Sécurisation' : 'Campagne') + ' · chapitre ' + camp.ch + ' — ' + ch.title + (camp.exam ? ' · examen' : camp.setup ? ' · mise en place' : camp.review ? ' · révision' : '')),
     h('div.cprog', h('div.cbar', h('i', { style: { width: pct + '%' } })), h('span.cprogt', h('b', Math.min(camp.validated, camp.need) + ' / ' + camp.need), ' tickets validés')), msg);
 };
 UC.debriefNext = function (app, m, camp) {
