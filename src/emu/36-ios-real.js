@@ -30,7 +30,7 @@ add('P', 'sw', 'show monitor|test cable-diagnostics');
 add('P', 'rt', 'show license');
 add('P', '', 'clock set|clear ip dhcp binding|undebug all|no debug all');
 add('P', '', 'debug ip|debug spanning-tree|debug standby|debug cdp|debug condition|debug dot1q|debug etherchannel|debug lacp|debug ppp|debug aaa');
-add('P', '', 'copy running-config tftp:|copy running-config ftp:|copy running-config scp:|copy running-config flash:|copy running-config usbflash#:|copy startup-config tftp:|copy startup-config flash:|copy startup-config running-config|copy tftp:|copy ftp:|copy scp:|copy flash:|copy usbflash#:');
+add('P', '', 'copy running-config tftp|copy running-config ftp|copy startup-config tftp|copy running-config tftp:|copy running-config ftp:|copy running-config scp:|copy running-config flash:|copy running-config usbflash#:|copy startup-config tftp:|copy startup-config flash:|copy startup-config running-config|copy tftp:|copy ftp:|copy scp:|copy flash:|copy usbflash#:');
 
 /* ---- configuration globale ---- */
 add('C', '', 'security passwords|login block-for|login on-success|login on-failure|login delay|errdisable recovery|errdisable detect|aaa|radius server|radius-server|tacacs server|tacacs-server|dot1x|lldp|archive|alias|boot system|clock summer-time|kerberos|key chain|control-plane|class-map|policy-map|banner login|banner exec');
