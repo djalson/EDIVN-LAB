@@ -13,7 +13,7 @@ const SIM = g.SIM, UI = SIM.ui, h = UI.h;
 const SITES = {
   toulouse: {
     label: 'Toulouse', w: 1180, h: 650,
-    zones: [{ x: 30, y: 10, w: 640, h: 120, t: 'Périmètre' }, { x: 30, y: 250, w: 580, h: 130, t: 'Salle serveurs' }, { x: 640, y: 250, w: 450, h: 130, t: 'Étage — commutateurs d’accès' }, { x: 520, y: 420, w: 640, h: 200, t: 'Bureaux' }, { x: 700, y: 10, w: 390, h: 120, t: 'DMZ' }],
+    zones: [{ x: 30, y: 10, w: 640, h: 120, t: 'Périmètre' }, { x: 30, y: 250, w: 580, h: 130, t: 'Salle serveurs' }, { x: 640, y: 250, w: 450, h: 130, t: 'Étage — commutateurs d’accès' }, { x: 520, y: 420, w: 640, h: 160, t: 'Bureaux' }, { x: 700, y: 10, w: 390, h: 120, t: 'DMZ' }],
     nodes: [
       ['ISP', 60, 30, 'cloud', 'Internet (FAI)'], ['pfsense-tls', 360, 30, 'firewall', 'Pare-feu pfSense'],
       ['SW-DMZ', 740, 30, 'switch', 'Commutateur DMZ'], ['SRV-WEB', 940, 30, 'linux', 'Serveur web (DMZ)'],
@@ -25,26 +25,26 @@ const SITES = {
     links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
   },
   bordeaux: {
-    label: 'Bordeaux', w: 900, h: 560,
-    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Bordeaux' }],
+    label: 'Bordeaux', w: 900, h: 590,
+    zones: [{ x: 20, y: 10, w: 840, h: 556, t: 'Site de Bordeaux' }],
     nodes: [['ISP', 100, 40, 'cloud', 'Internet (FAI)'], ['pfsense-bdx', 330, 40, 'firewall', 'Pare-feu pfSense'], ['R-B1', 330, 190, 'router', 'Routeur (ROAS)'], ['SW-B1', 330, 330, 'switch', 'Commutateur'], ['SRV-DC2', 160, 450, 'server', 'Contrôleur de domaine'], ['PC-B1', 500, 450, 'pc', 'Poste utilisateur']],
     links: [['ISP', 'pfsense-bdx'], ['pfsense-bdx', 'R-B1'], ['R-B1', 'SW-B1'], ['SW-B1', 'SRV-DC2'], ['SW-B1', 'PC-B1']]
   },
   ramonville: {
-    label: 'Ramonville', w: 900, h: 560,
-    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Ramonville (domaine ramonville.lan)' }],
+    label: 'Ramonville', w: 900, h: 590,
+    zones: [{ x: 20, y: 10, w: 840, h: 556, t: 'Site de Ramonville (domaine ramonville.lan)' }],
     nodes: [['ISP', 100, 40, 'cloud', 'Internet (FAI)'], ['R-RV1', 330, 100, 'router', 'Routeur / pare-feu'], ['SW-RVA', 150, 270, 'switch', 'Commutateur A'], ['SW-RVB', 400, 270, 'switch', 'Commutateur B'], ['SRV-RV', 650, 270, 'linux', 'Serveur Debian'], ['PC-RV1', 150, 430, 'pc', 'Poste'], ['PC-RV2', 400, 430, 'pc', 'Poste']],
     links: [['ISP', 'R-RV1'], ['R-RV1', 'SW-RVA'], ['R-RV1', 'SW-RVB'], ['R-RV1', 'SRV-RV'], ['SW-RVA', 'PC-RV1'], ['SW-RVB', 'PC-RV2']]
   },
   labege: {
-    label: 'Labège', w: 900, h: 560,
-    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Labège (maquette OSPF : zone 0 + zone 1, domaine labege.lan)' }],
+    label: 'Labège', w: 900, h: 590,
+    zones: [{ x: 20, y: 10, w: 840, h: 556, t: 'Site de Labège (maquette OSPF : zone 0 + zone 1, domaine labege.lan)' }],
     nodes: [['ISP', 60, 40, 'cloud', 'Internet (FAI)'], ['R-LB1', 300, 40, 'router', 'Bordure (NAT)'], ['R-LB2', 620, 120, 'router', 'Routeur bureaux'], ['R-LB3', 560, 280, 'router', 'Routeur'], ['R-LB4', 300, 330, 'router', 'Routeur atelier'], ['R-LB5', 60, 230, 'router', 'Routeur'], ['PC-LB2', 740, 260, 'pc', 'Poste bureau'], ['PC-LB4', 300, 440, 'pc', 'Poste atelier'], ['R-LB6', 680, 390, 'router', 'Routeur zone 1'], ['PC-LB6', 760, 470, 'pc', 'Poste annexe']],
     links: [['ISP', 'R-LB1'], ['R-LB1', 'R-LB2'], ['R-LB2', 'R-LB3'], ['R-LB3', 'R-LB4'], ['R-LB4', 'R-LB5'], ['R-LB5', 'R-LB1'], ['R-LB2', 'PC-LB2'], ['R-LB4', 'PC-LB4'], ['R-LB3', 'R-LB6'], ['R-LB6', 'PC-LB6']]
   },
   colomiers: {
-    label: 'Colomiers', w: 900, h: 560,
-    zones: [{ x: 20, y: 10, w: 840, h: 520, t: 'Site de Colomiers (maquette EtherChannel / Spanning Tree / HSRP : cœur SW-CA, Port-channel 1 vers SW-CB, passerelle doublée)' }],
+    label: 'Colomiers', w: 900, h: 590,
+    zones: [{ x: 20, y: 10, w: 840, h: 556, t: 'Site de Colomiers (maquette EtherChannel / Spanning Tree / HSRP : cœur SW-CA, Port-channel 1 vers SW-CB, passerelle doublée)' }],
     nodes: [['R-CA1', 90, 80, 'router', 'Passerelle principale (HSRP)'], ['R-CA2', 580, 80, 'router', 'Passerelle de secours (HSRP)'], ['SW-CA', 330, 80, 'switch', 'Cœur (racine STP)'], ['SW-CB', 150, 270, 'switch', 'Commutateur B (Po1 vers SW-CA)'], ['SW-CC', 560, 270, 'switch', 'Commutateur C (Fa0/23 vers SW-CA)'], ['PC-C1', 60, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C3', 250, 430, 'pc', 'Atelier (VLAN 20)'], ['PC-C2', 470, 430, 'pc', 'Bureau (VLAN 10)'], ['PC-C4', 660, 430, 'pc', 'Atelier (VLAN 20)']],
     links: [['SW-CA', 'R-CA1'], ['SW-CA', 'R-CA2'], ['SW-CA', 'SW-CB'], ['SW-CA', 'SW-CC'], ['SW-CB', 'PC-C1'], ['SW-CB', 'PC-C3'], ['SW-CC', 'PC-C2'], ['SW-CC', 'PC-C4']]
   },
@@ -99,7 +99,7 @@ MapView.prototype.siteView = function (id) {
     const art = UI.artImg('node_' + TYPE_ICON[type], '', { width: 72, height: 72 });
     const ic = h('div.ic' + (art ? '.ic3d' : ''), art || UI.icon(TYPE_ICON[type], 36));
     const n = h('div.node', { style: { left: x + 'px', top: y + 'px' }, title: label, on: { click: ev => { ev.stopPropagation(); self.popup(nid, type, n, inner, sub); } } }, ic, h('div.nm', label), h('div.sub', sub));
-    inner.append(n);
+    inner.append(n); pos[nid].el = n; pos[nid].art = !!art;
   });
   const lines = [];
   S.links.filter(([a, b]) => !flat && pos[a] && pos[b]).forEach(([a, b]) => {
@@ -111,8 +111,25 @@ MapView.prototype.siteView = function (id) {
   if (flat) map.append(h('div.mapscope', 'Contrat « Sans plan » : la topologie n’est pas affichée.'));
   map.append(inner); map.addEventListener('click', () => this.closePop());
   if (scope) { const hidden = S.nodes.filter(n => !vis(n[0])).length; if (hidden) map.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention. Le reste de l’infrastructure se dévoile au fil de la campagne.')); }
-  /* mise à l'échelle : la carte tient toujours dans la zone visible (jamais de nœud rogné) */
-  const fit = () => { const w = map.clientWidth, hh = map.clientHeight; if (!w || !hh) return; const k = Math.min(1, w / MW, hh / MH); inner.style.transformOrigin = '0 0'; inner.style.transform = k < 1 ? 'scale(' + k + ')' : ''; if (scope) { inner.style.marginLeft = Math.max(0, Math.round((w - MW * k) / 2)) + 'px'; inner.style.marginTop = Math.max(0, Math.round(Math.min(60, (hh - MH * k) / 3))) + 'px'; } };
+  /* les liens s'arrêtent au bord des équipements 3D (icône et étiquette) au lieu de passer derrière ; un lien trop court garde son tracé entier */
+  const trim = () => lines.forEach(({ a, b, el }) => {
+    const A = pos[a], B = pos[b]; if (!A.art || !B.art) return;
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const exit = (P, ux, uy) => Math.min(ux ? 36 / Math.abs(ux) : Infinity, uy ? (uy > 0 ? P.el.offsetHeight - 24 : 26) / Math.abs(uy) : Infinity);
+    const s = exit(A, dx, dy), e = 1 - exit(B, -dx, -dy);
+    if ((e - s) * Math.hypot(dx, dy) < 18) return;
+    el.setAttribute('x1', A.x + dx * s); el.setAttribute('y1', A.y + dy * s); el.setAttribute('x2', A.x + dx * e); el.setAttribute('y2', A.y + dy * e);
+  });
+  /* mise à l'échelle : la carte tient toujours dans la zone visible (jamais de nœud rogné) et profite d'un grand écran ; aspect d'origine : jamais agrandie */
+  const legacy = !document.documentElement.classList.contains('v3ui'); const foot = map.querySelector('.mapscope') ? 40 : 0; let trimmed = legacy;
+  const fit = () => {
+    const w = map.clientWidth, hh = map.clientHeight - foot; if (!w || hh <= 0) return;
+    const k = Math.min(legacy ? 1 : 1.5, w / MW, hh / MH);
+    /* petite fenêtre : étiquettes agrandies et sur deux lignes, pour rester lisibles une fois la carte réduite */
+    const tight = !legacy && k < 0.85; if (!trimmed || tight !== map.classList.contains('tight')) { map.classList.toggle('tight', tight); if (!legacy) trim(); trimmed = true; }
+    const x = scope || !legacy ? Math.max(0, Math.round((w - MW * k) / 2)) : 0, y = scope || !legacy ? Math.max(0, Math.round((hh - MH * k) / (legacy ? 3 : 2.4))) : 0;
+    inner.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')'; self.closePop();
+  };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(map); setTimeout(fit, 0);
   this.views[id] = map; return map;
 };
@@ -132,8 +149,10 @@ MapView.prototype.popup = function (nid, type, nodeEl, inner, sub) {
   else items.push(btn('Voyants, câbles et alimentation', () => self.onOpen(nid, 'rig')));
   if (UI.rewards) UI.rewards.popupItems(run, nid, btn).forEach(x => items.push(x));
   const pop = h('div.pop', { on: { click: e => e.stopPropagation() } }, h('h4', type === 'patch' ? 'Baie de brassage' : nid), h('div.muted', { style: { marginBottom: '6px' } }, sub), items);
-  const left = parseInt(nodeEl.style.left, 10) + 120, top = parseInt(nodeEl.style.top, 10);
-  pop.style.left = Math.min(left, parseInt(inner.style.width, 10) - 260) + 'px'; pop.style.top = top + 'px';
-  inner.append(pop); this.pop = pop;
+  /* le menu garde sa taille quelle que soit l'échelle de la carte, et reste entier dans la zone visible (à gauche de l'équipement s'il n'y a pas la place à droite) */
+  const map = inner.parentNode; map.append(pop); this.pop = pop;
+  const M = map.getBoundingClientRect(), N = nodeEl.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = N.right - M.left + 6; if (left + pw > M.width - 8) left = N.left - M.left - pw - 6;
+  pop.style.left = Math.max(8, Math.min(left, M.width - pw - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(N.top - M.top, M.height - ph - 8)) + 'px';
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

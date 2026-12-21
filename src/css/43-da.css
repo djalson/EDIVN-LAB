@@ -162,6 +162,16 @@
 .v3ui .gbar { background: linear-gradient(180deg, color-mix(in srgb, var(--hv) 16%, var(--panel)), var(--panel)); border-bottom: 1px solid color-mix(in srgb, var(--hv) 45%, var(--line)); box-shadow: 0 6px 18px -12px var(--hv); position: relative; z-index: 3; }
 .v3ui .gbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--hc) 22%, var(--hv) 70%, transparent); }
 .v3ui .gbar .brand { font: 800 15px var(--mono); letter-spacing: .1em; text-transform: uppercase; text-shadow: 2px 0 0 color-mix(in srgb, var(--hc) 45%, transparent), -2px 0 0 color-mix(in srgb, var(--hv) 55%, transparent); }
+.v3ui .gbar { gap: 8px; min-height: 48px; flex-wrap: nowrap; }
+.v3ui .gbar > * { white-space: nowrap; flex-shrink: 0; }
+.v3ui .gbar > .grow { flex-shrink: 1; min-width: 0; }
+.v3ui .gbar .btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; }
+.v3ui .gbar .timer { margin-right: 4px; }
+/* clôture : le ticket se ferme seul après la vérification ; ce bouton reste donc de la taille des autres, simplement souligné */
+.v3ui .gbar .gclose { font-weight: 700; color: var(--text); border-color: color-mix(in srgb, var(--ok) 65%, var(--line)); background: color-mix(in srgb, var(--ok) 13%, var(--panel)); }
+.v3ui .gbar .gclose:hover:not([disabled]) { background: color-mix(in srgb, var(--ok) 26%, var(--panel)); border-color: var(--ok); }
+.v3ui .gbar .ggive { background: transparent; border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); color: color-mix(in srgb, var(--bad) 45%, var(--text)); margin-left: 10px; }
+.v3ui .gbar .ggive:hover:not([disabled]) { background: color-mix(in srgb, var(--bad) 24%, var(--panel)); border-color: var(--bad); color: var(--text); }
 .v3ui .gbar .pill { background: color-mix(in srgb, var(--bg) 55%, transparent); border-color: color-mix(in srgb, var(--hv) 35%, var(--line)); }
 .v3ui .gbar .timer { padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 75%, #000); border: 1px solid color-mix(in srgb, var(--hc) 35%, var(--line)); color: var(--hc); }
 .v3ui .gbar .timer.low { color: var(--bad); border-color: var(--bad); }
@@ -189,10 +199,12 @@ html[data-map].v3ui .map .zone { box-shadow: none; }
 .v3ui .node:hover .ic.ic3d img { transform: translateY(-4px) scale(1.07); }
 .v3ui .node .nm { text-shadow: 0 1px 4px var(--bg), 0 0 8px var(--bg); }
 .v3ui .node .sub { text-shadow: 0 1px 4px var(--bg); }
+.v3ui .map.tight .node .nm, .v3ui .map.tight .node .sub { display: block; width: max-content; max-width: 150px; margin-left: 50%; transform: translateX(-50%); } .v3ui .map.tight .node .nm { font-size: 14.5px; } .v3ui .map.tight .node .sub { font-size: 12px; line-height: 1.15; }
+.v3ui .map.tight .zone { font-size: 13px; }
 .v3ui .mapscope { border-radius: var(--da-r2); }
 
 /* le quadrillage du sol suit le thème (en thème clair, celui d'origine sortait en noir) ; les fonds de carte gagnés gardent le leur */
-.v3ui .mapin { background: linear-gradient(color-mix(in srgb, var(--hv) 9%, transparent) 1px, transparent 1px) 0 0 / 100% 40px, linear-gradient(90deg, color-mix(in srgb, var(--hv) 9%, transparent) 1px, transparent 1px) 0 0 / 40px 100%; }
+html:not([data-map]).v3ui .mapin::before { background: linear-gradient(color-mix(in srgb, var(--hv) 9%, transparent) 1px, transparent 1px) 0 0 / 100% 40px, linear-gradient(90deg, color-mix(in srgb, var(--hv) 9%, transparent) 1px, transparent 1px) 0 0 / 40px 100%; }
 html[data-map].v3ui .node .nm, html[data-map].v3ui .node .sub { text-shadow: none; }
 
 /* thème clair : le bouton des récompenses reste lisible, et le voile du décor est presque opaque sous la carte */
@@ -241,3 +253,8 @@ html.gfx-light.v3ui .screen, html.gfx-light.v3ui .screen.home, html.gfx-light.v3
 html.gfx-light.v3ui * { box-shadow: none !important; text-shadow: none !important; }
 html.gfx-light.v3ui .screen *, html.gfx-light.v3ui .gbar *, html.gfx-light.v3ui .side *, html.gfx-light.v3ui .map *, html.gfx-light.v3ui .modal, html.gfx-light.v3ui .en-root * { animation: none !important; transition: none !important; }
 html.gfx-light.v3ui .cact .cgo::after, html.gfx-light.v3ui .hgo::after, html.gfx-light .en-rain, html.gfx-light .en-mote, html.gfx-light .en-steam { display: none; }
+
+/* barre de partie : une seule ligne à toutes les largeurs, le superflu s'efface d'abord */
+@media (max-width: 1240px) { .v3ui .gbar .gcx { display: none; } }
+@media (max-width: 1080px) { .v3ui .gbar { gap: 6px; } .v3ui .gbar .brand { font-size: 0; gap: 0; } .v3ui .side { flex-basis: 264px; } }
+@media (max-width: 900px) { .v3ui .gbar { flex-wrap: wrap; } .v3ui .gbar .gbug + .ggive { margin-left: 0; } }
