@@ -72,6 +72,7 @@ Les trois terminaux distinguent une commande qui n'existe pas d'une commande qui
 
 - IOS : la liste n'est consultée que lorsque l'interpréteur allait refuser la ligne. Les abréviations acceptées pour ces commandes sont approximatives (deux lettres au moins par mot), et « ? » ne les propose pas.
 - Un mode de configuration non modélisé (`router rip`, `interface loopback 0`…) n'est pas ouvert : les lignes tapées ensuite sont lues en configuration globale.
+- Active Directory : les comptes intégrés `krbtgt` et `Invité` ne sont pas modélisés ; une recherche des comptes désactivés ne les renvoie donc pas, contrairement à un vrai domaine.
 - PowerShell : les filtres AD ne comprennent que « Champ -eq|-ne|-like|-notlike valeur », reliés par `-and`.
 - `findstr` sans `/l` ni `/c:` traite ici la chaîne comme un texte exact (le vrai `findstr` l'interprète comme une expression régulière simple).
 

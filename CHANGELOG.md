@@ -8,6 +8,8 @@
 - **Cisco** : `service password-encryption` (type 7), `show interfaces [<if>] switchport`, `no switchport mode`, `no switchport access vlan`, `no name`, `no network` / `no lease` / `no domain-name` (DHCP), `no exec-timeout`, `no logging synchronous`, `no ip nat pool`. « switchport mode access » saisi sur le VLAN 1 apparaît dans la configuration.
 - **Windows** : `findstr`, `find`, `more` sur des fichiers ; `Search-ADAccount`, `Get-ADPrincipalGroupMembership`, `Import-Module`, `Select-String`, `Out-File`, `(commande).Propriété` ; redirections `>nul`, `2>nul`, `2>&1`, `>$null`, et `>` / `>>` en PowerShell.
 - **PowerShell, pièges corrigés** : un filtre entre accolades (`-Filter {Enabled -eq $false}`) était ignoré et renvoyait tous les comptes ; une action sur un tube (`… | Disable-ADAccount`) ne traitait que le premier objet ; `Select-Object -ExpandProperty` numérotait les valeurs.
+- **`find` et `findstr`** : `find` réclame ses guillemets comme sous Windows (et `'"texte"'` depuis PowerShell) ; dans `findstr a b`, le second mot est un fichier.
+- **bash** : une boucle, une condition ou une commande interne (`read`, `test`, `alias`…) non modélisée est annoncée comme telle, plus comme « command not found » ; `type` et `which` distinguent commandes internes et programmes.
 - **Debian** : `diff`. **MariaDB** : `use base`, `status`, `help`, `\c` sans point-virgule ; les requêtes réelles non modélisées ne passent plus pour des erreurs de syntaxe.
 - **Éditeurs** : un clic dans nano ou vi rendait le clavier au terminal caché derrière l'éditeur ; la frappe reste maintenant dans le fichier ouvert.
 - **Onglets** : quand beaucoup d'équipements sont ouverts, la rangée défile au lieu de sortir de l'écran.
@@ -17,7 +19,7 @@
 ### Téléphone et clavier
 - **Téléphone** : une seule colonne. Le ticket, la carte et chaque équipement occupent tour à tour tout l'écran ; la carte devient une liste par zone (avec les liaisons), le schéma reste à un appui. Les fenêtres Windows s'ouvrent en plein écran.
 - **Terminaux tactiles** : barre de touches (Tab, flèches, Ctrl, Échap, `?`, `|`…) et saisie adaptée aux claviers virtuels. Dans nano, les raccourcis du bas de l'écran se touchent.
-- **Gestes** : deux appuis valent un double-clic, un appui long vaut un clic droit.
+- **Gestes** : deux appuis valent un double-clic, un appui long vaut un clic droit. Les consoles d'administration se lisent debout : l'arbre au-dessus, le contenu dessous.
 - **Clavier seul** : carte, onglets, câblage, menus et fenêtres du jeu se pilotent sans souris, avec un repère visible. `Maj + Tab` sort d'un terminal, `Échap` ferme une fenêtre.
 - Tests : `tests/ui/phone.js` et `tests/ui/keyboard.js`.
 
