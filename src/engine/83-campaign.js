@@ -69,7 +69,7 @@ C.resetCache = function () { faultCh = null; devCh = null; devRe = null; };
 /* Graine dérivée dont la variante tient dans le périmètre du chapitre (une panne à variantes peut viser un serveur
    qui n'est pas encore au programme) ; à défaut, la graine d'origine : la carte ajoutera les équipements manquants. */
 C.seedInScope = function (def, seed, n) {
-  const scope = C.scope(n);
+  const scope = C.scope(n).concat(C.extraDevs(n));
   for (let k = 0; k < 24; k++) { const s = k ? seed + '~' + k : String(seed); if (C.devsOf(F.instantiate(def, s)).every(d => scope.indexOf(d) >= 0)) return s; }
   return String(seed);
 };
