@@ -14,7 +14,8 @@ U.av('win-fr-syntax-errors', 'Messages d’erreur cmd.exe en français : « n’
 
 /* ------------------------------------------------------------------ utilitaires hôte */
 const lc = s => String(s).toLowerCase();
-const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'wevtutil', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
+const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk',
+  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
 E.REAL_CMD_UNSUPPORTED = REAL_CMD_UNSUPPORTED;
 W_.fqdn = d => (d.win && d.win.domain ? d.name.toLowerCase() + '.' + d.win.domain.toLowerCase() : d.name);
 W_.sessionUser = d => (d._rt.session && d._rt.session.user) || d.user || null;
@@ -182,7 +183,7 @@ WinShell.prototype.splitChain = function (line) {
     if (c === '"') q = !q;
     if (!q && c === '&' && line[i + 1] === '&') { parts.push({ text: cur, op }); cur = ''; op = '&&'; i++; continue; }
     if (!q && c === '|' && line[i + 1] === '|') { parts.push({ text: cur, op }); cur = ''; op = '||'; i++; continue; }
-    if (!q && c === '&') { parts.push({ text: cur, op }); cur = ''; op = '&'; continue; }
+    if (!q && c === '&' && line[i - 1] !== '>') { parts.push({ text: cur, op }); cur = ''; op = '&'; continue; }
     if (!q && this.mode === 'ps') { if (c === '{' || c === '(') depth++; else if ((c === '}' || c === ')') && depth) depth--; }
     if (!q && !depth && c === ';' && this.mode === 'ps') { parts.push({ text: cur, op }); cur = ''; op = ';'; continue; }
     cur += c;
@@ -191,7 +192,35 @@ WinShell.prototype.splitChain = function (line) {
   return parts.filter(p => p.text.trim());
 };
 WinShell.prototype.splitPipe = function (s) { const out = []; let cur = '', q = false; for (const c of s) { if (c === '"') q = !q; if (c === '|' && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
+/* « >nul », « 2>nul », « 2>&1 » (en PowerShell : $null) et « 2>fichier » : redirections de flux en fin de ligne, hors guillemets */
+WinShell.prototype.streamRedirect = function (text) {
+  const nul = this.mode === 'ps' ? '\\$null' : 'nul';
+  const re = new RegExp('^(.*?)\\s*(?:(2>&1)|(2)>>?\\s*(' + nul + ')|[1*]?>>?\\s*(' + nul + ')|\\s2>(>?)\\s*("[^"]+"|[^\\s>&]+))\\s*$', 'i');
+  let rest = text, quietOut = false, quietErr = false, errFile = null, errAppend = false, found = false, m;
+  while ((m = rest.match(re)) && m[1].split('"').length % 2 === 1 && m[1].trim()) {
+    found = true; rest = m[1];
+    if (m[3]) quietErr = true; else if (m[5]) quietOut = true; else if (m[7]) { errFile = m[7].replace(/^"|"$/g, ''); errAppend = m[6] === '>'; }
+  }
+  return found ? { rest, quietOut, quietErr, errFile, errAppend } : null;
+};
 WinShell.prototype.runPipeline = function (text) {
+  const sr = this.streamRedirect(text);
+  if (sr) {
+    const r = this.runPipeline(sr.rest);
+    if (sr.errFile) { const errs = r.out.filter(x => x.k === 'e').map(x => x.t); const w = this.writeFile(W_.normPath(this.cwd, sr.errFile), errs.join('\r\n') + (errs.length ? '\r\n' : ''), sr.errAppend, r); if (!w.ok) return w; r.out = r.out.filter(x => x.k !== 'e'); r.mutated = true; }
+    if (sr.quietErr) r.out = r.out.filter(x => x.k !== 'e');
+    if (sr.quietOut) r.out = r.out.filter(x => x.k === 'e');
+    return r;
+  }
+  /* redirection >, >> en PowerShell (en cmd : plus bas) ; un « > » entre guillemets n'en est pas une */
+  if (this.mode === 'ps') {
+    const m = text.match(/^(.*?[^-\s=]\s*)(>>?)\s*("[^"]+"|'[^']+'|[^\s>'"]+)\s*$/);
+    if (m && m[1].split('"').length % 2 === 1 && m[1].split("'").length % 2 === 1) {
+      const inner = this.runPipeline(m[1].trim()); if (!inner.ok) return inner;
+      const path = W_.normPath(this.cwd, m[3].replace(/^['"]|['"]$/g, ''));
+      return this.writeFile(path, inner.out.map(x => x.t).join('\r\n') + (inner.out.length ? '\r\n' : ''), m[2] === '>>', inner);
+    }
+  }
   if (this.mode === 'ps' && W_.psPipeline) { const pr = W_.psPipeline(this, text); if (pr) return pr; }
   const segs = this.splitPipe(text);
   let r = this.runOne(segs[0].trim(), null);
@@ -237,20 +266,32 @@ WinShell.prototype.readFile = function (path) {
 };
 
 /* Filtres de tube : findstr, find, more, sort */
+const FIND_BAD = 'FIND : format de paramètre incorrect';
+U.av('win-find-quotes', '« find » sans guillemets autour du texte (ou appelé depuis PowerShell, qui les retire) : échec certain, mais le libellé français exact « ' + FIND_BAD + ' » est reconstitué.');
 WinShell.prototype.runFilter = function (cmd, input) {
   const args = E.splitWin(cmd, this.mode === 'ps'); const name = lc((args[0] || '').replace(/\.exe$/, ''));
   const lines = input.map(x => x.t);
   const res = { out: [], ok: true };
   if (name === 'findstr' || name === 'find' || name === 'select-string' || name === 'sls') {
-    let ci = false, pat = null, regex = false, inv = false; const rest = [];
+    let ci = false, pat = null, regex = false, inv = false, literal = null; const rest = [];
     for (const a of args.slice(1)) {
-      if (/^\/i$/i.test(a)) ci = a === '/i' || a === '/I'; else if (/^\/r$/i.test(a)) regex = true; else if (/^\/v$/i.test(a)) inv = true; else if (/^\/[a-z]$/i.test(a)) { /* ignoré */ }
+      if (name === 'findstr' && /^\/c:/i.test(a)) literal = a.slice(3);
+      else if (/^\/i$/i.test(a)) ci = a === '/i' || a === '/I'; else if (/^\/r$/i.test(a)) regex = true; else if (/^\/v$/i.test(a)) inv = true; else if (/^\/[a-z]$/i.test(a)) { /* ignoré */ }
       else if (/^-(NotMatch)$/i.test(a)) inv = true; else if (/^-CaseSensitive$/i.test(a)) ci = false; else if (/^-Pattern$/i.test(a)) { /* valeur suivante */ } else rest.push(a);
     }
     if (name === 'find') ci = args.some(a => a.toLowerCase() === '/i');
     if (name === 'select-string' || name === 'sls') ci = !args.some(a => /^-CaseSensitive$/i.test(a));
-    pat = rest[0]; if (pat === undefined) { res.out.push(L('FINDSTR : mot de passe ou chaîne de recherche manquante.', 'e')); return res; }
-    const pats = (name === 'findstr' && !regex) ? pat.split(' ') : [pat];
+    pat = literal !== null ? literal : rest[0]; if (pat === undefined && name === 'findstr') { res.out.push(L('FINDSTR : ligne de commande incorrecte', 'e')); res.ok = false; return res; }
+    /* find exige des guillemets autour du texte ; PowerShell les retire avant de l'appeler, d'où l'échec bien connu de « | find "x" » dans PowerShell */
+    if (name === 'find' && (pat === undefined || !(this.mode === 'ps' ? /'"[^']*"'|`"/ : /"/).test(cmd))) { res.out.push(L(FIND_BAD, 'e')); res.ok = false; return res; }
+    if (pat === undefined) { res.out.push(L(U.av('win-unsupported-option', 'Commande réelle non gérée par le simulateur sous cette forme : ') + name + ' sans motif', 'w')); res.ok = false; return res; }
+    if (name === 'find' && this.mode === 'ps') pat = pat.replace(/^"|"$/g, '');
+    /* un mot de plus après le motif : findstr et find y voient un nom de fichier, et ne lisent plus le tube */
+    if (name === 'findstr' || name === 'find') {
+      const files = literal !== null ? rest : rest.slice(1);
+      if (files.length) { const out = new Out(), r = { ok: true }; W_.cmds[name](this, args.slice(1), out, r, cmd); return { out: out.lines, ok: r.ok }; }
+    }
+    const pats = (name === 'findstr' && !regex && literal === null) ? pat.split(' ') : [pat];
     lines.forEach(l => {
       const hay = ci ? l.toLowerCase() : l;
       const hit = pats.some(p => { const pp = ci ? p.toLowerCase() : p; if (regex || name === 'select-string' || name === 'sls') { try { return new RegExp(pp, ci ? 'i' : '').test(l); } catch (e) { return false; } } return hay.indexOf(pp) >= 0; });
@@ -265,6 +306,7 @@ WinShell.prototype.runFilter = function (cmd, input) {
     const first = args.indexOf('-First'); if (first >= 0) { const n = +args[first + 1]; return { out: input.slice(0, n + 2), ok: true }; }
     return { out: input.slice(), ok: true };
   }
+  if (REAL_CMD_UNSUPPORTED[name]) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   return { out: [L('\'' + args[0] + '\' n’est pas reconnu en tant que commande interne ou externe,', 'e'), L('un programme exécutable ou un fichier de commandes.', 'e')], ok: false };
 };
 
@@ -304,9 +346,10 @@ WinShell.prototype.runOne = function (text, input) {
   if (/^help$/i.test(name) && this.mode !== 'ps') return { out: [L(U.av('win-help-unsupported', 'Commande réelle non gérée par le simulateur : help. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   /* D-99 : commandes dont l'existence sur Windows Server 2019 ET Windows 10 (Pro et au-dessus, donc tout poste joint à un domaine) ne fait pas de doute et que le simulateur n'émule pas :
      on le dit, au lieu de prétendre qu'elles n'existent pas. Liste volontairement courte ; « telnet » en est exclue (fonctionnalité optionnelle, absente par défaut : « n'est pas reconnu » y est la vraie réponse). */
-  if (REAL_CMD_UNSUPPORTED[bare]) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + bare + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
+  /* manage-bde : présent sur un poste Pro ; sur un serveur, seulement avec la fonctionnalité BitLocker */
+  if (REAL_CMD_UNSUPPORTED[bare] || (bare === 'manage-bde' && !W_.isServer(this.d))) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + bare + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   /* outils réels des contrôleurs de domaine que le simulateur n'émule pas : on le dit, au lieu de prétendre qu'ils n'existent pas */
-  if (this.d.win && this.d.win.ad && /^(netdom|dcdiag|repadmin|dsquery|dsget|setspn)(\.exe)?$/i.test(name)) return { out: [L(U.av('win-unsupported-tool', 'Outil réel non géré par le simulateur : ' + name.replace(/\.exe$/i, '') + '. Utilise la console graphique correspondante (Utilisateurs et ordinateurs AD, Sites et services AD, Domaines et approbations) ou nltest.'), 'w'), L('')], ok: false };
+  if (this.d.win && this.d.win.ad && /^(netdom|dcdiag|repadmin|dsquery|dsget|setspn|ntdsutil|dnscmd)(\.exe)?$/i.test(name)) return { out: [L(U.av('win-unsupported-tool', 'Outil réel non géré par le simulateur : ' + name.replace(/\.exe$/i, '') + '. Utilise la console graphique correspondante (Utilisateurs et ordinateurs AD, Sites et services AD, Domaines et approbations) ou nltest.'), 'w'), L('')], ok: false };
   if (this.mode === 'ps') return { out: [L('Le terme «' + name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'e'), L('Au caractère Ligne:1 : 1', 'e'), L('+ ' + text, 'e'), L('+ ~~~~', 'e'), L('    + CategoryInfo          : ObjectNotFound: (' + name + ':String) [], CommandNotFoundException', 'e'), L('    + FullyQualifiedErrorId : CommandNotFoundException', 'e'), L('')], ok: false };
   return { out: [L('\'' + name + '\' n’est pas reconnu en tant que commande interne', 'e'), L('ou externe, un programme exécutable ou un fichier de commandes.', 'e'), L('')], ok: false };
 };
@@ -372,6 +415,50 @@ C.type = (s, a, o, r) => {
     const path = W_.normPath(s.cwd, f); const x = s.readFile(path);
     if (x.err === 'denied') { o.l('Accès refusé.', 'e'); r.ok = false; } else if (x.err) { o.l('Le fichier spécifié est introuvable.', 'e'); r.ok = false; } else o.l(x.text.replace(/\r\n$/, '').replace(/\r\n/g, '\n'));
   });
+};
+/* findstr / find / more sur des FICHIERS (après un tube, voir runFilter) */
+function fileLines(s, f, o, r, tool) {
+  const x = s.readFile(W_.normPath(s.cwd, f));
+  if (x.err) { o.l(x.err === 'denied' ? 'Accès refusé.' : tool === 'findstr' ? 'FINDSTR : impossible d’ouvrir ' + f : tool === 'find' ? 'Fichier introuvable - ' + f.toUpperCase() : 'Impossible d’accéder au fichier ' + W_.normPath(s.cwd, f), 'e'); r.ok = false; return null; }
+  return x.text.replace(/\r\n$/, '').split(/\r?\n/);
+}
+const notHandled = (o, r, what) => { o.l(U.av('win-unsupported-option', 'Commande réelle non gérée par le simulateur sous cette forme : ') + what, 'w'); r.ok = false; };
+C.findstr = (s, a, o, r) => {
+  const sw = a.filter(x => /^\//.test(x)); const words = a.filter(x => !/^\//.test(x));
+  const bad = sw.find(x => !/^\/(i|r|v|n|l)$/i.test(x) && !/^\/c:/i.test(x)); if (bad) { notHandled(o, r, 'findstr ' + bad); return; }
+  const literal = sw.some(x => /^\/c:/i.test(x)); const files = literal ? words : words.slice(1);
+  if (!literal && !words.length) { o.l('FINDSTR : ligne de commande incorrecte', 'e'); r.ok = false; return; }
+  if (!files.length) { notHandled(o, r, 'findstr sans fichier ni tube (saisie au clavier)'); return; }
+  if (files.some(f => /[*?]/.test(f))) { notHandled(o, r, 'findstr avec un caractère générique'); return; }
+  const num = sw.some(x => /^\/n$/i.test(x)); let hits = 0;
+  files.forEach(f => {
+    const lines = fileLines(s, f, o, r, 'findstr'); if (!lines) return;
+    const rows = lines.map((t, k) => L((num ? (k + 1) + ':' : '') + t));
+    /* le filtre travaille sur le texte seul ; le numéro de ligne est recollé ensuite */
+    const found = s.runFilter('findstr ' + sw.filter(x => !/^\/n$/i.test(x)).map(x => '"' + x + '"').join(' ') + (literal ? '' : ' "' + words[0] + '"'), lines.map((t, k) => L(t, 'o', k)));
+    if (!found.ok) return;
+    let from = 0;
+    found.out.forEach(m => { const k = lines.indexOf(m.t, from); from = k + 1; o.l((files.length > 1 ? f + ':' : '') + rows[k].t); hits++; });
+  });
+  if (!hits) r.ok = false;
+};
+C.find = (s, a, o, r, text) => {
+  const sw = a.filter(x => /^\//.test(x)); const words = a.filter(x => !/^\//.test(x));
+  const bad = sw.find(x => !/^\/(i|v|c|n)$/i.test(x)); if (bad) { notHandled(o, r, 'find ' + bad); return; }
+  if (!words.length || !(s.mode === 'ps' ? /'"[^']*"'|`"/ : /"/).test(text === undefined ? '"' : text)) { o.l(FIND_BAD, 'e'); r.ok = false; return; }
+  if (words.length < 2) { notHandled(o, r, 'find sans fichier ni tube (saisie au clavier)'); return; }
+  const has = c => sw.some(x => x.toLowerCase() === '/' + c); const needle = has('i') ? words[0].toLowerCase() : words[0]; let hits = 0;
+  words.slice(1).forEach(f => {
+    const lines = fileLines(s, f, o, r, 'find'); if (!lines) return;
+    const found = lines.map((t, k) => ({ t, k })).filter(x => ((has('i') ? x.t.toLowerCase() : x.t).indexOf(needle) >= 0) !== has('v')); hits += found.length;
+    o.blank(); o.l('---------- ' + f.toUpperCase() + (has('c') ? ': ' + found.length : ''));
+    if (!has('c')) found.forEach(x => o.l((has('n') ? '[' + (x.k + 1) + ']' : '') + x.t));
+  });
+  if (!hits) r.ok = false;
+};
+C.more = (s, a, o, r) => {
+  const words = a.filter(x => !/^\//.test(x)); if (!words.length || a.length !== words.length) { notHandled(o, r, 'more sans fichier ou avec une option'); return; }
+  words.forEach(f => { const lines = fileLines(s, f, o, r, 'more'); if (lines) lines.forEach(t => o.l(t)); });
 };
 C.dir = (s, a, o, r) => {
   const args = a.filter(x => !/^\//.test(x)); const bare = a.some(x => /^\/b$/i.test(x));

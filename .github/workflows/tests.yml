@@ -20,8 +20,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Installer les dépendances
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+      # Le fichier publié doit être celui que produisent les sources : même esbuild (version figée), donc même résultat à l'octet près
+      - name: Vérifier que dist/ correspond aux sources
+        run: |
+          npm run build
+          git diff --exit-code --stat -- dist docs/ETAT-DU-BUILD.md docs/A-VERIFIER.md || { echo "::error::dist/ n'est pas à jour : lance « npm ci && npm run build » puis ajoute dist/ et docs/ au commit."; exit 1; }
       - name: Installer Chromium pour Playwright
         run: npx playwright install --with-deps chromium
       - name: Construire et tester (palier rapide)

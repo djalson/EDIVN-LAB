@@ -51,8 +51,9 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 .stepitem::before { content: "▸ "; color: var(--accent); }
 
 /* ---- onglets de site ---- */
-.tabs { display: flex; gap: 2px; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; align-items: flex-end; }
-.tabs .tab { padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; cursor: pointer; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 6px 10px 0; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; align-items: flex-end; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs .tab { flex: 0 0 auto; white-space: nowrap; padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; cursor: pointer; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .tabs .tab:hover { color: var(--text); }
 .tabs .tab.on { background: var(--bg); border-color: var(--line); color: var(--text); }
 .tabs .tab .x { margin-left: 4px; opacity: .6; }
@@ -79,7 +80,6 @@ table.tbl th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .tag.bad { background: #5a2420; color: #ffb4ae; } .tag.ok { background: #1d4a35; color: #9ce6c0; } .tag.warn { background: #5a4519; color: #ffd98f; }
 
 /* ---- carte réseau ---- */
-.map { position: absolute; inset: 0; overflow: auto; background: linear-gradient(#0d1520 1px, transparent 1px) 0 0/100% 40px, linear-gradient(90deg, #0d1520 1px, transparent 1px) 0 0/40px 100%, var(--bg); }
 .map svg.links { position: absolute; left: 0; top: 0; pointer-events: none; }
 .map .zone { position: absolute; border: 1px dashed #345; border-radius: 14px; color: #6f86a8; font-size: 11px; padding: 4px 10px; text-transform: uppercase; letter-spacing: .6px; }
 .node { position: absolute; width: 112px; text-align: center; cursor: pointer; user-select: none; }
@@ -118,8 +118,10 @@ input.txt, select.txt, textarea.txt { background: #0c131d; color: var(--text); b
 
 /* ---- jeu : carte, journal ---- */
 .mapwrap { position: absolute; inset: 0; }
-.map { position: absolute; inset: 0; overflow: auto; background: var(--bg); }
-.mapin { position: relative; background: linear-gradient(#0e1826 1px, transparent 1px) 0 0/100% 40px, linear-gradient(90deg, #0e1826 1px, transparent 1px) 0 0/40px 100%; }
+.map { position: absolute; inset: 0; overflow: hidden; overflow: clip; background: var(--bg); }
+/* le quadrillage déborde de la carte (::before) : il remplit toute la zone, quelle que soit l'échelle */
+.mapin { position: relative; transform-origin: 0 0; isolation: isolate; }
+.mapin::before { content: ""; position: absolute; inset: -1360px; z-index: -1; pointer-events: none; background: linear-gradient(#0e1826 1px, transparent 1px) 0 0/100% 40px, linear-gradient(90deg, #0e1826 1px, transparent 1px) 0 0/40px 100%; }
 .mapin svg.links { position: absolute; left: 0; top: 0; pointer-events: none; }
 .mapin .zone { position: absolute; border: 1px dashed #2e4260; border-radius: 14px; color: #6f86a8; font-size: 11px; padding: 4px 10px; text-transform: uppercase; letter-spacing: .6px; pointer-events: none; }
 .node { position: absolute; width: 112px; text-align: center; cursor: pointer; user-select: none; z-index: 2; }

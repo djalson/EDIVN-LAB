@@ -114,6 +114,7 @@ console.log('== C. moteur : stratégie gagnante, journal, jeton, transfert');
   /* coupure : l'arriéré part au retour du contact */
   W = world(); W.dev[COL].win.fw.rules.find(r => r.id === 'winrm-http').enabled = false; W.touch('fw'); addUser(W, 'u7'); tick(W, 1000); ok(fwdIds(W).indexOf(4720) < 0 && logOf(W, DC, AU.CH.PLUG).some(e => e.id === 105), 'collecteur injoignable : 105 sur la source, l’événement attend');
   W.dev[COL].win.fw.rules.find(r => r.id === 'winrm-http').enabled = true; W.touch('fw'); tick(W, 90); ok(fwdIds(W).filter(i => i === 4720).length === 1, 'contact revenu : l’événement en attente arrive');
+  W = world(); AU.gpoSet(A(W), WEFG, 'wef.submgr', URL_OK.replace('srv-fic.toulouse.local', '10.10.10.20')); step(W, gpup); addUser(W, 'ip1'); tick(W, 100); ok(fwdIds(W).indexOf(4720) < 0 && logOf(W, DC, AU.CH.PLUG).some(e => e.id === 105 && /adresse IP/.test(e.msg)), 'adresse IP au lieu du nom : refusée en HTTP (pas de Kerberos), 105');
   /* filtre élargi : le passé n'est pas renvoyé */
   W = world(); W.dev[COL].win.wec.subs[0].ids = [4726]; W.touch('wecsub'); tick(W, 60); addUser(W, 'u8'); tick(W, 60); W.dev[COL].win.wec.subs[0].ids = IDS; W.touch('wecsub'); tick(W, 90); ok(fwdIds(W).indexOf(4720) < 0, 'filtre élargi après coup : l’événement passé ne part pas'); addUser(W, 'u9'); tick(W, 60); ok(fwdIds(W).indexOf(4720) >= 0, 'le suivant part');
   /* effacement : le collecteur garde la copie */

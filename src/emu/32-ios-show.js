@@ -47,15 +47,20 @@ function portState(s, name) {
   return st;
 }
 
+/* « switchport mode access » est écrit (ou implicite pour le simulateur) : port d'accès statique, sinon négociation « dynamic auto » */
+function isStaticAccess(p) { return !!(p.modeAccess || (p.vlan && p.vlan !== 1) || (p.psec && p.psec.enabled)); }
+
 /* ------------------------------------------------------------------ running-config */
 const SW_VER = '15.0', RT_VER = '15.2';
 function cfgLines(d, v) {
   const out = []; const sw = isSw(d); const push = (...x) => x.forEach(t => out.push(t));
   const host = v.hostname || hostName(d);
-  push('!', 'version ' + (sw ? SW_VER : RT_VER)); if (sw) push('no service pad'); push('service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption');
+  push('!', 'version ' + (sw ? SW_VER : RT_VER)); if (sw) push('no service pad'); push('service timestamps debug datetime msec', 'service timestamps log datetime msec', (v.pwdEncrypt ? '' : 'no ') + 'service password-encryption');
   push('!', 'hostname ' + host, '!', 'boot-start-marker', 'boot-end-marker', '!');
-  if (v.enablePwd !== undefined && v.enablePwd !== '') push(v.enableSecret ? 'enable secret 5 ' + I.hashSecret(v.enablePwd) : 'enable password ' + v.enablePwd, '!');
-  (v.users || []).forEach(u => push('username ' + u.name + (u.priv !== undefined && u.priv !== 1 ? ' privilege ' + u.priv : '') + (u.pwd !== undefined ? ' secret 5 ' + I.hashSecret(u.pwd) : '')));
+  /* « password » : en clair, ou en type 7 si le chiffrement est actif (ou l'a été quand le mot de passe existait déjà) */
+  const shown = (pw, enc, clearType) => (v.pwdEncrypt || enc ? '7 ' + (typeof enc === 'string' ? enc : I.type7(pw)) : clearType + pw);   /* enc texte : chaîne collée en type 7, réaffichée telle quelle */
+  if (v.enablePwd !== undefined && v.enablePwd !== '') push(v.enableSecret ? 'enable secret 5 ' + I.hashSecret(v.enablePwd) : 'enable password ' + shown(v.enablePwd, v.enablePwdEnc, ''), '!');
+  (v.users || []).forEach(u => push('username ' + u.name + (u.priv !== undefined && u.priv !== 1 ? ' privilege ' + u.priv : '') + (u.pwd === undefined ? '' : u.kind === 'password' ? ' password ' + shown(u.pwd, u.enc, '0 ') : ' secret 5 ' + I.hashSecret(u.pwd))));
   if ((v.users || []).length) push('no aaa new-model');
   if (sw) push('system mtu routing 1500'); if (sw && !/3560/.test(d.model || '')) push('ip subnet-zero');
   if (v.ipRouting && sw) push('ip routing'); else if (sw && /3560/.test(d.model || '')) push('no ip routing');
@@ -87,7 +92,7 @@ function cfgLines(d, v) {
         if (p.native && p.native !== 1) push(' switchport trunk native vlan ' + p.native);
         if (p.allowed !== 'all' && p.allowed !== undefined) push(' switchport trunk allowed vlan ' + (p.allowed.length ? I.vlanText(p.allowed.slice().sort((a, b) => a - b)) : 'none').replace(/^none$/, 'none'));
         push(' switchport mode trunk');
-      } else if ((p.vlan && p.vlan !== 1) || (p.psec && p.psec.enabled)) { if (p.vlan && p.vlan !== 1) push(' switchport access vlan ' + p.vlan); push(' switchport mode access'); }
+      } else if (isStaticAccess(p)) { if (p.vlan && p.vlan !== 1) push(' switchport access vlan ' + p.vlan); push(' switchport mode access'); }
       if (p.psec && p.psec.enabled) {
         push(' switchport port-security'); if (p.psec.max && p.psec.max !== 1) push(' switchport port-security maximum ' + p.psec.max);
         if (p.psec.violation && p.psec.violation !== 'shutdown') push(' switchport port-security violation ' + p.psec.violation);
@@ -166,7 +171,7 @@ function cfgLines(d, v) {
   if (Object.keys(acls).some(k => /^\d+$/.test(k))) push('!');
   if (v.banner) push('banner motd ^C' + v.banner + '^C', '!');
   const ln = v.lines || {};
-  const lineBody = (c) => { const o = []; if (c.accessClass) o.push(' access-class ' + c.accessClass + ' in'); if (c.execTimeout) o.push(' exec-timeout ' + c.execTimeout); if (c.password) o.push(' password ' + c.password); if (c.loggingSync) o.push(' logging synchronous'); if (c.login === 'local') o.push(' login local'); else if (c.login === 'login') o.push(' login'); if (c.transport && c.transport.length) o.push(' transport input ' + c.transport.join(' ')); return o; };
+  const lineBody = (c) => { const o = []; if (c.accessClass) o.push(' access-class ' + c.accessClass + ' in'); if (c.execTimeout) o.push(' exec-timeout ' + c.execTimeout); if (c.password) o.push(' password ' + shown(c.password, c.passwordEnc, '')); if (c.loggingSync) o.push(' logging synchronous'); if (c.login === 'local') o.push(' login local'); else if (c.login === 'login') o.push(' login'); if (c.transport && c.transport.length) o.push(' transport input ' + c.transport.join(' ')); return o; };
   push('line con 0'); lineBody(ln.console || {}).forEach(t => push(t));
   const vt = lineBody(ln.vty || {}); push('line vty 0 4'); vt.forEach(t => push(t)); push('line vty 5 15'); vt.forEach(t => push(t));
   push('!', 'end');
@@ -250,7 +255,8 @@ def('UP', 'show ip interface brief', 'Brief summary of IP status and configurati
 });
 D('show ip interface', 'IP interface status and configuration');
 def('UP', 'show ip interface <if>', 'IP interface status and configuration', function (a, rest, o) {
-  const d = this.d; const ref = I.ifRef(d, a[0], false); if (!ref || ref.kind === 'port') { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+  const d = this.d; const ref = I.ifRef(d, a[0], false); if (!ref) { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+  if (ref.kind === 'port') { o.l(I.UNSUPPORTED_NOTE, 'w'); o.l(''); return; }
   const ph = phys(this, ref.name); const x = ref.obj; const up = ph.up;
   o.l(ref.name + ' is ' + (!ph.admin ? 'administratively down' : up ? 'up' : 'down') + ', line protocol is ' + (up ? 'up' : 'down'));
   if (x.ip) {
@@ -280,7 +286,31 @@ function ifCounters(o, c, cleared) {
   o.l('     0 output errors, 0 collisions, 1 interface resets'); o.l('     0 unknown protocol drops'); o.l('     0 babbles, 0 late collision, 0 deferred'); o.l('     0 lost carrier, 0 no carrier, 0 pause output'); o.l('     0 output buffer failures, 0 output buffers swapped out');
 }
 def('UP', 'show interfaces', 'Interface status and configuration', function (a, rest, o) { ifaceNames(this.d).filter(n => !isSw(this.d) || !/^Vlan1$/.test(n) || (this.d.svi || {}).Vlan1).forEach(n => showIf(this, n, o)); });
+def('UP', 'show interfaces switchport', 'Show interface switchport information', function (a, rest, o) { I.portNames(this.d).forEach((n, k) => { if (k) o.l(''); showSwitchport(this, n, o); }); }, { sw: true });
+def('UP', 'show interfaces <if> switchport', 'Show interface switchport information', function (a, rest, o) { const ref = I.ifRef(this.d, a[0], false); if (!ref || ref.kind !== 'port') { o.l("% Invalid input detected at '^' marker."); return; } showSwitchport(this, ref.name, o); }, { sw: true });
 def('UP', 'show interfaces <if>', 'Interface status and configuration', function (a, rest, o) { const ref = I.ifRef(this.d, a[0], false); showIf(this, ref.name, o); });
+/* show interfaces [<if>] switchport : champs et ordre d'une sortie réelle de Catalyst (dépôt de référence ntc-templates) */
+function showSwitchport(s, n, o) {
+  const d = s.d; const p = d.ports[n]; const old = /3560/.test(d.model || ''); const up = portState(s, n) === 'connected';
+  const trunk = p.mode === 'trunk'; const acc = !trunk && isStaticAccess(p); const noNeg = (p.extra || []).indexOf('switchport nonegotiate') >= 0;
+  const vname = v => (v === 1 ? 'default' : d.vlans && d.vlans[v] ? d.vlans[v].name : 'Inactive');
+  const po = !d.ports[n].logical && SIM.l2 && SIM.l2.bundledPo(s.W, d, n);
+  const list = !trunk || p.allowed === 'all' || p.allowed === undefined ? 'ALL' : p.allowed.length ? I.vlanText(p.allowed.slice().sort((a, b) => a - b)) : 'NONE';
+  const oper = !up ? 'down' : trunk ? 'trunk' : 'static access';
+  o.l('Name: ' + I.shortIf(n)); o.l('Switchport: Enabled');
+  o.l('Administrative Mode: ' + (trunk ? 'trunk' : acc ? 'static access' : 'dynamic auto'));
+  o.l('Operational Mode: ' + oper + (po && up ? ' (member of bundle ' + I.shortIf(po) + ')' : ''));
+  o.l('Administrative Trunking Encapsulation: ' + (old && !trunk ? 'negotiate' : 'dot1q'));
+  if (up) o.l('Operational Trunking Encapsulation: ' + (trunk ? 'dot1q' : 'native'));
+  o.l('Negotiation of Trunking: ' + (acc || noNeg ? 'Off' : 'On'));
+  o.l('Access Mode VLAN: ' + (p.vlan || 1) + ' (' + vname(p.vlan || 1) + ')');
+  o.l('Trunking Native Mode VLAN: ' + (p.native || 1) + ' (' + vname(p.native || 1) + ')');
+  o.l('Administrative Native VLAN tagging: enabled'); o.l('Voice VLAN: none');
+  ['host-association: none', 'mapping: none', 'trunk native VLAN: none', 'trunk Native VLAN tagging: enabled', 'trunk encapsulation: dot1q', 'trunk normal VLANs: none', 'trunk associations: none', 'trunk mappings: none'].forEach(x => o.l('Administrative private-vlan ' + x));
+  o.l('Operational private-vlan: none'); o.l('Trunking VLANs Enabled: ' + list); o.l('Pruning VLANs Enabled: 2-1001');
+  o.l('Capture Mode Disabled'); o.l('Capture VLANs Allowed: ALL'); o.l(''); o.l('Protected: false'); o.l('Unknown unicast blocked: disabled'); o.l('Unknown multicast blocked: disabled'); o.l('Appliance trust: none');
+  U.av('ios-switchport', 'show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier.');
+}
 function showIf(s, n, o) {
   const d = s.d; const ph = phys(s, n); const ref = I.ifRef(d, n, false); const x = ref.obj;
   if (ref.kind === 'port') {
@@ -319,7 +349,7 @@ function statusRow(s, n, o) {
 }
 def('UP', 'show interfaces description', 'Interface description', function (a, rest, o) {
   const d = this.d; o.l('Interface                      Status         Protocol Description');
-  ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
+  ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
 });
 def('UP', 'show interfaces trunk', 'Show interface trunk information', function (a, rest, o) {
   const d = this.d; const rows = I.portNames(d).filter(n => d.ports[n].mode === 'trunk' && N.linkUp(this.W, d, n) && !H.hiddenMember(this.W, d, n)); if (!rows.length) return;

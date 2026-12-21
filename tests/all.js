@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-13|chantier-15|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(no-crash|phone |keyboard |real-commands|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-13|chantier-15|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -26,6 +26,8 @@ const t = (group, name, args, o) => T.push(Object.assign({ group, name, args, ti
 
 /* --- 1. Construction et moteur (Node, sans navigateur) --- */
 t('Moteur', 'assert-world (identité, adressage, DNS, terminaux)', ['tests/assert-world.js'], { expect: /0 échec/ });
+t('Moteur', 'real-commands (commandes réelles : avis « non gérée », chiffrement IOS, switchport, findstr, applets AD)', ['tests/real-commands.js'], { timeout: 300, expect: /0 échec/ });
+t('Moteur', 'no-crash (aucune commande ne fait planter un terminal : toutes machines, toutes pannes)', ['tests/no-crash.js'], { timeout: 900, expect: /0 plantage/ });
 t('Moteur', 'regress (bugs déjà corrigés)', ['tests/regress.js'], { expect: /0 échec/ });
 t('Moteur', 'retired (variantes retirées du jeu : jamais tirées, contenu conservé, neutralisation)', ['tests/retired.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'win-unsupported (D-99 Windows : commandes réelles sûres de leur existence → « non gérée par le simulateur », un contrôle par commande + neutralisation)', ['tests/win-unsupported.js'], { timeout: 300, expect: /0 échec/ });
@@ -101,6 +103,8 @@ t('Réparation graphique', 'gui-sweep-neutral (neutralisation : recette non jou�
 t('Réparation graphique', 'gestion-app (D-103 : application de gestion de SRV-FIC, un parcours par cause + neutralisation)', ['tests/ui/gestion-app.js'], { timeout: 900, expect: /0 échec/ });
 t('Réparation graphique', 'gui-sweep-win (pannes Windows / AD / GPO / DHCP / DNS / IIS / partages × variantes réparées par clics dans les vraies consoles)', ['tests/ui/gui-sweep-win.js'], { timeout: 2400, expect: /, 0 à reprendre,/ });
 t('Interface', 'home-tour', ['tests/ui/home-tour.js']);
+t('Interface', 'phone (390×844, 844×390, 320×640, tactile : rien hors de l’écran, liste des équipements, clavier virtuel et barre de touches, nano et vi, double appui, appui long, rotation)', ['tests/ui/phone.js'], { timeout: 300, expect: /^OK$/m });
+t('Interface', 'keyboard (sans souris : fenêtres, onglets, carte, menus, câblage, sortie d’un terminal)', ['tests/ui/keyboard.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'entry (écran d’entrée 3D : absent en navigateur piloté / #legacy, calques, écrans matrix3d, carte plate, clavier, reduced-motion, coût de la boucle, bandeau d’accueil et chats cachés)', ['tests/ui/entry.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'rewards-ui (piste, apparence, contrats, voyants de liaison, ping rapide, historique, second avis, paliers d’astreinte, prestige, #legacy)', ['tests/ui/rewards.js'], { timeout: 300, expect: /^OK récompenses$/m });
 t('Interface', 'chantier-13-ui (chapitre 13 : parcours de sécurisation à part, mise en place, console runas depuis PC-ADM, clôture par le cahier de tests)', ['tests/ui/chantier-13.js'], { timeout: 300, expect: /^OK chapitre 13/m });

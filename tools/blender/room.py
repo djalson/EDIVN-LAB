@@ -14,6 +14,7 @@ MUG = dict(c=(0.30, 1.02))
 SWITCH = dict(c=(0.10, 1.12))
 CAT = dict(c=(2.16, 0.74), rz=radians(-10), scale=0.10)
 ALCOVE = dict(x0=-2.50, x1=-1.10, z1=2.45, depth=0.75)
+WINDOW = dict(x0=-0.95, x1=0.02, z0=1.06, z1=1.90)   # fenêtre du mur du fond (ville de nuit)
 
 INFO = {}
 
@@ -337,11 +338,41 @@ def build_shell(coll, M):
     cu = tube(coll, 'neon_ring', [(0.0 + 0.2 * cos(t), Y1 - 0.03, 2.3 + 0.2 * sin(t)) for t in [i * pi / 4 for i in range(8)]], 0.007, M['neon'], cyclic=True)
     for i in (0, 4):
         pass
-    box(coll, 'wall_bar', (-0.8, Y1 - 0.02, 1.5), (0.03, 0.03, 0.95), M['strip_violet'], bevel=0.004)
-    box(coll, 'wall_bar_mount', (-0.8, Y1 - 0.008, 1.5), (0.06, 0.012, 1.02), M['metal3'], bevel=0.003)
+    build_window(coll, M)
     # tapis rond sous la chaise (sol) : anneaux concentriques
     for k, (r, hh, mm) in enumerate([(1.15, 0.012, 'rug'), (0.92, 0.014, 'rug2'), (0.70, 0.016, 'rug')]):
         cyl(coll, f'rug{k}', (-0.55, 0.30, hh / 2), r, hh, M[mm], seg=96, bevel=0.003)
+
+
+def build_window(coll, M):
+    """Fenêtre sur la ville de nuit (image originale de city.py), entre l'alcôve et la montée des câbles."""
+    import os, tempfile, city
+    Y1 = 1.45; w = WINDOW; x0, x1, z0, z1 = w['x0'], w['x1'], w['z0'], w['z1']; cx, cz = (x0 + x1) / 2, (z0 + z1) / 2; ww, hh = x1 - x0, z1 - z0
+    png = os.path.join(tempfile.gettempdir(), 'edivn_city.png'); city.make(png, 1024, int(1024 * hh / ww))
+    m = bpy.data.materials.new('city'); m.use_nodes = True; n, l = _nodes(m); n.clear()
+    out = n.new('ShaderNodeOutputMaterial'); em = n.new('ShaderNodeEmission'); tx = n.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(png); tx.extension = 'EXTEND'
+    em.inputs['Strength'].default_value = 1.15; l.new(tx.outputs['Color'], em.inputs['Color']); l.new(em.outputs[0], out.inputs[0])
+    pane = plane_quad(coll, 'WINDOW', [(x0, Y1 - 0.004, z1), (x1, Y1 - 0.004, z1), (x1, Y1 - 0.004, z0), (x0, Y1 - 0.004, z0)], m)
+    uv = pane.data.uv_layers.new(name='UVMap')
+    for i, c in enumerate([(0, 1), (1, 1), (1, 0), (0, 0)]): uv.data[i].uv = c
+    f = 0.035; d = 0.07; yc = Y1 - d / 2
+    for nm, c, sz in [('win_l', (x0 - f / 2, yc, cz), (f, d, hh + 2 * f)), ('win_r', (x1 + f / 2, yc, cz), (f, d, hh + 2 * f)),
+                      ('win_t', (cx, yc, z1 + f / 2), (ww, d, f)), ('win_b', (cx, yc, z0 - f / 2), (ww, d, f)),
+                      ('win_mv', (cx + ww * 0.13, Y1 - 0.016, cz), (0.016, 0.024, hh)), ('win_mh', (cx, Y1 - 0.016, z0 + hh * 0.64), (ww, 0.024, 0.014))]:
+        box(coll, nm, c, sz, M['frame_alu'], bevel=0.004)
+    box(coll, 'win_sill', (cx, Y1 - 0.06, z0 - f - 0.012), (ww + 0.14, 0.12, 0.022), M['wood_edge'], bevel=0.005)
+    # store à lamelles remonté en haut
+    bm = bmesh.new()
+    for i in range(5):
+        bm_box(bm, (cx, Y1 - 0.045, z1 - 0.012 - i * 0.026), (ww - 0.01, 0.028, 0.012), 0.002, 1, rot=rotx(radians(28)))
+    bm_to_obj(bm, 'blind', coll, M['metal2'])
+    # petite plante sur l'appui
+    px_ = x0 + 0.11; zs = z0 - f
+    cyl(coll, 'sill_pot', (px_, Y1 - 0.07, zs + 0.028), 0.032, 0.056, M['pot'], r2=0.026, bevel=0.003)
+    for i in range(7):
+        a_ = i * 2 * pi / 7
+        ellipsoid(coll, f'sill_leaf{i}', (px_ + 0.024 * cos(a_), Y1 - 0.07 + 0.02 * sin(a_), zs + 0.1), (0.009, 0.024, 0.06), M['leaf'],
+                  rot=(0.55 * sin(a_), -0.55 * cos(a_), a_), seg=12, rings=8)
 
 
 def build_alcove(coll, M, info):
@@ -515,6 +546,43 @@ def build_pc_tower(coll, M):
     fr = Matrix.Translation((cx, cy, 0.24)) @ rotz(radians(-8))
     box(coll, 'tower_strip', (-0.06, -0.226, 0.0), (0.012, 0.004, 0.40), M['strip_cyan'], bevel=0, smooth=False, frame=fr)
     box(coll, 'tower_vent', (0.04, -0.226, 0.0), (0.09, 0.004, 0.36), M['vent'], bevel=0.002, frame=fr)
+    # trois ventilateurs lumineux en façade
+    for k, mm in enumerate(['strip_cyan', 'strip_violet', 'neon']):
+        zc = 0.13 - k * 0.13
+        tube(coll, f'tower_fan{k}', [tuple(fr @ Vector((0.035 + 0.048 * cos(t), -0.232, zc + 0.048 * sin(t)))) for t in [i * pi / 4 for i in range(8)]], 0.0055, M[mm], cyclic=True)
+        cyl(coll, f'tower_hub{k}', (0.035, -0.229, zc), 0.014, 0.006, M['metal2'], seg=16, rot=(radians(90), 0, 0), frame=fr)
+
+
+def build_under_desk(coll, M, z, X0, X1, Y1):
+    """Sous le plateau : ruban lumineux, goulotte, multiprise, faisceau de câbles."""
+    box(coll, 'under_led', ((X0 + X1) / 2 - 0.25, Y1 - 0.035, z - 0.05), (X1 - X0 - 0.75, 0.014, 0.012), M['strip_violet'], bevel=0, smooth=False)
+    box(coll, 'under_tray', (0.9, Y1 - 0.16, z - 0.16), (1.1, 0.14, 0.02), M['metal2'], bevel=0.004)
+    box(coll, 'power_strip', (1.15, 1.05, 0.03), (0.46, 0.075, 0.042), M['plastic2'], bevel=0.008)
+    for i in range(5):
+        box(coll, f'plug{i}', (0.97 + i * 0.085, 1.05, 0.056), (0.045, 0.045, 0.012), M['black'], bevel=0.003)
+    box(coll, 'power_led', (1.37, 1.01, 0.05), (0.018, 0.004, 0.01), M['led_red'], bevel=0, smooth=False)
+    for i, (cn, dx) in enumerate([('cable_black', 0.0), ('cable_violet', 0.035), ('cable_cyan', 0.07), ('cable_black', 0.105)]):
+        xa = 0.98 + dx
+        tube(coll, f'drop{i}', [(xa, Y1 - 0.1, z - 0.05), (xa + 0.02, Y1 - 0.18, z - 0.19), (xa + 0.04, 1.12, 0.34), (xa - 0.12 + dx, 1.02, 0.09), (0.99 + i * 0.085, 1.05, 0.07)], 0.0055, M[cn], res=2)
+
+
+def build_desk_extras(coll, M, z):
+    """Objets d'administrateur à droite du moniteur : boîtier de stockage et téléphone IP."""
+    fr = Matrix.Translation((1.66, 1.14, z)) @ rotz(radians(-14))
+    box(coll, 'nas', (0, 0, 0.085), (0.19, 0.17, 0.17), M['metal_dark'], bevel=0.012, seg=3, frame=fr)
+    for i in range(4):
+        x = -0.062 + i * 0.041
+        box(coll, f'nas_bay{i}', (x, -0.086, 0.082), (0.033, 0.006, 0.12), M['metal2'], bevel=0.003, frame=fr)
+        box(coll, f'nas_led{i}', (x, -0.0905, 0.03), (0.012, 0.003, 0.006), M['led_green' if i < 3 else 'led_amber'], bevel=0, smooth=False, frame=fr)
+    box(coll, 'nas_line', (0, -0.087, 0.155), (0.15, 0.003, 0.005), M['strip_cyan'], bevel=0, smooth=False, frame=fr)
+    fr = Matrix.Translation((1.45, 0.77, z)) @ rotz(radians(16))
+    box(coll, 'phone', (0, 0, 0.022), (0.17, 0.15, 0.036), M['plastic2'], bevel=0.012, seg=3, frame=fr, rot=(radians(9), 0, 0))
+    box(coll, 'phone_scr', (0.03, 0.035, 0.047), (0.08, 0.05, 0.004), mat('phone_lcd', '#0b2030', 0.2, emit=1.6, emit_color='#35c9e8'), bevel=0.001, frame=fr, rot=(radians(9), 0, 0))
+    box(coll, 'handset', (-0.058, 0, 0.055), (0.04, 0.165, 0.028), M['plastic'], bevel=0.012, seg=3, frame=fr, rot=(radians(9), 0, 0))
+    for r_ in range(3):
+        for c_ in range(3):
+            box(coll, f'pkey{r_}{c_}', (0.008 + c_ * 0.022, -0.05 + r_ * 0.02, 0.043), (0.016, 0.012, 0.006), M['key'], bevel=0.001, frame=fr, rot=(radians(9), 0, 0))
+    tube(coll, 'phone_cord', [tuple(fr @ Vector(p)) for p in [(-0.07, -0.085, 0.04), (-0.12, -0.09, 0.008), (-0.13, -0.02, 0.008), (-0.1, 0.07, 0.008), (-0.06, 0.08, 0.02)]], 0.0035, M['cable_black'], res=2)
 
 
 def build_desk(coll, M, info, scene):
@@ -534,6 +602,8 @@ def build_desk(coll, M, info, scene):
     kx, ky = KB['c']
     box(coll, 'deskmat', (-0.17, 0.68, z + 0.0015), (0.80, 0.42, 0.003), M['deskmat'], bevel=0.0012, rot=(0, 0, KB['rz']))
     build_pc_tower(coll, M)
+    build_under_desk(coll, M, z, X0, X1, Y1)
+    build_desk_extras(coll, M, z)
     # ---------------- écran principal ----------------
     fr = Matrix.Translation((1.0, 1.0, 1.397)) @ rotz(radians(-6)) @ Matrix.Scale(1.3, 4); wdt = 1.0; hgt = wdt * 9 / 16
     box(coll, 'main_body', (0, 0.0155, 0), (wdt + 0.026, 0.031, hgt + 0.03), M['plastic'], bevel=0.005, seg=2, frame=fr)
@@ -759,7 +829,7 @@ def build_cat_q(coll, M, info, z):
             q = [tuple(fr @ Vector(tuple(np.array(p) - off))) for p in pts]
             objs.append(tube(coll, f'cat_{kind}{i}', q, rad * k, mt, radii=[1.0, 0.8, 0.6, 0.35][:len(q)] if kind == 'whisker' else None, res=4))
     if os.environ.get('CAT_SHADOW_ONLY') == '1':          # calque du bureau : le chat ne projette que son ombre (il est rendu à part, une image par robe)
-        for o_ in objs: o_.visible_camera = False
+        for o_ in objs: o_.visible_camera = False; o_['shadow_only'] = 1
     info['cat_frame'] = fr; info['cat_objs'] = objs
 
 
@@ -815,6 +885,12 @@ def build_lights(scene, M, info):
     add_light(lc, 'L_neon', 'POINT', (0.0, 1.3, 2.3), '#f0abfc', 6, soft=0.2)
     # tour PC : lueur cyan basse
     add_light(lc, 'L_tower', 'POINT', (0.45, 0.7, 0.3), '#22d3ee', 8, soft=0.1)
+    # nappe violette du ruban sous le plateau : détache le dessous du bureau du noir
+    add_light(lc, 'L_under', 'AREA', (0.55, 1.27, 0.68), '#8b3cf6', 45, target=(0.55, 1.38, 0.0), size=2.6, size_y=0.05)
+    add_light(lc, 'L_under_floor', 'AREA', (1.0, 1.05, 0.66), '#6d4cf0', 16, target=(1.0, 0.9, 0.0), size=1.6, size_y=0.3)
+    # clair de ville par la fenêtre
+    wx = (WINDOW['x0'] + WINDOW['x1']) / 2
+    add_light(lc, 'L_window', 'AREA', (wx, 1.36, 1.5), '#7d6bff', 16, target=(wx, 0.2, 1.1), size=0.9, size_y=0.8)
     return lc
 
 
@@ -832,4 +908,7 @@ def build_room(scene):
     build_fg(c_fg, M)
     build_lights(scene, M, info)
     info['colls'] = {'bg': c_bg, 'desk': c_desk, 'fg': c_fg}
+    # voyants des objets du bureau, que le front fait clignoter (coordonnées monde, couleur)
+    nas = Matrix.Translation((1.66, 1.14, 0.74)) @ rotz(radians(-14))
+    info['desk_leds'] = [(tuple(nas @ Vector((-0.062 + i * 0.041, -0.094, 0.03))), P['green'] if i < 3 else P['amber']) for i in range(4)] + [((1.37, 1.0, 0.05), P['red'])]
     return info

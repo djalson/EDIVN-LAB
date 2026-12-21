@@ -59,9 +59,22 @@ function entryModule() {
   console.log('entrée 3D : ' + files.size + ' calques' + (avs ? ' + ' + Object.keys(avs).length + ' variantes d\'avatar' : '') + ', ' + (total / 1024).toFixed(0) + ' Kio de WebP embarqués');
   return '/* ===== ui/86-entry-data.js (généré depuis assets/entry/) ===== */\n(function (g) { const UI = g.SIM.ui = g.SIM.ui || {}; UI.ENTRY = ' + JSON.stringify({ manifest: man, layers, av: avs }) + '; })(typeof window !== \'undefined\' ? window : globalThis);';
 }
+/* Illustrations 3D de l'interface (assets/ui/*.webp, rendues par tools/blender/icons.py, dioramas.py et sites.py) → `SIM.ui.ART`. Dossier absent : l'interface garde ses icônes dessinées. */
+const ART_DIR = path.join(root, 'assets', 'ui'), ART_MAX = 800 * 1024;
+function artModule() {
+  if (!fs.existsSync(ART_DIR)) return null;
+  const art = {}; let total = 0;
+  for (const f of fs.readdirSync(ART_DIR).filter(x => /^[a-z0-9_]+\.webp$/.test(x)).sort()) { const buf = fs.readFileSync(path.join(ART_DIR, f)); total += buf.length; art[f.replace(/\.webp$/, '')] = 'data:image/webp;base64,' + buf.toString('base64'); }
+  if (total > ART_MAX) { console.error('ÉCHEC DE CONSTRUCTION : assets/ui/ trop lourd (' + Math.round(total / 1024) + ' Kio pour ' + ART_MAX / 1024 + ' au plus).'); process.exit(4); }
+  console.log('illustrations : ' + Object.keys(art).length + ' images, ' + Math.round(total / 1024) + ' Kio');
+  return '/* ===== ui/86-art-data.js (généré depuis assets/ui/) ===== */\n(function (g) { const UI = g.SIM.ui = g.SIM.ui || {}; UI.ART = ' + JSON.stringify(art) + '; })(typeof window !== \'undefined\' ? window : globalThis);';
+}
+const artJs = artModule();
 const entryJs = entryModule();
 const uiParts = list('ui', '.js').map(f => [path.basename(f), '/* ===== ui/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')]);
-if (entryJs) { uiParts.push(['86-entry-data.js', entryJs]); uiParts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); }
+if (entryJs) uiParts.push(['86-entry-data.js', entryJs]);
+if (artJs) uiParts.push(['86-art-data.js', artJs]);
+uiParts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 const jsSrc = ['engine', 'content', 'emu'].map(d => list(d, '.js').map(f => '/* ===== ' + d + '/' + path.basename(f) + ' ===== */\n' + fs.readFileSync(f, 'utf8')).join('\n')).concat([uiParts.map(x => x[1]).join('\n')]).join('\n');
 /* Minification du JavaScript (esbuild, dépendance de développement facultative) : le livrable perd ≈ 0,7 Mo. Sans esbuild installé, le code est embarqué tel quel (le jeu est identique). */
 let js = jsSrc, jsNote = 'JS non minifié (npm install pour minifier)';
@@ -111,6 +124,15 @@ try {
   const reg = Object.assign({}, SIM.AVREG || {});
   /* entrées déclarées côté interface (non chargée sous Node) */
   for (const f of fs.readdirSync(path.join(root, 'src', 'ui'))) { const src = fs.readFileSync(path.join(root, 'src', 'ui', f), 'utf8'); const re = /SIM\.AVREG\['([^']+)'\]\s*=\s*'((?:[^'\\]|\\.)*)';/g; let m; while ((m = re.exec(src))) reg[m[1]] = m[2].replace(/\\'/g, "'"); }
+  /* U.av(…) écrit DANS une fonction : il ne s'enregistre qu'à l'exécution, le registre ne le voyait donc pas. Lecture des sources ; « … » = la suite dépend du contexte.
+     Les avis de couche jeu (« non gérée par le simulateur ») ne sont pas des détails techniques : écartés. */
+  for (const dir of ['engine', 'content', 'emu', 'ui']) for (const f of fs.readdirSync(path.join(root, 'src', dir)).filter(x => x.endsWith('.js')).sort()) {
+    const src = fs.readFileSync(path.join(root, 'src', dir, f), 'utf8'); const re = /U\.av\(\s*'([^']+)'\s*,\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")?\s*(\))?/g; let m;
+    while ((m = re.exec(src))) {
+      const raw = m[2] !== undefined ? m[2] : m[3]; if (reg[m[1]] !== undefined || /non gérée? par|géré par le simulateur|sans effet dans le simulateur/.test(raw || '')) continue;
+      reg[m[1]] = raw === undefined ? '(texte composé dans ' + f + ')' : raw.replace(/\\n/g, ' ').replace(/\\(.)/g, '$1').trim() + (m[4] ? '' : ' …') + ' (' + f + ')';
+    }
+  }
   const keys = Object.keys(reg).sort();
   const md = '# Registre « à vérifier »\n\nDétails techniques (Event ID, formats de sortie, libellés, chemins…) reconstitués de mémoire d\'expert et **non confirmés par une capture**. Un faux détail réaliste étant pire qu\'un détail absent, chaque entrée est à confronter à une machine réelle ou à une capture avant diffusion.\n\n' + keys.map(k => '- **' + k + '** — ' + reg[k]).join('\n') + '\n';
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });

@@ -201,11 +201,12 @@ const MSG105 = {
   refused: ['2150858770', 'Le client ne peut pas se connecter à la destination spécifiée dans la demande. Vérifiez que le service s’exécute sur la destination et qu’il accepte les demandes.'],
   timeout: ['2150859046', 'WinRM ne peut pas terminer l’opération. Vérifiez que le nom d’ordinateur spécifié est valide, que l’ordinateur est accessible sur le réseau et qu’une exception de pare-feu est activée pour le service WinRM.'],
   wec: ['2150859027', 'Le client WinRM a envoyé une demande à un serveur HTTP et a reçu une réponse indiquant que l’URL HTTP demandée n’était pas disponible. Cette réponse est généralement renvoyée par un serveur HTTP qui ne prend pas en charge le protocole Gestion des services Web.'],
-  dns: [null, 'Le client WinRM ne peut pas traiter la demande, car le nom du serveur ne peut pas être résolu.'], url: [null, 'L’adresse du gestionnaire d’abonnements n’est pas valide.']
+  dns: [null, 'Le client WinRM ne peut pas traiter la demande, car le nom du serveur ne peut pas être résolu.'], ip: [null, 'Le client WinRM ne peut pas traiter la demande. L’authentification par défaut peut être utilisée avec une adresse IP dans les conditions suivantes : le transport est HTTPS ou la destination figure dans la liste TrustedHosts, et des informations d’identification explicites sont fournies.'], url: [null, 'L’adresse du gestionnaire d’abonnements n’est pas valide.']
 };
 AU.contact = function (W, d, mgr) {
   if (!mgr) return { ok: false, code: 'url' };
-  const r = U.isIP(mgr.host) ? { ok: true, ip: mgr.host } : N.resolve(W, d.id, mgr.host, { noCache: true }); if (!r.ok) return { ok: false, code: 'dns' };
+  if (U.isIP(mgr.host)) return { ok: false, code: 'ip' };   /* HTTP + adresse IP : pas de Kerberos possible, WinRM refuse */
+  const r = N.resolve(W, d.id, mgr.host, { noCache: true }); if (!r.ok) return { ok: false, code: 'dns' };
   const c = N.connect(W, d.id, r.ip, 'tcp', mgr.port); if (c.state !== 'open') return { ok: false, code: c.state === 'refused' ? 'refused' : 'timeout' };
   const t = W.dev[c.dstDev]; if (mgr.port !== 5985 || mgr.scheme !== 'http') return { ok: false, code: 'wec' };
   if (!t || !t.win || !t.win.wec || !WIN.svcRunning(t, 'Wecsvc')) return { ok: false, code: 'wec' };

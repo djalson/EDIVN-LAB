@@ -53,16 +53,16 @@ html[data-term=paper] .term { background: #fbf8ef; color: #24292f; } html[data-t
 .rwsw[data-slot=map][data-v=default] { background: linear-gradient(#0e1826 1px, transparent 1px) 0 0/100% 10px, linear-gradient(90deg, #0e1826 1px, transparent 1px) 0 0/10px 100%, #0c0820; }
 .rwsw[data-slot=map][data-v=blueprint], html[data-map=blueprint] .map { background: #0b3a6b; }
 .rwsw[data-slot=map][data-v=blueprint] { background: linear-gradient(#ffffff2e 1px, transparent 1px) 0 0/100% 10px, linear-gradient(90deg, #ffffff2e 1px, transparent 1px) 0 0/10px 100%, #0b3a6b; }
-html[data-map=blueprint] .mapin { background: linear-gradient(#ffffff1f 1px, transparent 1px) 0 0/100% 40px, linear-gradient(90deg, #ffffff1f 1px, transparent 1px) 0 0/40px 100%; }
+html[data-map=blueprint] .mapin::before { background: linear-gradient(#ffffff1f 1px, transparent 1px) 0 0/100% 40px, linear-gradient(90deg, #ffffff1f 1px, transparent 1px) 0 0/40px 100%; }
 html[data-map=blueprint] .mapin svg.links line { stroke: #cfe6ff; } html[data-map=blueprint] .mapin .zone { border-color: #9cc9ff; color: #cfe6ff; }
 html[data-map=blueprint] .node .nm, html[data-map=blueprint] .node .sub { background: #0b3a6b; color: #eaf4ff; } html[data-map=blueprint] .node .ic { background: #0e4a88; border-color: #9cc9ff; color: #eaf4ff; }
 .rwsw[data-slot=map][data-v=schema] { background: radial-gradient(#94a3b8 1px, transparent 1.4px) 0 0/8px 8px, #f1f5f9; }
-html[data-map=schema] .map { background: #f1f5f9; } html[data-map=schema] .mapin { background: radial-gradient(#94a3b8 1px, transparent 1.4px) 0 0/20px 20px; }
+html[data-map=schema] .map { background: #f1f5f9; } html[data-map=schema] .mapin::before { background: radial-gradient(#94a3b8 1px, transparent 1.4px) 0 0/20px 20px; }
 html[data-map=schema] .mapin svg.links line { stroke: #334155; } html[data-map=schema] .mapin .zone { border-color: #64748b; color: #334155; }
 html[data-map=schema] .node .nm { background: #f1f5f9; color: #0f172a; } html[data-map=schema] .node .sub { background: #f1f5f9; color: #475569; } html[data-map=schema] .node .ic { background: #ffffff; border-color: #334155; color: #0f172a; }
 html[data-map=schema] .mapscope { color: #475569; }
 .rwsw[data-slot=map][data-v=night] { background: radial-gradient(#ffffff 0.6px, transparent 1px) 0 0/9px 9px, #02030a; }
-html[data-map=night] .map { background: #02030a; } html[data-map=night] .mapin { background: radial-gradient(#ffffff55 0.7px, transparent 1.2px) 0 0/34px 34px; }
+html[data-map=night] .map { background: #02030a; } html[data-map=night] .mapin::before { background: radial-gradient(#ffffff55 0.7px, transparent 1.2px) 0 0/34px 34px; }
 html[data-map=night] .mapin svg.links line { stroke: #6366f1; } html[data-map=night] .mapin .zone { border-color: #312e81; color: #818cf8; }
 html[data-map=night] .node .nm, html[data-map=night] .node .sub { background: #02030a; } html[data-map=night] .node .ic { background: #0b0d24; border-color: #4338ca; }
 

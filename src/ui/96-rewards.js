@@ -10,6 +10,8 @@ const SIM = g.SIM, UI = SIM.ui, Game = SIM.game, RW = SIM.rewards, P = SIM.prog,
 const UR = UI.rewards = { run: null, seed: {} };
 const App = UI.App.prototype;
 const legacy = () => /legacy/.test(String(g.location && g.location.hash));
+/* objet 3D de chaque famille de récompense (repli : icône dessinée) */
+const KIND_OBJ = { contract: 'contract', tool: 'link', duty: 'shield', perk: 'spark', cos: 'palette', theme: 'palette', prestige: 'prestige' };
 const KIND_ICON = { contract: 'target', tool: 'network', duty: 'shield', perk: 'spark', cos: 'palette', theme: 'palette', prestige: 'medal' };
 const icon = (n, s) => { try { return UI.icon(n, s); } catch (e) { return null; } };
 
@@ -121,7 +123,7 @@ UR.stamp = function () { if (legacy()) return null; const f = RW.bestFrame(Game.
 /* ------------------------------------------------------------------ onglet « Récompenses » de l'écran de carrière */
 UR.view = function (app, prof, save, redraw) {
   const lvl = RW.level(prof), real = P.levelOf(prof.xp).level, pr = RW.prestige(prof);
-  const track = h('div.rwtrack', RW.TRACK.map(r => { const own = lvl >= r.lv; return h('div.rwrow' + (own ? '.on' : ''), { 'data-reward': r.id }, h('span.rwlv', own ? '✓' : String(r.lv)), h('span.rwic', icon(KIND_ICON[r.kind] || 'spark', 20)), h('div.grow', h('b', r.label), h('div.muted', r.desc)), h('span.muted.rwst', own ? 'Acquis' : 'Niveau ' + r.lv)); }));
+  const track = h('div.rwtrack', RW.TRACK.map(r => { const own = lvl >= r.lv; return h('div.rwrow' + (own ? '.on' : ''), { 'data-reward': r.id }, h('span.rwlv', own ? '✓' : String(r.lv)), h('span.rwic', UI.prog.obj(KIND_OBJ[r.kind] || 'spark', 38, own ? '' : '.off', KIND_ICON[r.kind] || 'spark')), h('div.grow', h('b', r.label), h('div.muted', r.desc)), h('span.muted.rwst', own ? 'Acquis' : 'Niveau ' + r.lv)); }));
   const picker = slot => h('div.rwslot', h('h3', RW.COS_LABEL[slot]), h('div.rwopts', RW.COS[slot].map(c => { const own = RW.cosOwned(prof, slot, c.id); const cur = RW.cosOf(prof, slot) === c.id;
     return h('button.rwopt' + (cur ? '.on' : '') + (own ? '' : '.lock'), { 'data-cos': slot + ':' + c.id, disabled: !own, title: own ? c.label : c.lv ? 'Niveau ' + c.lv : 'Termine le chapitre ' + c.ch + ' de la campagne', on: { click: () => { if (RW.setCos(prof, slot, c.id)) { save(); UR.applyCos(prof); redraw(); } } } },
       h('i.rwsw', { 'data-slot': slot, 'data-v': c.id }), h('span', c.label), own ? null : h('small', c.lv ? 'niv. ' + c.lv : 'chap. ' + c.ch)); })));
@@ -136,7 +138,7 @@ UR.debriefUnlocks = function (prog) {
   if (!prog || legacy() || !prog.from || !prog.to || prog.to.level <= prog.from.level) return null;
   if (RW.prestige(Game.profile()) > 0) return null;
   const list = RW.between(prog.from.level, prog.to.level); if (!list.length) return null;
-  return h('div.card.rwnew', h('h3', 'Débloqué par ton niveau ' + prog.to.level), list.map(r => h('div.rwrow.on', h('span.rwic', icon(KIND_ICON[r.kind] || 'spark', 20)), h('div.grow', h('b', r.label), h('div.muted', r.desc)))),
+  return h('div.card.rwnew', h('h3', 'Débloqué par ton niveau ' + prog.to.level), list.map(r => h('div.rwrow.on', h('span.rwic', UI.prog.obj(KIND_OBJ[r.kind] || 'spark', 38, '', KIND_ICON[r.kind] || 'spark')), h('div.grow', h('b', r.label), h('div.muted', r.desc)))),
     h('div.muted', { style: { marginTop: '6px' } }, 'À retrouver dans Carrière → Récompenses.'));
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
