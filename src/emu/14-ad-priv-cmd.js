@@ -31,10 +31,10 @@ C.runas = (s, a, o) => {
   const shown = (dom ? (dom.indexOf('.') >= 0 ? dom.split('.')[0].toUpperCase() : dom.toUpperCase()) + '\\' : '') + sam;
   /* compte local du poste : .\compte ou NOM-DU-POSTE\compte */
   const local = dom === '.' || (dom && lc(dom) === lc(d.name)) || (!dom && !d.win.domain);
-  const fail = () => { const out = new E.Out(); out.e('ERREUR DE RUNAS : impossible d’exécuter - ' + prog); out.e('1326 : Nom d’utilisateur ou mot de passe incorrect.'); out.blank(); return { out: out.lines, ok: false }; };
+  const fail = code => { const out = new E.Out(); out.e('ERREUR DE RUNAS : impossible d’exécuter - ' + prog); out.e(code === 'disabled' ? U.av('runas-1331', '1331 : Cet utilisateur ne peut pas se connecter car ce compte est actuellement désactivé.') : '1326 : Nom d’utilisateur ou mot de passe incorrect.'); out.blank(); return { out: out.lines, ok: false }; };
   return { ok: true, ask: { prompt: 'Entrez le mot de passe de ' + shown + ' :', echo: false, cb: pw => {
     if (local) {
-      const l = SIM.laps.localLogon(d, sam, pw); s.env.obs('login:' + d.id + ':' + (l.user || sam), l.ok); if (!l.ok) return fail();
+      const l = SIM.laps.localLogon(d, sam, pw); s.env.obs('locallogin:' + d.id + ':' + (l.user || sam), l.ok); if (!l.ok) return fail(l.code);
       const o3 = new E.Out(); o3.l('Tentative de lancement de ' + prog + ' en tant qu’utilisateur "' + d.name.toUpperCase() + '\\' + l.user + '" ...'); o3.blank();
       return { out: o3.lines, ok: true, launch: [{ app, arg: '', cmd: prog, as: l.user, runas: { user: l.user, domain: null, local: true } }] };
     }

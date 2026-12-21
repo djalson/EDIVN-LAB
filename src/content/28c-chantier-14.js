@@ -126,12 +126,13 @@ add({ id: 'laps_mise_en_place', kind: 'setup', track: SEC, level: 3, par: 4200, 
   checks: ['Find-LapsADExtendedRights -Identity "' + OU_PC + '"', 'Get-WinEvent -LogName Microsoft-Windows-LAPS/Operational (sur le poste)', 'runas /user:TOULOUSE\\y.mercier powershell, puis Get-LapsADPassword -Identity PC-01 -AsPlainText', 'Test-ADServiceAccount -Identity ' + SVC + ' (sur SRV-FIC)', 'icacls C:\\Scripts', 'Get-ScheduledTaskInfo -TaskName ' + TASK],
   verifyText: 'Cahier de tests. 1) ' + readTest + ', avec y.mercier (mot de passe affiché) puis avec s.roux (rien ne s’affiche). 2) Utilise ce mot de passe sur le poste : connexion ou élévation avec .\\Administrateur. 3) ' + taskTest + '. ' + PWD,
   traps: ['Update-LapsADSchema refusé juste après l’ajout au groupe : ta session date d’avant, rouvre-la (ou ouvre une console avec runas).', 'Oublier de vider Administrateurs du schéma à la fin.', 'Avec le déchiffreur ' + LECT + ', même un Admin du domaine ne déchiffre plus les mots de passe : c’est voulu, teste avec y.mercier.', 'Tester le script à la main avec ton compte d’administrateur ne prouve rien : c’est le compte de la tâche qui compte.', 'Mettre le gMSA dans Admins du domaine « pour que ça passe ».'],
+  steps: ['Administrateurs du schéma', '^klist .*purge'],
   optimal: ['Schéma : groupe, nouvelle session, Update-LapsADSchema, groupe vidé', 'Droits SELF et lecture sur l’OU Postes', 'GPO_LAPS liée à Postes, gpupdate sur PC-01 et PC-02', 'Clé KDS, groupe de serveurs, gMSA', 'Renouveler le ticket de SRV-FIC, Test-ADServiceAccount', 'Groupe local, droits de C:\\Scripts, tâche planifiée', 'Cahier de tests : y.mercier, s.roux, .\\Administrateur, résultat 0'] });
 
 /* ======================= PANNES : WINDOWS LAPS ======================= */
 add({ id: 'laps_admin_desactive', base: 'ch14', track: SEC, origin: 'classique', level: 1, title: 'Mot de passe LAPS correct, connexion refusée : compte désactivé par GPO', skills: ['gpo', 'diag-gpo', 'diag'],
   ticket: tk('Yanis Mercier (support N2)', 'Le mot de passe LAPS ne marche sur aucun poste',
-    'Bonjour, je lis bien le mot de passe de PC-01 dans l’annuaire, je le tape avec .\\Administrateur, et Windows refuse la connexion. Même chose sur PC-02. Hier encore ça marchait. ' + PWD),
+    'Bonjour, je lis bien le mot de passe de PC-01 dans l’annuaire, je le tape avec .\\Administrateur, et Windows refuse la connexion. Même chose sur PC-02. Hier encore ça marchait.'),
   cause: 'Dans GPO_LAPS, le paramètre « Comptes : statut du compte Administrateur » a été passé à Désactivé. LAPS continue de changer et de sauvegarder le mot de passe (il gère aussi un compte désactivé), mais le compte ne peut plus ouvrir de session.',
   solution: 'Dans GPO_LAPS : Configuration ordinateur > Stratégies > Paramètres Windows > Paramètres de sécurité > Stratégies locales > Options de sécurité > « Comptes : statut du compte Administrateur » = Activé. Puis gpupdate /force sur PC-01 et PC-02, et test de connexion avec .\\Administrateur.',
   hints: ['Le mot de passe est-il faux, ou le compte est-il inutilisable ? Regarde l’état du compte local sur le poste.', 'net user Administrateur sur PC-01 montre « Compte : actif Non ». Qui désactive ce compte sur tous les postes à la fois ?', 'Ouvre GPO_LAPS et cherche « Comptes : statut du compte Administrateur » dans les options de sécurité.'],
@@ -147,7 +148,7 @@ add({ id: 'laps_admin_desactive', base: 'ch14', track: SEC, origin: 'classique',
 
 add({ id: 'laps_sauvegarde', base: 'ch14', track: SEC, origin: 'classique', level: 2, title: 'LAPS à l’arrêt : aucun répertoire de sauvegarde configuré', skills: ['gpo', 'diag-gpo', 'diag'],
   ticket: tk('Responsable sécurité', 'Les mots de passe des postes ne changent plus',
-    'Bonjour, le contrôle mensuel montre que les mots de passe Administrateur de PC-01 et PC-02 ont dépassé leur date d’expiration et n’ont pas été renouvelés. La GPO LAPS a été « nettoyée » récemment : la longueur et la durée y sont toujours, je ne vois pas ce qui manque. ' + PWD),
+    'Bonjour, le contrôle mensuel montre que les mots de passe Administrateur de PC-01 et PC-02 ont dépassé leur date d’expiration et n’ont pas été renouvelés. La GPO LAPS a été « nettoyée » récemment : la longueur et la durée y sont toujours, je ne vois pas ce qui manque.'),
   cause: 'Le paramètre « Configurer le répertoire de sauvegarde de mot de passe » n’est plus défini dans GPO_LAPS. Sa valeur par défaut est « Désactivé » : la longueur et l’âge sont bien reçus, mais Windows LAPS ne gère plus rien.',
   solution: 'Remettre le répertoire de sauvegarde à « Active Directory » (BackupDirectory = 2) dans GPO_LAPS, par la console ou par Set-GPRegistryValue, puis gpupdate /force sur chaque poste. Le mot de passe expiré est renouvelé au traitement suivant.',
   hints: ['Le poste reçoit-il la stratégie ? Et que dit son journal LAPS à chaque traitement ?', 'Get-WinEvent -LogName Microsoft-Windows-LAPS/Operational sur PC-01 : la stratégie est vue comme désactivée, alors que des paramètres sont bien définis.', 'Compare les paramètres de GPO_LAPS avec la liste nécessaire : où LAPS doit-il sauvegarder le mot de passe ?'],
@@ -162,7 +163,7 @@ add({ id: 'laps_sauvegarde', base: 'ch14', track: SEC, origin: 'classique', leve
 
 add({ id: 'laps_droit_ecriture', base: 'ch14', track: SEC, origin: 'classique', level: 2, title: 'Poste déplacé : il ne peut plus écrire son mot de passe LAPS', skills: ['ad-ou', 'diag'],
   ticket: tk('Yanis Mercier (support N2)', 'PC-02 : mot de passe LAPS périmé',
-    'Bonjour, les postes des RH ont été rangés dans une nouvelle OU, Postes_RH, avec la même GPO LAPS. Depuis, le mot de passe de PC-02 affiche une date d’expiration dépassée et ne bouge plus. PC-01, resté dans Postes, va très bien. J’ai besoin de PC-02 pour une intervention. ' + PWD),
+    'Bonjour, les postes des RH ont été rangés dans une nouvelle OU, Postes_RH, avec la même GPO LAPS. Depuis, le mot de passe de PC-02 affiche une date d’expiration dépassée et ne bouge plus. PC-01, resté dans Postes, va très bien. J’ai besoin de PC-02 pour une intervention.'),
   cause: 'La nouvelle OU Postes_RH a reçu la GPO et le droit de lecture, mais pas le droit d’écriture pour les postes eux-mêmes (SELF). PC-02 veut changer son mot de passe, l’annuaire refuse l’écriture, et LAPS garde l’ancien.',
   solution: 'Set-LapsADComputerSelfPermission -Identity "' + OU_RH + '", puis Invoke-LapsPolicyProcessing (ou gpupdate /force) sur PC-02.',
   hints: ['Même GPO, deux OU, un seul poste en panne : qu’est-ce qui n’est pas porté par la GPO ?', 'Le journal LAPS de PC-02 parle de droits insuffisants pour mettre à jour le mot de passe dans l’annuaire.', 'Chaque OU de postes doit autoriser ses ordinateurs à écrire leurs attributs LAPS : Set-LapsADComputerSelfPermission.'],
@@ -179,7 +180,7 @@ add({ id: 'laps_droit_ecriture', base: 'ch14', track: SEC, origin: 'classique', 
 
 add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vecue', level: 3, title: 'DecryptionStatus Unauthorized : mots de passe chiffrés pour l’ancien groupe', skills: ['agdlp', 'gpo', 'diag'],
   ticket: tk('Yanis Mercier (support N2)', 'Je vois le poste mais pas le mot de passe',
-    'Bonjour, la GPO LAPS vient d’être corrigée pour que notre groupe ' + LECT + ' puisse déchiffrer les mots de passe. Le poste l’a bien reçue. Pourtant, quand je lis PC-01 ou PC-02, la ligne Password est vide et DecryptionStatus affiche Unauthorized. ' + PWD),
+    'Bonjour, la GPO LAPS vient d’être corrigée pour que notre groupe ' + LECT + ' puisse déchiffrer les mots de passe. Le poste l’a bien reçue. Pourtant, quand je lis PC-01 ou PC-02, la ligne Password est vide et DecryptionStatus affiche Unauthorized.'),
   cause: 'Le déchiffreur est fixé au moment où le mot de passe est chiffré. Les mots de passe actuels ont été chiffrés pour les Admins du domaine, avant la correction de la GPO. Tant qu’ils n’ont pas été renouvelés, ' + LECT + ' ne peut pas les déchiffrer. Le droit de lecture (l’attribut) et le déchiffrement (son contenu) sont deux droits différents.',
   solution: 'Forcer une rotation sur PC-01 et PC-02 : Reset-LapsPassword sur le poste, ou Set-LapsADPasswordExpirationTime -Identity <poste> puis un traitement (gpupdate /force). Vérifier que AuthorizedDecryptor vaut TOULOUSE\\' + LECT + '.',
   hints: ['Yanis reçoit une réponse : il a donc le droit de lecture. Qu’est-ce qui l’empêche d’aller plus loin ?', 'Regarde la ligne AuthorizedDecryptor renvoyée par Get-LapsADPassword et compare-la avec la GPO.', 'Changer la GPO ne rechiffre pas un mot de passe déjà enregistré : il faut en produire un nouveau.'],
@@ -191,11 +192,12 @@ add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vecue', level: 
   verify: [V_READ],
   verifyText: 'Relis les mots de passe avec y.mercier depuis PC-ADM : DecryptionStatus doit afficher Success. ' + PWD,
   traps: ['Ajouter Yanis aux Admins du domaine : il lira les mots de passe, et tout le reste du domaine avec.', 'Redonner le droit de lecture (Set-LapsADReadPasswordPermission) : il l’a déjà, sinon aucune ligne ne s’afficherait.'],
+  steps: ['^Set-LapsADPasswordExpirationTime\\b.*\\bPC-0[12]\\b'],
   optimal: ['Lire DecryptionStatus et AuthorizedDecryptor', 'Contrôler la GPO : le déchiffreur est le bon', 'Comprendre : mot de passe chiffré avant la correction', 'Rotation sur PC-01 et PC-02', 'Relire avec y.mercier : Success'] });
 
 add({ id: 'laps_nom_isole', base: 'ch14', track: SEC, origin: 'classique', level: 3, title: 'Déchiffreur LAPS écrit sans le domaine : traitement refusé', skills: ['gpo', 'diag-gpo', 'diag'],
   ticket: tk('Admin TSSR', 'LAPS bloqué sur tous les postes',
-    'Bonjour, j’ai réécrit les paramètres de GPO_LAPS ce matin, dont le groupe qui peut déchiffrer les mots de passe. Les postes ont fait leur gpupdate, mais les mots de passe arrivés à expiration ne sont pas renouvelés. Le groupe existe, il a les bons membres. ' + PWD),
+    'Bonjour, j’ai réécrit les paramètres de GPO_LAPS ce matin, dont le groupe qui peut déchiffrer les mots de passe. Les postes ont fait leur gpupdate, mais les mots de passe arrivés à expiration ne sont pas renouvelés. Le groupe existe, il a les bons membres.'),
   cause: 'Le déchiffreur autorisé est écrit « ' + LECT + ' », sans domaine. Windows LAPS refuse un nom isolé, jugé ambigu : il arrête le traitement et ne change aucun mot de passe.',
   solution: 'Dans GPO_LAPS, « Configurer les déchiffreurs de mot de passe autorisés » : écrire TOULOUSE\\' + LECT + ' (ou ' + LECT + '@toulouse.local), puis gpupdate /force sur PC-01 et PC-02.',
   hints: ['Le journal LAPS d’un poste donne la raison exacte de l’échec.', 'L’erreur parle d’un nom « isolated (ambiguous) » : sous quelle forme faut-il l’écrire ?', 'Corrige le déchiffreur dans la GPO : DOMAINE\\groupe.'],
@@ -211,7 +213,7 @@ add({ id: 'laps_nom_isole', base: 'ch14', track: SEC, origin: 'classique', level
 
 add({ id: 'laps_schema', base: 'ch14', track: SEC, origin: 'vecue', level: 2, title: 'Schéma jamais étendu : groupe Administrateurs du schéma vide', skills: ['ad-ou', 'agdlp', 'diag'],
   ticket: tk('Admin TSSR', 'Le script de déploiement LAPS s’est arrêté en route',
-    'Bonjour, notre script de durcissement devait préparer l’annuaire pour Windows LAPS. Il s’est arrêté à l’étape « mise à jour du schéma ». La GPO et les groupes sont en place, mais aucun poste ne sauvegarde son mot de passe. Attention : l’audit exige que le groupe Administrateurs du schéma reste vide en temps normal. ' + PWD),
+    'Bonjour, notre script de durcissement devait préparer l’annuaire pour Windows LAPS. Il s’est arrêté à l’étape « mise à jour du schéma ». La GPO et les groupes sont en place, mais aucun poste ne sauvegarde son mot de passe. Attention : l’audit exige que le groupe Administrateurs du schéma reste vide en temps normal.'),
   cause: 'Le durcissement avait vidé le groupe Administrateurs du schéma avant l’étape LAPS : Update-LapsADSchema a donc été refusé. Sans les attributs ms-LAPS, les droits n’ont pas pu être posés sur l’OU et les postes n’ont nulle part où écrire.',
   solution: 'Ajouter temporairement son compte à Administrateurs du schéma, ouvrir une nouvelle session (le groupe n’est lu qu’à l’ouverture), Update-LapsADSchema, retirer aussitôt le compte. Puis Set-LapsADComputerSelfPermission et Set-LapsADReadPasswordPermission sur l’OU Postes, et gpupdate /force sur les postes.',
   hints: ['Que dit le journal LAPS d’un poste à propos du schéma ?', 'Seuls les membres d’Administrateurs du schéma peuvent l’étendre. Regarde qui en fait partie.', 'Après l’ajout au groupe, rouvre ta session. Après l’extension, il reste les droits à poser sur l’OU Postes, et le groupe à vider.'],
@@ -223,11 +225,12 @@ add({ id: 'laps_schema', base: 'ch14', track: SEC, origin: 'vecue', level: 2, ti
   verify: [V_READ],
   verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe d’un poste. Contrôle aussi que le groupe Administrateurs du schéma est vide. ' + PWD,
   traps: ['Laisser son compte dans Administrateurs du schéma : le droit le plus sensible de la forêt reste ouvert.', 'Relancer Update-LapsADSchema dans la même session après l’ajout au groupe : toujours refusé.', 'S’arrêter au schéma : sans droits sur l’OU, les postes n’écrivent rien.'],
+  steps: ['Administrateurs du schéma', '^Set-LapsADReadPasswordPermission\\b.*GG_LAPS_Lecteurs'],
   optimal: ['Journal LAPS du poste : schéma non étendu', 'Administrateurs du schéma : vide', 'Ajout temporaire, nouvelle session, Update-LapsADSchema, retrait', 'Droits SELF et lecture sur Postes', 'gpupdate sur les postes, relecture avec y.mercier'] });
 
 add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3, title: 'Mots de passe en clair : l’ancien LAPS a repris la main', skills: ['gpo', 'gpo-heritage', 'diag-gpo', 'diag'],
   ticket: tk('Responsable sécurité', 'Mots de passe Administrateur lisibles en clair',
-    'Bonjour, l’audit de l’annuaire a trouvé les mots de passe Administrateur de PC-01 et PC-02 en clair dans l’attribut ms-Mcs-AdmPwd. Les deux postes ont été réinstallés cette semaine. Je croyais que Windows LAPS chiffrait tout. Que s’est-il passé ? ' + PWD),
+    'Bonjour, l’audit de l’annuaire a trouvé les mots de passe Administrateur de PC-01 et PC-02 en clair dans l’attribut ms-Mcs-AdmPwd. Les deux postes ont été réinstallés cette semaine. Je croyais que Windows LAPS chiffrait tout. Que s’est-il passé ?'),
   cause: 'Le lien de GPO_LAPS sur l’OU Postes a été désactivé. Il ne reste que la vieille GPO de l’ancien LAPS (GPO_LAPS_Ancien, clé AdmPwd). Quand aucune stratégie Windows LAPS n’existe, Windows applique les réglages de l’ancien LAPS, qui enregistre le mot de passe en clair.',
   solution: 'Réactiver le lien de GPO_LAPS sur l’OU Postes, puis gpupdate /force sur PC-01 et PC-02 : la stratégie Windows LAPS l’emporte sur l’ancienne, et un nouveau mot de passe chiffré remplace l’ancien. Supprimer ensuite le lien de GPO_LAPS_Ancien.',
   hints: ['Get-LapsADPassword indique la source du mot de passe : laquelle ?', 'Le journal LAPS du poste dit d’où vient sa stratégie : « Legacy LAPS ». Pourquoi pas GPO_LAPS ?', 'Dans la gestion des stratégies de groupe, regarde l’état du lien de GPO_LAPS sur l’OU Postes.'],
@@ -318,6 +321,7 @@ add({ id: 'gmsa_script_ouvert', base: 'ch14', track: SEC, origin: 'classique', l
   workarounds: { admin: [set(FIC + '.localGroups', { [OPS]: [SVC_FULL], Administrateurs: [SVC_FULL] }), { do: 'ntfsdir', dev: 'SRV-FIC', path: 'C:\\Scripts', inherit: false, acl: SYS }] },
   verify: [V_TASK], verifyText: 'Cahier de tests : contrôle l’ACL avec icacls C:\\Scripts, puis ' + taskTest + '.',
   traps: ['Retirer le droit sans en donner un au gMSA : la porte est fermée, et la sauvegarde aussi.', 'Mettre le gMSA dans Administrateurs pour qu’il lise le script : on remplace un trou par un autre.'],
+  steps: ['^icacls C:.Scripts .*Utilisateurs authentifiés', '^icacls C:.Scripts .*gMSA-BACKUP'],
   optimal: ['icacls C:\\Scripts : Utilisateurs authentifiés (M)', 'Retirer cette entrée', 'Lecture et exécution pour le gMSA', 'Relancer la tâche : 0'] });
 
 add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level: 3, title: 'Compte de sauvegarde membre des Admins du domaine', skills: ['agdlp', 'ad-compte', 'diag'],
@@ -333,5 +337,6 @@ add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level
   workarounds: { admin: [{ do: 'ad.member.del', domain: 'toulouse.local', group: 'Admins du domaine', member: SVC + '$' }, set(FIC + '.localGroups', { Administrateurs: [SVC_FULL] })] },
   verify: [V_TASK], verifyText: 'Cahier de tests : ' + taskTest + '.',
   traps: ['Le retirer des Admins du domaine sans rien donner à la place : la sauvegarde échoue ce soir.', 'Le mettre dans Administrateurs de SRV-FIC : mieux que le domaine, mais encore bien plus que nécessaire.'],
+  steps: ['Opérateurs de sauvegarde.*gMSA-BACKUP|gMSA-BACKUP.*Opérateurs de sauvegarde'],
   optimal: ['Get-ADGroupMember "Admins du domaine"', 'Lire backup.ps1 : robocopy /B', 'Ajouter le gMSA aux Opérateurs de sauvegarde de SRV-FIC', 'Le retirer des Admins du domaine', 'Relancer la tâche : 0'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

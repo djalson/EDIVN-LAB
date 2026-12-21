@@ -267,9 +267,9 @@ const luSet = on => (ctx, P) => { const e = needElev(ctx); if (e) return e; cons
 def('Enable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(true)); def('Disable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(false));
 
 /* ================================================================== GroupPolicy (clés de registre LAPS seulement) */
-U.av('gpo-ps', 'New-GPO, New-GPLink, Set-GPLink, Set-GPRegistryValue, Get-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
+U.av('gpo-ps', 'New-GPO, New-GPLink, Set-GPLink, Remove-GPLink, Get-GPInheritance, Set-GPRegistryValue, Get-GPRegistryValue, Remove-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
 const KEY_LAPS = 'hklm\\software\\microsoft\\windows\\currentversion\\policies\\laps', KEY_ADM = 'hklm\\software\\policies\\microsoft services\\admpwd';
-K.LISTS.add('gpobj'); K.LISTS.add('gplink'); K.LISTS.add('gpreg');
+K.LISTS.add('gpobj'); K.LISTS.add('gplink'); K.LISTS.add('gpreg'); K.LISTS.add('gpinh');
 const gpObj = (ctx, A, x) => ({ __t: 'gpobj', DisplayName: x.name, DomainName: A.domain, Owner: A.netbios + '\\Admins du domaine', Id: W_.gpoGuid(x).replace(/[{}]/g, '').toLowerCase(), GpoStatus: x.enabled === false ? 'AllSettingsDisabled' : x.compEnabled === false ? 'ComputerSettingsDisabled' : x.userEnabled === false ? 'UserSettingsDisabled' : 'AllSettingsEnabled', Description: '' });
 const gpFind = (ctx, A, P) => { const n = idOf(P.name) || (ctx.input[0] && ctx.input[0].DisplayName); const x = A.gpos.find(q => lc(q.name) === lc(n)); return x ? { x } : { err: psError(ctx.name, 'La stratégie de groupe « ' + (n || '') + ' » est introuvable dans le domaine ' + A.domain + '.', 'ObjectNotFound: (Microsoft.Group...tGpoByName:' + cls(ctx) + ') [' + ctx.name + '], ArgumentException', 'GpoWithNameNotFound,Microsoft.GroupPolicy.Commands.' + cls(ctx) + 'Command', ctx.text) }; };
 const gp = (name, spec, write, fn) => def(name, spec, (ctx, P) => { const c = adCtx(ctx); if (c.err) return c; if (write && !adAdmin(ctx, c.A)) return adDenied(ctx); return fn(ctx, P, c.A); });
@@ -304,6 +304,23 @@ gp('Get-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], 
   return { objs: l.map(s => ({ __t: 'gpreg', KeyPath: String(P.key).replace(/^[^\\]+\\/, ''), FullKeyPath: String(P.key).replace(/^hklm/i, 'HKEY_LOCAL_MACHINE'), Hive: 'LocalMachine', PolicyState: 'Set', Value: s.value, Type: typeof s.value === 'number' ? 'DWord' : 'String', ValueName: s.id.slice(k.pre.length), HasValue: true })) };
 });
 
+gp('Remove-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
+  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const hit = s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(s.id.slice(k.pre.length)) === lc(P.valuename));
+  if (!(f.x.settings || []).some(hit)) return { err: psError(ctx.name, 'Le chemin d’accès au Registre suivant est introuvable : « ' + P.key + ' ».', 'InvalidArgument: (:) [Remove-GPRegistryValue], ArgumentException', 'UnableToRetrievePolicyRegistryItem,Microsoft.GroupPolicy.Commands.RemoveGPRegistryValueCommand', ctx.text) };
+  f.x.settings = f.x.settings.filter(s => !hit(s)); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
+});
+gp('Remove-GPLink', { p: ['name', 'target', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
+  const f = gpFind(ctx, A, P); if (f.err) return f; const l = (f.x.links || []).find(q => lc(q.target) === lc(P.target)); if (!l) return adNotFound(ctx, P.target || '');
+  f.x.links = f.x.links.filter(q => q !== l); ctx.s.env.touch('gpo'); return { objs: [linkObj(A, f.x, l)], mutated: true };
+});
+/* liens posés sur le conteneur (tous, même désactivés) et stratégies héritées dans l'ordre d'application (la première l'emporte) */
+gp('Get-GPInheritance', { p: ['target', 'domain'], pos: ['target'], sw: [] }, false, (ctx, P, A) => {
+  const t = String(P.target || (ctx.input[0] && ctx.input[0].DistinguishedName) || ''); const root = lc(t) === lc(AD.containerChain(A.ous[0].dn)[0]); const o = root ? { dn: t } : A.ous.find(x => lc(x.dn) === lc(t)); if (!o) return adNotFound(ctx, t);
+  const own = []; A.gpos.forEach(x => (x.links || []).forEach(l => { if (lc(l.target) === lc(o.dn)) own.push([x, l]); })); own.sort((a, b) => a[1].order - b[1].order);
+  const row = (x, l, i) => Object.assign(linkObj(A, x, l), { Name: x.name, Order: i + 1 }); const inh = AD.collectGposFor(A, o.dn).filter(e => e.link.enabled !== false).reverse();
+  return { objs: [{ __t: 'gpinh', Name: root ? A.domain : ouName(o.dn).toLowerCase(), ContainerType: root ? 'Domain' : 'OU', Path: o.dn.toLowerCase(), GpoInheritanceBlocked: o.block ? 'Yes' : 'No', GpoLinks: own.map((e, i) => row(e[0], e[1], i)), InheritedGpoLinks: inh.map((e, i) => row(e.gpo, e.link, i)) }] };
+});
+
 /* ================================================================== dossiers */
 def('New-Item', { p: ['path', 'itemtype', 'name', 'type', 'value'], pos: ['path'], sw: ['force'] }, (ctx, P) => {
   const p = W_.normPath(ctx.s.cwd, String(P.path || '.') + (P.name ? '\\' + P.name : '')); const mk = /^\s*mkdir\b/i.test(ctx.text); const ty = lc(P.itemtype || P.type || (mk ? 'directory' : ''));
@@ -316,11 +333,13 @@ def('New-Item', { p: ['path', 'itemtype', 'name', 'type', 'value'], pos: ['path'
 
 /* ================================================================== scripts .ps1 et robocopy lancés à la main */
 const adminTok = s => { const t = W_.token(s.W, s.d); if (s.elevated) t.add('builtin\\administrateurs'); t.add('builtin\\utilisateurs'); return t; };
+U.av('robocopy-grave', 'robocopy, erreur grave (code 16) : motif affiché en clair par le simulateur, le vrai texte « ERREUR n (0x…) » n’est pas reproduit.');
+const graveWhy = r => ({ privilege: 'l’option /B demande les privilèges de sauvegarde et de restauration, que ce compte n’a pas.', log: 'le fichier journal ne peut pas être ouvert : ' + r.log, source: 'le dossier source est introuvable : ' + r.src, sourcedenied: 'accès refusé au dossier source : ' + r.src, dest: 'le dossier de destination ne peut pas être créé : ' + r.dst }[r.why] || r.why || 'erreur grave');
 const showScript = (s, r) => {
   if (r.unsupported) return { out: [L(U.av('ch14-limits', 'Non géré par le simulateur : ') + 'le script n’a pas été exécuté (' + r.unsupported + ').', 'w'), L('')], ok: false };
   if (r.why === 'scriptdenied') return { out: [L('Accès refusé.', 'e'), L('')], ok: false };
-  s.psVars = s.psVars || {}; s.psVars.LASTEXITCODE = r.code; s.env.touch('script'); const out = r.robo && !r.robo.log ? TK.logText(s.W, s.d, r.robo, []).split('\r\n').map(x => L(x)) : r.robo ? [L(''), L('   Fichier journal : ' + r.robo.log), L('')] : [];
-  return { out, ok: r.code === 0, mutated: true };
+  s.psVars = s.psVars || {}; s.psVars.LASTEXITCODE = r.code; s.env.touch('script'); const out = r.robo && !r.robo.log ? (r.robo.text || 'ERREUR : ' + graveWhy(r.robo)).split('\r\n').map(x => L(x)) : r.robo ? [L(''), L('   Fichier journal : ' + r.robo.log), L('')] : [];
+  return { out, ok: r.code === 0 };   /* un essai : si des fichiers changent, l'état le montre */
 };
 W_.runPs = function (s, text, args) {
   const f = String(args[0] || ''); if (!/\.ps1$/i.test(f)) return null; const p = W_.normPath(s.cwd, f); if (TK.fileText(s.d, p) === null || !/[\\/]/.test(f)) return null;
@@ -337,7 +356,7 @@ C.robocopy = (s, a, o, r) => {
   if (a.length < 2) { o.l('Utilisation :: ROBOCOPY source destination [fichier [fichier]...] [options]'); r.ok = false; return; }
   const x = TK.robocopy(s.W, s.d, adminTok(s), a.map(y => y.replace(/^"(.*)"$/, '$1')), false);
   if (x.unsupported) { o.l(U.av('ch14-limits', 'Non géré par le simulateur : ') + 'robocopy, ' + x.unsupported + '.', 'w'); r.ok = false; return; }
-  s.psVars = s.psVars || {}; s.psVars.LASTEXITCODE = x.code; TK.logText(s.W, s.d, x, a.filter(y => /^\//.test(y))).split('\r\n').forEach(l => o.l(l)); s.env.touch('robocopy'); r.ok = x.code < 8; r.mutated = true;
+  s.psVars = s.psVars || {}; s.psVars.LASTEXITCODE = x.code; (x.log ? ['', '   Fichier journal : ' + x.log, ''] : x.code === 16 ? ['', 'ERREUR : ' + graveWhy(x), ''] : x.text.split('\r\n')).forEach(l => o.l(l)); s.env.touch('robocopy'); r.ok = x.code < 8; r.mutated = true;
 };
 
 /* ================================================================== tâches planifiées */
@@ -382,11 +401,11 @@ def('Get-ScheduledTask', TP, (ctx, P) => {
 TK.never = () => new Date(Date.UTC(1999, 10, 30));
 def('Get-ScheduledTaskInfo', TP, (ctx, P) => {
   const f = taskOf(ctx, P); if (f.err) return f; const t = f.t; const nx = TK.nextRun(ctx.W, ctx.d, t); ctx.s.env.obs('task:' + ctx.d.id + ':' + t.name, TK.proof(ctx.W, ctx.d, t));
-  return { objs: [{ __t: 'wtinfo', LastRunTime: t.last ? new Date(t.last.t) : TK.never(), LastTaskResult: t.last ? t.last.result : TK.NEVER, NextRunTime: nx && t.enabled !== false ? new Date(nx) : '', NumberOfMissedRuns: 0, TaskName: t.name, TaskPath: '\\', PSComputerName: '' }] };
+  return { objs: [{ __t: 'wtinfo', LastRunTime: t._last ? new Date(t._last.t) : TK.never(), LastTaskResult: t._last ? t._last.result : TK.NEVER, NextRunTime: nx && t.enabled !== false ? new Date(nx) : '', NumberOfMissedRuns: 0, TaskName: t.name, TaskPath: '\\', PSComputerName: '' }] };
 });
 def('Start-ScheduledTask', TP, (ctx, P) => {
   const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; if (f.t.enabled === false) return tErr(ctx, 'La tâche est désactivée.', 'HRESULT 0x80041326');
-  const r = TK.run(ctx.W, ctx.d, f.t); if (r.unsupported) return notHandled('la tâche n’a pas été exécutée : ' + r.unsupported + '.'); ctx.s.env.advance(5); ctx.s.env.touch('task'); return { objs: [], mutated: true };
+  const r = TK.run(ctx.W, ctx.d, f.t); if (r.unsupported) return notHandled('la tâche n’a pas été exécutée : ' + r.unsupported + '.'); ctx.s.env.advance(5); ctx.s.env.touch('task'); return { objs: [] };   /* un essai, pas une modification */
 });
 def('Unregister-ScheduledTask', { p: TP.p, pos: ['taskname'], sw: ['confirm'] }, (ctx, P) => { const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; const run = () => { ctx.d.win.tasks = TK.list(ctx.d).filter(x => x !== f.t); ctx.s.env.touch('task'); return { objs: [], mutated: true }; }; return P.confirm === false ? run() : { objs: [], confirm: { text: ctx.text, steps: [{ op: 'Supprimer', target: '\\' + f.t.name, run }] } }; });
 def('Set-ScheduledTask', { p: ['taskname', 'action', 'trigger', 'principal', 'settings', 'user', 'password', 'taskpath'], pos: ['taskname'], sw: [] }, (ctx, P) => {

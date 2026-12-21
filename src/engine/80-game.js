@@ -240,6 +240,8 @@ Mission.prototype.act = function (e) {
     const before = this.prog; const after = this._progress();
     const gain = (after.probesOk - before.probesOk) + (after.rootsOk - before.rootsOk), loss = (before.probesOk - after.probesOk) + (before.rootsOk - after.rootsOk);
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
+    /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
+    if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
     this.prog = after; this.counters.change++; this.counters[cls]++;
     this.prevSem = cur;
   } else this.counters.diagnostic++;

@@ -29,7 +29,7 @@ function toolList(desk) {
   if (s.DHCPServer) t.push(['dhcp', 'DHCP']);
   if (s.NTDS || d.win.domain) t.push(['gpmc', 'Gestion de stratégie de groupe']);
   if (s.W3SVC) t.push(['iis', 'Gestionnaire des services Internet (IIS)']);
-  t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
+  t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['taskschd', 'Planificateur de tâches']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
   return t.filter(x => UI.apps[x[0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
 }
 

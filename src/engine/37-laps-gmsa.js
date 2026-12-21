@@ -272,6 +272,7 @@ TK.robocopy = function (W, d, tok, args, dry, made, when) {
   if (!R.why && R.failed.length) R.why = 'denied';
   R.total = files.length; R.dirs = sub ? S.dirs : S.dirs.slice(0, 1); R.newDirs = R.dirs.filter(x => !T[lc(dst + x.slice(src.length))]).length; const at = when || W.nowOf(d.id);
   if (!dry) {
+    if (!log) R.text = TK.logText(R, opt, at, f => sizeOf(T, f));
     d._rt.userFiles = d._rt.userFiles || {}; R.copied.forEach(([f, to]) => { d._rt.userFiles[to] = d._rt.userFiles[f] !== undefined ? d._rt.userFiles[f] : '[contenu du fichier ' + base(f) + ']'; stamp(d, to, null, sizeOf(T, f)); });
     if (purge) R.extras.forEach(f => { if (!log || lc(f) !== lc(log)) delete d._rt.userFiles[Object.keys(d._rt.userFiles).find(k => lc(k) === lc(f))]; });
     if (log) { d._rt.userFiles[log] = TK.logText(R, opt, at, f => sizeOf(T, f)); stamp(d, log, at); } R.dirs.forEach(x => { const to = dst + x.slice(src.length); if (!T[lc(to)]) stamp(d, to, at); });
@@ -316,7 +317,7 @@ TK.runScript = function (W, d, tok, f, dry, when) {
   const made = []; let rc = 0, robo = null, code = 0, done = false; const val = v => (v === 'rc' ? rc : v);
   for (const o of P.ops) {
     if (done) break;
-    if (o.op === 'mkdir') { const p = norm(o.path); if (!SIM.emu.win.dirNode(W, d, p)) { if (dry) made.push(lc(p)); else if (ntfsBits(d, dirOf(p), tok) & 2) TK.mkdir(d, p, when || W.nowOf(d.id)); } }
+    if (o.op === 'mkdir') { const p = norm(o.path); if (!SIM.emu.win.dirNode(W, d, p)) { if (dry) made.push(lc(p)); else if (ntfsBits(d, dirOf(p), tok) & 2) { TK.mkdir(d, p, when || W.nowOf(d.id)); (d._rt.madeDirs = d._rt.madeDirs || {})[p] = 1; } } }
     else if (o.op === 'robocopy') { const r = TK.robocopy(W, d, tok, o.args, dry, made, when); if (r.unsupported) return { unsupported: 'option robocopy « ' + r.unsupported + ' »' }; robo = r; rc = r.code; }
     else if (o.op === 'ifexit') { const c = { ge: rc >= o.n, gt: rc > o.n, lt: rc < o.n, le: rc <= o.n, eq: rc === o.n, ne: rc !== o.n }[o.cmp]; if (c) { code = val(o.then); done = true; } else if (o.els !== undefined) { code = val(o.els); done = true; } }
     else if (o.op === 'exit') { code = val(o.v); done = true; }
@@ -327,10 +328,10 @@ TK.runScript = function (W, d, tok, f, dry, when) {
 TK.sig = (W, d, t) => { const f = TK.scriptOf(t) || ''; const r = GM.canRetrieve(W, d, t.user.replace(/^[^\\]*\\/, '')); return U.hash8(JSON.stringify([t.user, t.exe, t.args, r.ok, [...TK.accountToken(W, d, t.user)].sort(), TK.fileText(d, f), d.win.ntfs && AD.ntfsFolder(d, f) ? d.win.ntfs[AD.ntfsFolder(d, f)] : null])); };
 TK.run = function (W, d, t, when) {
   const r = TK.exec(W, d, t, { when }); if (r.unsupported) return r;
-  t.last = { t: (when || W.nowOf(d.id)).getTime(), result: r.code, good: r.good, sig: TK.sig(W, d, t) }; W.touch('task'); return r;
+  t._last = { t: (when || W.nowOf(d.id)).getTime(), result: r.code, good: r.good, sig: TK.sig(W, d, t) }; W.touch('task'); return r;
 };
 /* le joueur lit le résultat de la dernière exécution : preuve si l'exécution a réussi et date de l'état actuel */
-TK.proof = (W, d, t) => !!(t.last && t.last.result === 0 && t.last.good && t.last.sig && t.last.sig === TK.sig(W, d, t));
+TK.proof = (W, d, t) => !!(t._last && t._last.result === 0 && t._last.good && t._last.sig && t._last.sig === TK.sig(W, d, t));
 TK.nextRun = function (W, d, t) { const m = /^(\d{1,2}):(\d{2})/.exec((t.trigger && t.trigger.at) || ''); if (!m) return null; const n = W.nowOf(d.id); const x = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), +m[1], +m[2]); return x > n.getTime() ? x : x + DAY; };
 GM.newKey = (W, hours) => { const t = nowMs(W); const h = k => U.hash8('kds' + t + hours + k); return { id: h('a') + '-' + h('b').slice(0, 4) + '-' + h('c').slice(0, 4) + '-' + h('d').slice(0, 4) + '-' + h('e') + h('f').slice(0, 4), created: t, effective: t + hours * 3600000 }; };
 TK.tick = function (W, before) {

@@ -46,7 +46,8 @@ ad.resolve = function (W, A, text, kinds, o) {
   const qual = dom === A ? null : dom;
   if (kinds.indexOf('user') >= 0) { const u = dom.users.find(x => lc(x.sam) === lc(name) || lc(x.name) === lc(name)); if (u) return { kind: 'user', obj: u, member: qual ? dom.netbios + '\\' + u.sam : u.sam, label: u.name, dom }; }
   if (kinds.indexOf('group') >= 0) { const gr = dom.groups.find(x => lc(x.name) === lc(name)); if (gr) return { kind: 'group', obj: gr, member: qual ? dom.netbios + '\\' + gr.name : gr.name, label: gr.name, dom }; }
-  if (kinds.indexOf('computer') >= 0) { const c = dom.computers.find(x => lc(x.name) === lc(name.replace(/\$$/, ''))); if (c) return { kind: 'computer', obj: c, member: (qual ? dom.netbios + '\\' : '') + c.name + '$', label: c.name, dom }; }
+  if (kinds.indexOf('computer') >= 0) { const c = dom.computers.find(x => lc(x.name) === lc(name.replace(/\$$/, ''))); if (c) return { kind: 'computer', obj: c, member: (qual ? dom.netbios + '\\' : '') + c.name + '$', label: c.name, dom };
+    const m = SIM.gmsa.find(dom, name); if (m) return { kind: 'gmsa', obj: m, member: (qual ? dom.netbios + '\\' : '') + m.name + '$', label: m.name, dom }; }
   return null;
 };
 /* boîte « Sélectionner des utilisateurs, des contacts, des ordinateurs, des comptes de service ou des groupes » */
@@ -65,6 +66,7 @@ ad.pickContainer = function (desk, owner, t, cb) {
   const tree = UI.w.tree({ roots: nodes, onSelect: n => { sel = n.key; } }); tree.el.style.height = '220px'; tree.el.style.border = '1px solid #adadad'; tree.el.style.overflow = 'auto';
   UI.dialog(desk, owner, { title: 'Déplacer', w: 420, h: 380, body: h('div', h('div', { style: { margin: '2px 0 6px' } }, 'Déplacer l’objet dans le conteneur :'), tree.el), buttons: [{ label: 'OK', def: true, fn: () => { if (!sel) return false; cb(sel); } }, { label: 'Annuler' }] });
 };
+SIM.AVREG['aduc-laps'] = 'ADUC, onglet LAPS d’un ordinateur : libellés, format de la date et boutons relevés sur les captures du TP LAPS ; aspect de l’onglet quand le compte n’a pas le droit de lire ou de déchiffrer (champs vides, boutons grisés) reconstitué ; le calendrier de la date d’expiration n’est pas reproduit (seul « Expirer maintenant » agit).';
 ad.STD = ['CN=Builtin', 'CN=Computers', 'CN=ForeignSecurityPrincipals', 'CN=Managed Service Accounts', 'CN=Users'];
 ad.containerTree = function (A) {
   const root = ad.domDn(A); const dns = new Set(); (A.ous || []).forEach(o => dns.add(o.dn)); ad.STD.forEach(s => dns.add(s + ',' + root));
@@ -110,22 +112,24 @@ UI.app('aduc', {
     const need = () => { if (!ad.canWrite(desk, t)) { ad.denied(desk, win); return false; } return true; };
     const containers = () => ad.containerTree(A);
     const roots = () => [{ key: 'root', label: 'Utilisateurs et ordinateurs Active Directory [' + W_.fqdn(t.dev) + ']', icon: 'users', expanded: true, children: [{ key: 'saved', label: 'Requêtes enregistrées', icon: 'folder' }].concat(containers()) }];
-    const typeOf = o => (o.kind === 'user' ? 'Utilisateur' : o.kind === 'computer' ? 'Ordinateur' : o.kind === 'ou' ? 'Unité d’organisation' : o.kind === 'cn' ? 'Conteneur' : 'Groupe de sécurité - ' + ({ Global: 'Global', DomainLocal: 'Domaine local', Universal: 'Universel' }[o.obj.scope] || o.obj.scope));
+    const typeOf = o => (o.kind === 'user' ? 'Utilisateur' : o.kind === 'computer' ? 'Ordinateur' : o.kind === 'ou' ? 'Unité d’organisation' : o.kind === 'cn' ? 'Conteneur' : o.kind === 'gmsa' ? 'msDS-GroupManagedServiceAccount' : 'Groupe de sécurité - ' + ({ Global: 'Global', DomainLocal: 'Domaine local', Universal: 'Universel' }[o.obj.scope] || o.obj.scope));
     const rowsOf = dn => {
       const out = []; const dns = new Set(); (A.ous || []).forEach(x => dns.add(x.dn)); ad.STD.forEach(s => dns.add(s + ',' + rootDn));
       Array.from(dns).filter(x => ad.parentDn(x) === dn).forEach(x => out.push({ kind: /^OU=/i.test(x) ? 'ou' : 'cn', name: ad.rdnLabel(x), dn: x, desc: '' }));
       A.groups.filter(x => x.ou === dn).forEach(x => out.push({ kind: 'group', name: x.name, obj: x, desc: x.desc || '' }));
       A.computers.filter(x => x.ou === dn).forEach(x => out.push({ kind: 'computer', name: x.name, obj: x, desc: x.dc ? 'Contrôleur de domaine' : (x.desc || '') }));
       A.users.filter(x => x.ou === dn).forEach(x => out.push({ kind: 'user', name: x.name, obj: x, desc: x.desc || '' }));
+      if (dn === SIM.gmsa.CONTAINER(A)) SIM.gmsa.list(A).forEach(x => out.push({ kind: 'gmsa', name: x.name, obj: x, desc: '' }));
       return out;
     };
-    const iconOf = r => (r.kind === 'user' ? (r.obj.enabled === false ? 'userx' : 'user') : r.kind === 'group' ? 'users' : r.kind === 'computer' ? (r.obj.enabled === false ? 'pcx' : 'pc') : r.kind === 'ou' ? 'ou' : 'folder');
+    const iconOf = r => (r.kind === 'user' ? (r.obj.enabled === false ? 'userx' : 'user') : r.kind === 'group' ? 'users' : r.kind === 'gmsa' ? 'key' : r.kind === 'computer' ? (r.obj.enabled === false ? 'pcx' : 'pc') : r.kind === 'ou' ? 'ou' : 'folder');
     let curDn = rootDn; let lv;
 
     /* --- actions sur objets --- */
     const setEnabled = (r, on) => { if (!need()) return; r.obj.enabled = on; changed('AD : compte ' + r.name + (on ? ' activé' : ' désactivé')); desk.msg({ title: 'Active Directory', icon: 'info', owner: win, text: 'L’objet ' + r.name + ' a été ' + (on ? 'activé.' : 'désactivé.') }); };
     const delObj = r => {
-      if (!need()) return; if (r.kind === 'ou' || r.kind === 'cn') { desk.msg({ title: 'Active Directory', icon: 'error', owner: win, text: 'Vous ne disposez pas des autorisations suffisantes pour supprimer ' + r.name + ', ou cet objet est protégé contre une suppression accidentelle.' }); return; }
+      if (!need()) return; if (r.kind === 'gmsa') { UI.confirm(desk, win, { title: 'Active Directory', text: 'Êtes-vous sûr de vouloir supprimer l’objet compte de service ' + r.name + ' ?', onYes: () => { A.gmsas = A.gmsas.filter(x => x !== r.obj); A.groups.forEach(g2 => { g2.members = (g2.members || []).filter(m => lc(m) !== lc(r.obj.name + '$')); }); changed('AD : gMSA ' + r.name + ' supprimé'); } }); return; }
+      if (r.kind === 'ou' || r.kind === 'cn') { desk.msg({ title: 'Active Directory', icon: 'error', owner: win, text: 'Vous ne disposez pas des autorisations suffisantes pour supprimer ' + r.name + ', ou cet objet est protégé contre une suppression accidentelle.' }); return; }
       UI.confirm(desk, win, { title: 'Active Directory', text: 'Êtes-vous sûr de vouloir supprimer l’objet ' + (r.kind === 'user' ? 'utilisateur' : r.kind === 'group' ? 'groupe' : 'ordinateur') + ' ' + r.name + ' ?', onYes: () => {
         if (r.kind === 'user') { A.users = A.users.filter(x => x !== r.obj); A.groups.forEach(g2 => { g2.members = (g2.members || []).filter(m => lc(m) !== lc(r.obj.sam)); }); }
         else if (r.kind === 'group') { A.groups = A.groups.filter(x => x !== r.obj); } else A.computers = A.computers.filter(x => x !== r.obj);
@@ -180,8 +184,27 @@ UI.app('aduc', {
       const save = () => { if (!need()) return false; if (JSON.stringify(members) !== JSON.stringify(gp.members || [])) { gp.members = members.slice(); changed('AD : membres du groupe ' + gp.name + ' modifiés (' + members.length + ')'); } return true; };
       const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + gp.name, icon: 'users', w: 460, h: 440, tabs: [{ label: 'Général', content: () => general }, { label: 'Membres', content: () => mem }], onOk: save, onApply: save }); ps.owner = win;
     };
-    const compProps = r => { const c = r.obj; UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + c.name, icon: 'pc', w: 440, h: 380, tabs: [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom de l’ordinateur (antérieur à Windows 2000) :', h('span', c.name.toUpperCase()), { lw: 260 }), UI.w.field('Nom DNS :', h('span', c.name.toLowerCase() + '.' + A.domain), { lw: 260 }), UI.w.field('Rôle de l’ordinateur :', h('span', c.dc ? 'Contrôleur de domaine' : 'Station de travail ou serveur'), { lw: 260 })) }], okOnly: true }); };
-    const props = r => { if (r.kind === 'user') userProps(r); else if (r.kind === 'group') groupProps(r); else if (r.kind === 'computer') compProps(r); else if (r.kind === 'ou') ouProps(r); };
+    /* onglet LAPS : ce que voit la personne connectée, avec ses droits de lecture et de déchiffrement (mêmes règles que Get-LapsADPassword) */
+    const lapsTab = c => {
+      const tok = W_.token(W, desk.d); const who = W_.sessionUser(desk.d) || 'Administrateur'; const val = SIM.laps.read(W, A, c, tok); const r = val && val.kind !== 'LegacyLapsCleartextPassword' ? val : null;
+      const seen = () => { const key = desk.devId + ':' + lc(who) + ':' + c.name; desk.env.obs('lapsread:' + key, !!(r && r.pwd)); desk.env.obs('lapsdeny:' + key, !(r && r.pwd)); }; seen();
+      const pw = UI.w.text(r && r.pwd ? '●'.repeat(r.pwd.length) : '', { w: 220, readonly: true }); pw.classList.add('mono'); let shown = false;
+      const show = UI.w.btn('Afficher le mot de passe', () => { shown = !shown; pw.value = shown ? r.pwd : '●'.repeat(r.pwd.length); show.textContent = shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe'; }, { disabled: !(r && r.pwd) });
+      const exp = r ? E.frLong(new Date(r.expires)).replace(/:\d\d$/, '') : ''; const lab = { lw: 330 };
+      return h('div.pad', { style: { overflow: 'auto', height: '100%' } }, h('div', { style: { fontWeight: 600, margin: '0 0 8px' } }, 'Solution du mot de passe de l’administrateur local'),
+        UI.w.field('Expiration actuelle du mot de passe LAPS :', h('span', exp), lab),
+        UI.w.field('Définir l’expiration du nouveau mot de passe LAPS :', UI.w.btn('Expirer maintenant', () => { if (!ad.canWrite(desk, t) && !SIM.laps.can(W, A, tok, c.ou, 'reset')) { ad.denied(desk, win); return; } c.laps.expires = W.now().getTime(); changed('AD : expiration immédiate du mot de passe LAPS de ' + c.name); }, { disabled: !r }), lab),
+        h('div.hsep'), UI.w.field('Nom du compte d’administrateur local LAPS :', h('span', (r && r.account) || ''), lab), UI.w.field('Mot de passe du compte d’administrateur local LAPS :', pw, lab),
+        h('div', { style: { display: 'flex', gap: '8px', margin: '8px 0' } }, UI.w.btn('Copier le mot de passe', () => { if (g.navigator && g.navigator.clipboard && g.isSecureContext) g.navigator.clipboard.writeText(r.pwd).catch(() => { }); }, { disabled: !(r && r.pwd) }), show));
+    };
+    const compProps = r => {
+      const c = r.obj; const tabs = [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom de l’ordinateur (antérieur à Windows 2000) :', h('span', c.name.toUpperCase()), { lw: 260 }), UI.w.field('Nom DNS :', h('span', c.name.toLowerCase() + '.' + A.domain), { lw: 260 }), UI.w.field('Rôle de l’ordinateur :', h('span', c.dc ? 'Contrôleur de domaine' : 'Station de travail ou serveur'), { lw: 260 })) },
+        { label: 'Membre de', content: () => h('div.pad', h('div', 'Membre de :'), h('div.dlist.tall', groupsOfUser(c.name + '$').map(x => h('div.dli', x.name + '  —  ' + A.domain + '/' + ad.rdnLabel(x.ou))))) }];
+      if (A.lapsSchema && SIM.laps.hasClient(desk.d)) tabs.push({ label: 'LAPS', content: () => lapsTab(c) });
+      UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + c.name, icon: 'pc', w: 600, h: 420, tabs, okOnly: true });
+    };
+    const gmsaProps = r => { UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'key', w: 460, h: 300, tabs: [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom :', h('span', r.name), { lw: 120 }), h('div.muted', { style: { marginTop: '8px' } }, 'Les principaux autorisés à récupérer le mot de passe se lisent et se modifient en PowerShell : Get-ADServiceAccount et Set-ADServiceAccount.')) }, { label: 'Membre de', content: () => h('div.pad', h('div', 'Membre de :'), h('div.dlist.tall', groupsOfUser(r.name + '$').map(x => h('div.dli', x.name)))) }], okOnly: true }); };
+    const props = r => { if (r.kind === 'user') userProps(r); else if (r.kind === 'group') groupProps(r); else if (r.kind === 'computer') compProps(r); else if (r.kind === 'gmsa') gmsaProps(r); else if (r.kind === 'ou') ouProps(r); };
     const ouProps = r => { UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'ou', w: 400, h: 340, tabs: [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom :', h('span', r.name), { lw: 120 }), UI.w.field('Chemin :', h('span', r.dn), { lw: 120 })) }], okOnly: true }); };
 
     /* --- nouveaux objets --- */
