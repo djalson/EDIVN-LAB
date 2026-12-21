@@ -405,9 +405,9 @@ E.show = function (app, opts) {
     const bgG = grp(byId.bg.depth), deskG = grp(dDesk), avG = grp(ad), fgG = grp(byId.fg.depth);
     bgG.appendChild(mk(byId.bg)); deskG.appendChild(mk(byId.desk));
     const inBox = (l, p) => p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h;
-    (M.leds || []).forEach(L => {
+    (M.leds || []).forEach((L, i) => {
       const host = L.layer === 'bg' ? bgG : L.layer === 'desk' ? deskG : (inBox(byId.desk, L) ? deskG : bgG); const r = L.r || 2.5; const per = L.period_s || 2;
-      host.appendChild(h('i.en-led', { style: { left: (L.x - r) + 'px', top: (L.y - r) + 'px', width: (2 * r) + 'px', height: (2 * r) + 'px', background: L.color, boxShadow: '0 0 ' + (r * 3) + 'px ' + L.color, animationDuration: per + 's', animationDelay: (-(L.phase || 0) * per).toFixed(2) + 's' } }));
+      host.appendChild(h('i.en-led' + (i % 3 ? '.fixe' : ''), { style: { left: (L.x - r) + 'px', top: (L.y - r) + 'px', width: (2 * r) + 'px', height: (2 * r) + 'px', background: L.color, boxShadow: '0 0 ' + (r * 3) + 'px ' + L.color, animationDuration: per + 's', animationDelay: (-(L.phase || 0) * per).toFixed(2) + 's' } }));
     });
     if (M.steam) deskG.appendChild(h('div.en-steam', { style: { left: M.steam.x + 'px', top: M.steam.y + 'px' } }, h('i'), h('i'), h('i')));
     /* écrans : HTML plaqué par matrix3d dans le calque du bureau (ils suivent sa parallaxe) */
