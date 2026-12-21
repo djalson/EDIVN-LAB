@@ -403,13 +403,13 @@ def('new-netfirewallrule', { p: ['displayname', 'direction', 'protocol', 'localp
   ctx.s.env.touch('fw'); return { objs: [], mutated: true };
 });
 /* --- journaux --- */
-function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: e.t, Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: chan, MachineName: W_.fqdn(d) }; }
-const CHAN = { system: 'Système', application: 'Application', security: 'Sécurité', 'dhcp-server': 'DHCP-Server', 'dns-server': 'DNS-Server', 'microsoft-windows-dhcp-server/operational': 'DHCP-Server', 'microsoft-windows-dhcp-server/admin': 'DHCP-Server', 'dns server': 'DNS-Server', 'microsoft-windows-grouppolicy/operational': 'GroupPolicy', grouppolicy: 'GroupPolicy' };
+function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
+const CHAN = { system: 'Système', application: 'Application', security: 'Sécurité', 'dhcp-server': 'DHCP-Server', 'dns-server': 'DNS-Server', 'microsoft-windows-dhcp-server/operational': 'DHCP-Server', 'microsoft-windows-dhcp-server/admin': 'DHCP-Server', 'dns server': 'DNS-Server', 'microsoft-windows-grouppolicy/operational': 'GroupPolicy', grouppolicy: 'GroupPolicy', forwardedevents: 'ForwardedEvents', 'microsoft-windows-forwarding/operational': 'Forwarding' };
 def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computername'], pos: ['logname'], sw: ['oldest'] }, (ctx, P) => {
   const h = P.filterhashtable || {}; const ln = P.logname || h.LogName || h.logname; const keys = ln ? [ln] : ['System'];
-  const allowed = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy'];
+  const allowed = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy', 'ForwardedEvents'];
   let d = ctx.d; if (P.computername && lc(P.computername) !== lc(d.name)) { const t = W_.svcTarget(ctx.s, '\\\\' + P.computername); if (t.err) return { err: psError(ctx.name, 'Impossible de se connecter à l’ordinateur « ' + P.computername + ' » : le serveur RPC n’est pas disponible.', 'NotSpecified: (:) [Get-WinEvent], EventLogException', 'System.Diagnostics.Eventing.Reader.EventLogException,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) }; d = t.dev; }
-  let out = [];
+  let out = []; SIM.audit.sync(ctx.W);
   for (const k of keys) {
     const chan = CHAN[lc(k)] || (allowed.indexOf(k) >= 0 ? k : null);
     if (!chan) return { err: psError(ctx.name, 'Aucun journal d’événements n’a été trouvé pour « ' + k + ' ».', 'ObjectNotFound: (' + k + ':String) [Get-WinEvent], Exception', 'NoMatchingLogsFound,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
@@ -419,9 +419,10 @@ def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computerna
   if (h.Id !== undefined) { const ids = listOf(h.Id).map(Number); out = out.filter(e => ids.indexOf(e.__rid) >= 0); }
   if (h.ProviderName) out = out.filter(e => wild(h.ProviderName, e.ProviderName));
   if (h.Level !== undefined) { const lv = { 1: 'Critique', 2: 'Erreur', 3: 'Avertissement', 4: 'Information' }; const want = listOf(h.Level).map(x => lv[x]); out = out.filter(e => want.indexOf(e.LevelDisplayName) >= 0); }
-  out.sort((a, b) => b.TimeCreated - a.TimeCreated); if (P.oldest) out.reverse();
+  out.reverse().sort((a, b) => b.TimeCreated - a.TimeCreated); if (P.oldest) out.reverse();
   if (P.maxevents) out = out.slice(0, +P.maxevents);
   if (!out.length) return { err: psError(ctx.name, 'Aucun événement correspondant aux critères de sélection spécifiés n’a été trouvé.', 'ObjectNotFound: (:) [Get-WinEvent], Exception', 'NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
+  if (SIM.audit.onRead) SIM.audit.onRead(ctx.s.env, d, out);   /* chapitre 15 : lire les événements transférés prouve la collecte */
   return { objs: out };
 });
 def('get-eventlog', { p: ['logname', 'newest', 'entrytype', 'source', 'instanceid'], pos: ['logname'], sw: [] }, (ctx, P) => {
@@ -737,7 +738,7 @@ def('remove-adfinegrainedpasswordpolicysubject', { p: ['identity', 'subjects', '
   const subs = listOf(P.subjects).map(x => String(idOf(x))); const left = (p.appliesTo || []).filter(x => !subs.some(s => lc(s) === lc(x))); if (left.length === (p.appliesTo || []).length) return adNotFound(ctx, subs.join(','), 'ADPrincipal');
   p.appliesTo = left; ctx.s.env.touch('pso'); return { objs: [], mutated: true };
 });
-U.av('ps-adremove-noconfirm', 'Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy : l’invite de confirmation (« Voulez-vous vraiment effectuer cette action ? ») n’est pas émulée, l’action s’exécute directement ; à comparer avec un Windows Server réel.');
+U.av('ps-adremove-noconfirm', 'Remove-ADUser, Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy : l’invite de confirmation (« Voulez-vous vraiment effectuer cette action ? ») n’est pas émulée, l’action s’exécute directement ; à comparer avec un Windows Server réel.');
 def('remove-adcomputer', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, (ctx, P) => {
   const c = adCtx(ctx); if (c.err) return c; const A = c.A; const id = String(idOf(P.identity) || '').replace(/\$$/, ''); const cm = AD.compOf(A, id); if (!cm) return adNotFound(ctx, id, 'ADComputer');
   if (!adAdmin(ctx, A)) return adDenied(ctx, id); if (cm.dc) return { err: psError(ctx.name, 'Le contrôleur de domaine ne peut pas être supprimé de cette façon.', 'PermissionDenied: (' + id + ':ADComputer) [Remove-ADComputer], ADException', 'ActiveDirectoryServer:8453,Microsoft.ActiveDirectory.Management.Commands.RemoveADComputer', ctx.text) };
@@ -748,6 +749,11 @@ def('remove-adgroupmember', { p: ['identity', 'members', 'confirm', 'server'], p
   if (!adAdmin(ctx, A)) return adDenied(ctx, grp.name);
   for (const m of listOf(P.members)) { const nm = String(idOf(m)); const i = (grp.members || []).findIndex(x => lc(x) === lc(nm)); if (i < 0) return { err: psError(ctx.name, 'Le membre spécifié n’est pas membre du groupe : « ' + nm + ' ».', 'ObjectNotFound: (' + nm + ':ADPrincipal) [Remove-ADGroupMember], ADException', 'ActiveDirectoryServer:1387,Microsoft.ActiveDirectory.Management.Commands.RemoveADGroupMember', ctx.text) }; grp.members.splice(i, 1); }
   ctx.s.env.touch('member'); return { objs: [], mutated: true };
+});
+def('remove-aduser', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, (ctx, P) => {
+  const c = adCtx(ctx); if (c.err) return c; const A = c.A; const id = String(idOf(P.identity !== undefined ? P.identity : ctx.input[0]) || ''); const u = AD.userOf(A, id); if (!u) return adNotFound(ctx, id, 'ADUser');
+  if (!adAdmin(ctx, A)) return adDenied(ctx, id); if (lc(u.sam) === 'administrateur') return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + id + ':ADUser) [Remove-ADUser], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.RemoveADUser', ctx.text) };
+  SIM.audit.dropUser(A, u); ctx.s.env.touch('aduser'); return { objs: [], mutated: true };
 });
 def('get-aduserresultantpasswordpolicy', { p: ['identity', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
   const c = adCtx(ctx); if (c.err) return c; const A = c.A; const id = String(idOf(P.identity) || ''); const u = AD.userOf(A, id); if (!u) return adNotFound(ctx, id, 'ADUser');

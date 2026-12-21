@@ -29,7 +29,7 @@ AD.token = function (W, domain, name, opts) {
   const dev = AD.byDomain(W, domain); if (!dev) return new Set();
   const A = dev.win.ad; const self = AD.pid(A, name);
   const tok = new Set([lc(self), 'tout le monde', 'utilisateurs authentifiés']);
-  if (opts.computer) { tok.add(lc(nb(A) + '\\ordinateurs du domaine')); } else { tok.add(lc(nb(A) + '\\utilisateurs du domaine')); tok.add('builtin\\utilisateurs'); }
+  if (opts.computer) { const host = W.dev[String(name).replace(/\$$/, '').toUpperCase()]; tok.add(lc(nb(A) + (host && host.win && host.win.ad ? '\\contrôleurs de domaine' : '\\ordinateurs du domaine'))); } else { tok.add(lc(nb(A) + '\\utilisateurs du domaine')); tok.add('builtin\\utilisateurs'); }
   const idx = groupIndex(W);
   let grew = true;
   while (grew) { grew = false; for (const gr of idx) { if (tok.has(gr.id)) continue; if (gr.members.some(m => tok.has(lc(m)))) { tok.add(gr.id); grew = true; } } }
