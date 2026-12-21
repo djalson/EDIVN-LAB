@@ -71,7 +71,7 @@ const isoTime = t => { const p = U.pad2; return t.getUTCFullYear() + '-' + p(t.g
 function syncall(s, a, o, all, pos) {
   const W = s.W; const home = pick(s, pos[0]); if (!home || !reach(s, home)) return noServer(o, pos[0]);
   if (!s.elevated && !s.d.win.ad) { o.e('Accès refusé.'); return { ok: false }; }
-  const push = a.some(x => /^\/[a-z]*P[a-z]*$/.test(x) && !/^\/(syncall)$/i.test(x)); const bad = [], miss = []; let n = 0;
+  const push = a.some(x => /^\/[A-Za-z]*P[A-Za-z]*$/.test(x) && !/^\/(syncall)$/i.test(x)); const bad = [], miss = []; let n = 0;
   all.filter(x => x !== home).forEach(p => { const dst = push ? p : home, src = push ? home : p;
     if (R.cfg(dst).conns.indexOf(src.name) < 0) { miss.push(p); return; } if (!R.isUp(dst) || !R.isUp(src)) { miss.push(p); return; } const r = R.pull(W, dst, src); if (!r.ok) (r.code === 1722 || r.code === 8524 ? miss : bad).push(r.code === 1722 || r.code === 8524 ? p : { p, r, src, dst }); else n += r.n; });
   o.l('MESSAGE DE RAPPEL : Synchronisation totale terminée.'); const root = 'DC=' + domOf(s).split('.').join(',DC=');

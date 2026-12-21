@@ -34,6 +34,8 @@ W_.svcTarget = function (s, serverArg) {
   if (c.state !== 'open' || c2.state !== 'open') return { err: 1722 };
   const t = s.W.d(c.dstDev);
   if (!t.win) return { err: 1722 };
+  /* console d'administrateur sur un contrôleur de domaine : elle administre les autres machines de son domaine sans session interactive déclarée */
+  if (s.d.win.ad && s.elevated && !s.d._rt.session && t.win.domain && lc(t.win.domain) === lc(s.d.win.domain)) return { dev: t };
   const tok = W_.token(s.W, s.d); if (!s.d._rt.session || (tok.indexOf ? false : !tok.has('builtin\\administrateurs'))) return { err: 5 };
   if (!tok.has('builtin\\administrateurs') && !(s.d._rt.session && s.d._rt.session.local)) return { err: 5 };
   return { dev: t };
@@ -425,7 +427,9 @@ C.w32tm = (s, a, o, r) => {
   if (/\/stripchart/.test(t)) {
     const m = t.match(/\/computer:(\S+)/); if (!m) { o.l('Paramètre /computer manquant.', 'e'); return; }
     const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); if (!rs.ok) { o.l('Le nom d’hôte est introuvable : ' + m[1], 'e'); r.ok = false; return; }
-    const c = N.connect(W, d.id, rs.ip, 'udp', 123); o.l('Suivi de ' + m[1] + ' [' + rs.ip + '].'); o.l('Heure actuelle : ' + E.frDateTime(W.nowOf(d.id)).replace(' ', ' '));
+    /* contrôleur de domaine : sa règle NTP fait partie du groupe de règles Active Directory, représenté dans le monde par la règle du port 389 */
+    let c = N.connect(W, d.id, rs.ip, 'udp', 123); if (c.state !== 'open') { const c2 = N.connect(W, d.id, rs.ip, 'tcp', 389); const x = c2.state === 'open' && W.d(c2.dstDev); if (x && x.win && x.win.ad && x.win.svc.W32Time && x.win.svc.W32Time.state === 'running') c = c2; }
+    o.l('Suivi de ' + m[1] + ' [' + rs.ip + '].'); o.l('Heure actuelle : ' + E.frDateTime(W.nowOf(d.id)).replace(' ', ' '));
     const tgt = c.state === 'open' ? W.d(c.dstDev) : null; const n = +(t.match(/\/samples:(\d+)/) || [0, 3])[1];
     for (let i = 0; i < n; i++) { o.l(E.frTime(W.nowOf(d.id)) + ' ' + (tgt ? 'd:+00.0003 o:' + (((tgt.clockSkewMin || 0) - (d.clockSkewMin || 0)) * 60 >= 0 ? '+' : '') + (((tgt.clockSkewMin || 0) - (d.clockSkewMin || 0)) * 60).toFixed(7) + 's' : 'erreur: 0x80072746'), 'o', 1000); }
     return;

@@ -176,14 +176,16 @@ WinShell.prototype.run = function (line) {
   return res;
 };
 WinShell.prototype.splitChain = function (line) {
-  const parts = []; let cur = '', q = false, op = null;
+  const parts = []; let cur = '', q = false, op = null, depth = 0; const ps = this.mode === 'ps';
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === '"') q = !q;
+    /* PowerShell : un « ; » dans @{ … }, { … } ou ( … ) sépare des éléments, pas des commandes */
+    if (ps && !q) { if (c === '{' || c === '(') depth++; else if ((c === '}' || c === ')') && depth) depth--; }
     if (!q && c === '&' && line[i + 1] === '&') { parts.push({ text: cur, op }); cur = ''; op = '&&'; i++; continue; }
     if (!q && c === '|' && line[i + 1] === '|') { parts.push({ text: cur, op }); cur = ''; op = '||'; i++; continue; }
     if (!q && c === '&') { parts.push({ text: cur, op }); cur = ''; op = '&'; continue; }
-    if (!q && c === ';' && this.mode === 'ps') { parts.push({ text: cur, op }); cur = ''; op = ';'; continue; }
+    if (!q && c === ';' && ps && !depth) { parts.push({ text: cur, op }); cur = ''; op = ';'; continue; }
     cur += c;
   }
   parts.push({ text: cur, op });

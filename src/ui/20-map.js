@@ -18,11 +18,11 @@ const SITES = {
       ['ISP', 60, 30, 'cloud', 'Internet (FAI)'], ['pfsense-tls', 360, 30, 'firewall', 'Pare-feu pfSense'],
       ['SW-DMZ', 740, 30, 'switch', 'Commutateur DMZ'], ['SRV-WEB', 940, 30, 'linux', 'Serveur web (DMZ)'],
       ['SW-T1', 360, 170, 'switch', 'Cœur de réseau (L3)'],
-      ['SRV-DC1', 70, 275, 'server', 'Contrôleur de domaine'], ['SRV-FIC', 230, 275, 'server', 'Serveur de fichiers / web'], ['SRV-LNX', 400, 275, 'linux', 'Serveur Debian'],
+      ['SRV-DC1', 70, 275, 'server', 'Contrôleur de domaine'], ['SRV-FIC', 230, 275, 'server', 'Serveur de fichiers / web'], ['SRV-LNX', 400, 275, 'linux', 'Serveur Debian'], ['SRV-DC3', 505, 275, 'server', 'Second contrôleur'],
       ['SW-T2', 690, 275, 'switch', 'Étage 1'], ['SW-T3', 930, 275, 'switch', 'Étage 2'],
       ['PC-ADM', 550, 460, 'pc', 'Administration'], ['PATCH-T', 690, 460, 'patch', 'Prises murales / baie'], ['PC-01', 810, 460, 'pc', 'Poste T-114'], ['PC-02', 930, 460, 'pc', 'Poste RH'], ['IMP-T1', 1040, 460, 'printer', 'Imprimante']
     ],
-    links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
+    links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SRV-DC3'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
   },
   bordeaux: {
     label: 'Bordeaux', w: 900, h: 560,
@@ -56,6 +56,8 @@ const SITES = {
   }
 };
 UI.SITES = SITES;
+/* équipements qui n'existent que dans le monde d'un chapitre : absents de la carte partout ailleurs */
+const OPTIONAL = { 'SRV-DC3': true };
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 
 function MapView(run, onOpen) {
@@ -69,7 +71,7 @@ MapView.prototype.siteView = function (id) {
   const map = h('div.map'); const inner = h('div.mapin');
   const pos = {};
   /* campagne : seuls les équipements du périmètre sont dessinés ; une zone vide n'est pas tracée */
-  const scope = run.scope ? run.scope.devs : null; const vis = nid => !scope || scope.indexOf(nid) >= 0;
+  const scope = run.scope ? run.scope.devs : null; const here = nid => !OPTIONAL[nid] || !!run.W.dev[nid]; const vis = nid => here(nid) && (!scope || scope.indexOf(nid) >= 0);
   const inZone = z => S.nodes.some(([nid, x, y]) => vis(nid) && x + 56 >= z.x && x + 56 <= z.x + z.w && y + 26 >= z.y && y + 26 <= z.y + z.h);
   /* cadrage : en campagne la carte se resserre sur ce qui est visible (ox, oy : décalage ; MW, MH : taille utile) */
   let ox = 0, oy = 0, MW = S.w, MH = S.h;
@@ -103,7 +105,7 @@ MapView.prototype.siteView = function (id) {
   this._lines = lines; if (UI.rewards) { UI.rewards.paintLinks(run, lines); if (!this._ledHook) { this._ledHook = true; run.on('act', () => { if (self._lines) UI.rewards.paintLinks(run, self._lines); }); } }
   if (flat) map.append(h('div.mapscope', 'Contrat « Sans plan » : la topologie n’est pas affichée.'));
   map.append(inner); map.addEventListener('click', () => this.closePop());
-  if (scope) { const hidden = S.nodes.filter(n => !vis(n[0])).length; if (hidden) map.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention. Le reste de l’infrastructure se dévoile au fil de la campagne.')); }
+  if (scope) { const hidden = S.nodes.filter(n => here(n[0]) && !vis(n[0])).length; if (hidden) map.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention. Le reste de l’infrastructure se dévoile au fil de la campagne.')); }
   /* mise à l'échelle : la carte tient toujours dans la zone visible (jamais de nœud rogné) */
   const fit = () => { const w = map.clientWidth, hh = map.clientHeight; if (!w || !hh) return; const k = Math.min(1, w / MW, hh / MH); inner.style.transformOrigin = '0 0'; inner.style.transform = k < 1 ? 'scale(' + k + ')' : ''; if (scope) { inner.style.marginLeft = Math.max(0, Math.round((w - MW * k) / 2)) + 'px'; inner.style.marginTop = Math.max(0, Math.round(Math.min(60, (hh - MH * k) / 3))) + 'px'; } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(map); setTimeout(fit, 0);
