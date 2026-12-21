@@ -210,6 +210,11 @@ if (want('E')) {
     const pw = usr(m.W, D3, 'b.durand').pwd; o.logon('PC-02', 'b.durand', pw); ok(closed(m), 'heure ' + k + ' : la session de Bruno Durand clôt la mission (' + st(m) + ')');
   }
   ok(signs.size === 2, 'dc_heure : les deux variantes sont tirées (avance, retard)');
+  /* clôture par le geste de l'utilisateur : la session qui échouait s'ouvre ; la même session avant la réparation ne prouve rien */
+  m = mission('dc_sens_unique'); o = mkPlay(m); o.logon('PC-01', 'n.perrin', 'Perrin#2026'); ok(st(m) === 'active', 'sens unique : session refusée avant réparation, rien n’est clos'); o.run(D1, 'repadmin /options SRV-DC1 -DISABLE_INBOUND_REPL'); o.run(D1, 'repadmin /syncall'); ok(!closed(m) && o.logon('PC-01', 'n.perrin', 'Perrin#2026').ok && closed(m), 'sens unique : la session de n.perrin sur PC-01 clôt la mission');
+  m = mission('dc_dns_public'); o = mkPlay(m); o.run(D3, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.10,127.0.0.1'); o.run(D3, 'repadmin /syncall'); ok(!closed(m) && o.logon('PC-02', 'b.durand', 'Durand#2026-RH').ok && closed(m), 'dns public : la session de b.durand sur PC-02 clôt la mission');
+  /* un critère de clôture affiché dès l'ouverture ne dit jamais quel contrôleur est en retard */
+  ['dc_parefeu', 'dc_sens_unique', 'dc_dns_public'].forEach(id => ok(!/SRV-DC\d|repadmin|1722|8457|8524/.test(mission(id).parts[0].verifyText), id + ' : le critère de clôture ne donne pas le diagnostic'));
   /* neutralisation commune : attendre n'arrange rien */
   FAULTS.forEach(id => { m = mission(id); o = mkPlay(m); o.wait(3600); ok(st(m) === 'active' && m.state === 'running', id + ' NEUTRALISATION : attendre une heure ne répare rien (' + st(m) + ')'); });
 }
