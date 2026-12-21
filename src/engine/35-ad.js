@@ -9,7 +9,11 @@ const SIM = g.SIM, U = SIM.U, N = SIM.net, K = SIM.kinds, WIN = SIM.win;
 const AD = SIM.ad = {};
 
 /* ------------------------------------------------------------------ annuaire */
-AD.domains = W => Object.keys(W.dev).map(k => W.dev[k]).filter(d => d.win && d.win.ad);
+/* tous les contrôleurs de domaine ; AD.domains : UN contrôleur par domaine (le premier créé), pour tout ce qui raisonne « par domaine ».
+   Un domaine peut avoir plusieurs contrôleurs, chacun avec SA copie de l'annuaire (chapitre 12, src/engine/37-ad-repl.js). */
+AD.allDcs = W => Object.keys(W.dev).map(k => W.dev[k]).filter(d => d.win && d.win.ad);
+AD.domains = W => { const seen = new Set(); return AD.allDcs(W).filter(d => { const k = d.win.ad.domain.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+AD.dcs = (W, name) => AD.allDcs(W).filter(d => d.win.ad.domain.toLowerCase() === String(name || '').toLowerCase());
 AD.byDomain = (W, name) => AD.domains(W).find(d => d.win.ad.domain.toLowerCase() === String(name || '').toLowerCase()) || null;
 AD.dcDev = (W, domain) => { const d = AD.byDomain(W, domain); return d || null; };
 const nb = (A) => A.netbios.toUpperCase();
@@ -18,19 +22,19 @@ const lc = s => String(s).toLowerCase();
 AD.pid = (A, name) => name.indexOf('\\') >= 0 ? lc(name.split('\\')[0]) + '\\' + lc(name.split('\\')[1]) : lc(nb(A)) + '\\' + lc(name);
 
 /* Index des groupes de toute la forêt de démonstration : id de groupe → ids de membres */
-function groupIndex(W) {
+function groupIndex(W, A0) {
   const idx = [];
-  for (const dev of AD.domains(W)) { const A = dev.win.ad; for (const grp of A.groups) idx.push({ id: lc(nb(A)) + '\\' + lc(grp.name), members: (grp.members || []).map(m => AD.pid(A, m)) }); }
+  for (const dev of AD.domains(W)) { const A = A0 && lc(A0.domain) === lc(dev.win.ad.domain) ? A0 : dev.win.ad; for (const grp of A.groups) idx.push({ id: lc(nb(A)) + '\\' + lc(grp.name), members: (grp.members || []).map(m => AD.pid(A, m)) }); }
   return idx;
 }
-/* Jeton d'un utilisateur ou d'un ordinateur : ensemble d'identifiants en minuscules */
+/* Jeton d'un utilisateur ou d'un ordinateur : ensemble d'identifiants en minuscules ; opts.A : copie de l'annuaire du contrôleur qui le délivre */
 AD.token = function (W, domain, name, opts) {
   opts = opts || {};
   const dev = AD.byDomain(W, domain); if (!dev) return new Set();
-  const A = dev.win.ad; const self = AD.pid(A, name);
+  const A = opts.A || dev.win.ad; const self = AD.pid(A, name);
   const tok = new Set([lc(self), 'tout le monde', 'utilisateurs authentifiés']);
   if (opts.computer) { tok.add(lc(nb(A) + '\\ordinateurs du domaine')); } else { tok.add(lc(nb(A) + '\\utilisateurs du domaine')); tok.add('builtin\\utilisateurs'); }
-  const idx = groupIndex(W);
+  const idx = groupIndex(W, opts.A);
   let grew = true;
   while (grew) { grew = false; for (const gr of idx) { if (tok.has(gr.id)) continue; if (gr.members.some(m => tok.has(lc(m)))) { tok.add(gr.id); grew = true; } } }
   if (tok.has(lc(nb(A) + '\\admins du domaine')) && !opts.computer) tok.add('builtin\\administrateurs');
@@ -64,14 +68,30 @@ function srvTargets(W, hostId, name) {
 AD.locateDC = function (W, hostId, domain) {
   const s = srvTargets(W, hostId, '_ldap._tcp.dc._msdcs.' + domain);
   if (!s.ok) return { ok: false, err: 'srv-' + s.err };
+  if (s.targets.length > 1) s.targets = AD.orderDcs(W, hostId, s.targets);
+  let kdc = null;
   for (const t of s.targets) {
     const a = N.resolve(W, hostId, t.host, { noCache: true }); if (!a.ok) continue;
     const l = N.connect(W, hostId, a.ip, 'tcp', 389); if (l.state !== 'open') continue;
-    const k = N.connect(W, hostId, a.ip, 'tcp', 88); if (k.state !== 'open') return { ok: false, err: 'kerberos', ip: a.ip, dev: l.dstDev };
+    const k = N.connect(W, hostId, a.ip, 'tcp', 88); if (k.state !== 'open') { kdc = kdc || { ok: false, err: 'kerberos', ip: a.ip, dev: l.dstDev }; continue; }
     return { ok: true, dev: W.d(l.dstDev), ip: a.ip, host: t.host };
   }
-  return { ok: false, err: 'unreachable' };
+  return kdc || { ok: false, err: 'unreachable' };
 };
+/* Plusieurs contrôleurs, même priorité et même poids : le vrai client en tire un au hasard. Ici le choix est stable pour un poste donné
+   (PC-01 → le premier enregistré, PC-02 → le second), pour qu'une même panne donne toujours le même symptôme. Un contrôleur se choisit lui-même. */
+AD.orderDcs = function (W, hostId, targets) {
+  const d = W.d(hostId); const own = targets.findIndex(t => lc(t.host).split('.')[0] === lc(d.name)); const n = targets.length;
+  const k = d.win && d.win.ad && own >= 0 ? own : (String(d.name).split('').reduce((a, c) => a + c.charCodeAt(0), 0) + 1) % n;
+  return targets.slice(k).concat(targets.slice(0, k));
+};
+/* Contrôleur dont le poste lit l'annuaire : le sien s'il en est un, sinon celui qu'il localise ; à défaut, le premier du domaine */
+AD.dcFor = function (W, hostId, domain) {
+  const all = AD.dcs(W, domain); if (all.length < 2) return all[0] || null;
+  const self = all.find(x => x.id === hostId); if (self) return self;
+  const r = AD.locateDC(W, hostId, domain); return r.ok && r.dev.win && r.dev.win.ad ? r.dev : all[0];
+};
+AD.isPdc = dev => { const A = dev.win.ad; const f = A.fsmo && A.fsmo.all; return !f || lc(f) === lc(dev.name); };
 
 /* ------------------------------------------------------------------ ouverture de session */
 const MSG = {
@@ -125,27 +145,36 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
   if (u.locked && u.lockedAt != null && upol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= upol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; }
   if (u.locked) return fail('locked', '0xC0000234');
   if (u.enabled === false) return fail('disabled', '0xC0000072');
-  if (u.pwd !== pwd) {
+  /* mot de passe refusé par un contrôleur secondaire : il redemande à l'émulateur PDC avant de conclure (src/engine/37-ad-repl.js) */
+  const viaPdc = u.pwd !== pwd && AD.askPdc ? AD.askPdc(W, dcdev, u.sam, pwd) : null;
+  if (u.pwd !== pwd && !(viaPdc && viaPdc.ok)) {
     if (!AD._dry) u._bad = (u._bad || 0) + 1;
     AD.evSec(W, dcId, 4771, 'Audit des échecs', 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + sam + '\nCode d’échec : 0x18');
     const f = fail('badpwd', '0xC000006A');
-    if (!AD._dry && upol.lockoutThreshold > 0 && u._bad >= upol.lockoutThreshold) { u.locked = true; u.lockedAt = W.clock.elapsed; W.touch('lockout'); AD.evSec(W, dcId, 4740, 'Succès de l’audit', 'Un compte d’utilisateur a été verrouillé.\n\nCompte verrouillé : ' + sam + '\nNom de l’ordinateur appelant : ' + host.name); }
+    if (!AD._dry && upol.lockoutThreshold > 0 && u._bad >= upol.lockoutThreshold) { u.locked = true; u.lockedAt = W.clock.elapsed; W.touch('lockout'); AD.evSec(W, dcId, 4740, 'Succès de l’audit', 'Un compte d’utilisateur a été verrouillé.\n\nCompte verrouillé : ' + sam + '\nNom de l’ordinateur appelant : ' + host.name); if (AD.lockOnPdc) AD.lockOnPdc(W, dcdev, u, host.name); }
     return f;
   }
   if (u.expires && Date.parse(u.expires) < W.nowOf(dcId).getTime()) return fail('acctexp', '0xC0000193');
   if (u.logonHours && !AD.hoursOk(u, W.nowOf(dcId))) return fail('hours', '0xC000006F');
   if (u.allowedWorkstations && u.allowedWorkstations.length && u.allowedWorkstations.map(lc).indexOf(lc(host.name)) < 0) return fail('workstation', '0xC0000070');
-  const expired = !u.pwdNeverExpires && upol.maxPwdAgeDays > 0 && AD.pwdAgeDays(W, u) > upol.maxPwdAgeDays;
-  if (u.mustChange || expired) return fail('pwdexp', '0xC0000071');
+  const pu = viaPdc && viaPdc.ok ? viaPdc.u : u;   /* mot de passe accepté par le PDC : c'est sa date qui compte */
+  const expired = !u.pwdNeverExpires && upol.maxPwdAgeDays > 0 && AD.pwdAgeDays(W, pu) > upol.maxPwdAgeDays;
+  if (pu.mustChange || expired) return fail('pwdexp', '0xC0000071');
   u._bad = 0;
   AD.evSec(W, dcId, 4624, 'Succès de l’audit', 'Un compte a été correctement ouvert.\n\nCompte : ' + sam + '\nOrdinateur : ' + host.name);
-  return { ok: true, code: 'ok', user: u.sam, dc: dcId, token: AD.token(W, dom, u.sam) };
+  return { ok: true, code: 'ok', user: u.sam, dc: dcId, token: AD.token(W, dom, u.sam, { A }) };
 };
 AD.hoursOk = (u, date) => { const lh = u.logonHours; if (!lh) return true; const day = date.getUTCDay(); const h = date.getUTCHours(); return !(lh.deny || []).some(r => r.day === day && h >= r.from && h < r.to) && (!lh.allow || lh.allow.some(r => r.day === day && h >= r.from && h < r.to)); };
 AD.tick = function (W) {
-  for (const dev of AD.domains(W)) { const A = dev.win.ad; const pol = AD.passwordPolicy(W, A); for (const u of A.users) if (u.locked && u.lockedAt != null && pol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= pol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; } }
+  for (const dev of AD.allDcs(W)) { const A = dev.win.ad; const pol = AD.passwordPolicy(W, A); for (const u of A.users) if (u.locked && u.lockedAt != null && pol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= pol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; } }
 };
-AD.setPassword = function (W, domain, sam, newPwd, mustChange) { const A = AD.byDomain(W, domain).win.ad; const u = AD.userOf(A, sam); u.pwd = newPwd; u.pwdSetDays = -W.clock.elapsed / 86400; u.mustChange = !!mustChange; u._bad = 0; W.touch('pwd'); };
+/* dc : contrôleur qui reçoit la demande (défaut : le premier du domaine). Un contrôleur secondaire prévient aussitôt l'émulateur PDC. */
+AD.setPassword = function (W, domain, sam, newPwd, mustChange, dc) {
+  const dev = dc && dc.win && dc.win.ad ? dc : AD.byDomain(W, domain); const u = AD.userOf(dev.win.ad, sam);
+  u.pwd = newPwd; u.pwdSetDays = -W.clock.elapsed / 86400; u.mustChange = !!mustChange; u._bad = 0;
+  if (AD.pwdToPdc) AD.pwdToPdc(W, dev, u);
+  W.touch('pwd');
+};
 
 /* ------------------------------------------------------------------ stratégies de groupe */
 function containerChain(dn) {
@@ -177,10 +206,10 @@ function collectGpos(A, chain) {
 }
 function inTok(tok, name, A) { const n = lc(name); return tok.has(n) || (n.indexOf('\\') < 0 && tok.has(lc(nb(A)) + '\\' + n)); }
 AD.rsop = function (W, hostId, sam) {
-  const host = W.d(hostId); const dom = host.win.domain; const dev = AD.byDomain(W, dom); if (!dev) return null;
+  const host = W.d(hostId); const dom = host.win.domain; const dev = AD.dcFor(W, hostId, dom); if (!dev) return null;
   const A = dev.win.ad; const comp = AD.compOf(A, host.name);
   const res = { computer: { gpos: [], settings: {} }, user: { gpos: [], settings: {} }, domain: dom };
-  const compTok = AD.token(W, dom, host.name + '$', { computer: true });
+  const compTok = AD.token(W, dom, host.name + '$', { computer: true, A });
   const part = (kind, tok, container, ownerA) => {
     const chain = containerChain(container); const list = collectGpos(ownerA, chain);
     for (const e of list) {
@@ -205,8 +234,8 @@ AD.rsop = function (W, hostId, sam) {
   };
   if (comp) part('computer', compTok, comp.ou, A);
   if (sam) {
-    const uDev = AD.byDomain(W, dom); const u = AD.userOf(A, sam);
-    if (u) part('user', AD.token(W, dom, sam), u.ou, A);
+    const u = AD.userOf(A, sam);
+    if (u) part('user', AD.token(W, dom, sam, { A }), u.ou, A);
   }
   return res;
 };
@@ -313,7 +342,13 @@ AD.registerDcRecords = function (W, dcId) {
   const zones = (dev.win.dns && dev.win.dns.zones) || []; const z = zones.find(x => lc(x.name) === '_msdcs.' + lc(A.domain));
   if (!z) return;
   const fq = dev.name.toLowerCase() + '.' + A.domain.toLowerCase() + '.';
-  const want = [['_ldap._tcp.dc', '0 100 389 ' + fq], ['_kerberos._tcp.dc', '0 100 88 ' + fq], ['_ldap._tcp.pdc', '0 100 389 ' + fq]];
-  for (const [n, data] of want) { if (!z.records.some(r => r.name === n && r.type === 'SRV')) z.records.push({ id: n + '|SRV', name: n, type: 'SRV', data }); }
+  const want = [['_ldap._tcp.dc', '0 100 389 ' + fq], ['_kerberos._tcp.dc', '0 100 88 ' + fq]]; if (AD.isPdc(dev)) want.push(['_ldap._tcp.pdc', '0 100 389 ' + fq]);
+  /* un seul contrôleur : l'enregistrement existe ou non ; plusieurs : chacun inscrit le sien */
+  const many = AD.dcs(W, A.domain).length > 1;
+  for (const [n, data] of want) {
+    const same = z.records.filter(r => r.name === n && r.type === 'SRV');
+    if (many ? same.some(r => lc(r.data).split(/\s+/)[3] === fq) : same.length) continue;
+    z.records.push({ id: same.length ? n + '|SRV|' + fq : n + '|SRV', name: n, type: 'SRV', data });
+  }
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

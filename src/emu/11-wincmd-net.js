@@ -72,7 +72,7 @@ W_.adapterLines = function (s, ifn, all, o) {
   if (all) {
     out.push(row('IAID DHCPv6', String(100663296 + parseInt(U.hash8(i.mac).slice(0, 4), 16)))); out.push(row('DUID de client DHCPv6', '00-01-00-01-2B-' + U.hash8(d.id).toUpperCase().match(/../g).join('-') + '-' + E.macDash(i.mac)));
     const dns = (cfg.dns || []); out.push(row('Serveurs DNS', dns[0] || '')); dns.slice(1).forEach(x => out.push(' '.repeat(42 + 0) + x));
-    out.push(row('NetBIOS sur Tcpip', 'Activé'));
+    out.push(row('NetBIOS sur Tcpip', d.win && d.win.netbtOff ? 'Désactivé' : 'Activé'));
   }
   return out;
 };

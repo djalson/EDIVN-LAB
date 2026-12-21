@@ -134,6 +134,7 @@ UI.app('eventvwr', {
       return list;
     };
     const detail = (e) => {
+      if (e && cur.key === 'Sécurité' && e.rid >= 4720 && e.rid <= 4740) desk.env.obs('evt:' + self.target.id + ':' + e.rid, true);   /* gestion des comptes : événement ouvert sur CE serveur */
       UI.clear(det.el); if (!e) { det.el.append(h('div.muted.pad', 'Sélectionnez un événement pour afficher ses détails.')); return; }
       const d = self.target;
       const gen = h('div.pad', h('div.evmsg', String(e.msg).split('\n').map(l => h('div', l === '' ? '​' : l))), h('div.hsep'),

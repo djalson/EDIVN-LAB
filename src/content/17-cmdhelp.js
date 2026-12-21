@@ -113,4 +113,16 @@ ps('Active Directory : délégation et PSO', {
   'Remove-ADFineGrainedPasswordPolicy': ['Supprime une PSO (stratégie de mot de passe affinée)', 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Exemple'],
   'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']
 });
+/* chapitre 12 (deux contrôleurs de domaine) : réplication et promotion d'un contrôleur supplémentaire.
+   repadmin n'a pas d'exemple exécuté ici : avec un seul contrôleur (monde sain), il répond qu'il n'y a rien à répliquer ; tests/chantier-12.js le joue avec deux. */
+add('cmd', 'Active Directory : réplication', {
+  repadmin: ['Réplication entre contrôleurs : /replsummary (état de chaque sens), /syncall (réplique tout de suite), /kcc (recalcule la topologie), /options (il faut au moins deux contrôleurs)', '']
+});
+ps('Active Directory : contrôleurs et réplication', {
+  'Install-WindowsFeature': ['Installe un rôle Windows Server (ici AD-Domain-Services et ses outils)', 'Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools'],
+  'Install-ADDSDomainController': ['Promeut un serveur membre en contrôleur de domaine supplémentaire', 'Install-ADDSDomainController -DomainName toulouse.local -InstallDns'],
+  'Get-ADReplicationPartnerMetadata': ['Dernière réplication reçue de chaque partenaire (résultat 0 : réussite)', 'Get-ADReplicationPartnerMetadata -Target toulouse.local'],
+  'Get-ADReplicationFailure': ['Échecs de réplication en cours, avec leur code d’erreur', 'Get-ADReplicationFailure -Target toulouse.local'],
+  'Remove-ADUser': ['Supprime un compte utilisateur (demande confirmation ; désactive-le d’abord en cas de doute)', 'Remove-ADUser -Identity e.test']
+});
 })(typeof globalThis !== 'undefined' ? globalThis : window);
