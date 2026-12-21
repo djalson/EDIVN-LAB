@@ -131,9 +131,21 @@ UI.toast = function (msg, kind, ms) {
 };
 /* Boîte modale du cadre de jeu (hors fenêtres simulées) */
 UI.modal = function (title, body, buttons) {
-  const ov = h('div.overlay'); const close = () => ov.remove();
+  const ov = h('div.overlay'); const back = document.activeElement;
+  /* à la fermeture, le clavier revient là où il était (sauf si la suite a déjà pris le focus) */
+  const close = () => { const inside = ov.contains(document.activeElement) || document.activeElement === document.body; ov.remove(); if (inside && back && back.isConnected && back !== document.body && back.focus) back.focus({ preventScroll: true }); };
   const bar = h('div.actions', (buttons || [{ label: 'OK', primary: true }]).map(b => h('button.btn' + (b.primary ? '.primary' : '') + (b.danger ? '.danger' : ''), { on: { click: () => { close(); if (b.fn) b.fn(); } } }, b.label)));
-  const m = h('div.modal', h('h2', title), body, bar); ov.appendChild(m); document.body.appendChild(ov); return { close, el: m };
+  const m = h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: -1 }, h('h2', title), body, bar); ov.appendChild(m); document.body.appendChild(ov);
+  /* Échap : le bouton unique, sinon un bouton qui ne fait que fermer. Tab reste dans la fenêtre. */
+  const list = buttons || [{ label: 'OK' }]; const esc = list.length === 1 ? 0 : list.findIndex(b => !b.fn);
+  ov.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.defaultPrevented && esc >= 0) { e.preventDefault(); e.stopPropagation(); bar.children[esc].click(); return; }
+    if (e.key !== 'Tab') return;
+    const f = Array.from(m.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex="0"]')).filter(x => !x.disabled && x.offsetParent !== null); if (!f.length) return;
+    const a = document.activeElement; if (e.shiftKey && (a === f[0] || a === m)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  if (!m.contains(document.activeElement)) m.focus({ preventScroll: true });
+  return { close, el: m };
 };
 /* Rendu texte avec retours à la ligne en paragraphes */
 UI.paras = txt => h('div', String(txt).split(/\n\n+/).map(p => h('p', { style: { margin: '0 0 8px' } }, p)));

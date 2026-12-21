@@ -205,3 +205,10 @@ Limites connues :
 - **`runas`** n'ouvre que cmd et PowerShell. `Remove-AD*` (dont `Remove-ADFineGrainedPasswordPolicy`) s'exécute sans invite de confirmation. `Get-ADDomain` n'affiche qu'un sous-ensemble des propriétés. Les autres cmdlets RSAT non listées dans `docs/CHANTIERS.md` ne sont pas émulées (« n'est pas reconnu »).
 - **Limite générale du PowerShell émulé (antérieure à ce chapitre)** : les expressions entre parenthèses suivies d'une propriété, comme `(Get-ADUser x).Name`, ne sont pas évaluées ; utiliser `| Select-Object -ExpandProperty Name`.
 - **Quatre pannes sur les huit du plan** ; AdminSDHolder, la délégation donnée à un utilisateur parti et le ticket « rien à corriger » ne sont pas écrits (voir `docs/CHANTIERS.md`).
+
+## Téléphone, tactile et clavier
+
+- La mise en page à une colonne s'active sous **760 px de large**, ou sur un écran tactile de moins de 480 px de haut (`src/ui/05-device.js`).
+- Vérifiée dans Chromium en émulation tactile (390×844, 844×390, 320×640), avec un texte composé comme par un clavier virtuel. **Pas encore essayée sur un vrai téléphone**, ni dans Safari sur iPhone : l'ouverture du clavier, l'appui long et la hauteur restante au-dessus du clavier dépendent du navigateur.
+- Les écrans simulés gardent leur densité d'origine : une console MMC sur 390 px reste serrée, et son volet « Actions » est masqué (les mêmes choix sont dans le menu contextuel, par appui long).
+- Au clavier, l'habillage du jeu et la vue physique sont entièrement atteignables. L'intérieur du bureau Windows simulé (icônes, arbres MMC) ne l'est que partiellement : il se pilote surtout à la souris ou au doigt.

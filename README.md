@@ -35,6 +35,8 @@ Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Syst�
 
 **PC modeste.** Rien n'est calculé en 3D pendant le jeu : ce sont des images préparées à l'avance, sans flou en direct. Le réglage « Graphismes » (accueil, « Outils et options ») a trois positions : Auto (défaut), Complets, Légers. En automatique, le jeu passe en graphismes légers sur une très petite machine (2 cœurs ou 2 Go au plus) ou si l'écran d'entrée mesure des images trop lentes : plus aucune animation décorative, scène immobile.
 
+**Téléphone et clavier.** Sous 760 px de large, le jeu passe en une colonne : ticket, liste des équipements, puis chaque console en plein écran, avec une barre de touches (Tab, flèches, Ctrl, `?`) dans les terminaux. Sur ordinateur, la carte, la baie et les fenêtres du jeu se pilotent aussi sans souris.
+
 ## Trois façons de jouer
 - **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`. Un second parcours **Sécurisation** (pilote : chapitre 13, « Le moindre privilège ») fait d'abord construire un service (mission de mise en place), puis le dépanner ; il s'ouvre après la campagne. Détail : `docs/CHANTIERS.md`.
 - **Astreinte** : ticket du jour et incidents à plusieurs pannes.

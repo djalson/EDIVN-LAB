@@ -9,8 +9,17 @@
 - **Windows** : `findstr`, `find`, `more` sur des fichiers ; `Search-ADAccount`, `Get-ADPrincipalGroupMembership`, `Import-Module`, `Select-String`, `Out-File`, `(commande).Propriété` ; redirections `>nul`, `2>nul`, `2>&1`, `>$null`, et `>` / `>>` en PowerShell.
 - **PowerShell, pièges corrigés** : un filtre entre accolades (`-Filter {Enabled -eq $false}`) était ignoré et renvoyait tous les comptes ; une action sur un tube (`… | Disable-ADAccount`) ne traitait que le premier objet ; `Select-Object -ExpandProperty` numérotait les valeurs.
 - **Debian** : `diff`. **MariaDB** : `use base`, `status`, `help`, `\c` sans point-virgule ; les requêtes réelles non modélisées ne passent plus pour des erreurs de syntaxe.
+- **Éditeurs** : un clic dans nano ou vi rendait le clavier au terminal caché derrière l'éditeur ; la frappe reste maintenant dans le fichier ouvert.
+- **Onglets** : quand beaucoup d'équipements sont ouverts, la rangée défile au lieu de sortir de l'écran.
 - **Registre « à vérifier »** : 76 détails écrits dans des fonctions n'y figuraient pas ; le build lit maintenant les sources (282 entrées).
 - **Dépôt** : le jeu n'est publié en ligne que si les tests de main réussissent ; les tests vérifient que `dist/` correspond aux sources ; versions d'esbuild et de Playwright figées (`package-lock.json`).
+
+### Téléphone et clavier
+- **Téléphone** : une seule colonne. Le ticket, la carte et chaque équipement occupent tour à tour tout l'écran ; la carte devient une liste par zone (avec les liaisons), le schéma reste à un appui. Les fenêtres Windows s'ouvrent en plein écran.
+- **Terminaux tactiles** : barre de touches (Tab, flèches, Ctrl, Échap, `?`, `|`…) et saisie adaptée aux claviers virtuels. Dans nano, les raccourcis du bas de l'écran se touchent.
+- **Gestes** : deux appuis valent un double-clic, un appui long vaut un clic droit.
+- **Clavier seul** : carte, onglets, câblage, menus et fenêtres du jeu se pilotent sans souris, avec un repère visible. `Maj + Tab` sort d'un terminal, `Échap` ferme une fenêtre.
+- Tests : `tests/ui/phone.js` et `tests/ui/keyboard.js`.
 
 ### Direction artistique 3D sur tout le jeu
 

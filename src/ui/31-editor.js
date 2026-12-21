@@ -231,6 +231,7 @@ UI.viEditor = function (root, ed, save, done, term) {
   root.addEventListener('keydown', key);
   root.setAttribute('tabindex', 0);
   root.addEventListener('paste', e => { if (mode !== 'i') return; e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text'); t.split(/\r?\n/).forEach((ln, i) => { if (i > 0) { const x = lines[r]; lines[r] = x.slice(0, c); lines.splice(r + 1, 0, x.slice(c)); r++; c = 0; } lines[r] = lines[r].slice(0, c) + ln + lines[r].slice(c); c += ln.length; modified = true; }); draw(); });
-  draw(); setTimeout(() => root.focus(), 0);
+  const soft = UI.soft && UI.soft.viInput(root, key);
+  draw(); setTimeout(() => (soft || root).focus(), 0);
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

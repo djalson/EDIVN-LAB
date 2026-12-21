@@ -3,7 +3,8 @@
    NOMINALE (documentation du réseau) : la carte ne montre aucun état en direct — une liaison
    coupée, un équipement éteint ou un service arrêté ne s'y voient pas, comme sur un schéma papier.
    Un clic sur un équipement ouvre son écran / sa console ; « Poste physique » donne accès au
-   câblage et à l'alimentation.
+   câblage et à l'alimentation. Au clavier : Tab passe d'un équipement à l'autre, Entrée ouvre son menu.
+   Écran étroit : la liste des équipements par zone (avec leurs liaisons nominales) remplace le schéma, qui reste à un appui.
    ============================================================================ */
 (function (g) {
 'use strict';
@@ -63,7 +64,36 @@ function MapView(run, onOpen) {
   this.views = {};
 }
 UI.MapView = MapView;
-MapView.prototype.siteView = function (id) {
+MapView.prototype.siteView = function (id) { return UI.device && UI.device.phone() ? this.phoneView(id) : this.schemaView(id); };
+/* « Relié à » : les liaisons du schéma, dites en toutes lettres */
+const neighbours = (S, nid, vis) => S.links.filter(l => l.indexOf(nid) >= 0).map(l => l[0] === nid ? l[1] : l[0]).filter(vis).map(x => x === 'ISP' ? 'Internet' : /^PATCH/.test(x) ? 'baie de brassage' : x);
+MapView.prototype.phoneView = function (id) {
+  const S = SITES[id], run = this.run, self = this; const scope = run.scope ? run.scope.devs : null; const vis = nid => !scope || scope.indexOf(nid) >= 0;
+  const flat = !!(UI.rewards && UI.rewards.has(run.m, 'nomap')); const nodes = S.nodes.filter(n => vis(n[0]));
+  const root = h('div.pmap'); const body = h('div.pmapb');
+  const paint = () => {
+    UI.clear(body); this.closePop(); const plan = !flat && this.plan;
+    if (plan) { body.append(this.schemaView(id)); return; }
+    const list = h('div.plist'); body.append(list);
+    const card = ([nid, , , type, sub]) => {
+      const label = type === 'patch' ? 'Baie de brassage' : nid; const art = UI.ART && document.documentElement.classList.contains('v3ui') && UI.ART['node_' + TYPE_ICON[type]]; const near = flat ? [] : neighbours(S, nid, vis);
+      const b = h('button.pnode', { type: 'button', on: { click: () => self.popup(nid, type, b, null, flat ? '' : sub) } }, art ? h('img', { src: art, alt: '', width: 52, height: 52, draggable: false }) : UI.icon(TYPE_ICON[type], 34),
+        h('span.pnt', h('b', label), flat && type !== 'patch' ? null : h('span.muted', sub), near.length ? h('span.pnl', 'Relié à ' + near.join(', ')) : null), h('span.pna', { 'aria-hidden': 'true' }, '›')); return b;
+    };
+    if (flat) { list.append(h('div.mapscope', 'Contrat « Sans plan » : la topologie n’est pas affichée.')); nodes.slice().sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(n => list.append(card(n))); return; }
+    const left = nodes.slice(); const inZ = (z, n) => n[1] + 56 >= z.x && n[1] + 56 <= z.x + z.w && n[2] + 26 >= z.y && n[2] + 26 <= z.y + z.h;
+    const groups = S.zones.map(z => ({ t: z.t, n: nodes.filter(n => inZ(z, n)) })); groups.forEach(gp => gp.n.forEach(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); }));
+    if (left.length) groups.splice(1, 0, { t: 'Cœur de réseau', n: left });
+    groups.filter(gp => gp.n.length).forEach(gp => list.append(h('h3.pzone', gp.t), ...gp.n.map(card)));
+    if (scope && S.nodes.length > nodes.length) list.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention.'));
+  };
+  if (!flat) {
+    const bt = (label, v) => h('button.btn.small' + (!!this.plan === v ? '.on' : ''), { type: 'button', 'aria-pressed': String(!!this.plan === v), on: { click: ev => { this.plan = v; ev.currentTarget.parentNode.querySelectorAll('button').forEach(x => { const on = x === ev.currentTarget; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); paint(); } } }, label);
+    root.append(h('div.pmaph', bt('Équipements', false), bt('Schéma', true)));
+  }
+  root.append(body); paint(); return root;
+};
+MapView.prototype.schemaView = function (id) {
   if (this.views[id]) return this.views[id];
   const S = SITES[id]; const run = this.run; const self = this;
   const map = h('div.map'); const inner = h('div.mapin');
@@ -94,6 +124,7 @@ MapView.prototype.siteView = function (id) {
     const art = UI.ART && document.documentElement.classList.contains('v3ui') && UI.ART['node_' + TYPE_ICON[type]];
     const ic = h('div.ic' + (art ? '.ic3d' : ''), art ? h('img', { src: art, alt: '', width: 72, height: 72, draggable: false }) : UI.icon(TYPE_ICON[type], 36));
     const n = h('div.node', { style: { left: x + 'px', top: y + 'px' }, title: label, on: { click: ev => { ev.stopPropagation(); self.popup(nid, type, n, inner, sub); } } }, ic, h('div.nm', label), h('div.sub', sub));
+    UI.keyable(n, label + (sub ? ', ' + sub : ''));
     inner.append(n);
   });
   const lines = [];
@@ -107,11 +138,11 @@ MapView.prototype.siteView = function (id) {
   map.append(inner); map.addEventListener('click', () => this.closePop());
   if (scope) { const hidden = S.nodes.filter(n => !vis(n[0])).length; if (hidden) map.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention. Le reste de l’infrastructure se dévoile au fil de la campagne.')); }
   /* mise à l'échelle : la carte tient toujours dans la zone visible (jamais de nœud rogné) */
-  const fit = () => { const w = map.clientWidth, hh = map.clientHeight; if (!w || !hh) return; const k = Math.min(1, w / MW, hh / MH); inner.style.transformOrigin = '0 0'; inner.style.transform = k < 1 ? 'scale(' + k + ')' : ''; if (scope) { inner.style.marginLeft = Math.max(0, Math.round((w - MW * k) / 2)) + 'px'; inner.style.marginTop = Math.max(0, Math.round(Math.min(60, (hh - MH * k) / 3))) + 'px'; } };
+  const fit = () => { const w = map.clientWidth, hh = map.clientHeight; if (!w || !hh) return; const phone = UI.device && UI.device.phone(); const k = Math.min(1, phone ? Math.max(0.6, w / MW, hh / MH) : Math.min(w / MW, hh / MH));   /* téléphone : le schéma garde une taille lisible et se fait défiler */ inner.style.transformOrigin = '0 0'; inner.style.transform = k < 1 ? 'scale(' + k + ')' : ''; if (scope) { inner.style.marginLeft = Math.max(0, Math.round((w - MW * k) / 2)) + 'px'; inner.style.marginTop = Math.max(0, Math.round(Math.min(60, (hh - MH * k) / 3))) + 'px'; } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(map); setTimeout(fit, 0);
   this.views[id] = map; return map;
 };
-MapView.prototype.closePop = function () { if (this.pop) { this.pop.remove(); this.pop = null; } };
+MapView.prototype.closePop = function (refocus) { if (this.pop) { const f = this.popFrom; this.pop.remove(); this.pop = null; this.popFrom = null; if (refocus && f && f.isConnected) f.focus({ preventScroll: true }); } };
 MapView.prototype.popup = function (nid, type, nodeEl, inner, sub) {
   this.closePop(); const run = this.run; const self = this;
   const btn = (label, fn, icon) => h('button.btn', { on: { click: () => { self.closePop(); fn(); } } }, label);
@@ -126,9 +157,15 @@ MapView.prototype.popup = function (nid, type, nodeEl, inner, sub) {
   else if (dev && dev.kind === 'printer') { items.push(btn('Panneau de commande', () => self.onOpen(nid, 'main'))); items.push(btn('Alimentation et câblage', () => self.onOpen(nid, 'rig'))); }
   else items.push(btn('Voyants, câbles et alimentation', () => self.onOpen(nid, 'rig')));
   if (UI.rewards) UI.rewards.popupItems(run, nid, btn).forEach(x => items.push(x));
-  const pop = h('div.pop', { on: { click: e => e.stopPropagation() } }, h('h4', type === 'patch' ? 'Baie de brassage' : nid), h('div.muted', { style: { marginBottom: '6px' } }, sub), items);
+  const pop = h('div.pop', { role: 'dialog', 'aria-label': type === 'patch' ? 'Baie de brassage' : nid, on: { click: e => e.stopPropagation(), keydown: e => { if (e.key === 'Escape') { e.stopPropagation(); self.closePop(true); } } } }, h('h4', type === 'patch' ? 'Baie de brassage' : nid), h('div.muted', { style: { marginBottom: '6px' } }, sub), items);
+  this.popFrom = nodeEl; const kb = document.activeElement === nodeEl;
+  if (UI.device && UI.device.phone()) {
+    /* écran étroit : le menu monte du bas de l'écran */
+    pop.append(h('button.btn.pclose', { on: { click: () => self.closePop(true) } }, 'Fermer'));
+    this.pop = h('div.psheet', { on: { click: () => self.closePop(true) } }, pop); document.body.append(this.pop); if (kb) pop.querySelector('button').focus({ preventScroll: true }); return;
+  }
   const left = parseInt(nodeEl.style.left, 10) + 120, top = parseInt(nodeEl.style.top, 10);
   pop.style.left = Math.min(left, parseInt(inner.style.width, 10) - 260) + 'px'; pop.style.top = top + 'px';
-  inner.append(pop); this.pop = pop;
+  inner.append(pop); this.pop = pop; if (kb) { const b = pop.querySelector('button'); if (b) b.focus({ preventScroll: true }); }
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

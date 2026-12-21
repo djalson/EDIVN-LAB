@@ -13,7 +13,18 @@ const w = UI.w = {};
 let openMenu = null;
 const closeMenus = () => { if (openMenu) { openMenu.remove(); openMenu = null; } document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escKey, true); };
 const outside = e => { if (openMenu && !openMenu.contains(e.target) && !(e.target.closest && e.target.closest('.mbar-item'))) closeMenus(); };
-const escKey = e => { if (e.key === 'Escape') closeMenus(); };
+/* menu ouvert : Échap ferme, les flèches parcourent (→ ouvre un sous-menu, ← en sort), Entrée choisit */
+const escKey = e => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); return; }
+  if (!openMenu || !/^(Arrow(Up|Down|Left|Right)|Enter|Home|End)$/.test(e.key)) return;
+  const cur = Array.from(openMenu.querySelectorAll('.ctxi.kb-on')).pop() || null; const box = cur ? cur.parentNode : openMenu;
+  const rows = Array.from(box.children).filter(x => x.classList.contains('ctxi') && !x.classList.contains('dis')); if (!rows.length) return;
+  const i = rows.indexOf(cur); const mark = r => { box.querySelectorAll('.kb-on').forEach(x => x.classList.remove('kb-on')); if (r) r.classList.add('kb-on'); };
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'ArrowDown') mark(rows[(i + 1) % rows.length]); else if (e.key === 'ArrowUp') mark(rows[(i <= 0 ? rows.length : i) - 1]); else if (e.key === 'Home') mark(rows[0]); else if (e.key === 'End') mark(rows[rows.length - 1]);
+  else if (e.key === 'ArrowLeft') { if (box !== openMenu) { const up = box.parentNode; up.dispatchEvent(new MouseEvent('mouseleave')); } }
+  else if (cur) { const sub = () => cur.querySelector(':scope > .ctx.sub'); if (cur.querySelector(':scope > .ar')) { if (!sub()) cur.dispatchEvent(new MouseEvent('mouseenter')); const f = sub() && sub().querySelector('.ctxi:not(.dis)'); if (f) f.classList.add('kb-on'); } else if (e.key === 'Enter') cur.click(); }
+};
 function buildMenu(items, close, level) {
   const m = h('div.ctx' + (level ? '.sub' : ''));
   items.filter(Boolean).forEach(it => {
@@ -30,6 +41,7 @@ function buildMenu(items, close, level) {
 }
 w.contextMenu = function (x, y, items, root) {
   closeMenus(); if (!items || !items.length) return;
+  if (!x && !y && UI.clickPoint) { const q = UI.clickPoint(null, document.activeElement); x = Math.round(q.x); y = Math.round(q.y); }   /* ouvert au clavier : près de l'élément actif */
   const m = buildMenu(items, closeMenus, 0); m.classList.add('top');
   /* x, y sont des coordonnées de la fenêtre du navigateur (clientX/clientY). Le menu est en position fixe, mais un conteneur du bureau simulé
      peut changer sa référence (transformation, confinement) : on le place, on mesure où il atterrit et on corrige l'écart. Il reste ensuite
