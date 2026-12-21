@@ -201,7 +201,7 @@ const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', '
   'get-gporeport': 'ad', 'get-gpinheritance': 'ad', 'invoke-gpupdate': 'ad', 'get-windowsfeature': 'server', 'install-windowsfeature': 'server', 'uninstall-windowsfeature': 'server',
   'get-dnsserver': 'dns', 'get-dnsserverdiagnostics': 'dns', 'get-dhcpserverindc': 'dhcp', 'get-dhcpserverv4scopestatistics': 'dhcp', 'get-dhcpserverv4statistics': 'dhcp' };
 E.REAL_PS_ROLE = REAL_PS_ROLE;
-const roleOk = (d, role) => role === 'server' ? W_.isServer(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
+const roleOk = (d, role) => role === 'laps' ? !!(SIM.laps && SIM.laps.hasClient(d)) : role === 'server' ? W_.isServer(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
 const psNotHandled = typed => [L(U.av('ps-unsupported', 'Applet de commande réelle non gérée par le simulateur : ' + typed + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')];
 /* nom canonique d'une applet réelle non modélisée sur CETTE machine (null sinon) ; les commandes de la table cmd (mkdir, copy, del…) restent prioritaires */
 const unsupportedHere = (d, typed, cn) => !W_.cmds[typed] && !!cn && (!!REAL_PS_UNSUPPORTED[cn] || (!!REAL_PS_ROLE[cn] && roleOk(d, REAL_PS_ROLE[cn])));
@@ -1117,6 +1117,6 @@ W_.psPipeline = function (s, text) {
 /* point d'entrée pour une commande native en mode PowerShell (renvoie null → table cmd) */
 W_.runPs = function (s, text, args) { return null; };
 /* outils partagés avec les fichiers d'applets suivants (src/emu/15-laps-gmsa.js) */
-W_.psKit = { def, CMD, TABLES, LISTS, CHAN, EVT_LOGS, CMD_MODULE, psError, adCtx, adAdmin, adDenied, adNotFound, badArg, idOf, idSam, idTok, listOf, fmtVal, unlist: c => { delete REAL_UNSUPPORTED[c]; delete REAL_PS_UNSUPPORTED[c]; if (E.REAL_PS_ROLE) delete E.REAL_PS_ROLE[c]; } };
+W_.psKit = { def, CMD, TABLES, LISTS, CHAN, EVT_LOGS, CMD_MODULE, psError, adCtx, adAdmin, adDenied, adNotFound, badArg, idOf, idSam, idTok, listOf, fmtVal, unlist: c => { delete REAL_UNSUPPORTED[c]; delete REAL_PS_UNSUPPORTED[c]; if (E.REAL_PS_ROLE) delete E.REAL_PS_ROLE[c]; }, enlist: (list, role) => list.forEach(c => { if (role) REAL_PS_ROLE[c] = role; else REAL_PS_UNSUPPORTED[c] = 1; }) };
 W_.psCmdlets = Object.keys(CMD);
 })(typeof globalThis !== 'undefined' ? globalThis : window);

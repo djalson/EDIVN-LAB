@@ -274,7 +274,7 @@ const luSet = on => (ctx, P) => {
 def('Enable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(true)); def('Disable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(false));
 
 /* ================================================================== GroupPolicy (clés de registre LAPS seulement) */
-U.av('gpo-ps', 'New-GPO, New-GPLink, Set-GPLink, Remove-GPLink, Get-GPInheritance, Set-GPRegistryValue, Get-GPRegistryValue, Remove-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
+U.av('gpo-ps', 'Get-GPO, New-GPO, New-GPLink, Set-GPLink, Remove-GPLink, Get-GPInheritance, Set-GPRegistryValue, Get-GPRegistryValue, Remove-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
 const KEY_LAPS = 'hklm\\software\\microsoft\\windows\\currentversion\\policies\\laps', KEY_ADM = 'hklm\\software\\policies\\microsoft services\\admpwd';
 K.LISTS.add('gpobj'); K.LISTS.add('gplink'); K.LISTS.add('gpreg'); K.LISTS.add('gpinh');
 const gpObj = (ctx, A, x) => ({ __t: 'gpobj', DisplayName: x.name, DomainName: A.domain, Owner: A.netbios + '\\Admins du domaine', Id: W_.gpoGuid(x).replace(/[{}]/g, '').toLowerCase(), GpoStatus: x.enabled === false ? 'AllSettingsDisabled' : x.compEnabled === false ? 'ComputerSettingsDisabled' : x.userEnabled === false ? 'UserSettingsDisabled' : 'AllSettingsEnabled', Description: '' });
@@ -284,6 +284,10 @@ gp('New-GPO', { p: ['name', 'comment', 'domain'], pos: ['name'], sw: [] }, true,
   const n = String(P.name || ''); if (!n) return badArg(ctx, 'le paramètre -Name est obligatoire'); if (A.gpos.some(x => lc(x.name) === lc(n))) return { err: psError(ctx.name, 'Un objet de stratégie de groupe nommé « ' + n + ' » existe déjà dans le domaine ' + A.domain + '.', 'InvalidArgument: (:) [New-GPO], ArgumentException', 'GpoAlreadyExists,Microsoft.GroupPolicy.Commands.NewGpoCommand', ctx.text) };
   const num = Math.max(0, ...A.gpos.map(x => +String(x.id).replace(/\D/g, '') || 0)) + 1; const x = { id: 'GPO' + num, name: n, enabled: true, userEnabled: true, compEnabled: true, links: [], secFilter: ['Utilisateurs authentifiés'], readers: ['Utilisateurs authentifiés'], settings: [] };
   A.gpos.push(x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, x)], mutated: true };
+});
+gp('Get-GPO', { p: ['name', 'guid', 'domain'], pos: ['guid'], sw: ['all'] }, false, (ctx, P, A) => {
+  if (P.all) return { objs: A.gpos.map(x => gpObj(ctx, A, x)) }; if (P.guid !== undefined) { const x = A.gpos.find(q => lc(W_.gpoGuid(q).replace(/[{}]/g, '')) === lc(P.guid).replace(/[{}]/g, '')); return x ? { objs: [gpObj(ctx, A, x)] } : gpFind(ctx, A, { name: P.guid }); }
+  if (P.name === undefined) return badArg(ctx, 'indique -Name ou -All'); const f = gpFind(ctx, A, P); return f.err ? f : { objs: [gpObj(ctx, A, f.x)] };
 });
 const linkObj = (A, x, l) => ({ __t: 'gplink', GpoId: W_.gpoGuid(x).replace(/[{}]/g, '').toLowerCase(), DisplayName: x.name, Enabled: l.enabled !== false, Enforced: !!l.enforced, Target: l.target, Order: l.order });
 const yn = v => (v === undefined ? undefined : /^(yes|oui|true)$/i.test(String(v)));
@@ -422,6 +426,11 @@ def('Set-ScheduledTask', { p: ['taskname', 'action', 'trigger', 'principal', 'se
 });
 const tOn = on => (ctx, P) => { const e = needElev(ctx); if (e) return e; const f = taskOf(ctx, P); if (f.err) return f; f.t.enabled = on; ctx.s.env.touch('task'); return { objs: [tObj(f.t)], mutated: true }; };
 def('Enable-ScheduledTask', TP, tOn(true)); def('Disable-ScheduledTask', TP, tOn(false));
+
+/* voisines réelles, non modélisées : elles répondent « non gérée » là où elles existent */
+K.enlist(['stop-scheduledtask', 'export-scheduledtask', 'new-localgroup', 'remove-localgroup', 'set-localuser', 'remove-localuser', 'rename-localuser']);
+K.enlist(['remove-gpo', 'rename-gpo', 'copy-gpo', 'backup-gpo', 'restore-gpo', 'import-gpo', 'get-gppermission', 'get-gpresultantsetofpolicy', 'test-kdsrootkey', 'get-kdsconfiguration', 'set-kdsconfiguration', 'add-adcomputerserviceaccount', 'get-adcomputerserviceaccount', 'remove-adcomputerserviceaccount', 'reset-adserviceaccountpassword'], 'ad');
+K.enlist(['get-lapsdiagnostics', 'get-lapsaadpassword', 'set-lapsadauditing'], 'laps');
 
 K.CMD_MODULE.unshift([/-laps/, 'LAPS', '1.0.0.0'], [/-kdsrootkey$/, 'Kds', '1.0.0.0'], [/^(install|uninstall|test)-adserviceaccount/, 'ActiveDirectory', '1.0.1.0'], [/-scheduledtask/, 'ScheduledTasks', '1.0.0.0'], [/-(gpo|gplink|gpregistryvalue|gpinheritance)$/, 'GroupPolicy', '1.0.0.0'], [/-local(user|groupmember)$/, 'Microsoft.PowerShell.LocalAccounts', '1.0.0.0']);
 W_.psCmdlets = Object.keys(CMD);

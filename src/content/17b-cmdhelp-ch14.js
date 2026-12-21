@@ -47,6 +47,7 @@ add('ps', 'Comptes et groupes locaux', {
   'Get-LocalGroupMember': ['Membres d’un groupe local', 'Get-LocalGroupMember -Group Administrateurs'], 'Add-LocalGroupMember': ['Ajoute un membre à un groupe local', 'Add-LocalGroupMember'], 'Remove-LocalGroupMember': ['Retire un membre d’un groupe local', 'Remove-LocalGroupMember']
 });
 add('ps', 'Stratégies de groupe', {
+  'Get-GPO': ['Affiche une GPO (-Name) ou toutes (-All)', 'Get-GPO -All'],
   'New-GPO': ['Crée un objet de stratégie de groupe vide', 'New-GPO -Name GPO_Essai'], 'New-GPLink': ['Lie une GPO à une OU ou au domaine', 'New-GPLink -Name GPO_Essai -Target "' + PC + '"'],
   'Set-GPLink': ['Active, désactive ou impose un lien (-LinkEnabled Yes | No, -Enforced Yes | No)', 'Set-GPLink -Name GPO_Essai -Target "' + PC + '" -LinkEnabled No'], 'Remove-GPLink': ['Supprime un lien, pas la GPO', 'Remove-GPLink -Name GPO_Essai -Target "' + PC + '"'],
   'Get-GPInheritance': ['GPO liées à une OU, GPO héritées et blocage de l’héritage', 'Get-GPInheritance -Target "' + PC + '"'],
