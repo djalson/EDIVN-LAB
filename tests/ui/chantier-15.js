@@ -95,6 +95,7 @@ const SECU = 'computer|Stratégies/Paramètres Windows/Paramètres de sécurité
   chk('état d’exécution : une source, active', /1 Total, 1 Actif/.test(await win().innerText()) && /srv-dc1\.toulouse\.local\] - Actif/.test(await win().innerText())); await shot('etat-execution'); await btn('Fermer');
   await tree('SRV-FIC', 'Forwarded'); await wait(300); await shot('evenements-transferes');
   chk('Événements transférés : colonne Ordinateur, création et suppression du compte de test', await p.evaluate(() => { const t = document.querySelector('.win.mmc.active') || document.body; return /srv-dc1\.toulouse\.local/.test(t.innerText) && /4720/.test(t.innerText) && /4726/.test(t.innerText); }));
+  chk('Événements transférés : le plus récent en tête, même dans la même seconde', await p.evaluate(() => { const t = (document.querySelector('.win.mmc.active') || document.body).innerText; return t.indexOf('4726') >= 0 && t.indexOf('4726') < t.indexOf('4720'); }));
   await wait(600); await p.evaluate(() => SIM_APP.run.check());
   chk('les deux événements lus sur le collecteur : mission close, résolue, 100/100', await p.evaluate(() => { const m = SIM_APP.run.m; return m.state === 'done' && m.result.kind === 'resolved' && m.result.total === 100; }));
 

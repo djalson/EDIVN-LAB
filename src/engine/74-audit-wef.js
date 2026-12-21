@@ -219,7 +219,8 @@ AU.forward = function (W, d) {
   if (v === undefined || !WIN.svcRunning(d, 'WinRM')) { st.state = null; st.subs = {}; st.next = 0; return; }
   const mgr = AU.parseMgr(v); const t = now(W);
   if (st.mgr !== v) { st.mgr = v; st.next = 0; }
-  if (t >= st.next) {
+  const fresh = t >= st.next;   /* échéance du contact périodique */
+  if (fresh) {
     st.next = t + (mgr ? mgr.refresh : 900); const c = AU.contact(W, d, mgr);
     if (!c.ok) {
       const key = c.code + '|' + v; if (st.err !== key || t - (st.errAt || 0) >= 900) { const m = MSG105[c.code]; plug(W, d, 105, 'Avertissement', 'Le redirecteur rencontre un problème de communication avec le gestionnaire d’abonnements à l’adresse ' + (mgr ? mgr.url : v) + '.' + (m[0] ? ' Le code d’erreur est ' + m[0] + ' et' : '') + ' le message d’erreur est : ' + m[1]); st.err = key; st.errAt = t; }
@@ -237,17 +238,17 @@ AU.forward = function (W, d) {
     }
   }
   if (st.state !== 'ok') return;
-  const col = W.dev[st.dev]; if (!AU.contact(W, d, mgr).ok) return;
-  const evs = logs(d, SEC); const nowMs = W.clock.base + t * 1000;
+  const col = W.dev[st.dev], evs = logs(d, SEC), nowMs = W.clock.base + t * 1000; let link = fresh || undefined;
+  const up = () => (link === undefined ? (link = AU.contact(W, d, mgr).ok) : link);   /* hors échéance, le réseau n'est testé que s'il y a quelque chose à envoyer */
   Object.keys(st.subs).forEach(k => {
-    const s = AU.sub4(col, k), b = st.subs[k]; if (!s || !b.can) return; b.last = t;
+    const s = AU.sub4(col, k), b = st.subs[k]; if (!s || !b.can) return; if (fresh) b.last = t;
     const f = (s.ids || []).join(); if (b.f === undefined) b.f = f; else if (b.f !== f) { b.f = f; b.from = Math.max(b.from, nowMs); }   /* filtre changé : le passé n'est pas renvoyé */
     evs.forEach(e => {
-      if (e._quiet || e.t < b.from || nowMs - e.t < (LAT[s.mode] || 900) * 1000 || !AU.matches(s, e)) return; e.fw = e.fw || []; if (e.fw.indexOf(k) >= 0) return; e.fw.push(k);
+      if (e._quiet || e.t < b.from || nowMs - e.t < (LAT[s.mode] || 900) * 1000 || !AU.matches(s, e)) return; e.fw = e.fw || []; if (e.fw.indexOf(k) >= 0 || !up()) return; e.fw.push(k); b.last = t;
       logs(col, FWD).push({ t: e.t, id: e.id, level: e.level, source: e.source, msg: e.msg, host: AU.fqdn(d), live: 1 });
     });
   });
-  Object.keys(st.subs).forEach(k => { if (!(st.subs[k].hello) && st.subs[k].can) { st.subs[k].hello = 1; logs(col, FWD).push({ t: nowMs, id: 111, level: 'Information', source: 'Microsoft-Windows-EventForwarder', msg: '', host: AU.fqdn(d) }); } });
+  Object.keys(st.subs).forEach(k => { if (!(st.subs[k].hello) && st.subs[k].can && up()) { st.subs[k].hello = 1; logs(col, FWD).push({ t: nowMs, id: 111, level: 'Information', source: 'Microsoft-Windows-EventForwarder', msg: '', host: AU.fqdn(d) }); } });
 };
 /* état d'un abonnement vu du collecteur : une ligne par source connue */
 AU.status = function (W, col, sub) {
