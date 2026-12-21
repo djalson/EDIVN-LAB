@@ -8,7 +8,9 @@
 - **Cisco** : `service password-encryption` (type 7), `show interfaces [<if>] switchport`, `no switchport mode`, `no switchport access vlan`, `no name`, `no network` / `no lease` / `no domain-name` (DHCP), `no exec-timeout`, `no logging synchronous`, `no ip nat pool`. « switchport mode access » saisi sur le VLAN 1 apparaît dans la configuration.
 - **Windows** : `findstr`, `find`, `more` sur des fichiers ; `Search-ADAccount`, `Get-ADPrincipalGroupMembership`, `Import-Module`, `Select-String`, `Out-File`, `(commande).Propriété` ; redirections `>nul`, `2>nul`, `2>&1`, `>$null`, et `>` / `>>` en PowerShell.
 - **PowerShell, pièges corrigés** : un filtre entre accolades (`-Filter {Enabled -eq $false}`) était ignoré et renvoyait tous les comptes ; une action sur un tube (`… | Disable-ADAccount`) ne traitait que le premier objet ; `Select-Object -ExpandProperty` numérotait les valeurs.
-- **Debian** : `diff`.
+- **Debian** : `diff`. **MariaDB** : `use base`, `status`, `help`, `\c` sans point-virgule ; les requêtes réelles non modélisées ne passent plus pour des erreurs de syntaxe.
+- **Registre « à vérifier »** : 76 détails écrits dans des fonctions n'y figuraient pas ; le build lit maintenant les sources (282 entrées).
+- **Dépôt** : le jeu n'est publié en ligne que si les tests de main réussissent ; les tests vérifient que `dist/` correspond aux sources ; versions d'esbuild et de Playwright figées (`package-lock.json`).
 
 ### HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
 

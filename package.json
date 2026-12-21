@@ -10,6 +10,9 @@
     "type": "git",
     "url": "https://github.com/djalson/EDIVN-LAB.git"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node build.js",
     "test": "node tests/all.js",
@@ -18,7 +21,7 @@
     "docs": "node tests/gen-docs.js"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0",
-    "playwright": "*"
+    "esbuild": "0.24.2",
+    "playwright": "1.63.0"
   }
 }

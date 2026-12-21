@@ -255,7 +255,8 @@ def('UP', 'show ip interface brief', 'Brief summary of IP status and configurati
 });
 D('show ip interface', 'IP interface status and configuration');
 def('UP', 'show ip interface <if>', 'IP interface status and configuration', function (a, rest, o) {
-  const d = this.d; const ref = I.ifRef(d, a[0], false); if (!ref || ref.kind === 'port') { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+  const d = this.d; const ref = I.ifRef(d, a[0], false); if (!ref) { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+  if (ref.kind === 'port') { o.l(I.UNSUPPORTED_NOTE, 'w'); o.l(''); return; }
   const ph = phys(this, ref.name); const x = ref.obj; const up = ph.up;
   o.l(ref.name + ' is ' + (!ph.admin ? 'administratively down' : up ? 'up' : 'down') + ', line protocol is ' + (up ? 'up' : 'down'));
   if (x.ip) {
