@@ -119,7 +119,7 @@ def('Invoke-LapsPolicyProcessing', { p: [], sw: ['verbose'] }, ctx => (LP.hasCli
 def('Reset-LapsPassword', { p: [], sw: ['verbose', 'force'] }, ctx => (LP.hasClient(ctx.d) ? cycle(true)(ctx) : unknownCmd(ctx)));
 
 /* journal LAPS/Operational */
-K.CHAN['microsoft-windows-laps/operational'] = 'LAPS'; K.CHAN.laps = 'LAPS'; K.EVT_LOGS.push('LAPS');
+K.CHAN['microsoft-windows-laps/operational'] = 'LAPS'; K.CHAN.laps = 'LAPS'; K.EVT_LOGS.push('LAPS'); W_.evtLogName = { LAPS: 'Microsoft-Windows-LAPS/Operational' };
 
 /* Get-ADComputer -Properties : attributs de l'ancien LAPS et date d'expiration de Windows LAPS, visibles avec le droit de lecture */
 const filetime = ms => String((BigInt(Math.floor(ms)) + 11644473600000n) * 10000n);

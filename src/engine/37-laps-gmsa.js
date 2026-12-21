@@ -232,9 +232,12 @@ TK.parse = function (text, dt) {
 
 /* ------------------------------------------------------------------ robocopy */
 /* Codes de retour (documentation Microsoft) : 1 copié, 2 fichiers en trop, 4 discordance, 8 échec de copie, 16 erreur grave ; ils s'additionnent. */
-U.av('wtask-robocopy', 'robocopy dans la tâche de sauvegarde : codes de retour de la documentation Microsoft (1, 2, 4, 8, 16, cumulables). Le code 16 pour une source, une destination ou un journal inaccessible et pour /B sans les privilèges de sauvegarde, et l’échec 8 quand /MIR veut supprimer son propre journal ouvert, sont déduits du comportement documenté et de l’incident du TP ; mise en page du journal simplifiée.');
+U.av('wtask-robocopy', 'robocopy dans la tâche de sauvegarde : codes de retour de la documentation Microsoft (1, 2, 4, 8, 16, cumulables). Le code 16 pour une source, une destination ou un journal inaccessible et pour /B sans les privilèges de sauvegarde, et l’échec 8 quand /MIR veut supprimer son propre journal ouvert, sont déduits du comportement documenté et de l’incident du TP . Journal : « Nouveau fichier <taille> <nom> » et l’en-tête « Total Copié IgnoréDiscordance » relevés sur capture ; le reste de la mise en page est reconstitué, et les lignes Octets, Heures et Débit ne sont pas reproduites.');
 const dirOf = p => p.slice(0, p.lastIndexOf('\\')); const base = p => p.slice(p.lastIndexOf('\\') + 1); const norm = p => String(p).replace(/\//g, '\\').replace(/\\+$/, '');
 const inside = (root, p) => lc(p) === lc(root) || lc(p).indexOf(lc(root) + '\\') === 0;
+/* date et taille des fichiers et dossiers écrits par une tâche : l'Explorateur, dir et Get-ChildItem les lisent dans l'arborescence */
+const stamp = (d, p, at, size) => { d._rt.fileMeta = d._rt.fileMeta || {}; d._rt.fileMeta[lc(p)] = Object.assign({}, at ? { t: at.getTime() } : {}, size !== undefined ? { size } : {}); };
+const sizeOf = (T, f) => { const n = T[lc(dirOf(f))]; const x = n && n.files.get(base(f)); return x ? x.size : 0; };
 TK.known = /^\/(mir|e|s|purge|b|zb|z|np|ndl|nfl|njh|njs|tee|copyall|sec|r:\d+|w:\d+|mt(:\d+)?|copy:[datsou]+|dcopy:[dat]+|unilog\+?:.+|log\+?:.+|fft|xj|xo)$/i;
 /* arborescence : dossiers et fichiers réellement présents sous un chemin */
 function walk(W, d, root) {
@@ -242,7 +245,7 @@ function walk(W, d, root) {
   const rec = (n) => { dirs.push(n.name); [...n.files.keys()].forEach(f => files.push(n.name + '\\' + f)); [...n.dirs].forEach(x => { const c = T[lc(n.name + '\\' + x)]; if (c) rec(c); }); };
   rec(node); return { dirs, files };
 }
-TK.robocopy = function (W, d, tok, args, dry, made) {
+TK.robocopy = function (W, d, tok, args, dry, made, when) {
   const opt = args.filter(a => /^\//.test(a)); const pos = args.filter(a => !/^\//.test(a)); const xi = args.findIndex(a => /^\/xf$/i.test(a)); let xf = [];
   const bad = opt.find(o => !TK.known.test(o) && !/^\/xf$/i.test(o)); if (bad) return { unsupported: bad };
   if (xi >= 0) { for (let k = xi + 1; k < args.length && !/^\//.test(args[k]); k++) xf.push(lc(args[k])); }
@@ -267,22 +270,25 @@ TK.robocopy = function (W, d, tok, args, dry, made) {
   if (log && inside(dst, log)) { R.extras.push(log); if (purge) { R.failed.push(log); R.why = 'logmirror'; } }
   R.code = (R.copied.length ? 1 : 0) | (R.extras.length ? 2 : 0) | (R.failed.length ? 8 : 0);
   if (!R.why && R.failed.length) R.why = 'denied';
-  R.total = S.files.length;
+  R.total = files.length; R.dirs = sub ? S.dirs : S.dirs.slice(0, 1); R.newDirs = R.dirs.filter(x => !T[lc(dst + x.slice(src.length))]).length; const at = when || W.nowOf(d.id);
   if (!dry) {
-    d._rt.userFiles = d._rt.userFiles || {}; R.copied.forEach(([f, to]) => { d._rt.userFiles[to] = d._rt.userFiles[f] !== undefined ? d._rt.userFiles[f] : '[contenu du fichier ' + base(f) + ']'; });
+    d._rt.userFiles = d._rt.userFiles || {}; R.copied.forEach(([f, to]) => { d._rt.userFiles[to] = d._rt.userFiles[f] !== undefined ? d._rt.userFiles[f] : '[contenu du fichier ' + base(f) + ']'; stamp(d, to, null, sizeOf(T, f)); });
     if (purge) R.extras.forEach(f => { if (!log || lc(f) !== lc(log)) delete d._rt.userFiles[Object.keys(d._rt.userFiles).find(k => lc(k) === lc(f))]; });
-    if (log) d._rt.userFiles[log] = TK.logText(W, d, R, opt);
+    if (log) { d._rt.userFiles[log] = TK.logText(R, opt, at, f => sizeOf(T, f)); stamp(d, log, at); } R.dirs.forEach(x => { const to = dst + x.slice(src.length); if (!T[lc(to)]) stamp(d, to, at); });
     d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1;
   }
   return R;
 };
-TK.mkdir = (d, p) => { d.win.files = d.win.files || {}; if (!d.win.files[p]) d.win.files[p] = []; d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; };
-TK.logText = function (W, d, R, opt) {
-  const E = SIM.emu; const dt = E.frLong(W.nowOf(d.id)); const o = ['', '-------------------------------------------------------------------------------', '   ROBOCOPY     ::     Copie de fichiers robuste pour Windows', '-------------------------------------------------------------------------------', '', '  Début : ' + dt, '   Source : ' + R.src + '\\', '     Dest : ' + R.dst + '\\', '', '  Options : ' + opt.join(' '), '', '------------------------------------------------------------------------------', ''];
-  R.copied.forEach(x => o.push('\t    Nouveau fichier  \t\t' + x[0]));
-  R.extras.forEach(f => o.push('\t  *Fichier SUPPL. \t\t' + f));
-  R.failed.forEach(f => o.push('ERREUR ' + (f === R.log ? '32 (0x00000020) Suppression du fichier SUPPL. ' + f + '\r\nLe processus ne peut pas accéder au fichier car ce fichier est utilisé par un autre processus.' : '5 (0x00000005) Accès au répertoire source ' + f + '\\\r\nAccès refusé.')));
-  o.push('', '   Fichiers copiés : ' + R.copied.length + '   en échec : ' + R.failed.length + '   en trop : ' + R.extras.length, ''); return o.join('\r\n');
+TK.mkdir = (d, p, at) => { if (at) stamp(d, p, at); d.win.files = d.win.files || {}; if (!d.win.files[p]) d.win.files[p] = []; d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; };
+TK.logText = function (R, opt, at, size) {
+  const E = SIM.emu; const bar = '-'.repeat(79); const has = re => opt.some(x => re.test(x)); const o = ['', bar, '   ROBOCOPY     ::     Copie de fichiers robuste pour Windows', bar, '', '  Début : ' + E.frLong(at), '   Source : ' + R.src + '\\', '     Dest : ' + R.dst + '\\', '', '    Fichiers : *.*', '',
+    '  Options : *.* ' + (has(/^\/mir$/i) ? '/S /E /DCOPY:DA /COPY:DAT /PURGE ' : '') + opt.filter(x => !/^\/(uni)?log/i.test(x)).join(' '), '', bar, ''];
+  const line = (tag, f) => '\t  ' + E.padR(tag, 18) + E.padL(String(size(f)), 14) + '\t' + base(f); const dst = x => R.dst + x.slice(R.src.length);
+  R.dirs.forEach(x => { const c = R.copied.filter(y => lc(dirOf(y[0])) === lc(x)); o.push('\t' + E.padL(String(c.length), 28) + '\t' + x + '\\'); if (R.failed.indexOf(x) >= 0) o.push('ERREUR 5 (0x00000005) Accès au répertoire source ' + x + '\\', 'Accès refusé.');
+    R.extras.filter(f => lc(dirOf(f)) === lc(dst(x))).forEach(f => { o.push(line('*Fichier SUPPL.', f)); if (f === R.log && R.failed.indexOf(f) >= 0) o.push('ERREUR 32 (0x00000020) Suppression du fichier SUPPL. ' + f, 'Le processus ne peut pas accéder au fichier car ce fichier est utilisé par un autre processus.'); });
+    c.forEach(y => o.push(line('  Nouveau fichier', y[0]))); });
+  const cell = v => E.padL(String(v), 10); const fd = R.failed.filter(f => R.dirs.indexOf(f) >= 0).length, ff = R.failed.length - fd;
+  o.push('', bar, '', '               Total    Copié   IgnoréDiscordance     ÉCHEC    Extras', '   Rép. :' + [R.dirs.length, R.newDirs, R.dirs.length - R.newDirs - fd, 0, fd, 0].map(cell).join(''), 'Fichiers :' + [R.total, R.copied.length, R.total - R.copied.length, 0, ff, R.extras.length].map(cell).join(''), '', '  Fini : ' + E.frLong(at), ''); return o.join('\r\n');
 };
 
 /* ------------------------------------------------------------------ tâches planifiées */
@@ -310,8 +316,8 @@ TK.runScript = function (W, d, tok, f, dry, when) {
   const made = []; let rc = 0, robo = null, code = 0, done = false; const val = v => (v === 'rc' ? rc : v);
   for (const o of P.ops) {
     if (done) break;
-    if (o.op === 'mkdir') { const p = norm(o.path); if (!SIM.emu.win.dirNode(W, d, p)) { if (dry) made.push(lc(p)); else if (ntfsBits(d, dirOf(p), tok) & 2) TK.mkdir(d, p); } }
-    else if (o.op === 'robocopy') { const r = TK.robocopy(W, d, tok, o.args, dry, made); if (r.unsupported) return { unsupported: 'option robocopy « ' + r.unsupported + ' »' }; robo = r; rc = r.code; }
+    if (o.op === 'mkdir') { const p = norm(o.path); if (!SIM.emu.win.dirNode(W, d, p)) { if (dry) made.push(lc(p)); else if (ntfsBits(d, dirOf(p), tok) & 2) TK.mkdir(d, p, when || W.nowOf(d.id)); } }
+    else if (o.op === 'robocopy') { const r = TK.robocopy(W, d, tok, o.args, dry, made, when); if (r.unsupported) return { unsupported: 'option robocopy « ' + r.unsupported + ' »' }; robo = r; rc = r.code; }
     else if (o.op === 'ifexit') { const c = { ge: rc >= o.n, gt: rc > o.n, lt: rc < o.n, le: rc <= o.n, eq: rc === o.n, ne: rc !== o.n }[o.cmp]; if (c) { code = val(o.then); done = true; } else if (o.els !== undefined) { code = val(o.els); done = true; } }
     else if (o.op === 'exit') { code = val(o.v); done = true; }
   }

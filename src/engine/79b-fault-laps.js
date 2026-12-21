@@ -17,7 +17,9 @@ S.lapsage = (W, s) => { const A = AD.byDomain(W, W.d(s.dev).win.domain).win.ad; 
 S.gpocomputer = (W, s) => { AD.applyGP(W, s.dev, null, { user: false }); };                       // actualisation de la partie ordinateur seule
 S.laps = (W, s) => { LP.process(W, s.dev, { reset: !!s.reset }); };
 /* night : exécution programmée de la veille au soir */
-S.task = (W, s) => { const d = W.d(s.dev); const t = TK.find(d, s.name); let when; if (s.night) { when = new Date(TK.nextRun(W, d, t) - 86400000); } TK.run(W, d, t, when); };
+S.task = (W, s) => { const d = W.d(s.dev); const t = TK.find(d, s.name); let when;
+  if (s.clean) { const in0 = p => lc(p).indexOf(lc(s.clean) + '\\') === 0; const f = d._rt.userFiles || {}; Object.keys(f).filter(in0).forEach(k => delete f[k]); Object.keys(d.win.files).filter(in0).forEach(k => delete d.win.files[k]); d.win.files[s.clean + '\\logs'] = []; d._rt.userFilesVer++; }
+  if (s.night) { when = new Date(TK.nextRun(W, d, t) - 86400000); } TK.run(W, d, t, when); };
 S.kds = (W, s) => { const A = AD.byDomain(W, s.domain || 'toulouse.local').win.ad; A.kdsKeys = (A.kdsKeys || []).concat([GM.newKey(W, s.hours || 0)]); };
 const reboot0 = S.reboot;
 S.reboot = (W, s) => { const d = W.d(s.dev); if (d.kind === 'win' && d.win.domain) GM.refreshTicket(W, d); if (reboot0) reboot0(W, s); };
@@ -63,10 +65,12 @@ P.svcpriv = (W, p) => { const d = W.d(p.host); const tok = TK.accountToken(W, d,
   if (tok.has(lc(AD.pid(A, 'Admins du domaine')))) return no(p.user + ' est membre des Admins du domaine'); if (p.domainOnly) return yes('pas administrateur du domaine');
   if (tok.has('builtin\\administrateurs')) return no(p.user + ' est administrateur'); if (p.backup && !tok.has('builtin\\' + lc(TK.BACKUP_OPS))) return no(p.user + ' n’est pas opérateur de sauvegarde'); return yes('droits limités'); };
 /* seuls Administrateurs et Système peuvent écrire dans le dossier ; p.reader doit pouvoir lire */
+const ADM = /^(builtin\\administrateurs|nt authority\\système)$/;
 P.acllocked = (W, p) => {
   const d = W.d(p.host); const F = AD.ntfsFolder(d, p.path); if (!F || lc(F) !== lc(p.path)) return no('aucune ACL propre sur ' + p.path); const fd = d.win.ntfs[F];
   if (fd.inherit) return no('le dossier hérite encore des droits du disque');
-  const w = (fd.acl || []).find(a => a.type !== 'deny' && (AD.rightBits(a.rights) & 2) && !/^(builtin\\administrateurs|administrateurs|nt authority\\système|autorite nt\\système|système|system|nt authority\\system)$/.test(lc(a.who))); if (w) return no(w.who + ' peut modifier le script');
+  const w = (fd.acl || []).find(a => a.type !== 'deny' && (AD.rightBits(a.rights) & 2) && !ADM.test(lc(a.who))); if (w) return no(w.who + ' peut modifier le script');
+  if (p.only) { const o = (fd.acl || []).find(a => a.type !== 'deny' && !ADM.test(lc(a.who)) && lc(a.who) !== lc(p.reader)); if (o) return no(o.who + ' a encore un droit sur le dossier'); }
   if (p.reader && !(AD.ntfsEffective(d, p.path, TK.accountToken(W, d, p.reader)).rights & 1)) return no(p.reader + ' ne peut pas lire le script'); return yes('dossier protégé');
 };
 P.task = (W, p) => { const d = W.d(p.host); const t = TK.find(d, p.name); if (!t) return no('tâche absente : ' + p.name); if (p.user && lc(t.user) !== lc(p.user)) return no('exécutée par ' + t.user); if (p.at && (!t.trigger || t.trigger.at !== p.at)) return no('déclencheur : ' + (t.trigger ? t.trigger.at : 'aucun')); if (t.enabled === false) return no('tâche désactivée'); const r = TK.exec(W, d, t, { dry: true }); if (r.unsupported) return no('non géré : ' + r.unsupported); return r.code === 0 && r.good ? yes('la tâche se termine avec le résultat 0') : no('résultat ' + r.code + (r.good ? '' : ' (sauvegarde incomplète)')); };
