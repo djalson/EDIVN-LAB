@@ -50,6 +50,9 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
 | `kind: 'setup'` | panne | mission de mise en place : objectifs au départ tous en échec, pas de fiche, hors tirage et examens du chapitre |
 | `par: <s>` | panne | temps cible déclaré (sinon calculé d'après le niveau et le chemin optimal) |
 | `verifyAll: true` | panne | toutes les observations de `verify` sont exigées |
+| `verifyAnyTime: true` | panne | une observation reste valable même si un autre objectif est terminé après elle (sinon elle doit suivre la dernière réparation) |
+| `label` d'une sonde | mise en place | affiché au débrief, et dans la fenêtre d'une clôture refusée (« Il reste à obtenir : … ») |
+| `at: [jour, 'HH:MM']` | étapes `ad.audit`, `ad.lastok` | moment raconté par le ticket (`[0, '02:47']` = cette nuit, `[-1, '18:12']` = hier soir), calculé par `W.ageAt` ; `ageSec` / `ago` sert de repli si ce moment n'est pas encore passé |
 | `checks: [...]` | mise en place | commandes de vérification montrées au débrief |
 | `origin: 'vécue'` ou `'classique'` | panne | d'où vient la panne ; documentaire, non affiché au joueur |
 

@@ -334,6 +334,8 @@ WinShell.prototype.runOne = function (text, input) {
     try { r = fn(this, args.slice(1), out, res, text); } catch (e) { out.e('Erreur interne de l’émulateur : ' + e.message); res.ok = false; if (typeof console !== 'undefined' && this.env.hooks.debug) console.error(e); }
     if (r && typeof r === 'object') Object.assign(res, r);
     res.out = (res.out || []).concat(out.lines);
+    /* programme appelé depuis PowerShell (ping, repadmin…) : la vraie console ne met en rouge que les erreurs de PowerShell lui-même */
+    if (this.mode === 'ps') res.out.forEach(l => { if (l && l.k === 'e') l.n = true; });
     return res;
   }
   /* exécutables / consoles MMC → application graphique */

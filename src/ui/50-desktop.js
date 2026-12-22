@@ -187,6 +187,8 @@ P.startContext = function () {
   const self = this;
   return [{ label: 'Gestion de l’ordinateur', fn: () => self.open('compmgmt') }, { label: 'Gestionnaire de périphériques', fn: () => self.open('devmgmt') }, { label: 'Connexions réseau', fn: () => self.open('ncpa') }, { label: 'Gestionnaire des tâches', fn: () => self.open('taskmgr') }, '-', { label: 'Invite de commandes', fn: () => self.open('cmd') }, { label: 'Invite de commandes (admin)', fn: () => self.open('cmd', null, { runas: true }) }, { label: 'Windows PowerShell', fn: () => self.open('powershell') }, { label: 'Windows PowerShell (admin)', fn: () => self.open('powershell', null, { runas: true }) }, '-', { label: 'Explorateur de fichiers', fn: () => self.open('explorer') }, { label: 'Exécuter', fn: () => self.open('run') }, '-', { label: 'Arrêter ou se déconnecter', items: [{ label: 'Se déconnecter', fn: () => self.signOut() }, { label: 'Redémarrer', fn: () => self.restart() }, { label: 'Arrêter', fn: () => self.shutdown() }] }];
 };
+/* noms de programme acceptés par la recherche du menu Démarrer, quand ils diffèrent de l'identifiant interne */
+const START_BIN = { ncpa: ['ncpa'], servermgr: ['servermanager'], aduc: ['dsa'], domain: ['domain'], dhcp: ['dhcpmgmt'], dns: ['dnsmgmt'], iis: ['inetmgr'], datetime: ['timedate'], msinfo: ['msinfo32'], ise: ['powershell_ise'], cmd: ['cmd'], powershell: ['powershell'], evt: ['eventvwr'], eventvwr: ['eventvwr'], services: ['services'], taskmgr: ['taskmgr'] };
 P.toggleStart = function (focusSearch) { if (this.start) this.closeStart(); else this.openStart(focusSearch); };
 P.closeStart = function () { if (this.start) { this.start.remove(); this.start = null; this.drawTaskbar(); } };
 P.openStart = function (focusSearch) {
@@ -199,7 +201,10 @@ P.openStart = function (focusSearch) {
   const list = h('div.slist');
   const search = h('input.w10in', { placeholder: 'Taper ici pour rechercher', style: { margin: '0 14px 6px', width: 'calc(100% - 28px)' } });
   const draw = (q) => {
-    UI.clear(list); const f = x => !q || x[2].toLowerCase().indexOf(q.toLowerCase()) >= 0;
+    q = String(q || '').trim();
+    /* comme la vraie recherche, le nom du programme marche aussi : cmd, eventvwr.msc, ncpa.cpl… */
+    const bin = q.toLowerCase().replace(/\.(exe|msc|cpl)$/, '');
+    UI.clear(list); const f = x => !q || x[2].toLowerCase().indexOf(q.toLowerCase()) >= 0 || (bin.length > 1 && (START_BIN[x[0]] || [x[0]]).some(n => n.indexOf(bin) === 0));
     /* clic droit : « Exécuter en tant qu'administrateur » (UAC : consentement ou identifiants d'un administrateur) */
     const runAdmin = x => { self.closeStart(); if (x[0] === 'cmd' || x[0] === 'powershell') { self.open(x[0], undefined, { runas: true }); return; } self.uac(x[2], el => { if (el) self.open(x[0], undefined, { elevated: true }); }); };
     const mk = x => h('div.si', { on: { click: () => { self.closeStart(); self.open(x[0]); }, contextmenu: e => { e.preventDefault(); e.stopPropagation(); UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Ouvrir', fn: () => { self.closeStart(); self.open(x[0]); } }, { label: 'Exécuter en tant qu’administrateur', fn: () => runAdmin(x) }], self.el); } } }, UI.icon(x[1], 22), x[2]);
@@ -211,10 +216,15 @@ P.openStart = function (focusSearch) {
     if (!a.length && !b.length) list.append(h('div.sh', 'Aucun résultat'));
   };
   search.addEventListener('input', () => draw(search.value)); draw('');
+  search.addEventListener('keydown', e => { if (e.key === 'Enter' && search.value.trim()) { const first = list.querySelector('.si'); if (first) { e.preventDefault(); first.click(); } } });
   const power = h('div.ri', { title: 'Alimentation', on: { click: e => { const r = e.currentTarget.getBoundingClientRect(); UI.w.contextMenu(r.right, r.top - 90, [{ label: 'Verrouiller', fn: () => { self.closeStart(); self.lock(); } }, { label: 'Se déconnecter', fn: () => { self.closeStart(); self.signOut(); } }, { label: 'Redémarrer', fn: () => { self.closeStart(); self.restart(); } }, { label: 'Arrêter', fn: () => { self.closeStart(); self.shutdown(); } }], self.el); } } }, UI.icon('power', 22));
-  const rail = h('div.srail', h('div.ri', { title: this.userLabel() }, UI.icon('user', 22)), h('div.ri', { title: 'Paramètres', on: { click: () => { self.closeStart(); self.open('ncpa'); } } }, UI.icon('gear', 22)), power);
+  const who = h('div.ri', { title: this.userLabel(), on: { click: e => { const r = e.currentTarget.getBoundingClientRect(); UI.w.contextMenu(r.right, r.top - 40, [{ label: 'Verrouiller', fn: () => { self.closeStart(); self.lock(); } }, { label: 'Se déconnecter', fn: () => { self.closeStart(); self.signOut(); } }], self.el); } } }, UI.icon('user', 22));
+  const rail = h('div.srail', who, h('div.ri', { title: 'Paramètres', on: { click: () => { self.closeStart(); self.open('ncpa'); } } }, UI.icon('gear', 22)), power);
   const tiles = h('div.stiles', [['explorer', 'Explorateur'], ['browser', 'Navigateur'], ['cmd', 'Invite de commandes'], ['control', 'Panneau de config.']].filter(x => UI.apps[x[0]]).map(x => h('div.tile', { on: { click: () => { self.closeStart(); self.open(x[0]); } } }, UI.icon(x[0] === 'browser' ? 'globe' : x[0] === 'explorer' ? 'folder' : x[0] === 'cmd' ? 'terminal' : 'gear', 28), x[1])));
   const m = h('div.startmenu', rail, h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 } }, h('div', { style: { height: '8px' } }), search, list), tiles);
+  /* Échap ferme le menu, où que soit le curseur */
+  const esc = e => { if (self.start !== m) { document.removeEventListener('keydown', esc, true); return; } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.removeEventListener('keydown', esc, true); self.closeStart(); } };
+  document.addEventListener('keydown', esc, true);
   this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch) setTimeout(() => search.focus(), 20);
 };
 

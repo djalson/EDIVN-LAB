@@ -73,6 +73,30 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   await type('Get-ADUser -Identity ' + who + ' -Server SRV-DC1'); await P2.waitForTimeout(900); await shot(P2, 'c12-10-cloture');
   chk('lecture sur l’autre contrôleur : mission close et résolue', await P2.evaluate(() => SIM_APP.run.m.state === 'done' && SIM_APP.run.m.result.kind === 'resolved'));
 
+  /* ---- 5. défauts relevés en jouant le chapitre à la main */
+  const vis = x => P2.locator(x + ' >> visible=true');
+  await start(P2, 'dc_dns_public'); await open(P2, 'SRV-DC3', null, cred.u, cred.p);
+  chk('DNS public sur SRV-DC3 : la session s’ouvre quand même sur ce contrôleur', await P2.evaluate(() => !!SIM_APP.run.W.dev['SRV-DC3']._rt.session));
+  await vis('.taskbar .search').first().click(); await P2.waitForTimeout(150); const m0 = await vis('.startmenu').count();
+  await vis('.startmenu input').fill('cmd'); chk('menu Démarrer : « cmd » trouve l’Invite de commandes', /Invite de commandes/.test(await vis('.startmenu .slist').innerText()));
+  await vis('.startmenu input').fill('dsa.msc'); chk('menu Démarrer : « dsa.msc » trouve la console Active Directory', /Utilisateurs et ordinateurs/.test(await vis('.startmenu .slist').innerText()));
+  await P2.keyboard.press('Escape'); await P2.waitForTimeout(100); chk('Échap ferme le menu Démarrer', m0 === 1 && (await vis('.startmenu').count()) === 0);
+  await P2.evaluate(() => { SIM_APP.run.surfaces['SRV-DC3'].desk.open('powershell', { elevated: true }); }); await P2.waitForTimeout(400);
+  await type('repadmin /replsummary'); await type('Get-ADUser zzz'); await P2.waitForTimeout(400);
+  const li = await P2.$$eval('.win.active .tout > *', els => els.map(e => ({ t: e.textContent, w: getComputedStyle(e).whiteSpace, k: getComputedStyle(e).color })));
+  const base = li.find(x => /^DSA source/.test(x.t)), ko = li.find(x => /8524/.test(x.t)), er = li.find(x => /CategoryInfo/.test(x.t));
+  chk('terminal : une ligne en échec garde ses colonnes, sans rouge pour un programme externe', !!ko && ko.w === 'pre-wrap' && ko.k === base.k);
+  chk('terminal : les erreurs de PowerShell sont en rouge et alignées', !!er && er.w === 'pre-wrap' && er.k !== base.k);
+  for (let i = 0; i < 3; i++) await type('ipconfig /all');
+  await P2.waitForTimeout(300); const top = () => P2.evaluate(() => { const e = Array.from(document.querySelectorAll('.tscroll')).find(x => x.offsetParent); return e ? e.scrollTop : -1; }); const y0 = await top();
+  await P2.evaluate(() => { SIM_APP.openDev('PC-01', 'main'); }); await P2.waitForTimeout(300); await P2.evaluate(() => { SIM_APP.openDev('SRV-DC3', 'main'); }); await P2.waitForTimeout(300);
+  chk('retour sur un onglet : la console reste où on l’a laissée', y0 > 50 && Math.abs((await top()) - y0) < 2);
+  await start(P2, 'dc_mise_en_place'); await P2.getByText('Clôturer le ticket').first().click(); await P2.waitForTimeout(300); await shot(P2, 'c12-11-reste');
+  chk('chantier clos trop tôt : la liste de ce qui reste', (await P2.$$('.cleft li')).length === 7);
+  await p.goto('about:blank'); await p.goto(URL); await p.waitForFunction(() => window.SIM_APP); await p.waitForTimeout(300);
+  await p.evaluate(() => { const q = SIM.game.profile(); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80; SIM.game.saveProfile(q); SIM_APP.campSel = null; SIM_APP.homeTab = 'camp'; SIM_APP.home(); }); await p.waitForTimeout(300);
+  chk('accueil, campagne terminée : la suite est annoncée et le chapitre 12 est proposé', /chapitre 12/.test(await p.innerText('.cfin')) && /Deux contrôleurs/.test(await p.innerText('.ccard .ctitle')));
+
   /* ---- ailleurs : rien */
   await start(P2, 'dns_svc'); chk('mission d’origine : SRV-DC3 absent de la carte', (await nodes(P2)).indexOf('SRV-DC3') < 0 && (await nodes(P2)).indexOf('SRV-DC1') >= 0);
   await P2.evaluate(() => SIM.ui.infra.modal(SIM_APP, 'plan')); await P2.waitForTimeout(300); chk('mission d’origine : SRV-DC3 absent du plan d’adressage', !/SRV-DC3|10\.10\.10\.11/.test(await P2.innerText('.infoscroll')));

@@ -85,3 +85,5 @@
 .dfrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .dfko { color: var(--bad); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .dfsum { margin-top: 8px; }
+/* clôture refusée d'un chantier : les objectifs qui restent */
+.cleft { margin: 8px 0 4px; padding-left: 20px; } .cleft li { margin: 4px 0; }

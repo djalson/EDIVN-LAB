@@ -143,7 +143,7 @@ UI.app('eventvwr', {
       det.el.append(gen);
     };
     const subsPage = a => UI.audit.subs({ desk, win: a.win || win, api: a, target: self.target });
-    const refresh = () => { if (cur.key === 'subs') { subsPage(api); return; } SIM.audit.sync(desk.W); if (cur.chan === 'ForwardedEvents') UI.audit.onRead(desk, self.target, events()); lv.setRows(events().sort((a, b) => b.t - a.t), true); api.status(events().length + ' événements'); selected = lv.selected(); detail(selected); };
+    const refresh = () => { if (cur.key === 'subs') { subsPage(api); return; } SIM.audit.sync(desk.W); if (cur.chan === 'ForwardedEvents') UI.audit.onRead(desk, self.target, events()); lv.setRows(events().sort((a, b) => b.t - a.t), true); api.status(events().length + (events().length > 1 ? ' événements' : ' événement')); selected = lv.selected(); detail(selected); };
     const filterDlg = () => {
       const lvls = ['Critique', 'Avertissement', 'Erreur', 'Information']; const want = new Set(filter ? filter.levels : []); const id = UI.w.text(filter ? filter.ids.join(',') : '', { w: 220 }); const src = UI.w.text(filter ? filter.src : '', { w: 220 }); const txt = UI.w.text(filter ? filter.text : '', { w: 220 }); let w2;
       const ck = lvls.map(l => UI.w.check(l, want.has(l), v => { if (v) want.add(l); else want.delete(l); }));

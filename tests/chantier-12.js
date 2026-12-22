@@ -18,6 +18,7 @@ let now = 0; const clock = () => now;
 const blank = () => ({ done: {}, skills: {}, badges: [], history: [], best: {} });
 const D1 = 'SRV-DC1', D3 = 'SRV-DC3', IP1 = '10.10.10.10', IP3 = '10.10.10.11', DOM = 'toulouse.local';
 const FAULTS = ['dc_journal', 'dc_option006', 'dc_parefeu', 'dc_sens_unique', 'dc_dns_public', 'dc_heure'];
+const ALLF = ['dc_mise_en_place'].concat(FAULTS);
 const isDc = d => /^dc_/.test(d.id);
 
 /* ------------------------------------------------------------------ outils de jeu */
@@ -70,6 +71,8 @@ if (want('B')) {
   FAULTS.slice(0, 3).forEach(id => { p.camp.ok[id] = 90; }); ok(!C.chapterState(p, 12).examReady, '3 pannes validées : examen fermé');
   p.camp.ok[FAULTS[3]] = 90; ok(C.chapterState(p, 12).examReady, '4 pannes validées : examen ouvert');
   ok(FAULTS.indexOf(C.exam(p, 12, 'e1', { k: 0 }).faultId) >= 0 && C.examSet(12).every(t => t.anchor !== 'dc_mise_en_place'), 'examen : une panne du chapitre, jamais la mise en place');
+  { const e = C.exam(p, 12, 'e1', { k: 0 }); const m = G.create({ seed: e.seed, level: e.level, mode: 'free', faultId: e.faultId, bundle: e.bundle, camp: e.camp, clock, profile: p }); m.parts.forEach(x => F.runSteps(m.W, x.fix, { inst: x })); m.check(); m.parts.forEach(x => (x.verify || []).forEach(v => m.W.observe(v.replace(/\*/g, 'x'), true))); m.check();
+    const rec = G.record(m, JSON.parse(JSON.stringify(p))); ok(closed(m) && rec.camp.exam && rec.camp.unlocked === 13, 'examen 12 réussi : le bilan annonce le chapitre 13 (' + m.state + ', ' + (rec.camp && rec.camp.unlocked) + ')'); }
   p.camp.exams[12] = 80; ok(C.chapterState(p, 13).unlocked, 'examen 12 réussi : le chapitre 13 s’ouvre');
   ok(C.chapters().map(c => C.pool(c.n).length).join() === '13,24,32,15,22,14,29,12,9,16,4', 'effectifs des 11 chapitres d’origine inchangés');
   FAULTS.concat('dc_mise_en_place').forEach(id => { const m = mission(id, { camp: { ch: 12 } }); const sc = C.missionScope(m); ok(sc.devs.indexOf(D3) >= 0 && sc.devs.indexOf('SW-T1') >= 0, id + ' : SRV-DC3 dans le périmètre affiché'); });
@@ -152,6 +155,11 @@ if (want('D')) {
   o.run(D1, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.11,127.0.0.1'); o.run(D3, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.10,127.0.0.1'); o.run(D1, 'repadmin /kcc'); o.run(D1, 'repadmin /syncall');
   o.run(D1, 'Set-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -DnsServer 10.10.10.10,10.10.10.11'); o.run('PC-01', 'ipconfig /renew'); cross(o, 1); cross(o, 2);
   const rec = closed(m) && G.record(m, q); ok(rec && C.setupDone(rec.profile, 12), 'Game.record : la mise en place ouvre les pannes du chapitre');
+  /* test croisé fait AVANT la dernière étape (bail du poste) : la preuve de réplication reste valable, rien n'est à refaire */
+  m = mission('dc_mise_en_place'); o = mkPlay(m); promote(o);
+  o.run(D1, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.11,127.0.0.1'); o.run(D3, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.10,127.0.0.1'); o.run(D1, 'repadmin /kcc'); o.run(D1, 'repadmin /syncall');
+  cross(o, 1); cross(o, 2); o.run(D1, 'Set-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -DnsServer 10.10.10.10,10.10.10.11'); { const r = m.close(); ok(!r.ok && r.left && r.left.length === 1 && /PC-01/.test(r.left[0]), 'bail pas renouvelé : seul l’objectif de PC-01 manque (' + (r.left || []).join(' | ') + ')'); }
+  o.run('PC-01', 'ipconfig /renew'); ok(closed(m), 'test croisé déjà fait : le renouvellement du bail clôt le chantier (' + st(m) + ')');
 }
 
 /* ------------------------------------------------------------------ E. pannes */
@@ -192,7 +200,11 @@ if (want('E')) {
   o.run(D1, 'repadmin /options SRV-DC1 -DISABLE_INBOUND_REPL'); o.run(D1, 'repadmin /syncall SRV-DC1'); ok(st(m) === 'fixed', 'sens unique : réparée (' + st(m) + ')'); o.run('PC-ADM', 'Get-ADUser n.perrin -Server SRV-DC1'); ok(closed(m), 'sens unique : compte relu sur SRV-DC1, mission close');
   m = mission('dc_sens_unique'); o = mkPlay(m); o.run(D1, 'New-ADUser -Name "Nour Perrin" -SamAccountName n.perrin -AccountPassword (ConvertTo-SecureString "Perrin#2026" -AsPlainText -Force) -Enabled $true'); ok(o.logon('PC-01', 'n.perrin', 'Perrin#2026').ok && !closed(m) && st(m) !== 'fixed', 'sens unique : recréer le compte ouvre la session sans clore la mission (' + st(m) + ')');
 
+  /* un contrôleur s'ouvre toujours à son administrateur : sinon la panne ne se répare que depuis un autre poste */
+  ALLF.forEach(id => { const x = mission(id); AD.dcs(x.W, DOM).forEach(d => { if (!['NTDS', 'Kdc', 'Netlogon'].every(k => SIM.win.svcRunning(d, k))) return; const r = AD.logon(x.W, d.id, 'tssr', 'Tssr-2026!', { dry: true }); ok(r.ok, id + ' : session tssr sur ' + d.id + ' (' + (r.why || r.code) + ')'); }); });
   /* dc_dns_public */
+  /* un mot de passe changé par la panne n'est pas dans la fiche des identifiants : le ticket doit le donner, sinon la vérification demandée est impossible */
+  ok(mission('dc_dns_public').fault.ticket.body.indexOf('Durand#2026-RH') > 0 && mission('dc_sens_unique').fault.ticket.body.indexOf('Perrin#2026') > 0, 'les mots de passe nouveaux sont écrits dans le ticket');
   m = mission('dc_dns_public'); o = mkPlay(m); ok(o.logon('PC-02', 'b.durand', 'Durand#2026-RH').ok === false && AD.logon(m.W, 'PC-01', 'b.durand', 'Durand#2026-RH', { dry: true }).ok, 'dns public : nouveau mot de passe refusé sur PC-02, accepté sur PC-01');
   ok(/srv-dc3/i.test(o.run('PC-02', 'nltest /dsgetdc:toulouse.local')) && /8524/.test(o.run(D1, 'repadmin /replsummary')) && /8\.8\.8\.8/.test(o.run(D3, 'ipconfig /all')), 'dns public : contrôleur, code 8524 et DNS fautif se lisent au terminal');
   ok(/NetBIOS[ .]*: Désactivé/.test(o.run(D3, 'ipconfig /all').replace(/ sur Tcpip/, '')), 'dns public : NetBIOS affiché comme désactivé sur SRV-DC3');
@@ -227,6 +239,26 @@ if (want('E')) {
   ['dc_parefeu', 'dc_sens_unique', 'dc_dns_public'].forEach(id => ok(!/SRV-DC\d|repadmin|1722|8457|8524/.test(mission(id).parts[0].verifyText), id + ' : le critère de clôture ne donne pas le diagnostic'));
   /* neutralisation commune : attendre n'arrange rien */
   FAULTS.forEach(id => { m = mission(id); o = mkPlay(m); o.wait(3600); ok(st(m) === 'active' && m.state === 'running', id + ' NEUTRALISATION : attendre une heure ne répare rien (' + st(m) + ')'); });
+}
+
+/* ------------------------------------------------------------------ E bis. ce que le ticket raconte et ce que les journaux montrent */
+if (want('E')) {
+  console.log('== E bis. heures et clôtures');
+  const hm = t => new Date(t).toISOString().slice(11, 16), day = t => Math.floor(t / 86400000);
+  const last = (m, dev, id) => m.W.logs(dev, 'evt:Sécurité').filter(e => e.id === id).pop();
+  [[3, 9 * 3600 + 600], [6, 16 * 3600 + 3240], [2, 8 * 3600], [4, 17 * 3600 + 1500]].forEach(([days, sec]) => {
+    const cal = { calendar: { days, sec } }, tag = Math.floor(sec / 3600) + ' h : '; let m = mission('dc_journal', cal); const d0 = day(m.W.now().getTime());
+    const n = last(m, D3, 4724), a = last(m, D1, 4724); ok(day(n.t) === d0 && hm(n.t) < '06:00', tag + '« cette nuit » est bien la nuit (' + hm(n.t) + ')'); ok(day(a.t) === d0 && hm(a.t) >= '07:00' && hm(a.t) < '09:00' && a.t < m.W.now().getTime(), tag + '« ce matin » est bien le matin (' + hm(a.t) + ')');
+    m = mission('dc_parefeu', cal); const e = last(m, D3, 4725); ok(day(e.t) === d0 - 1 && hm(e.t) > '17:00', tag + '« hier soir » est bien la veille au soir (' + hm(e.t) + ')'); ok(R.link(m.W, m.W.d(D1), m.W.d(D3)).age > (m.W.now().getTime() - e.t) / 1000, tag + 'la réplication était déjà coupée avant la désactivation');
+    m = mission('dc_sens_unique', cal); ok(hm(last(m, D3, 4720).t) < '09:00' && last(m, D3, 4720).t < m.W.now().getTime(), tag + 'compte créé ce matin');
+    m = mission('dc_dns_public', cal); ok(hm(last(m, D1, 4724).t) < '09:00' && last(m, D1, 4724).t < m.W.now().getTime(), tag + 'mot de passe réinitialisé ce matin');
+  });
+  { const m = mission('dc_journal', { calendar: { days: 2, sec: 5400, night: true } }); const n = last(m, D3, 4724), a = last(m, D1, 4724); ok(n.t < a.t && a.t < m.W.now().getTime(), 'astreinte à 01:30 : les deux événements restent dans le passé et dans l’ordre'); }
+  /* chantier refusé : les objectifs qui manquent sont nommés */
+  let m = mission('dc_mise_en_place'), r = m.close(); ok(!r.ok && r.left && r.left.length === 7 && /chantier n’est pas terminé/.test(r.message) && !/utilisateur/.test(r.message), 'clôture prématurée du chantier : sept objectifs listés');
+  m = mission('dc_mise_en_place'); F.runSteps(m.W, m.parts[0].fix, { inst: m.parts[0] }); r = m.close(); ok(!r.ok && r.why === 'unverified' && !r.left.length && /Test croisé/.test(r.message) && !/poste de l’utilisateur/.test(r.message), 'chantier fini mais pas vérifié : la vérification demandée est rappelée');
+  m = mission('dc_parefeu'); r = m.close(); ok(!r.ok && !r.left && /persiste/.test(r.message), 'une panne garde son message : aucun objectif n’est dévoilé');
+  ok(!/doivent apparaître|deux serveurs/.test(mission('dc_option006').parts[0].verifyText), 'option 006 : le critère de clôture ne donne pas le diagnostic');
 }
 
 /* ------------------------------------------------------------------ F. terminaux */

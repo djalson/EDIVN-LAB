@@ -44,9 +44,9 @@ P.focus = function () {
 P.destroy = function () { this._stopStream(); this.destroyed = true; };
 
 /* ------------------------------------------------------------------ rendu */
-const cls = k => (k && k !== 'o' ? ' k-' + k : '');
+const cls = k => (k && k !== 'o' ? '.k-' + k : '');
 P._lineEl = function (l) {
-  const t = typeof l === 'string' ? l : l.t; const k = typeof l === 'string' ? 'o' : l.k;
+  const t = typeof l === 'string' ? l : l.t; const k = typeof l === 'string' || (l.n && l.k === 'e') ? 'o' : l.k;
   return h('div.tl' + cls(k), t === '' ? '​' : t);
 };
 P.print = function (lines, instant) {
