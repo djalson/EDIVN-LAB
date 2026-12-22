@@ -124,6 +124,7 @@ function evalCond(expr, ctx) {
 /* ------------------------------------------------------------------ format de sortie */
 const TABLES = {
   service: ['Status', 'Name', 'DisplayName'],
+  evtchan: ['LogMode', 'MaximumSizeInBytes', 'RecordCount', 'LogName'],
   scope: ['ScopeId', 'SubnetMask', 'Name', 'State', 'StartRange', 'EndRange', 'LeaseDuration'],
   dnsrr: ['HostName', 'RecordType', 'Type', 'Timestamp', 'TimeToLive', 'RecordData'],
   dnszone: ['ZoneName', 'ZoneType', 'IsAutoCreated', 'IsDsIntegrated', 'IsReverseLookupZone', 'IsSigned'],
@@ -204,10 +205,11 @@ const REAL_PS_UNSUPPORTED = {}; ['get-hotfix', 'get-computerinfo', 'get-netroute
   'get-alias', 'get-member', 'set-executionpolicy', 'get-executionpolicy', 'export-csv', 'import-csv', 'new-item', 'set-content', 'add-content', 'copy-item', 'move-item', 'rename-item', 'remove-item',
   'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-smbsession', 'get-smbopenfile', 'get-netadapterstatistics',
   'new-localuser', 'add-localgroupmember', 'get-localgroup', 'get-localgroupmember', 'get-timezone', 'set-timezone', 'get-credential', 'get-partition', 'get-physicaldisk', 'get-pnpdevice',
-  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
+  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file',
+  'limit-eventlog', 'clear-eventlog', 'write-eventlog', 'test-wsman', 'enable-psremoting', 'set-wsmanquickconfig'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
 E.REAL_PS_UNSUPPORTED = REAL_PS_UNSUPPORTED;
 /* applets réelles liées à un rôle ou à RSAT, non modélisées : signalées seulement sur une machine qui les aurait (ailleurs « n'est pas reconnu » est la vraie réponse) */
-const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', 'remove-adgroup': 'ad', 'set-adgroup': 'ad', 'remove-adorganizationalunit': 'ad', 'set-adcomputer': 'ad', 'get-addefaultdomainpasswordpolicy': 'ad', 'test-adserviceaccount': 'ad',
+const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', 'remove-adgroup': 'ad', 'set-adgroup': 'ad', 'remove-adorganizationalunit': 'ad', 'set-adcomputer': 'ad', 'get-addefaultdomainpasswordpolicy': 'ad', 'set-gpregistryvalue': 'ad', 'get-gpregistryvalue': 'ad', 'test-adserviceaccount': 'ad',
   'get-gporeport': 'ad', 'get-gpinheritance': 'ad', 'invoke-gpupdate': 'ad', 'get-windowsfeature': 'server', 'install-windowsfeature': 'server', 'uninstall-windowsfeature': 'server',
   'get-dnsserver': 'dns', 'get-dnsserverdiagnostics': 'dns', 'get-dhcpserverindc': 'dhcp', 'get-dhcpserverv4scopestatistics': 'dhcp', 'get-dhcpserverv4statistics': 'dhcp' };
 /* modules ActiveDirectory, DnsServer, DhcpServer et ServerManager : le reste des applets qu'un technicien peut essayer devant deux contrôleurs (chapitre 12) */
@@ -464,8 +466,12 @@ def('new-netfirewallrule', { p: ['displayname', 'direction', 'protocol', 'localp
 /* --- journaux --- */
 function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
 const CHAN = { system: 'Système', application: 'Application', security: 'Sécurité', 'dhcp-server': 'DHCP-Server', 'dns-server': 'DNS-Server', 'microsoft-windows-dhcp-server/operational': 'DHCP-Server', 'microsoft-windows-dhcp-server/admin': 'DHCP-Server', 'dns server': 'DNS-Server', 'microsoft-windows-grouppolicy/operational': 'GroupPolicy', grouppolicy: 'GroupPolicy', forwardedevents: 'ForwardedEvents', 'microsoft-windows-forwarding/operational': 'Forwarding' };
-def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computername'], pos: ['logname'], sw: ['oldest'] }, (ctx, P) => {
-  const h = P.filterhashtable || {}; const ln = (P.logname && typeof P.logname === 'object' && !Array.isArray(P.logname) ? 'System.Collections.Hashtable' : P.logname) || h.LogName || h.logname; const keys = ln ? [ln] : ['System'];
+def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computername', 'listlog', 'filterxpath', 'filterxml', 'providername', 'listprovider', 'path'], pos: ['logname'], sw: ['oldest', 'force'] }, (ctx, P) => {
+  const other = ['filterxpath', 'filterxml', 'providername', 'listprovider', 'path'].find(k => P[k] !== undefined); if (other) return { raw: psNotHandled('Get-WinEvent -' + { filterxpath: 'FilterXPath', filterxml: 'FilterXml', providername: 'ProviderName', listprovider: 'ListProvider', path: 'Path' }[other]).map(x => x.t), objs: [] };
+  if (P.listlog !== undefined) return SIM.audit.listLog(ctx, P, { CHAN, psError, psNotHandled, listOf });
+  const raw = P.filterhashtable || {}, h = {}; const KEYS = { logname: 'LogName', id: 'Id', providername: 'ProviderName', level: 'Level' };   /* PowerShell ne distingue pas la casse des clés */
+  for (const k of Object.keys(raw)) { if (!KEYS[lc(k)]) return { raw: psNotHandled('Get-WinEvent -FilterHashtable avec la clé ' + k).map(x => x.t), objs: [] }; h[KEYS[lc(k)]] = raw[k]; }
+  const ln = (P.logname && typeof P.logname === 'object' && !Array.isArray(P.logname) ? 'System.Collections.Hashtable' : P.logname) || h.LogName; const keys = ln ? listOf(ln) : ['System'];
   const allowed = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy', 'ForwardedEvents'];
   let d = ctx.d; if (P.computername && lc(P.computername) !== lc(d.name)) { const t = W_.svcTarget(ctx.s, '\\\\' + P.computername); if (t.err) return { err: psError(ctx.name, 'Impossible de se connecter à l’ordinateur « ' + P.computername + ' » : le serveur RPC n’est pas disponible.', 'NotSpecified: (:) [Get-WinEvent], EventLogException', 'System.Diagnostics.Eventing.Reader.EventLogException,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) }; d = t.dev; }
   let out = []; SIM.audit.sync(ctx.W);
@@ -485,7 +491,8 @@ def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computerna
   if (SIM.audit.onRead) SIM.audit.onRead(ctx.s.env, d, out);   /* chapitre 15 : lire les événements transférés prouve la collecte */
   return { objs: out };
 });
-def('get-eventlog', { p: ['logname', 'newest', 'entrytype', 'source', 'instanceid'], pos: ['logname'], sw: [] }, (ctx, P) => {
+def('get-eventlog', { p: ['logname', 'newest', 'entrytype', 'source', 'instanceid'], pos: ['logname'], sw: ['list'] }, (ctx, P) => {
+  if (P.list) return { raw: psNotHandled('Get-EventLog -List').map(x => x.t), objs: [] };
   const chan = CHAN[lc(P.logname || '')]; if (!chan) return { err: psError(ctx.name, 'Impossible de trouver un journal d’événements avec le nom « ' + P.logname + ' ».', 'ObjectNotFound: (:) [Get-EventLog], InvalidOperationException', 'System.InvalidOperationException,Microsoft.PowerShell.Commands.GetEventLogCommand', ctx.text) };
   let out = ctx.W.logs(ctx.d.id, 'evt:' + chan).map(e => ({ __t: 'evlog', Index: 0, Time: e.t, EntryType: ({ Erreur: 'Error', Avertissement: 'Warning', Information: 'Information' })[e.level] || 'Information', Source: e.source, InstanceID: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, Message: e.msg }));
   if (P.entrytype) out = out.filter(e => lc(e.EntryType) === lc(P.entrytype)); if (P.source) out = out.filter(e => wild(P.source, e.Source)); if (P.instanceid !== undefined) out = out.filter(e => e.__rid === +P.instanceid);
@@ -557,8 +564,9 @@ def('set-adaccountpassword', { p: ['identity', 'newpassword', 'oldpassword', 'se
   if (pw.length < pol.minPwdLen || (pol.complexity && !cx)) return { err: psError(ctx.name, 'Le mot de passe ne répond pas aux exigences de la stratégie de mot de passe. Vérifiez la longueur minimale du mot de passe, sa complexité et les exigences d’historique des mots de passe.', 'InvalidData: (' + u.sam + ':ADAccount) [Set-ADAccountPassword], ADPasswordComplexityException', 'ActiveDirectoryServer:1325,Microsoft.ActiveDirectory.Management.Commands.SetADAccountPassword', ctx.text), mutated: false };
   AD.setPassword(ctx.W, ctx.d.win.domain || A.domain, u.sam, pw, false, dc); adAudit(ctx, dc, 4724, u.sam);
 }));
-def('set-aduser', { p: ['identity', 'accountexpirationdate', 'clear', 'changepasswordatlogon', 'passwordneverexpires', 'logonworkstations', 'server'], pos: ['identity'], sw: [] }, adAct((ctx, P, A, u) => {
+def('set-aduser', { p: ['identity', 'enabled', 'accountexpirationdate', 'clear', 'changepasswordatlogon', 'passwordneverexpires', 'logonworkstations', 'server'], pos: ['identity'], sw: [] }, adAct((ctx, P, A, u) => {
   if (P.clear && lc(String(P.clear)).indexOf('accountexpirationdate') >= 0) u.expires = null; if (P.accountexpirationdate === null && /-AccountExpirationDate\s+\$null/i.test(ctx.text)) u.expires = null;
+  if (P.enabled !== undefined) u.enabled = !!P.enabled;
   if (P.changepasswordatlogon !== undefined) u.mustChange = !!P.changepasswordatlogon; if (P.passwordneverexpires !== undefined) u.pwdNeverExpires = !!P.passwordneverexpires; if (P.logonworkstations !== undefined) u.allowedWorkstations = String(P.logonworkstations || '').split(',').filter(Boolean);
 }));
 def('add-adgroupmember', { p: ['identity', 'members', 'server'], pos: ['identity', 'members'], sw: [] }, (ctx, P) => {

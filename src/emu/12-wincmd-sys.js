@@ -237,6 +237,7 @@ C.net = C.net1 = (s, a, o, r) => {
   }
   /* ---- net accounts ---- */
   if (verb === 'accounts') {
+    const set = a.slice(1).find(x => /^\//.test(x) && !/^\/domain$/i.test(x)); if (set) { o.l(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : net accounts ' + set + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'); r.ok = false; return; }   /* une option ignorée en silence ferait croire que la stratégie a changé */
     let pol = null;
     if (a.some(x => /^\/domain$/i.test(x)) && d.win.domain) { const dc = AD.dcFor(W, d.id, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389); if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]); pol = AD.passwordPolicy(W, dc.win.ad); }
     pol = pol || { minPwdLen: 0, maxPwdAgeDays: 42, minPwdAgeDays: 0, history: 24, lockoutThreshold: 0, lockoutDurationMin: 10, lockoutWindowMin: 10 };
@@ -510,6 +511,7 @@ C.netsh = (s, a, o, r) => {
   if (/^winsock\s+reset/.test(lt)) { o.blank(); o.l('Réinitialisation réussie du catalogue Winsock.'); o.l('Vous devez redémarrer l’ordinateur pour terminer cette opération.'); return; }
   if (/^(int|interface)\s+ip\s+reset/.test(lt)) { o.l('Réinitialisation de Interface, OK!'); o.l('Redémarrez l’ordinateur pour terminer cette action.'); return; }
   if (/^winhttp\s+show\s+proxy/.test(lt)) { o.blank(); o.l('Paramètres de proxy WinHTTP en cours :'); o.blank(); o.l('    Accès direct (pas de serveur proxy).'); return; }
+  if (/^http\s/.test(lt)) { o.l(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : netsh ' + t + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'); r.ok = false; return; }
   o.l('La commande suivante est introuvable : ' + t + '.', 'e'); r.ok = false;
 };
 
