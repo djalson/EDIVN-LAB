@@ -14,9 +14,9 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 |---|--:|--:|--:|--:|--:|
 | Windows cmd | 49 | 31 | 17 | 1 | 0 |
 | PowerShell | 64 | 31 | 31 | 2 | 0 |
-| Linux (bash) | 86 | 62 | 10 | 14 | 0 |
+| Linux (bash) | 86 | 58 | 18 | 10 | 0 |
 | SQL (mysql) | 27 | 16 | 11 | 0 | 0 |
-| Cisco IOS (SW-CA) | 66 | 32 | 23 | 11 | 0 |
+| Cisco IOS (SW-CA) | 66 | 32 | 24 | 10 | 0 |
 | Cisco IOS (R-LB3) | 66 | 34 | 16 | 16 | 0 |
 | Cisco IOS config (SW-CA) | 38 | 25 | 10 | 0 | 3 |
 | Cisco IOS config (R-LB3) | 32 | 19 | 10 | 0 | 3 |
@@ -28,20 +28,16 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Windows cmd | `telnet` | INTROUVABLE | 'telnet' n’est pas reconnu en tant que commande interne | non gérée par le simulateur |
 | PowerShell | `Get-Website` | INTROUVABLE | Get-Website : Le terme «Get-Website» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier | non gérée par le simulateur |
 | PowerShell | `Get-WebBinding` | INTROUVABLE | Get-WebBinding : Le terme «Get-WebBinding» n’est pas reconnu en tant que nom d’applet de commande, fonction, f | non gérée par le simulateur |
-| Linux (bash) | `netstat -tulpn` | INTROUVABLE | bash: netstat: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `wget -q http://localhost` | INTROUVABLE | bash: wget: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `iptables -L` | INTROUVABLE | bash: iptables: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `nft list ruleset` | INTROUVABLE | bash: nft: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `rsync --version` | INTROUVABLE | bash: rsync: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `tcpdump -h` | INTROUVABLE | bash: tcpdump: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `nmap --version` | INTROUVABLE | bash: nmap: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `lsof -i` | INTROUVABLE | bash: lsof: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `resolvectl status` | INTROUVABLE | bash: resolvectl: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `systemd-resolve --status` | INTROUVABLE | bash: systemd-resolve: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `lsmod` | INTROUVABLE | bash: lsmod: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `sysctl -a` | INTROUVABLE | bash: sysctl: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `certbot certificates` | INTROUVABLE | bash: certbot: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Linux (bash) | `logrotate -d /etc/logrotate.conf` | INTROUVABLE | bash: logrotate: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `netstat -tulpn` | INTROUVABLE | -bash: netstat: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `iptables -L` | INTROUVABLE | -bash: iptables: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `rsync --version` | INTROUVABLE | -bash: rsync: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `tcpdump -h` | INTROUVABLE | -bash: tcpdump: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `nmap --version` | INTROUVABLE | -bash: nmap: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `lsof -i` | INTROUVABLE | -bash: lsof: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `resolvectl status` | INTROUVABLE | -bash: resolvectl: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `systemd-resolve --status` | INTROUVABLE | -bash: systemd-resolve: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `last` | INTROUVABLE | -bash: last: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
+| Linux (bash) | `certbot certificates` | INTROUVABLE | -bash: certbot: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `show ip protocols` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `show ip ospf` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `show ip ospf neighbor` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
@@ -51,7 +47,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Cisco IOS (SW-CA) | `show ip nat translations` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `show ip eigrp neighbors` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `show ip bgp summary` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `show ip interface GigabitEthernet0/1` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `clear ip ospf process` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show interfaces status` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show interfaces trunk` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
@@ -105,8 +100,8 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - PowerShell : `Get-GPO -All`
 - PowerShell : `Get-HotFix`
 - PowerShell : `Get-ComputerInfo`
-- PowerShell : `Install-WindowsFeature -Name DHCP`
 - PowerShell : `Get-WindowsFeature`
+- PowerShell : `Restart-Computer -WhatIf`
 - PowerShell : `Get-NetRoute`
 - PowerShell : `Get-Acl C:\`
 - PowerShell : `Get-Volume`
@@ -133,16 +128,24 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - PowerShell : `ForEach-Object`
 - PowerShell : `Out-File -FilePath C:\x.txt`
 - PowerShell : `Get-Credential`
+- Linux (bash) : `wget -q http://localhost`
 - Linux (bash) : `dpkg -l`
+- Linux (bash) : `nft list ruleset`
 - Linux (bash) : `fdisk -l`
 - Linux (bash) : `tar --version`
 - Linux (bash) : `man ls`
 - Linux (bash) : `help`
+- Linux (bash) : `awk --version`
+- Linux (bash) : `sed --version`
+- Linux (bash) : `lsmod`
+- Linux (bash) : `passwd -S root`
 - Linux (bash) : `chage -l root`
 - Linux (bash) : `visudo -c`
+- Linux (bash) : `sysctl -a`
 - Linux (bash) : `openssl version`
 - Linux (bash) : `openssl x509 -noout -dates -in /etc/ssl/certs/ssl-cert-snakeoil.pem`
 - Linux (bash) : `dpkg -L openssh-server`
+- Linux (bash) : `logrotate -d /etc/logrotate.conf`
 - SQL (mysql) : `SHOW PROCESSLIST;`
 - SQL (mysql) : `SHOW STATUS;`
 - SQL (mysql) : `SHOW VARIABLES LIKE "port";`
@@ -174,6 +177,7 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - Cisco IOS (SW-CA) : `show ip cef`
 - Cisco IOS (SW-CA) : `show ipv6 interface brief`
 - Cisco IOS (SW-CA) : `show monitor`
+- Cisco IOS (SW-CA) : `show ip interface GigabitEthernet0/1`
 - Cisco IOS (SW-CA) : `show controllers`
 - Cisco IOS (SW-CA) : `show tech-support`
 - Cisco IOS (SW-CA) : `reload cancel`

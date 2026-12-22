@@ -82,6 +82,7 @@ t('Réparation au terminal', 'sweep-coverage (neutralisation des balayages termi
 t('Réparation au terminal', 'audit-win-cli (commandes réelles Windows : émulées, signalées ou absentes à tort)', ['tests/audit-win-cli.js'], { expect: /0 absentes/ });
 t('Émulateurs', 'cmdhelp (aide-mémoire : index issu des registres réels, descriptions complètes, chaque exemple exécuté sans « commande introuvable »)', ['tests/cmdhelp.js'], { expect: /0 échec/ });
 t('Émulateurs', 'lx-groups (usermod / gpasswd / adduser, masque ACL de setfacl)', ['tests/lx-groups.js'], { expect: /0 échec/ });
+t('Émulateurs', 'lx-debian13 (commandes jouées sur un vrai Debian 13.8 : même sortie, mot pour mot)', ['tests/lx-debian13.js'], { timeout: 400, expect: /, 0 échec/ });
 t('Émulateurs', 'sql-cli (console MariaDB : comptes, GRANT, réparation de lx_db_access)', ['tests/sql-cli.js'], { expect: /0 échec/ });
 
 /* --- 3. Interface (Chromium / Playwright) --- */

@@ -12,7 +12,6 @@ const B = E.lx = { cmds: {}, sbin: {} };
 const C = B.cmds;
 const lc = s => String(s).toLowerCase();
 
-U.av('bash-errors', 'Messages d’erreur coreutils / bash en anglais (« No such file or directory », « Permission denied », « command not found »…) : formes courantes de Debian 13, reprises de mémoire.');
 U.av('ls-format', 'Mise en forme de ls (colonnes, ls -l, dates « Oct 27 07:12 », total en blocs de 1 Kio) : approximation de coreutils 9.x.');
 U.av('df-format', 'Sortie de df -h (noms de périphériques /dev/sda1, lignes udev/tmpfs et tailles de tmpfs) : valeurs plausibles d’une VM Debian 13, non issues d’une capture.');
 U.av('uname-string', 'Chaîne complète de uname -a pour le noyau 6.12.x de Debian 13 (numéro de build et date) : à vérifier.');
@@ -48,7 +47,7 @@ function LxShell(env, devId, opts) {
   E.Session.call(this, env, devId, opts);
   opts = opts || {}; const d = this.d;
   this.kind = 'bash'; this.user = opts.user || 'tech'; this.eff = null;
-  this.vars = {}; this.status = 0; this.funcs = {}; this.args = []; this.script = null; this.inFunc = false; this.depth = 0; this.ro = new Set(); this.exported = new Set(); this.flags = {}; this.umask = 0o22; this.dirs = []; this.locals = null; this.userPath = false; this.aliases = this.user === 'root' || opts.emergency ? {} : { ls: 'ls --color=auto' };   /* seul alias actif du .bashrc fourni par Debian (/etc/skel) */ this.sudoUntil = -1; this.stack = []; this.remote = opts.remote || null; this.tty = opts.tty || 'pts/0';
+  this.vars = Object.create(null); this.status = 0; this.funcs = Object.create(null); this.args = []; this.script = null; this.inFunc = false; this.depth = 0; this.ro = new Set(); this.exported = new Set(); this.flags = {}; this.umask = 0o22; this.dirs = []; this.locals = null; this.userPath = false; this.aliases = this.user === 'root' || opts.emergency ? {} : { ls: 'ls --color=auto' };   /* seul alias actif du .bashrc fourni par Debian (/etc/skel) */ this.sudoUntil = -1; this.stack = []; this.remote = opts.remote || null; this.tty = opts.tty || 'pts/0';
   this.emergency = !!opts.emergency || !!d._rt.emergency;
   if (this.emergency) { this.user = 'root'; if (d._rt.rootRO === undefined) d._rt.rootRO = true; }
   const pw = LX.user(d, this.user); this.cwd = opts.cwd || (pw ? pw.home : '/');
@@ -323,7 +322,7 @@ LxShell.prototype.unalias = function (words) {
    une erreur de syntaxe sont jouées. job : { name, text, args, sub (nouveau shell : variables, fonctions et dossier rendus à la fin), same (eval), dash, flags } */
 LxShell.prototype.script_ = function* (job, r, opts, input) {
   const keep = { script: this.script, args: this.args, funcs: this.funcs, vars: this.vars, cwd: this.cwd, prev: this.prevCwd, fn: this.inFunc, dash: this.dash, flags: this.flags, ro: this.ro, umask: this.umask, locals: this.locals }; const sio = { res: { out: r.out, mutated: false } };
-  if (!job.same) { this.script = job.name; if (job.sub) { this.dash = !!job.dash; this.args = job.args; this.vars = {}; (this.tmpEnv || []).concat([...this.exported]).forEach(k => { if (keep.vars[k] !== undefined) this.vars[k] = keep.vars[k]; }); this.funcs = {}; this.flags = Object.assign({}, job.flags); this.ro = new Set(); this.locals = null; this.inFunc = false; } else { if (job.args.length) this.args = job.args; this.inFunc = true; } }
+  if (!job.same) { this.script = job.name; if (job.sub) { this.dash = !!job.dash; this.args = job.args; this.vars = Object.create(null); (this.tmpEnv || []).concat([...this.exported]).forEach(k => { if (keep.vars[k] !== undefined) this.vars[k] = keep.vars[k]; }); this.funcs = Object.create(null); this.flags = Object.assign({}, job.flags); this.ro = new Set(); this.locals = null; this.inFunc = false; } else { if (job.args.length) this.args = job.args; this.inFunc = true; } }
   this.depth++; this.status = 0; const lines = job.text.replace(/\n$/, '').split('\n'); let from = 0, w = null; const err = (n, t) => { const m = 'bash: ' + t; sio.res.out.push(L(this.script ? (this.dash ? this.script + ': ' + n + ': ' + t.replace(/^syntax error: unexpected end of file/, 'Syntax error: end of file unexpected').replace(/^syntax error near unexpected token `(.*)'$/, 'Syntax error: "$1" unexpected') : this.script + ': line ' + n + ': ' + t) : m, 'e')); this.status = 2; };
   if (this.depth > 20) { sio.res.out.push(L('bash: fork: retry: Resource temporarily unavailable', 'e')); this.status = 254; } else while (from < lines.length && !w) {
     let to = from + 1, ast; for (;;) { ast = E.sh.parse('\n'.repeat(from) + lines.slice(from, to).join('\n')); if (!ast.incomplete || to >= lines.length) break; to++; }

@@ -1,5 +1,20 @@
 # Historique des versions
 
+## Non publié — terminal Linux recalé sur un vrai Debian 13.8
+
+### Nouveau
+- **L'interpréteur bash exécute vraiment les scripts** : `if`, `for`, `while`, `case`, fonctions, `$(…)`, `$((…))`, redirections, `here-document`, tubes, `set -e` / `-u` / `-x` / `pipefail`. `./script.sh`, `bash script.sh`, `sh -c` et `source` suivent leurs règles propres (sous-shell, dash). Non gérés, et dits comme tels : tableaux, `select`, `trap`, coprocessus.
+- **Commandes ajoutées** : `tar`, `useradd`, `userdel`, `groupadd`, `groupdel`, `pgrep`, `pkill`, `pidof`, `timeout`, `nohup`, `nice`, `md5sum`, `sha256sum`, `base64`, `mktemp`, `seq`, `expr`, `paste`, `nl`, `rev`, `cmp`, `pushd` / `popd`, `umask`, `declare`, `apt-cache policy`…
+- `sudo` et `su` tiennent compte du PATH : un compte ordinaire ne trouve pas les commandes de `/usr/sbin`, comme sur une vraie machine.
+
+### Modifié
+- **Messages relevés sur une vraie machine** : 856 commandes ont été jouées sur un Debian 13.8 ; les sorties identiques sont rejouées par `tests/lx-debian13.js`. Le reste dépend de la machine ou répond « non gérée ».
+- **apt 3** : présentation, messages et codes de retour relevés, y compris quand le DNS ou le serveur ne répond pas. Un paquet qui existe mais que le simulateur ne connaît pas n'est plus dit introuvable.
+- `ll`, `last` et `file` ne répondent plus : ils ne sont pas dans une Debian 13 de base.
+
+### Tests
+- `tests/lx-debian13.js` et ses relevés (`tests/data/debian13.json`).
+
 ## Non publié — chapitre 12, deux contrôleurs de domaine
 
 ### Nouveau

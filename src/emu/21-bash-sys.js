@@ -17,7 +17,6 @@ U.av('ss-format', 'Colonnes de « ss -tulpn » (largeurs, alignement de l’adre
 U.av('ip-format', 'Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible).');
 U.av('ping-linux-format', 'Sortie d’iputils-ping sur Debian 13 (ligne d’en-tête, temps avec décimales, statistiques) : approximation.');
 U.av('dig-format', 'Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé).');
-U.av('apt-format', 'Messages d’apt (tailles, numéros de version, lignes Get:/Fetched) : approximation ; seuls les échecs réseau suivent des libellés connus.');
 U.av('ufw-format', 'Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36.');
 U.av('mysql-banner', 'Bannière et numéro de version du client mariadb 11.8 : à vérifier.');
 U.av('mysql-errors', 'Libellés ERROR 2002 / 1045 / 1130 du client mariadb : repris de mémoire.');

@@ -17,6 +17,8 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - Cisco IOS : sous-ensemble de commandes (celles du référentiel) ; modèles de matériel (« Catalyst 2960-24TT » etc.)
   descriptifs, sorties `show` calculées depuis l'état mais textes exacts marqués « à vérifier ».
 - Linux : Debian 13 émulé (bash, systemd, apt, ssh, ufw, bind9, apache2, nginx, mariadb, cron, ACL, journalctl) ;
+  - bash : tableaux, `select`, `trap`, `shopt` et coprocessus ne sont pas interprétés (« non gérée ») ;
+  - apt : la taille des téléchargements et les dépendances tirées par un paquet ne sont pas montrées ; la version n'est donnée que si elle a été relevée ;
   `traceroute` limité, quelques journaux de fond absents.
 - Services Windows : seuls les services **modélisés** apparaissent dans `services.msc` (pas la centaine réelle).
 - Bureau à distance (mstsc) : une session par poste ; la reprise de session est simplifiée. Les pannes RDP ne sont pas
