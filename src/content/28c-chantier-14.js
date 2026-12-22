@@ -2,7 +2,7 @@
    Chapitre 14 : secrets et comptes de service (Windows LAPS, gMSA, tâche planifiée). Mécanique commune : docs/CHANTIERS.md.
 
    Monde de référence SIM.WORLDS.ch14 = START (avant la mise en place) + BUILD (ce qu'elle construit).
-   Pannes laps_* et gmsa_* : `origin: 'vecue'` = incident écrit dans un compte rendu HARDEN de l'auteur (TP1 gMSA et sauvegarde,
+   Pannes laps_* et gmsa_* : `origin: 'vécue'` = incident écrit dans un compte rendu HARDEN de l'auteur (TP1 gMSA et sauvegarde,
    TP2 LAPS et PingCastle, TP3 durcissement) ; `origin: 'classique'` = panne courante, documentée par Microsoft.
    Aucun mot de passe des comptes rendus n'est repris : ceux du jeu sont fictifs, ceux de LAPS sont tirés au sort.
    ============================================================================ */
@@ -178,7 +178,7 @@ add({ id: 'laps_droit_ecriture', base: 'ch14', track: SEC, origin: 'classique', 
   traps: ['Ramener PC-02 dans Postes dépanne ce poste, mais le prochain poste rangé dans Postes_RH aura la même panne.', 'Donner le droit de lecture une deuxième fois : c’est l’écriture par le poste qui manque.'],
   optimal: ['Comparer PC-01 et PC-02 : OU différentes', 'Journal LAPS de PC-02 : écriture refusée', 'Set-LapsADComputerSelfPermission sur Postes_RH', 'Relancer le traitement sur PC-02', 'Relire le mot de passe avec y.mercier'] });
 
-add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vecue', level: 3, title: 'DecryptionStatus Unauthorized : mots de passe chiffrés pour l’ancien groupe', skills: ['agdlp', 'gpo', 'diag'],
+add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vécue', level: 3, title: 'DecryptionStatus Unauthorized : mots de passe chiffrés pour l’ancien groupe', skills: ['agdlp', 'gpo', 'diag'],
   ticket: tk('Yanis Mercier (support N2)', 'Je vois le poste mais pas le mot de passe',
     'Bonjour, la GPO LAPS vient d’être corrigée pour que notre groupe ' + LECT + ' puisse déchiffrer les mots de passe. Le poste l’a bien reçue. Pourtant, quand je lis PC-01 ou PC-02, la ligne Password est vide et DecryptionStatus affiche Unauthorized.'),
   cause: 'Le déchiffreur est fixé au moment où le mot de passe est chiffré. Les mots de passe actuels ont été chiffrés pour les Admins du domaine, avant la correction de la GPO. Tant qu’ils n’ont pas été renouvelés, ' + LECT + ' ne peut pas les déchiffrer. Le droit de lecture (l’attribut) et le déchiffrement (son contenu) sont deux droits différents.',
@@ -211,7 +211,7 @@ add({ id: 'laps_nom_isole', base: 'ch14', track: SEC, origin: 'classique', level
   traps: ['Vider le paramètre fait repartir les rotations, mais chiffrées pour les Admins du domaine : le support 2 ne déchiffre plus rien.', 'Désactiver le chiffrement : les mots de passe seraient en clair dans l’annuaire.'],
   optimal: ['Lire le journal LAPS de PC-01 : nom isolé', 'GPO_LAPS : déchiffreur sans domaine', 'Écrire TOULOUSE\\' + LECT, 'gpupdate /force sur PC-01 et PC-02', 'Relire avec y.mercier'] });
 
-add({ id: 'laps_schema', base: 'ch14', track: SEC, origin: 'vecue', level: 2, title: 'Schéma jamais étendu : groupe Administrateurs du schéma vide', skills: ['ad-ou', 'agdlp', 'diag'],
+add({ id: 'laps_schema', base: 'ch14', track: SEC, origin: 'vécue', level: 2, title: 'Schéma jamais étendu : groupe Administrateurs du schéma vide', skills: ['ad-ou', 'agdlp', 'diag'],
   ticket: tk('Admin TSSR', 'Le script de déploiement LAPS s’est arrêté en route',
     'Bonjour, notre script de durcissement devait préparer l’annuaire pour Windows LAPS. Il s’est arrêté à l’étape « mise à jour du schéma ». La GPO et les groupes sont en place, mais aucun poste ne sauvegarde son mot de passe. Attention : l’audit exige que le groupe Administrateurs du schéma reste vide en temps normal.'),
   cause: 'Le durcissement avait vidé le groupe Administrateurs du schéma avant l’étape LAPS : Update-LapsADSchema a donc été refusé. Sans les attributs ms-LAPS, les droits n’ont pas pu être posés sur l’OU et les postes n’ont nulle part où écrire.',
@@ -295,7 +295,7 @@ add({ id: 'gmsa_jeton', base: 'ch14', track: SEC, origin: 'classique', level: 3,
   traps: ['klist purge sans -li 0x3e7 ne vide que les tickets de ta propre session, pas ceux du serveur.', 'gpupdate ne renouvelle pas les groupes d’un ordinateur.', 'Recréer le gMSA : il n’a aucun problème.'],
   optimal: ['Vérifier le groupe et le gMSA : corrects', 'Test-ADServiceAccount sur SRV-FIC : False', 'Penser au ticket du compte ordinateur', 'klist -li 0x3e7 purge, ou redémarrage', 'Test : True, relancer la tâche : 0'] });
 
-add({ id: 'gmsa_journal_mir', base: 'ch14', track: SEC, origin: 'vecue', level: 3, title: 'Sauvegarde en échec : le journal est dans le dossier en miroir', skills: ['ntfs-partage', 'diag'],
+add({ id: 'gmsa_journal_mir', base: 'ch14', track: SEC, origin: 'vécue', level: 3, title: 'Sauvegarde en échec : le journal est dans le dossier en miroir', skills: ['ntfs-partage', 'diag'],
   ticket: tk('Responsable informatique', 'Sauvegarde : les fichiers sont là, mais la tâche est en erreur',
     'Bonjour, tous les fichiers de D:\\Partages sont bien dans le dossier de sauvegarde du jour. Pourtant la tâche ' + TASK + ' se termine en erreur chaque nuit depuis que quelqu’un a « rangé le journal avec la sauvegarde ». La supervision m’alerte tous les matins. Je veux une vraie correction, pas une alerte coupée.'),
   cause: 'Le journal de robocopy est écrit dans le dossier de destination. Avec /MIR, robocopy supprime de la destination tout ce qui n’existe pas à la source : il tente donc de supprimer son propre journal, ouvert, et échoue. Le code de retour dépasse 8 et le script signale l’erreur.',
@@ -325,7 +325,7 @@ add({ id: 'gmsa_script_ouvert', base: 'ch14', track: SEC, origin: 'classique', l
   steps: ['^icacls C:.Scripts .*Utilisateurs authentifiés', '^icacls C:.Scripts .*gMSA-BACKUP'],
   optimal: ['icacls C:\\Scripts : Utilisateurs authentifiés (M)', 'Retirer cette entrée', 'Lecture et exécution pour le gMSA', 'Relancer la tâche : 0'] });
 
-add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vecue', level: 3, title: 'Compte de sauvegarde membre des Admins du domaine', skills: ['agdlp', 'ad-compte', 'diag'],
+add({ id: 'gmsa_admin_domaine', base: 'ch14', track: SEC, origin: 'vécue', level: 3, title: 'Compte de sauvegarde membre des Admins du domaine', skills: ['agdlp', 'ad-compte', 'diag'],
   ticket: tk('Responsable sécurité', 'Rapport d’audit : ' + SVC + '$ est Admin du domaine',
     'Bonjour, le rapport d’audit de l’annuaire signale que le compte de service ' + SVC + '$ est membre des Admins du domaine. Il ne sauvegarde qu’un seul serveur, SRV-FIC. Ramenez-le au strict nécessaire, mais la sauvegarde de ce soir doit passer.'),
   cause: 'Le gMSA a été ajouté aux Admins du domaine pour que la sauvegarde puisse lire tous les dossiers. Le script utilise robocopy /B, qui demande seulement les privilèges de sauvegarde : le groupe local Opérateurs de sauvegarde de SRV-FIC suffit.',

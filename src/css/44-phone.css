@@ -31,7 +31,13 @@ html:not(.phone) .gbar .gmore { display: none; }
 .phone #app { height: 100vh; height: var(--app-h, 100dvh); }
 .phone .screen { padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); }
 .phone .grid.c2, .phone .grid.c3, .phone .grid.c5 { grid-template-columns: minmax(0, 1fr); }
-.phone .screen, .phone .modal { overflow-wrap: anywhere; }
+.phone .screen, .phone .modal { overflow-wrap: break-word; }
+.phone .screen.home .cnav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.phone .screen.home .cnav .cnavb { padding: 12px 4px; justify-content: center; text-align: center; } .phone .screen.home .cnav .cnavb b { font-size: 13px; letter-spacing: .02em; }
+.phone .screen .htuto, .phone .screen .pdaily, .phone .screen .chcard { flex-wrap: wrap; }
+.phone .screen :is(.htuto, .pdaily, .chcard) > div:not(.htutoi):not(.chic):not(.pdi) { flex: 1 1 0; min-width: 0; }
+.phone .screen :is(.htuto, .pdaily, .chcard) > .btn.primary { flex: 1 1 100%; min-height: 44px; }
+.phone .screen.dsimple { padding-left: 14px; padding-right: 14px; } .phone .screen .dhero { padding: 22px 18px; }
 
 /* barre du haut : temps, indice, clôture ; le reste derrière « ⋯ » */
 .phone .gbar { gap: 8px; padding: 6px 8px; min-height: 48px; z-index: 40; position: relative; }
@@ -110,3 +116,17 @@ html:not(.phone) .gbar .gmore { display: none; }
 .phone .w10btn { min-height: 30px; }
 .phone .ctx { max-width: calc(100vw - 8px); max-height: 80vh; overflow: auto; } .phone .ctxi { flex-wrap: wrap; white-space: normal; }
 .phone .ctx.sub { position: static; width: 100%; max-height: none; border: 0; box-shadow: none; padding-left: 14px; background: #e6e6e6; }   /* sous-menu : déplié sous son entrée */
+
+/* pare-feu : menus sur deux lignes, liste déroulante sur toute la largeur, champs sous leur libellé, tableaux qui défilent dans leur cadre */
+.phone .desk .pfw-nav { flex-wrap: wrap; height: auto; }
+.phone .desk .pfw-brand { flex: 1 1 100%; padding: 6px 14px 0; font-size: 17px; }
+.phone .desk .pfw-mi { position: static; height: 38px; padding: 0 9px; font-size: 13px; }
+.phone .desk .pfw-dd { left: 0; right: 0; top: 100%; min-width: 0; max-height: 50vh; overflow: auto; }
+.phone .desk .pfw-dd a { padding: 9px 18px; }
+.phone .desk .pfw-right { display: none; }
+.phone .desk .pfw-main { padding: 0 10px 30px; }
+.phone .desk .pfw-pb { overflow-x: auto; }
+@media (max-width: 760px) {
+  .phone .desk .pfw-grid { grid-template-columns: minmax(0, 1fr); }
+  .phone .desk .pfw-fg { flex-direction: column; } .phone .desk .pfw-lbl { width: auto; text-align: left; padding: 0 0 4px; } .phone .desk .pfw-inp { flex: none; width: 100%; }
+}

@@ -123,4 +123,6 @@ add('evt:Microsoft-Windows-Security-Auditing:4771', NV, 'engine/30-win.js, engin
 add('evt:Microsoft-Windows-LAPS:10064', 'masque', 'engine/37-laps-gmsa.js', 'refus d’écriture des attributs Windows LAPS : le texte est calqué sur 10065 (documenté pour l’ancien LAPS), le numéro n’a pas été trouvé dans la documentation');
 /* chapitre 14 : erreurs du module ScheduledTasks */
 ['0x80070534', '0x8007052E', '0x800700B7', '0x80041326', '0xFFFD0000'].forEach(x => add('hex:' + x, NV, 'emu/15-laps-gmsa.js (tâches planifiées)'));
+/* gestion des comptes (chapitre 12) : 4724 relevé sur une capture de TP ; les autres d'après la documentation Microsoft. Le statut reste au projet. */
+[4720, 4722, 4724, 4725, 4726].forEach(id => add('evt:Microsoft-Windows-Security-Auditing:' + id, NV, 'engine/37-ad-repl.js'));
 })(typeof globalThis !== 'undefined' ? globalThis : window);

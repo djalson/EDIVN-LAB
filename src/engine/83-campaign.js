@@ -33,10 +33,13 @@ C.devChapter = function (id) {
 C.scope = function (n) { const out = []; C.chapters().forEach(c => { if (c.n <= n) c.devices.forEach(d => { if (out.indexOf(d) < 0) out.push(d); }); }); return out; };
 C.sites = function (n) { const out = []; C.chapters().forEach(c => { if (c.n <= n) c.sites.forEach(s => { if (out.indexOf(s) < 0) out.push(s); }); }); return out; };
 
+/* équipements propres au monde d'un chapitre (SRV-DC3 au chapitre 12) : ils n'existent pas dans l'infrastructure d'origine */
+C.extraDevs = n => { const out = []; C.ext().forEach(c => { if (n === undefined || c.n === n) (c.extraDevices || []).forEach(d => { if (out.indexOf(d) < 0) out.push(d); }); }); return out; };
+
 /* équipements nommés par une panne instanciée (injection, corrections, sondes, ticket) */
 let devRe = null;
 C.devsOf = function (inst) {
-  if (!devRe) { const ids = Object.keys(SIM.buildHealthyWorld().dev); devRe = ids.map(id => [id, new RegExp('(^|[^A-Za-z0-9-])' + id.replace(/-/g, '\\-') + '([^A-Za-z0-9-]|$)')]); }
+  if (!devRe) { const ids = Object.keys(SIM.buildHealthyWorld().dev); C.extraDevs().forEach(d => { if (ids.indexOf(d) < 0) ids.push(d); }); devRe = ids.map(id => [id, new RegExp('(^|[^A-Za-z0-9-])' + id.replace(/-/g, '\\-') + '([^A-Za-z0-9-]|$)')]); }
   const js = JSON.stringify([inst.inject, inst.fix, inst.fixes, inst.probes, inst.roots, inst.ticket && inst.ticket.from, inst.verify]);
   return devRe.filter(x => x[1].test(js)).map(x => x[0]);
 };
@@ -175,11 +178,15 @@ C.exam = function (p, n, seed, opts) {
   const def = SIM.faults.find(d => d.id === tk.anchor);
   return { level: def.level, mode: 'timed', seed: C.seedInScope(def, 'exam|' + n + '|t' + tk.sk, n), parts: 1, faultId: def.id, camp };
 };
+/* monde de référence d'une mission (clé de SIM.WORLDS) : celui de sa panne, ou celui que construit sa mise en place ; '' pour l'infrastructure d'origine */
+C.worldOf = m => { for (const pt of m.parts) { if (pt.base) return pt.base; const c = C.ext().find(x => x.setup === pt.id); if (c && c.world) return c.world; } return ''; };
 /* périmètre affiché pendant une mission de campagne : celui du chapitre, complété des équipements que la panne nomme */
 C.missionScope = function (m) {
   if (!m.camp) return null;
   const n = Math.max(m.camp.ch, 1); const devs = C.scope(n).slice(); const sites = C.sites(n).slice();
   m.parts.forEach(pt => C.devsOf(pt).forEach(d => { if (devs.indexOf(d) < 0) devs.push(d); }));
+  /* une panne d'un chapitre à monde propre montre tous ses équipements, même ceux que son énoncé ne nomme pas */
+  const wk = C.worldOf(m); C.ext().filter(c => c.world && c.world === wk).forEach(c => C.extraDevs(c.n).forEach(d => { if (devs.indexOf(d) < 0) devs.push(d); }));
   return { devs, sites, n };
 };
 

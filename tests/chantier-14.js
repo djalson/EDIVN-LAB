@@ -56,7 +56,7 @@ console.log('== A. isolation');
   const mine = SIM.faults.filter(isCh);
   ok(mine.length === 14 && mine.every(d => d.track === 'securisation'), '14 missions, toutes du parcours de sécurisation');
   ok(mine.filter(d => d.kind === 'setup').length === 1 && mine.filter(d => d.base === 'ch14').length === 13, 'une mise en place, treize pannes sur le monde ch14');
-  ok(mine.filter(d => d.kind !== 'setup').every(d => d.origin === 'vecue' || d.origin === 'classique'), 'chaque panne est marquée vécue ou classique');
+  ok(mine.filter(d => d.kind !== 'setup').every(d => d.origin === 'vécue' || d.origin === 'classique'), 'chaque panne est marquée vécue ou classique');
   let leaked = 0; for (let lv = 1; lv <= 4; lv++) for (let s = 0; s < 150; s++) if (isCh(G.pick(lv, 'b' + s, blank(), {}))) leaked++;
   ok(leaked === 0, 'aucune mission du chapitre sur 600 tirages');
   ok(F.bundleCandidates().every(d => !isCh(d)), 'aucune mission du chapitre dans les missions composées');
@@ -71,8 +71,8 @@ console.log('== A. isolation');
 /* ------------------------------------------------------------------ B. campagne */
 console.log('== B. campagne');
 {
-  const p = G.cleanProfile(null); for (let i = 1; i <= 11; i++) p.camp.exams[i] = 80;
-  ok(!C.chapterState(p, 14).unlocked, 'campagne terminée mais chapitre 13 non validé : chapitre 14 verrouillé');
+  const p = G.cleanProfile(null); for (let i = 1; i <= 12; i++) p.camp.exams[i] = 80;
+  ok(!C.chapterState(p, 14).unlocked, 'campagne et chapitre 12 validés mais pas le chapitre 13 : chapitre 14 verrouillé');
   p.camp.exams[13] = 80; const s = C.chapterState(p, 14);
   ok(s.unlocked && s.setup === SETUP && !s.setupDone && !s.examReady && s.pool === 13, 'examen du chapitre 13 réussi : le chapitre 14 s’ouvre, mise en place d’abord');
   ok(C.next(p, 14, 'x').faultId === SETUP, 'premier ticket : la mise en place');

@@ -15,8 +15,8 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   /* ---- 1. campagne */
   await p.goto(URL); await p.waitForFunction(() => window.SIM_APP); await wait(300);
   const exams = list => p.evaluate(l => { const q = SIM.game.profile(); l.forEach(i => { q.camp.exams[i] = 80; }); SIM.game.saveProfile(q); SIM_APP.home(); }, list);
-  const node = '.cpathx .cnode >> nth=1';
-  await exams([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); await wait(300); await p.click('.cnavb[data-tab=camp]');
+  const node = '.cpathx .cnode[data-ch="14"]';
+  await exams([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); await wait(300); await p.click('.cnavb[data-tab=camp]');
   chk('campagne terminée : le chapitre 14 attend le 13', await p.$eval(node, e => e.disabled));
   await exams([13]); await wait(300); await p.click('.cnavb[data-tab=camp]');
   chk('examen du chapitre 13 réussi : le chapitre 14 s’ouvre', await p.$eval(node, e => !e.disabled));

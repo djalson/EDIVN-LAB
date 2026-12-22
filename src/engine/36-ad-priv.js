@@ -25,7 +25,7 @@ PR.pidOf = (A, who) => AD.pid(A, who);
 const isAncestorOrSelf = (anc, dn) => lc(dn) === lc(anc) || lc(dn).endsWith(',' + lc(anc));
 PR.isAdmin = (A, tok) => tok.has(lc(A.netbios) + '\\admins du domaine') || tok.has('builtin\\administrateurs');
 PR.hasRight = function (W, A, sam, dn, right) {
-  const tok = AD.token(W, A.domain, sam);
+  const tok = AD.token(W, A.domain, sam, { A });
   if (PR.isAdmin(A, tok)) return true;
   return PR.aces(A).some(a => a.right === right && isAncestorOrSelf(a.dn, dn) && tok.has(lc(PR.pidOf(A, a.who))));
 };
@@ -37,7 +37,7 @@ PR.canCreateComputer = function (W, A, sam, dn) {
   dn = dn || PR.computersContainer(A);
   const u = AD.userOf(A, sam); if (!u || u.enabled === false) return { ok: false, code: 'nouser', dn };
   if (!PR.containerExists(A, dn)) return { ok: false, code: 'nocontainer', dn };
-  const tok = AD.token(W, A.domain, sam);
+  const tok = AD.token(W, A.domain, sam, { A });
   if (PR.isAdmin(A, tok)) return { ok: true, via: 'admin', dn };
   if (PR.hasRight(W, A, sam, dn, 'createComputer')) return { ok: true, via: 'delegation', dn };
   if (PR.createdByQuota(A, sam) < PR.quota(A)) return { ok: true, via: 'quota', dn };
@@ -63,7 +63,7 @@ PR.resultant = function (W, A, sam) {
   const by = list => list.slice().sort((a, b) => (a.precedence - b.precedence) || (a.name < b.name ? -1 : 1))[0] || null;
   const direct = PR.psos(A).filter(p => (p.appliesTo || []).some(x => lc(x) === lc(u.sam)));
   if (direct.length) return by(direct);
-  const tok = AD.token(W, A.domain, u.sam);
+  const tok = AD.token(W, A.domain, u.sam, { A });
   const globals = A.groups.filter(gr => gr.scope === 'Global' && tok.has(lc(A.netbios) + '\\' + lc(gr.name))).map(gr => lc(gr.name));
   return by(PR.psos(A).filter(p => (p.appliesTo || []).some(x => globals.indexOf(lc(x)) >= 0)));
 };

@@ -36,7 +36,7 @@ UI.winLogon = function (W, d, raw, pwd, opts) {
 /* le mot de passe respecte-t-il la stratégie du domaine ? (même contrôle que net user) */
 function pwdPolicyOk(W, d, np) {
   if (!d.win.domain) return true;
-  const dc = AD.byDomain(W, d.win.domain); if (!dc) return true;
+  const dc = AD.dcFor(W, d.id, d.win.domain); if (!dc) return true;
   const pol = AD.passwordPolicy(W, dc.win.ad); const cx = /[A-Z]/.test(np) && /[a-z]/.test(np) && /\d|[^A-Za-z0-9]/.test(np);
   return !(np.length < pol.minPwdLen || (pol.complexity && !cx));
 }
@@ -177,7 +177,7 @@ P.changePwd = function (root, card, name, r) {
   const go = () => {
     if (a.value !== b.value) { err.textContent = 'Les mots de passe ne correspondent pas.'; err.classList.remove('hidden'); return; }
     if (!pwdPolicyOk(self.W, d, a.value)) { err.textContent = 'Impossible de mettre à jour votre mot de passe. La valeur fournie pour le nouveau mot de passe ne respecte pas la longueur, la complexité ou l’historique requis par le domaine.'; err.classList.remove('hidden'); return; }
-    AD.setPassword(self.W, d.win.domain, sam, a.value, false); self.env.touch('pwdchange');
+    AD.setPassword(self.W, d.win.domain, sam, a.value, false, AD.dcFor(self.W, d.id, d.win.domain)); self.env.touch('pwdchange');
     self.run.act(self.devId, 'Changement du mot de passe de ' + sam + ' à l’ouverture de session', { kind: 'ui', mutates: true });
     const r2 = UI.winLogon(self.W, d, name, a.value); if (!r2.ok) { err.textContent = r2.msg; err.classList.remove('hidden'); return; }
     self.welcome(root, card, name, r2);

@@ -69,8 +69,9 @@ console.log('== A. isolation du parcours de sécurisation');
 {
   const priv = SIM.faults.filter(d => /^priv_/.test(d.id));
   ok(priv.length === 5 && priv.every(d => d.track === 'securisation'), 'cinq missions, toutes du parcours « securisation »');
-  const nOrig = SIM.faults.filter(d => !d.track).length, nSec = SIM.faults.filter(d => d.track === 'securisation').length;   /* pannes hors parcours de sécurisation (187 à l'origine, 191 avec HSRP) */
-  ok(SIM.faults.filter(SIM.mainDraw).length === nOrig && SIM.faults.length === nOrig + nSec, nOrig + ' pannes d’origine + ' + nSec + ' missions de sécurisation (le catalogue d’origine est intact)');
+  const orig = SIM.faults.filter(d => d.track !== 'securisation'), sec = SIM.faults.filter(d => d.track === 'securisation');   /* les autres chapitres de sécurisation ont leur propre test */
+  const nOrig = orig.length;   /* pannes hors parcours de sécurisation (187 à l'origine, 191 avec HSRP) */
+  ok(SIM.faults.filter(SIM.mainDraw).length === nOrig && SIM.faults.length === nOrig + sec.length && nOrig === 191, nOrig + ' pannes d’origine + ' + sec.length + ' missions de sécurisation (le catalogue d’origine est intact)');
   ok(priv.filter(d => d.kind === 'setup').length === 1 && priv.filter(d => d.base === 'ch13').length === 4, 'une mise en place, quatre pannes sur le monde de référence ch13');
   /* aucun tirage d'origine ne les sert : niveaux 1 à 4, mode Admin / Cyber / Chaos, missions composées, événements, compétence imposée */
   let leaked = 0;
@@ -87,10 +88,10 @@ console.log('== A. isolation du parcours de sécurisation');
   /* chapitres 1 à 11 : effectifs et périmètre inchangés */
   ok(C.last() === 11 && C.chapters().length === 11, 'la campagne d’origine compte toujours 11 chapitres');
   ok(C.chapters().map(c => C.pool(c.n).length).join() === '13,24,32,15,22,14,29,12,9,16,4', 'effectifs des 11 chapitres inchangés : ' + C.chapters().map(c => C.pool(c.n).length).join());
-  ok(SIM.faults.filter(d => !d.track).every(d => C.faultChapter(d) <= 11), 'aucune panne d’origine ne glisse vers un chapitre de sécurisation');
+  ok(orig.every(d => C.faultChapter(d) <= 11), 'aucune panne d’origine ne glisse vers un chapitre de sécurisation');
   ok(C.devChapter('SRV-DC1') === 2 && C.scope(11).indexOf('SRV-DC1') >= 0 && C.ext().every(c => c.devices.length === 0), 'le chapitre 13 n’ajoute aucun équipement au périmètre');
   /* aucune panne d'origine n'utilise les champs ajoutés */
-  ok(SIM.faults.filter(d => !d.track).every(d => d.base === undefined && d.kind === undefined && d.verifyAll === undefined && d.track === undefined), 'les 187 pannes d’origine ne portent ni base, ni kind, ni verifyAll, ni track');
+  ok(orig.every(d => d.base === undefined && d.kind === undefined && d.verifyAll === undefined && d.track === undefined), 'les 187 pannes d’origine ne portent ni base, ni kind, ni verifyAll, ni track');
   /* le monde sain ne porte aucun des champs du chapitre */
   const A = SIM.buildHealthyWorld({ seed: 1 }).dev['SRV-DC1'].win.ad;
   ok(A.machineQuota === undefined && A.computersContainer === undefined && A.aces === undefined && A.psos === undefined && PR.quota(A) === 10, 'le monde sain garde le quota par défaut (10), CN=Computers, aucune PSO');
@@ -100,11 +101,13 @@ console.log('== A. isolation du parcours de sécurisation');
 console.log('== B. campagne : ouverture, mise en place d’abord, examen');
 {
   const p = G.cleanProfile(null); const S0 = C.state(p);
-  ok(S0.ext.length >= 1 && S0.ext[0].n === 13 && S0.ext[0].unlocked === false, 'profil neuf : le chapitre 13 est verrouillé');
+  ok(S0.ext.some(c => c.n === 13) && S0.ext.every(c => c.unlocked === false), 'profil neuf : le chapitre 13 est verrouillé');
   ok(S0.chapters.length === 11 && S0.current === 1, 'profil neuf : la campagne d’origine est inchangée (11 chapitres, chapitre 1)');
   for (let i = 1; i <= 10; i++) p.camp.exams[i] = 80;
   ok(!C.chapterState(p, 13).unlocked, 'examens 1 à 10 réussis : le chapitre 13 reste verrouillé');
   p.camp.exams[11] = 80;
+  /* l'ordre des chapitres est conservé : les chapitres de sécurisation qui précèdent le 13 se terminent d'abord */
+  C.ext().filter(c => c.n < 13).forEach(c => { ok(!C.chapterState(p, 13).unlocked, 'chapitre 13 verrouillé tant que l’examen du chapitre ' + c.n + ' n’est pas réussi'); p.camp.exams[c.n] = 80; });
   const st = C.chapterState(p, 13);
   ok(C.finished(p) && st.unlocked && st.setup === 'priv_mise_en_place' && !st.setupDone && !st.examReady && st.pool === 4 && st.need === 3, 'campagne terminée : le chapitre 13 s’ouvre, mise en place à faire, 4 pannes, 3 à valider');
   const nx = C.next(p, 13, 's1');
@@ -122,7 +125,7 @@ console.log('== B. campagne : ouverture, mise en place d’abord, examen');
   const ex = C.exam(p, 13, 'e1', { k: 0 }); ok(PRIV.indexOf(ex.faultId) >= 0 && ex.camp.exam === true && ex.parts === 1, 'ticket d’examen : une panne du chapitre');
   ok(C.examSet(13).length === 4 && new Set(C.examSet(13).map(t => t.anchor)).size === 4, 'série d’examen : 4 tickets, 4 pannes différentes');
   /* enregistrement d'une mise en place réussie par Game.record */
-  const q = G.cleanProfile(null); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80;
+  const q = G.cleanProfile(null); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80; C.ext().filter(c => c.n < 13).forEach(c => { q.camp.exams[c.n] = 80; });
   const m = G.create({ seed: 'r1', level: 'confirme', mode: 'free', faultId: 'priv_mise_en_place', camp: { ch: 13, review: false, setup: true }, clock, profile: q });
   m.check(); doSetup(m, { withTests: true });
   m.check(); ok(m.state === 'done' && m.result.passed, 'mise en place réussie : mission close et validée (' + (m.result && m.result.total) + ')');

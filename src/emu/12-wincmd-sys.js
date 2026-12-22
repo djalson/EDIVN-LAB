@@ -34,6 +34,8 @@ W_.svcTarget = function (s, serverArg) {
   if (c.state !== 'open' || c2.state !== 'open') return { err: 1722 };
   const t = s.W.d(c.dstDev);
   if (!t.win) return { err: 1722 };
+  /* console d'administrateur sur un contrôleur de domaine : elle administre les autres machines de son domaine sans session interactive déclarée */
+  if (s.d.win.ad && s.elevated && !s.d._rt.session && t.win.domain && lc(t.win.domain) === lc(s.d.win.domain)) return { dev: t };
   const tok = W_.token(s.W, s.d); if (!s.d._rt.session || (tok.indexOf ? false : !tok.has('builtin\\administrateurs'))) return { err: 5 };
   if (!tok.has('builtin\\administrateurs') && !(s.d._rt.session && s.d._rt.session.local)) return { err: 5 };
   return { dev: t };
@@ -236,7 +238,7 @@ C.net = C.net1 = (s, a, o, r) => {
   /* ---- net accounts ---- */
   if (verb === 'accounts') {
     let pol = null;
-    if (a.some(x => /^\/domain$/i.test(x)) && d.win.domain) { const dc = AD.byDomain(W, d.win.domain); const c = dc && N.connect(W, d.id, N.l3up(W, dc)[0].ip, 'tcp', 389); if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]); pol = AD.passwordPolicy(W, dc.win.ad); }
+    if (a.some(x => /^\/domain$/i.test(x)) && d.win.domain) { const dc = AD.dcFor(W, d.id, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389); if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]); pol = AD.passwordPolicy(W, dc.win.ad); }
     pol = pol || { minPwdLen: 0, maxPwdAgeDays: 42, minPwdAgeDays: 0, history: 24, lockoutThreshold: 0, lockoutDurationMin: 10, lockoutWindowMin: 10 };
     const P = (k, v) => o.l(E.padR(k, 66) + v);
     P('Forcer la déconnexion des utilisateurs après l’expiration des heures de connexion ?:', 'Oui'); P('Durée de vie minimale du mot de passe (jours):', pol.minPwdAgeDays); P('Durée de vie maximale du mot de passe (jours):', pol.maxPwdAgeDays); P('Longueur minimale du mot de passe:', pol.minPwdLen); P('Longueur de l’historique des mots de passe conservés:', pol.history);
@@ -263,7 +265,7 @@ C.net = C.net1 = (s, a, o, r) => {
     let A = null, dcDev = null;
     if (dom) {
       if (!d.win.domain) return netErr(o, r, 1355, NET_MSG[1355]);
-      dcDev = AD.byDomain(W, d.win.domain); const l3 = dcDev && N.l3up(W, dcDev)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
+      dcDev = AD.dcFor(W, d.id, d.win.domain); const l3 = dcDev && N.l3up(W, dcDev)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
       if (!c || c.state !== 'open' || !WIN.svcRunning(dcDev, 'NTDS')) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.', 'e'); o.blank(); return netErr(o, r, 1355, NET_MSG[1355]); }
       A = dcDev.win.ad; if (!args.length) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); }
     }
@@ -291,7 +293,7 @@ C.net = C.net1 = (s, a, o, r) => {
       o.l('La commande s’est terminée correctement.'); return;
     }
     if (dom) {
-      const pol = AD.passwordPolicy(W, A); const tok = AD.token(W, d.win.domain, u.sam); const groups = A.groups.filter(g2 => tok.has(lc(A.netbios) + '\\' + lc(g2.name))).map(g2 => '*' + g2.name);
+      const pol = AD.passwordPolicy(W, A); const tok = AD.token(W, d.win.domain, u.sam, { A }); const groups = A.groups.filter(g2 => tok.has(lc(A.netbios) + '\\' + lc(g2.name))).map(g2 => '*' + g2.name);
       const pwdDate = new Date(W.clock.base - AD.pwdAgeDays(W, u) * 86400000); const exp = u.pwdNeverExpires ? 'Jamais' : E.frDateTime(new Date(pwdDate.getTime() + pol.maxPwdAgeDays * 86400000));
       const P = (k, v) => o.l(E.padR(k, 37) + v);
       o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); o.blank();
@@ -315,7 +317,7 @@ C.net = C.net1 = (s, a, o, r) => {
       o.l('La commande s’est terminée correctement.'); return;
     }
     if (!d.win.domain || !flags.includes('/domain')) return netErr(o, r, 1355, NET_MSG[1355]);
-    const dc = AD.byDomain(W, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
+    const dc = AD.dcFor(W, d.id, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
     if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]);
     const A = dc.win.ad;
     if (!args.length) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); o.blank(); o.l('Comptes de groupes de \\\\' + dc.name); o.blank(); o.l('-------------------------------------------------------------------------------'); A.groups.filter(x => x.scope === 'Global').forEach(x => o.l('*' + x.name)); o.l('La commande s’est terminée correctement.'); return; }
@@ -351,9 +353,9 @@ C.gpupdate = (s, a, o, r) => {
 C.gpresult = (s, a, o, r) => {
   const d = s.d, W = s.W; const fl = a.map(lc);
   if (!d.win.domain) { o.blank(); o.l('INFORMATION : cet ordinateur n’est pas joint à un domaine.'); return; }
-  const user = W_.sessionUser(d); const sc = fl.indexOf('/scope') >= 0 ? fl[fl.indexOf('/scope') + 1] : null;
+  const user = W_.sessionUser(d) || s.user || 'Administrateur'; const sc = fl.indexOf('/scope') >= 0 ? fl[fl.indexOf('/scope') + 1] : null;
   if (!fl.includes('/r') && !fl.includes('/v') && !fl.includes('/h')) { o.l('Utilisation : GPRESULT [/S système [/U nom_utilisateur [/P [mot_de_passe]]]] [/SCOPE portée] [/USER nom_utilisateur_cible] [/R | /V | /Z | /X nom_fichier | /H nom_fichier] [/F] [/?]'); return; }
-  const gp = d._rt.gp || {}; const A = AD.byDomain(W, d.win.domain); const info = AD.rsop(W, d.id, user);
+  const gp = d._rt.gp || {}; const A = AD.dcFor(W, d.id, d.win.domain); const info = AD.rsop(W, d.id, user);
   const dt = W.nowOf(d.id);
   o.blank(); o.l('Outil Résultat de stratégie du système d’exploitation Microsoft (R) Windows (R) v2.0'); o.l('© 2018 Microsoft Corporation. Tous droits réservés.'); o.blank(); o.l('Créé le ' + E.frDate(dt) + ' à ' + E.frTime(dt)); o.blank(); o.blank();
   o.l('Données RSOP pour ' + W_.whoami(W, d, user).replace(/^[^\\]+/, W_.netbios(W, d)) + ' sur ' + d.name.toUpperCase() + ' : Mode de journalisation'); o.l('-------------------------------------------------------------------'); o.blank();
@@ -367,7 +369,7 @@ C.gpresult = (s, a, o, r) => {
     o.l('    Les objets de stratégie de groupe suivants n’ont pas été appliqués, car ils ont été filtrés'); o.l('    ----------------------------------------------------------------------------------------'); if (!skipped.length) o.l('        N/A');
     skipped.forEach(x => { o.l('        ' + x.name); o.l('            Filtrage :  ' + (/sécurité|lecture/.test(x.reason) ? 'Refusé (Sécurité)' : /désactiv/.test(x.reason) ? 'Désactivé (' + (/lien/.test(x.reason) ? 'Lien' : /configuration/.test(x.reason) ? 'Configuration' : 'GPO') + ')' : x.reason)); o.blank(); });
     o.blank();
-    const tok = comp ? AD.token(W, d.win.domain, d.name + '$', { computer: true }) : AD.token(W, d.win.domain, user);
+    const tok = comp ? AD.token(W, d.win.domain, d.name + '$', { computer: true, A: A && A.win.ad }) : AD.token(W, d.win.domain, user, { A: A && A.win.ad });
     o.l('    ' + (comp ? 'L’ordinateur' : 'L’utilisateur') + ' fait partie des groupes de sécurité suivants :'); o.blank();
     W_.tokenNames(W, d, tok).forEach(x => o.l('        ' + x)); o.blank();
   };
@@ -385,7 +387,7 @@ C.nltest = (s, a, o, r) => {
     const dc = dom && AD.locateDC(W, d.id, dom);
     if (!dc || !dc.ok) { o.l('Échec de l’obtention du nom de DC : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); o.l('La commande a échoué : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); r.ok = false; return; }
     const A = dc.dev.win.ad; o.l('           DC: \\\\' + W_.fqdn(dc.dev)); o.l('      Adresse: \\\\' + dc.ip); o.l('GUID du domaine: ' + [U.hash8(A.domain), U.hash8(A.domain + 'a').slice(0, 4), U.hash8(A.domain + 'b').slice(0, 4), U.hash8(A.domain + 'c').slice(0, 4), U.hash8(A.domain + 'd') + U.hash8(A.domain + 'e').slice(0, 4)].join('-')); o.l('Nom du domaine: ' + A.domain); o.l('  Nom de la forêt: ' + A.domain); o.l('Nom du site du contrôleur de domaine: Default-First-Site-Name'); o.l('Nom du site de l’ordinateur: Default-First-Site-Name');
-    o.l('Indicateurs: PDC GC DS LDAP KDC TIMESERV GTIMESERV WRITABLE DNS_DC DNS_DOMAIN DNS_FOREST CLOSE_SITE FULL_SECRET WS DS_8 DS_9 DS_10'); o.l('La commande s’est terminée correctement'); s.env.advance(1); return;
+    o.l('Indicateurs: ' + (AD.isPdc(dc.dev) ? 'PDC ' : '') + 'GC DS LDAP KDC TIMESERV ' + (AD.isPdc(dc.dev) ? 'GTIMESERV ' : '') + 'WRITABLE DNS_DC DNS_DOMAIN DNS_FOREST CLOSE_SITE FULL_SECRET WS DS_8 DS_9 DS_10'); o.l('La commande s’est terminée correctement'); s.env.advance(1); return;
   }
   if ((m = t.match(/\/(sc_query|sc_verify):(\S+)/i))) {
     const dom = m[2]; const w = d.win;
@@ -396,22 +398,26 @@ C.nltest = (s, a, o, r) => {
     o.l('Flags: 30 HAS_IP  HAS_TIMESERV'); o.l('Trusted DC Name \\\\' + W_.fqdn(dc.dev)); o.l('Trusted DC Connection Status Status = 0 0x0 NERR_Success'); o.l('Trust Verification Status = 0 0x0 NERR_Success'); o.l('La commande s’est terminée correctement'); return;
   }
   if (/\/dsregdns/i.test(t)) { if (!s.elevated) { o.l('Accès refusé.', 'e'); r.ok = false; return; } if (!d.win.ad) { o.l('Cette commande n’est disponible que sur un contrôleur de domaine.', 'e'); r.ok = false; return; } AD.registerDcRecords(W, d.id); s.env.touch('regdns'); r.mutated = true; o.l('Les enregistrements DNS du contrôleur de domaine ont été inscrits.'); o.l('La commande s’est terminée correctement'); U.av('nltest-dsregdns', 'nltest /dsregdns : libellé de confirmation non vérifié.'); return; }
-  if (/\/dclist:(\S+)/i.test(t)) { m = t.match(/\/dclist:(\S+)/i); const dev = AD.byDomain(W, m[1]); if (!dev) { o.l('Impossible d’obtenir la liste des contrôleurs de domaine : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); r.ok = false; return; } o.l('Obtient la liste des contrôleurs de domaine dans le domaine \'' + m[1] + '\':'); o.l('    ' + W_.fqdn(dev) + ' [PDC]  [DS] Site: Default-First-Site-Name'); o.l('La commande s’est terminée correctement'); return; }
+  if (/\/dclist:(\S+)/i.test(t)) { m = t.match(/\/dclist:(\S+)/i); const dev = AD.byDomain(W, m[1]); if (!dev) { o.l('Impossible d’obtenir la liste des contrôleurs de domaine : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); r.ok = false; return; } o.l('Obtient la liste des contrôleurs de domaine dans le domaine \'' + m[1] + '\':'); AD.dcs(W, m[1]).forEach(x => o.l('    ' + W_.fqdn(x) + (AD.isPdc(x) ? ' [PDC] ' : '       ') + ' [DS] Site: Default-First-Site-Name')); o.l('La commande s’est terminée correctement'); return; }
   o.l('Utilisation : nltest [/OPTIONS]', 'e'); r.ok = false;
 };
 /* Resynchronisation de l'horloge (w32tm /resync, bouton « Synchroniser maintenant ») : applique la source de temps du poste */
+/* contrôleur secondaire : sa source de temps est l'émulateur PDC du domaine, pas Internet */
+const timePdc = (W, d) => (d.win.ad && !AD.isPdc(d) ? AD.dcs(W, d.win.ad.domain).find(AD.isPdc) || null : null);
 W_.timeResync = function (W, d) {
+  const pdc = timePdc(W, d);
+  if (pdc) { const n = N.resolve(W, d.id, W_.fqdn(pdc), { noCache: true }); const c = n.ok ? N.connect(W, d.id, n.ip, 'tcp', 389) : null; if (!c || c.dstDev !== pdc.id || c.state !== 'open' || !WIN.svcRunning(pdc, 'W32Time')) return { ok: false }; d.clockSkewMin = pdc.clockSkewMin || 0; return { ok: true }; }
   if (d.win.ad) { const net = N.ping(W, d.id, '8.8.8.8'); if (!net.ok) return { ok: false }; d.clockSkewMin = 0; return { ok: true }; }
   if (d.win.domain) { const dc = AD.locateDC(W, d.id, d.win.domain); if (!dc.ok) return { ok: false }; d.clockSkewMin = dc.dev.clockSkewMin || 0; return { ok: true }; }
   d.clockSkewMin = 0; return { ok: true };
 };
 C.w32tm = (s, a, o, r) => {
   const d = s.d, W = s.W; const t = a.join(' ').toLowerCase();
-  const src = () => { if (d.win.ad) return 'Local CMOS Clock'; if (!d.win.domain) return 'time.windows.com,0x9'; const dc = AD.locateDC(W, d.id, d.win.domain); return dc.ok ? W_.fqdn(dc.dev) : 'Local CMOS Clock'; };
+  const src = () => { const pdc = timePdc(W, d); if (pdc) return W_.fqdn(pdc); if (d.win.ad) return 'Local CMOS Clock'; if (!d.win.domain) return 'time.windows.com,0x9'; const dc = AD.locateDC(W, d.id, d.win.domain); return dc.ok ? W_.fqdn(dc.dev) : 'Local CMOS Clock'; };
   if (/\/query/.test(t) && /\/status/.test(t)) {
     if (!WIN.svcRunning(d, 'W32Time')) { o.l('Le service de temps Windows n’est pas démarré.', 'e'); o.l('Erreur : 0x80070426 (Le service n’a pas été démarré.)', 'e'); r.ok = false; return; }
-    const sy = d.win.ad ? 'Local CMOS Clock' : src(); const last = new Date(W.clock.base - 600000);
-    o.l('Indicateur de saut : 0(aucun avertissement)'); o.l('Strate : ' + (d.win.ad ? 1 : 3) + ' (' + (d.win.ad ? 'référence primaire - synchronisée par radio' : 'référence secondaire - synchronisée par (S)NTP') + ')'); o.l('Précision : -23 (119.209ns par graduation)'); o.l('Délai de la racine : 0.0156250s'); o.l('Dispersion de la racine : 7.8250000s');
+    const first = d.win.ad && !timePdc(W, d); const sy = src(); const last = new Date(W.clock.base - 600000);
+    o.l('Indicateur de saut : 0(aucun avertissement)'); o.l('Strate : ' + (first ? 1 : 3) + ' (' + (first ? 'référence primaire - synchronisée par radio' : 'référence secondaire - synchronisée par (S)NTP') + ')'); o.l('Précision : -23 (119.209ns par graduation)'); o.l('Délai de la racine : 0.0156250s'); o.l('Dispersion de la racine : 7.8250000s');
     o.l('ID de référence : 0x4C4F434C (adresse IP source :  LOCL)'); o.l('Heure de la dernière synchronisation réussie : ' + E.frDateTime(last)); o.l('Source : ' + sy); o.l('Intervalle d’interrogation : 10 (1024s)'); return;
   }
   if (/\/query/.test(t) && /\/source/.test(t)) { o.l(src()); return; }
@@ -425,7 +431,9 @@ C.w32tm = (s, a, o, r) => {
   if (/\/stripchart/.test(t)) {
     const m = t.match(/\/computer:(\S+)/); if (!m) { o.l('Paramètre /computer manquant.', 'e'); return; }
     const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); if (!rs.ok) { o.l('Le nom d’hôte est introuvable : ' + m[1], 'e'); r.ok = false; return; }
-    const c = N.connect(W, d.id, rs.ip, 'udp', 123); o.l('Suivi de ' + m[1] + ' [' + rs.ip + '].'); o.l('Heure actuelle : ' + E.frDateTime(W.nowOf(d.id)).replace(' ', ' '));
+    /* contrôleur de domaine : sa règle NTP fait partie du groupe de règles Active Directory, représenté dans le monde par la règle du port 389 */
+    let c = N.connect(W, d.id, rs.ip, 'udp', 123); if (c.state !== 'open') { const c2 = N.connect(W, d.id, rs.ip, 'tcp', 389); const x = c2.state === 'open' && W.d(c2.dstDev); if (x && x.win && x.win.ad && x.win.svc.W32Time && x.win.svc.W32Time.state === 'running') c = c2; }
+    o.l('Suivi de ' + m[1] + ' [' + rs.ip + '].'); o.l('Heure actuelle : ' + E.frDateTime(W.nowOf(d.id)).replace(' ', ' '));
     const tgt = c.state === 'open' ? W.d(c.dstDev) : null; const n = +(t.match(/\/samples:(\d+)/) || [0, 3])[1];
     for (let i = 0; i < n; i++) { o.l(E.frTime(W.nowOf(d.id)) + ' ' + (tgt ? 'd:+00.0003 o:' + (((tgt.clockSkewMin || 0) - (d.clockSkewMin || 0)) * 60 >= 0 ? '+' : '') + (((tgt.clockSkewMin || 0) - (d.clockSkewMin || 0)) * 60).toFixed(7) + 's' : 'erreur: 0x80072746'), 'o', 1000); }
     return;

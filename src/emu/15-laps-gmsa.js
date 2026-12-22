@@ -13,8 +13,7 @@ const SIM = g.SIM, U = SIM.U, AD = SIM.ad, PR = SIM.adPriv, LP = SIM.laps, GM = 
 const L = E.L, W_ = E.win, C = W_.cmds, K = W_.psKit;
 const { CMD, psError, adCtx, adAdmin, adDenied, adNotFound, badArg, idOf, idTok, listOf } = K;
 const lc = s => String(s == null ? '' : s).toLowerCase();
-const NAMES = W_.psNames = W_.psNames || {};
-const def = (name, spec, fn) => { NAMES[lc(name)] = name; K.unlist(lc(name)); K.def(lc(name), spec, fn); };
+const def = (name, spec, fn) => { K.unlist(lc(name)); K.def(name, spec, fn); };
 const cls = ctx => ctx.name.replace(/-/g, '');
 const guid = seed => { const h = k => U.hash8(seed + k); return [h(''), h('a').slice(0, 4), h('b').slice(0, 4), h('c').slice(0, 4), h('d') + h('e').slice(0, 4)].join('-'); };
 const unknownCmd = ctx => ({ err: psError(ctx.name, 'Le terme «' + ctx.name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + ctx.name + ':String) [], CommandNotFoundException', 'CommandNotFoundException', ctx.text) });

@@ -18,7 +18,7 @@ const unq = v => String(v || '').replace(/^"(.*)"$/, '$1');
 
 /* ------------------------------------------------------------------ runas */
 /* jeton d'une console ouverte par runas : celui du compte du domaine ; un compte LOCAL n'a aucun droit dans l'annuaire */
-W_.runasToken = (W, ra, A) => (ra.local ? new Set(['tout le monde']) : AD.token(W, ra.domain || A.domain, ra.user));
+W_.runasToken = (W, ra, A) => (ra.local ? new Set(['tout le monde']) : AD.token(W, ra.domain || A.domain, ra.user, !ra.domain || lc(ra.domain) === lc(A.domain) ? { A } : {}));   /* { A } : la copie de l'annuaire du contrôleur interrogé (chapitre 12) */
 U.av('adpriv-runas', 'runas : invite « Entrez le mot de passe de DOMAINE\\compte : », message « Tentative de lancement de … en tant qu’utilisateur « … »… », erreur « ERREUR DE RUNAS : impossible d’exécuter - … » suivie de « 1326 : Nom d’utilisateur ou mot de passe incorrect. », titre de la console ouverte « … (en tant qu’utilisateur DOMAINE\\compte) » : invite, message de lancement et titre relevés sur les captures du TP LAPS (Windows 10 et Server 2022 en français) ; textes d’erreur reconstitués.');
 const RUNAS_USAGE = ['SYNTAXE DE RUNAS :', '', 'RUNAS /user:<nom_utilisateur> programme', '', '   /user       <nom_utilisateur> doit être sous la forme UTILISATEUR@DOMAINE ou DOMAINE\\UTILISATEUR', '   programme   ligne de commande pour EXE. Voir les exemples ci-dessous', '', 'Exemples :', '> runas /user:TOULOUSE\\y.mercier powershell', '> runas /user:y.mercier@toulouse.local cmd', ''];
 C.runas = (s, a, o) => {

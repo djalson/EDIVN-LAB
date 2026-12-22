@@ -1,5 +1,41 @@
 # Historique des versions
 
+## Non publié — chapitre 12, deux contrôleurs de domaine
+
+### Nouveau
+- **Chapitre 12, « Deux contrôleurs de domaine »** (parcours Sécurisation) : une mise en place (promouvoir SRV-DC3, croiser les DNS, réplication dans les deux sens, option DHCP 006, test croisé) et 6 pannes : `dc_journal` (vécue), `dc_option006`, `dc_parefeu`, `dc_sens_unique`, `dc_dns_public`, `dc_heure` (classiques).
+- **Réplication Active Directory** : chaque contrôleur a sa copie de l'annuaire et de ses zones DNS ; les changements passent sens par sens, attribut par attribut, après une quinzaine de secondes. KCC, codes 1396, 1398, 1722, 8456, 8457 et 8524 calculés depuis l'état du monde. Les journaux d'événements ne se répliquent pas.
+- Commandes émulées : `repadmin` (`/replsummary`, `/kcc`, `/syncall`, `/options`), `Install-WindowsFeature` (AD-Domain-Services), `Install-ADDSDomainController`, `Get-ADReplicationPartnerMetadata`, `Get-ADReplicationFailure`, `Remove-ADUser`, `Get-ADDomainController -Filter *`, `nltest /dclist` à plusieurs contrôleurs. Le paramètre `-Server` des applets AD choisit vraiment le contrôleur interrogé.
+- Audit de la gestion des comptes : événements 4720, 4722, 4724, 4725 et 4726, écrits sur le contrôleur qui a traité la demande.
+
+### Modifié
+- **Le chapitre 13 s'ouvre maintenant après l'examen du chapitre 12** (il suivait la campagne d'origine).
+- `w32tm /stripchart` vers un contrôleur de domaine mesure l'écart au lieu d'échouer.
+- PowerShell : un « ; » dans `@{…}`, `(…)` ou entre apostrophes ne coupe plus la commande.
+- `ipconfig /all` indique si NetBIOS sur TCP/IP est désactivé ; un hôte Windows peut utiliser 127.0.0.1 comme serveur DNS.
+
+### Inchangé
+- Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : SRV-DC3 n'existe que dans les missions du chapitre 12.
+
+### Tests
+- `tests/chantier-12.js`, `tests/ui/chantier-12.js`. `tests/hints-commands.js` essaie les commandes citées par un chapitre dans le monde de ce chapitre.
+
+## Non publié — chapitre 15, « Voir et prouver » (audit et centralisation des journaux)
+
+### Nouveau
+- **Chapitre 15 du parcours Sécurisation** : une mise en place (audit avancé par GPO, option de priorité, taille du journal Sécurité, collecteur WEF, GPO des sources, droit de lecture de SERVICE RÉSEAU, abonnement) puis 9 pannes de niveau 1 à 4 : `audit_journal_ecrase`, `audit_sans_verrouillage`, `audit_wef_injoignable` (3 causes), `audit_filtre_etroit`, `audit_wef_muet`, `audit_wef_source`, `audit_gpo_ecrasee`, `audit_avance_ignore`, `audit_effacement`. Chaque mission dit son origine (`origin` : vécue, constat, classique).
+- **La stratégie d'audit est calculée** : GPO par ordre de priorité, audit avancé contre ancienne stratégie, option « Audit : force… », `auditpol` jusqu'à la prochaine actualisation. Le contrôleur n'écrit que ce que cette stratégie demande (4720 à 4758, 4740, 4625, 4719, 1102), et ne garde que ce que la taille du journal permet.
+- **Transfert d'événements (WEF)** : contact périodique du collecteur, 100 / 102 / 105 sur la source, latence, filtre, ordinateurs autorisés, événements en attente envoyés au retour du contact.
+- Commandes : `auditpol`, `wevtutil`, `wecutil`, `winrm`, `Remove-ADUser` ; `net user`, `net localgroup`, `net group` et `net accounts` agissent sur l'annuaire quand on est sur un contrôleur. Fenêtres : audit et Journal des événements dans l'éditeur de GPO, propriétés du journal Sécurité, nœud Abonnements, journal Événements transférés.
+
+### Corrigé au passage
+- `Get-WinEvent -FilterHashtable @{LogName='…';Id=…}` : le point-virgule entre accolades coupait la commande en deux.
+- `gpresult` sur un serveur sans session ouverte provoquait une erreur interne.
+- Le jeton d'un contrôleur de domaine contient « Contrôleurs de domaine », plus « Ordinateurs du domaine ».
+- Supprimer un objet d'annuaire créé pendant la mission (compte de test) ne compte plus comme une action dangereuse.
+- Une adresse très longue dans un ticket ne déborde plus de sa carte.
+
+
 ## 3.1.0 — décembre 2026
 
 ### Corrections
