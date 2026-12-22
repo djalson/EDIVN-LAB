@@ -14,4 +14,5 @@ sh ../sync-entry-assets.sh ./out        # copie dans assets/entry/ puis reconstr
 - `render_room.py` : re-rend seulement `bg` et `desk` (avec halos autour des lumières) et complète le manifeste (`window`, voyants du bureau). À lancer après `render_layers.py`, sinon les halos et la fenêtre sont perdus : `python render_room.py --res 1920 --samples 128`.
 - `city.py` : la ville de nuit vue par la fenêtre, dessinée avec Pillow (création originale).
 - `icons.py` : les icônes 3D des équipements de la carte, écrites dans `assets/ui/` : `python icons.py --samples 48`.
+- `sites.py` : maquettes des sites, niveaux, modes et coupes. `dioramas.py` : une maquette par chapitre (`python dioramas.py --size 560 --samples 96`). `objets.py` : insignes de grade et objets. Tous écrivent dans `assets/ui/`.
 - `SPEC.md` : contrat entre la scène et l'interface. Un rendu final en 1920×1080 demande environ 20 minutes sur 4 cœurs.

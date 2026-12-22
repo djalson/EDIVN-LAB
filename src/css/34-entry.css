@@ -11,7 +11,7 @@
 .en-grp { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 .en-img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; transition: opacity .5s ease; }
 .en-look { opacity: 0; } .en-look.on { opacity: 1; }
-.en-led { position: absolute; border-radius: 50%; animation: en-led 2s step-end infinite; }
+.en-led { position: absolute; border-radius: 50%; animation: en-led 2s step-end infinite; } .en-led.fixe { animation: none; }   /* un voyant sur trois clignote : l'œil voit une baie vivante, le navigateur gère trois fois moins de calques */
 @keyframes en-led { 0%, 100% { opacity: 1; } 50% { opacity: .22; } }   /* par paliers (step-end) : un vrai voyant clignote net, et le navigateur ne redessine qu'aux bascules */
 .en-steam { position: absolute; width: 0; height: 0; }
 .en-steam i { position: absolute; left: -12px; bottom: 0; width: 26px; height: 42px; border-radius: 50%; background: radial-gradient(closest-side, rgba(225, 215, 255, .4), rgba(225, 215, 255, .16) 55%, transparent); opacity: 0; animation: en-steam 3.6s ease-out infinite; }

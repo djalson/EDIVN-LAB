@@ -5,6 +5,7 @@
    Chromium via Playwright (PW_CHROME pour un autre exécutable). */
 const { chromium } = require('playwright');
 const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href;
+const VIDE = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'package.json')).href;
 (async () => {
   const b = await chromium.launch(); const errs = []; let ok = true; const chk = (n, c) => { console.log((c ? '✓ ' : '✗ ') + n); if (!c) ok = false; };
   const open = async (hash, o) => {
@@ -12,9 +13,9 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     if (o.human !== false) await p.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     if (o.noDecode) await p.addInitScript(() => { Image.prototype.decode = () => Promise.reject(new Error('x')); });
-    if (o.look) await p.addInitScript(l => { try { if (!sessionStorage.getItem('edivn-seed')) { localStorage.setItem('edivn.look', JSON.stringify(l)); sessionStorage.setItem('edivn-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.look);
-    /* graphismes fixés : sinon, sur une machine lente, le mode automatique figerait la scène et les mesures changeraient */
-    await p.addInitScript(m => { try { if (!sessionStorage.getItem('edivn-gfx-seed')) { localStorage.setItem('edivn.gfx', JSON.stringify(m)); sessionStorage.setItem('edivn-gfx-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.gfx || 'full');
+    /* réglages posés depuis une petite page file:// (même stockage), avant d'ouvrir le jeu : un addInitScript qui touche au stockage le fait parfois perdre à Chromium lors d'un rechargement.
+       Graphismes fixés : sinon, sur une machine lente, le mode automatique figerait la scène et les mesures changeraient */
+    await p.goto(VIDE); await p.evaluate(([look, gfx]) => { if (look) localStorage.setItem('edivn.look', JSON.stringify(look)); localStorage.setItem('edivn.gfx', JSON.stringify(gfx)); }, [o.look || null, o.gfx || 'full']);
     await p.goto(URL0 + (hash || '')); return { ctx, p };
   };
   const LOOK2 = { hoodie: 'violet', skin: 's3', hair: 'boucle-roux' };
@@ -97,17 +98,18 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   chk('pas de défilement avec le panneau ouvert', await noScroll(p));
   /* « Jouer » : enregistre, cinématique complète, accueil construit dessous puis fondu */
   const tj = Date.now(); await p.click('.en-go'); await p.waitForTimeout(550);
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden', null, { timeout: 1500 }).catch(() => {});   /* machine chargée : le fondu de 0,3 s peut finir plus tard */
   chk('Jouer : cinématique lancée (interface effacée, « Passer » toujours visible)', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-skip')).visibility === 'visible' && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
   const sv = await stored(p); chk('identité enregistrée : pseudo dans le profil du jeu, look dans la clé « look »', sv.name === 'Admin42' && JSON.stringify(sv.look) === JSON.stringify(Object.assign({}, LOOK2, { cat: 'tigre' })));   /* LOOK2 + la robe choisie plus haut */
   await p.waitForTimeout(1500); chk('zoom en cours : le facteur d’échelle augmente, l’accueil est construit dessous', await p.evaluate(() => SIM.ui.entry.cineU > 0.05 && !!document.querySelector('.screen.home')));
   await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dur = (Date.now() - tj) / 1000; console.log('  cinématique complète : ' + dur.toFixed(1) + ' s');
   chk('cinématique complète : 4 à 6,5 s, puis l’accueil affiché, bandeau d’accueil, pseudo « Admin42 »', dur > 4 && dur < 6.5 && !!(await p.$('.screen.home')) && await p.evaluate(() => document.querySelector('.hname').value === 'Admin42'));
   chk('accueil : bandeau 3D (canvas), titre, mascotte, thème, « Changer d’avatar »', !!(await p.$('.hband.hb3 canvas')) && !!(await p.$('.hhero h1')) && !!(await p.$('.hcat')) && !!(await p.$('.hthemetop')) && !!(await p.$('.hlook')));
-  await p.reload(); await p.waitForFunction(() => window.SIM_APP && document.querySelector('.en-root, .screen.home'), null, { timeout: 8000 }); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
+  await p.reload(); await p.waitForFunction(() => window.SIM_APP); await p.waitForSelector('.screen.home, .en-root', { timeout: 8000 }); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
   /* bandeau de l'accueil et chats cachés */
   await p.waitForSelector('.hb3-on', { timeout: 8000 });
   chk('bandeau : 2 chats cachés cliquables sur le bandeau + 2 sur le faux plancher, compteur', (await p.$$('.hband .hcatg')).length === 2 && (await p.$$('.hfloor .hcatg')).length === 2 && /Chats cachés : 0\/4/.test(await p.innerText('.hcount')));
-  await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForTimeout(200);
+  await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForFunction(() => /1\/4/.test(document.querySelector('.hcount').innerText), null, { timeout: 3000 }).catch(() => {});
   chk('chat du bandeau : trouvé, compteur 1/4, mémorisé (cats)', /Chats cachés : 1\/4/.test(await p.innerText('.hcount')) && await p.evaluate(() => (SIM.game.store.get('cats') || []).length === 1));
   chk('bandeau : pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   /* changer d'avatar depuis l'accueil */
