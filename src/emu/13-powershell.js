@@ -201,7 +201,7 @@ const CMD = {}; const ALIAS = {
   gdr: 'get-psdrive', ipconfig: null, ping: null, h: 'get-history', history: 'get-history', man: 'get-help', help: 'get-help', gp: 'get-itemproperty', ni: 'new-item', mkdir: 'new-item', ri: 'remove-item', rm: 'remove-item', del: 'remove-item', cp: 'copy-item', copy: 'copy-item', mv: 'move-item', move: 'move-item', rvpa: 'resolve-path', gm: 'get-member', tnc: 'test-netconnection', ogv: null
 };
 const GPMC = 'la console « Gestion de stratégie de groupe »', DHCPM = 'la console DHCP', DNSM = 'la console DNS', IISM = 'le « Gestionnaire des services Internet (IIS) »', ADUC = 'la console « Utilisateurs et ordinateurs Active Directory »', NETC = 'les « Connexions réseau » ou avec netsh';
-const REAL_UNSUPPORTED = { 'set-gplink': GPMC, 'new-gplink': GPMC, 'remove-gplink': GPMC, 'set-gpinheritance': GPMC, 'set-gppermission': GPMC, 'get-gpo': GPMC, 'new-gpo': GPMC, 'add-dhcpserverindc': DHCPM, 'set-dnsserverresourcerecord': DNSM, 'add-dnsserverresourcerecordptr': DNSM,
+const REAL_UNSUPPORTED = { 'set-gplink': GPMC, 'new-gplink': GPMC, 'remove-gplink': GPMC, 'set-gpinheritance': GPMC, 'set-gppermission': GPMC, 'get-gpo': GPMC, 'new-gpo': GPMC, 'add-dhcpserverindc': DHCPM, 'set-dnsserverresourcerecord': DNSM,
   'start-webapppool': IISM, 'stop-webapppool': IISM, 'add-webconfigurationproperty': IISM, 'set-netipaddress': NETC, 'remove-netipaddress': NETC, 'new-netroute': NETC, 'remove-netroute': NETC, 'test-computersecurechannel': 'les commandes « nltest » ou « netdom »',
   'clear-adaccountexpiration': ADUC, 'set-adaccountexpiration': ADUC };
 /* D-99 : applets dont l'existence sur Windows Server 2019 ET Windows 10 ne fait pas de doute (modules livrés avec PowerShell 5.1 / Windows), non émulées. Les applets liées à un rôle ou à RSAT (Get-ADDomain, Get-Website, Get-WindowsFeature, Install-WindowsFeature, Get-DhcpServerInDC, Get-WebBinding…) n'y sont PAS : leur présence dépend de la machine, laissées « à vérifier ». */
@@ -210,7 +210,7 @@ const REAL_PS_UNSUPPORTED = {}; ['get-hotfix', 'get-computerinfo', 'get-netroute
   'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-smbsession', 'get-smbopenfile', 'get-netadapterstatistics',
   'new-localuser', 'add-localgroupmember', 'get-localgroup', 'get-localgroupmember', 'get-timezone', 'set-timezone', 'get-credential', 'get-partition', 'get-physicaldisk', 'get-pnpdevice',
   'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file',
-  'limit-eventlog', 'clear-eventlog', 'write-eventlog', 'test-wsman', 'enable-psremoting', 'set-wsmanquickconfig'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
+  'limit-eventlog', 'write-eventlog', 'test-wsman', 'enable-psremoting', 'set-wsmanquickconfig'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
 E.REAL_PS_UNSUPPORTED = REAL_PS_UNSUPPORTED;
 /* applets réelles liées à un rôle ou à RSAT, non modélisées : signalées seulement sur une machine qui les aurait (ailleurs « n'est pas reconnu » est la vraie réponse) */
 const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', 'remove-adgroup': 'ad', 'set-adgroup': 'ad', 'remove-adorganizationalunit': 'ad', 'set-adcomputer': 'ad', 'get-addefaultdomainpasswordpolicy': 'ad', 'set-gpregistryvalue': 'ad', 'get-gpregistryvalue': 'ad', 'test-adserviceaccount': 'ad',
@@ -231,7 +231,8 @@ const hasAdds = d => !!(d.win && (d.win.ad || (d.win.features && d.win.features[
 const roleOk = (d, role) => role === 'server' ? W_.isServer(d) : role === 'adds' ? hasAdds(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
 const psNotHandled = typed => [L(U.av('ps-unsupported', 'Applet de commande réelle non gérée par le simulateur : ' + typed + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')];
 /* nom canonique d'une applet réelle non modélisée sur CETTE machine (null sinon) ; les commandes de la table cmd (mkdir, copy, del…) restent prioritaires */
-const unsupportedHere = (d, typed, cn) => !W_.cmds[typed] && !!cn && (!!REAL_PS_UNSUPPORTED[cn] || (!!REAL_PS_ROLE[cn] && roleOk(d, REAL_PS_ROLE[cn])));
+W_.roleOk = (d, role) => roleOk(d, role); W_.realPsKnown = c => !!(REAL_PS_UNSUPPORTED[c] || REAL_PS_ROLE[c] || REAL_UNSUPPORTED[c]);   /* pour le catalogue (18-real-catalog.js) */
+const unsupportedHere = (d, typed, cn) => !W_.cmds[typed] && !!cn && (E.REAL_CATALOG.hasPs(d, cn) || !!REAL_PS_UNSUPPORTED[cn] || (!!REAL_PS_ROLE[cn] && roleOk(d, REAL_PS_ROLE[cn])));
 /* une applet émulée (ici ou par un fichier de chapitre) sort d'elle-même de la table des « non gérées » */
 function def(name, spec, fn) { CMD[name] = { spec: spec || {}, fn }; delete REAL_PS_ROLE[name]; }
 function bind(spec, toks, ctx) {
@@ -473,6 +474,7 @@ const CHAN = { system: 'Système', application: 'Application', security: 'Sécur
 def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computername', 'listlog', 'filterxpath', 'filterxml', 'providername', 'listprovider', 'path'], pos: ['logname'], sw: ['oldest', 'force'] }, (ctx, P) => {
   const other = ['filterxpath', 'filterxml', 'providername', 'listprovider', 'path'].find(k => P[k] !== undefined); if (other) return { raw: psNotHandled('Get-WinEvent -' + { filterxpath: 'FilterXPath', filterxml: 'FilterXml', providername: 'ProviderName', listprovider: 'ListProvider', path: 'Path' }[other]).map(x => x.t), objs: [] };
   if (P.listlog !== undefined) return SIM.audit.listLog(ctx, P, { CHAN, psError, psNotHandled, listOf });
+  if (P.filterhashtable !== undefined && (P.filterhashtable === null || typeof P.filterhashtable !== 'object')) return { err: psError(ctx.name, U.av('ps-winevent-hash', 'Impossible de lier le paramètre « FilterHashtable ». Il attend une table entre accolades : @{LogName="Security";Id=4720}.'), 'InvalidArgument: (:) [Get-WinEvent], ParameterBindingException', 'CannotConvertArgumentNoMessage,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
   const raw = P.filterhashtable || {}, h = {}; const KEYS = { logname: 'LogName', id: 'Id', providername: 'ProviderName', level: 'Level' };   /* PowerShell ne distingue pas la casse des clés */
   for (const k of Object.keys(raw)) { if (!KEYS[lc(k)]) return { raw: psNotHandled('Get-WinEvent -FilterHashtable avec la clé ' + k).map(x => x.t), objs: [] }; h[KEYS[lc(k)]] = raw[k]; }
   const ln = (P.logname && typeof P.logname === 'object' && !Array.isArray(P.logname) ? 'System.Collections.Hashtable' : P.logname) || h.LogName; const keys = ln ? listOf(ln) : ['System'];
@@ -669,7 +671,7 @@ def('set-dhcpserverv4optionvalue', { p: ['scopeid', 'router', 'dnsserver', 'dnsd
   const opts = tgt ? tgt.options : ctx.d.win.dhcp.serverOptions; if (P.router !== undefined) opts[3] = listOf(P.router).join(','); if (P.dnsserver !== undefined) opts[6] = listOf(P.dnsserver).join(','); if (P.dnsdomain !== undefined) opts[15] = String(P.dnsdomain);
   if (P.optionid !== undefined) opts[+P.optionid] = listOf(P.value).join(','); ctx.s.env.touch('dhcp'); return { objs: [], mutated: true };
 });
-def('get-dhcpserverv4lease', { p: ['scopeid'], pos: ['scopeid'], sw: [] }, (ctx, P) => { const e = dhcpSrv(ctx); if (e) return e; const out = []; ctx.d.win.dhcp.scopes.filter(x => !P.scopeid || x.id === String(P.scopeid)).forEach(sc => { const ls = sc._leases || {}; Object.keys(ls).forEach(ip => out.push({ __t: 'lease', IPAddress: ip, ScopeId: sc.id, ClientId: ls[ip].mac || '', HostName: ls[ip].host || '', AddressState: 'Active', LeaseExpiryTime: new Date(ctx.W.clock.base + ((ls[ip].t || 0) + (sc.leaseSec || 691200)) * 1000) })); }); return { objs: out }; });
+def('get-dhcpserverv4lease', { p: ['scopeid'], pos: ['scopeid'], sw: [] }, (ctx, P) => { const e = dhcpSrv(ctx); if (e) return e; const out = []; ctx.d.win.dhcp.scopes.filter(x => !P.scopeid || x.id === String(P.scopeid)).forEach(sc => { const ls = sc._leases || {}; Object.keys(ls).map(m => ls[m]).sort((a, b) => U.ip2n(a.ip) - U.ip2n(b.ip)).forEach(l => out.push({ __t: 'lease', IPAddress: l.ip, ScopeId: sc.id, ClientId: lc(l.mac || ''), HostName: l.name || '', AddressState: (sc.reservations || []).some(r => r.ip === l.ip) ? 'ActiveReservation' : 'Active', LeaseExpiryTime: new Date(ctx.W.clock.base + (l.expires || 0) * 1000) })); }); return { objs: out }; });
 def('get-dhcpserverv4reservation', { p: ['scopeid'], pos: ['scopeid'], sw: [] }, (ctx, P) => { const e = dhcpSrv(ctx); if (e) return e; const out = []; ctx.d.win.dhcp.scopes.filter(x => !P.scopeid || x.id === String(P.scopeid)).forEach(sc => (sc.reservations || []).forEach(r => out.push({ __t: 'resv', IPAddress: r.ip, ScopeId: sc.id, ClientId: E.macDash(r.mac).toLowerCase(), Name: r.name, Description: r.desc || '' }))); return { objs: out }; });
 def('set-dhcpserverv4reservation', { p: ['ipaddress', 'clientid', 'name', 'description', 'scopeid'], pos: [], sw: [] }, (ctx, P) => { const e = dhcpSrv(ctx); if (e) return e; if (!ctx.s.elevated) return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (:) [Set-DhcpServerv4Reservation], CimException', 'WIN32 5,Set-DhcpServerv4Reservation', ctx.text) }; let hit = null; ctx.d.win.dhcp.scopes.forEach(sc => (sc.reservations || []).forEach(r => { if (r.ip === String(P.ipaddress)) hit = r; })); if (!hit) return { err: psError(ctx.name, 'La réservation spécifiée est introuvable.', 'ObjectNotFound: (:) [Set-DhcpServerv4Reservation], CimException', 'DHCP 20013,Set-DhcpServerv4Reservation', ctx.text) }; if (P.clientid) hit.mac = String(P.clientid).toUpperCase().replace(/[:]/g, '-'); if (P.name) hit.name = String(P.name); ctx.s.env.touch('dhcp'); return { objs: [], mutated: true }; });
 /* --- DNS serveur --- */
@@ -1147,6 +1149,7 @@ W_.psPipeline = function (s, text) {
   const firstTok = lc(psTokens(segs[0])[0] || ''); const cn0 = ALIAS[firstTok] !== undefined ? ALIAS[firstTok] : firstTok;
   const isVar = /^\$/.test(segs[0]) || /^["']/.test(segs[0]) || /^-?\d/.test(segs[0]) || /^\(.+\)\.[\w.]+$/s.test(segs[0]);
   if (!CMD[cn0] && !isVar && !FILTERS[cn0] && !FILTERS[ALIASF[firstTok]]) {
+    if (/^(format-(table|list|wide)|ft|fl|fw)$/.test(firstTok) && segs.length === 1) return { out: [], ok: true };   /* sans objet à mettre en forme, l'applet n'affiche rien */
     /* applet de commande RÉELLE que le simulateur n'implémente pas : on le dit, au lieu d'affirmer qu'elle n'existe pas (ce qui serait faux) */
     if (unsupportedHere(d, firstTok, cn0) && !REAL_UNSUPPORTED[cn0]) return { out: psNotHandled(psTokens(segs[0])[0]), ok: false };
     if (REAL_UNSUPPORTED[cn0]) return { out: [L(U.av('ps-unsupported', 'Applet de commande réelle non gérée par le simulateur : ' + psTokens(segs[0])[0] + '. Fais cette opération dans ' + REAL_UNSUPPORTED[cn0] + '.'), 'w'), L('')], ok: false };
@@ -1158,7 +1161,7 @@ W_.psPipeline = function (s, text) {
   if (par) { const inner = lc(psTokens(splitTop(par[1], '|')[0] || '')[0] || ''); if (inner && !CMD[ALIAS[inner] || inner] && !/^[$("']/.test(inner)) return W_.psPipeline(s, par[1]); }
   let res = runStatement(segs[0], ctx, null) || { err: [L(U.av('ps-expression', 'Expression réelle non gérée par le simulateur : seules les formes « (applet).Propriété » avec des filtres simples sont comprises.'), 'w'), L('')] };
   if (res.err) { const o = render(res); return { out: o, ok: false, mutated: res.mutated }; }
-  let objs = res.objs || []; let mutated = !!res.mutated; let impact = res.impact; let fmt = null; const outLines = []; let head = res;
+  let objs = res.objs || []; let mutated = !!res.mutated; let impact = res.impact, danger = res.danger; let fmt = null; const outLines = []; let head = res;
   const errAcc = [].concat(res.errLines || []); const warnAcc = [].concat(res.warn || []); const rawAcc = [].concat(res.raw || []); let clear = !!res.clear;
   for (let i = 1; i < segs.length; i++) {
     const toks = psTokens(segs[i]); const nm = lc(toks[0] || ''); const fn = ALIASF[nm] || ALIAS[nm] || nm;
@@ -1182,25 +1185,25 @@ W_.psPipeline = function (s, text) {
       if (!pe && !objs.length && EXPECTED_OF[fn] === 'identity' && P.identity === undefined) { head = { objs: [] }; continue; }
       const r2 = pe || cmd.fn(c2, P) || { objs: [] };
       if (r2.err) { return { out: render(Object.assign({}, r2, { raw: rawAcc, errLines: errAcc })), ok: false, mutated: mutated || r2.mutated }; }
-      mutated = mutated || !!r2.mutated; impact = impact || r2.impact; (r2.errLines || []).forEach(x => errAcc.push(x)); objs = r2.objs || []; head = r2; continue;
+      mutated = mutated || !!r2.mutated; impact = impact || r2.impact; danger = danger || r2.danger; (r2.errLines || []).forEach(x => errAcc.push(x)); objs = r2.objs || []; head = r2; continue;
     }
     if (fn === 'select-string' || fn === 'findstr' || fn === 'find') {
       const lines = objs.map(o => typeof o === 'string' ? o : (o && typeof o === 'object' ? formatDefault([o]).map(x => (typeof x === 'string' ? x : x.t)).join('\n') : String(o))).join('\n').split('\n').map(x => L(x));
       const r3 = s.runFilter(segs[i], lines); r3.out.forEach(x => outLines.push(x)); objs = []; head = { objs: [] }; continue;
     }
-    if (unsupportedHere(d, nm, fn) || E.REAL_CMD_UNSUPPORTED[fn]) return { out: psNotHandled(toks[0]), ok: false, mutated };
+    if (unsupportedHere(d, nm, fn) || E.REAL_CMD_UNSUPPORTED[fn] || E.REAL_CATALOG.hasCmd(d, fn)) return { out: psNotHandled(toks[0]), ok: false, mutated };
     return { out: render({ err: psError(nameCase(nm), 'Le terme «' + toks[0] + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable.', 'ObjectNotFound: (' + toks[0] + ':String) [], CommandNotFoundException', 'CommandNotFoundException', segs[i]) }), ok: false };
   }
   const final = render({ objs, raw: rawAcc, errLines: errAcc, warn: warnAcc, table: head.table, head: head.head, fmt: head.fmt }, fmt);
   if (head.flow) return head.flow;   /* applet interactive (Install-ADDSDomainController) : ses propres invites */
   if (head.confirm) { const cf = confirmFlow(ctx, head.confirm, outLines.concat(final)); cf.mutated = mutated; return cf; }
-  return { out: outLines.concat(final), ok: true, mutated, impact, clear: clear || undefined };
+  return { out: outLines.concat(final), ok: true, mutated, impact, danger, clear: clear || undefined };
 };
 
 /* point d'entrée pour une commande native en mode PowerShell (renvoie null → table cmd) */
 W_.runPs = function (s, text, args) { return null; };
 W_.psCmdlets = Object.keys(CMD);
 /* point d'entrée d'un fichier de commandes de chapitre : ajouter des applets sans toucher à celui-ci (src/emu/15-ad-repl-cmd.js) */
-W_.psKit = { psError, notRecognized, adCtx, adDev, adAdmin, adDenied, adNotFound, adAudit, adErrServer, badArg, idOf, listOf, confirm: regConfirm,
+W_.psKit = { run: (cn, ctx, P) => CMD[cn].fn(ctx, P), psError, notRecognized, adCtx, adDev, adAdmin, adDenied, adNotFound, adAudit, adErrServer, badArg, idOf, listOf, confirm: regConfirm,
   def: (name, spec, fn) => { const cn = lc(name); EXTRA_NAMES[cn] = name; def(cn, spec, fn); if (W_.psCmdlets.indexOf(cn) < 0) W_.psCmdlets.push(cn); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
