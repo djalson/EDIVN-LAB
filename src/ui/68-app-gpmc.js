@@ -36,12 +36,20 @@ CAT.push(
   { id: 'laps.ADPasswordEncryptionPrincipal', scope: 'computer', path: LAPS_PATH, label: 'Configurer les déchiffreurs de mot de passe autorisés', kind: 'adm-form', fields: [{ id: 'laps.ADPasswordEncryptionPrincipal', label: 'Déchiffreur de mot de passe autorisé', text: true, def: '' }] },
   { id: 'laps.AdministratorAccountName', scope: 'computer', path: LAPS_PATH, label: 'Nom du compte administrateur à gérer', kind: 'adm-form', fields: [{ id: 'laps.AdministratorAccountName', label: 'Nom du compte administrateur', text: true, def: '' }] }
 );
+/* incidents de sécurité (chapitre 17) : LLMNR et type de démarrage d'un service */
+SIM.AVREG['gpo-editor-ch17'] = 'Éditeur de GPO : « Désactiver la résolution de noms multidiffusion » (Modèles d’administration > Réseau > Client DNS) relevé dans un article français ; « Services système > Spouleur d’impression » d’après le TP HARDEN PingCastle. Seul le Spouleur est proposé, la liste réelle montre tous les services ; le bouton « Modifier la sécurité » n’est pas modélisé.';
+CAT.push(
+  { id: 'dns.llmnrOff', scope: 'computer', path: ['Stratégies', 'Modèles d’administration', 'Réseau', 'Client DNS'], label: 'Désactiver la résolution de noms multidiffusion', kind: 'adm-bool' },
+  { id: 'svc.Spooler', scope: 'computer', path: ['Stratégies', 'Paramètres Windows', 'Paramètres de sécurité', 'Services système'], label: 'Spouleur d’impression', kind: 'sec-svc' }
+);
+const START_MODES = [['auto', 'Automatique'], ['manual', 'Manuel'], ['disabled', 'Désactivé']]; const startLabel = v => (START_MODES.find(x => x[0] === v) || [0, String(v)])[1];
 const onOff = v => v === 'enabled' || +v === 1;
 /* valeurs d'un paramètre pour l'onglet « Paramètres » : une ligne par valeur, avec le nom affiché dans l'éditeur */
 const reportRow = s => {
   if (/^admpwd\./.test(s.id)) return { l: 'Paramètres de Registre supplémentaires : Software\\Policies\\Microsoft Services\\AdmPwd\\' + s.id.slice(7), v: String(s.value) };
   const c = CAT.find(x => x.id === s.id && !x.fields) || CAT.find(x => (x.fields || []).some(f => f.id === s.id)); if (!c) return null;
   if (c.fields) { const f = c.fields.find(x => x.id === s.id); const o = f.options && f.options.find(x => x[0] === +s.value); return { l: c.label + (c.fields.length > 1 ? ' : ' + f.label : ''), v: o ? o[1] : String(s.value) }; }
+  if (c.kind === 'sec-svc') return { l: c.label + ' (mode de démarrage)', v: startLabel(s.value) };
   const au = UI.audit.show(s.id, s.value); if (au) return { l: c.label, v: au };
   return /bool$/.test(c.kind) ? { l: c.label, v: onOff(s.value) ? 'Activé' : 'Désactivé' } : { l: c.label, v: String(s.value) };
 };
@@ -61,11 +69,18 @@ function openEditor(desk, owner, t, gpo, changed, need) {
   const mkNodes = (scope) => { const tr = trie(scope); const rec = (n, path) => Object.keys(n.kids).map(k => { const p = path.concat(k); return { key: scope + '|' + p.join('/'), label: k, icon: 'folder', scope, path: p, node: n.kids[k], children: rec(n.kids[k], p) }; }); return rec(tr, []); };
   const roots = () => [{ key: 'root', label: gpo.name + ' [' + W_.fqdn(t.dev).toUpperCase() + '] Stratégie', icon: 'gpo', expanded: true, children: [{ key: 'computer', label: 'Configuration ordinateur', icon: 'folder', expanded: true, children: mkNodes('computer') }, { key: 'user', label: 'Configuration utilisateur', icon: 'folder', expanded: true, children: mkNodes('user') }] }];
   let win, api;
-  const valTxt = (c, s) => { if (c.audit) return UI.audit.valTxt(c, s); if (c.fields) return c.fields.some(f => find(f.id)) ? 'Activé' : 'Non configuré'; if (!s) return /^sec/.test(c.kind) ? 'Non défini' : 'Non configuré'; if (/bool$/.test(c.kind)) return onOff(s.value) ? 'Activé' : 'Désactivé'; if (c.kind === 'sec-num') return s.value + ' ' + (c.id === 'acct.lockoutThreshold' ? (s.value === 0 ? 'tentatives d’ouverture de session non valides' : 'tentatives d’ouverture de session non valides') : c.unit); if (c.kind === 'rule') return s.value === 'enabled' ? 'Oui' : 'Non'; if (c.kind === 'adm-num') return 'Activé'; return 'Activé'; };
+  const valTxt = (c, s) => { if (c.audit) return UI.audit.valTxt(c, s); if (c.fields) return c.fields.some(f => find(f.id)) ? 'Activé' : 'Non configuré'; if (!s) return /^sec/.test(c.kind) ? 'Non défini' : 'Non configuré'; if (/bool$/.test(c.kind)) return onOff(s.value) ? 'Activé' : 'Désactivé'; if (c.kind === 'sec-svc') return startLabel(s.value); if (c.kind === 'sec-num') return s.value + ' ' + (c.id === 'acct.lockoutThreshold' ? (s.value === 0 ? 'tentatives d’ouverture de session non valides' : 'tentatives d’ouverture de session non valides') : c.unit); if (c.kind === 'rule') return s.value === 'enabled' ? 'Oui' : 'Non'; if (c.kind === 'adm-num') return 'Activé'; return 'Activé'; };
   const editEntry = (c) => {
     if (!need()) return; const s = find(c.id);
     if (c.audit) { UI.audit.edit({ desk, win, gpo, A, entry: c, setting: s, done: txt => { changed('GPO « ' + gpo.name + ' » : ' + txt); redraw(); } }); return; }
     if (c.kind === 'rule') { const chk = UI.w.check('Activé', s && s.value === 'enabled'); UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 230, body: h('div', h('div.muted', 'Règle de trafic entrant prédéfinie, gérée par la stratégie.'), h('div', { style: { margin: '10px 0' } }, chk), h('div', 'Action : Autoriser la connexion')), buttons: [{ label: 'OK', def: true, fn: () => { const on = chk.querySelector('input').checked; const nv = on ? 'enabled' : 'disabled'; if ((s && s.value) !== nv) { setVal(c, c.scope, c.id, nv); changed('GPO « ' + gpo.name + ' » : ' + c.id + ' = ' + nv); redraw(); } } }, { label: 'Annuler' }] }); return; }
+    if (c.kind === 'sec-svc') {
+      const dfn = UI.w.check('Définir ce paramètre de stratégie', !!s); const rs = START_MODES.map(x => UI.w.radio('svcst', x[1], !!s && s.value === x[0], () => { })); const er = h('div', { style: { color: '#b00020', minHeight: '16px' } });
+      UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 290, body: h('div', dfn, h('div', { style: { margin: '8px 0 4px' } }, 'Sélectionnez le mode de démarrage du service :'), h('div', { style: { margin: '0 0 6px 22px' } }, rs), er), buttons: [{ label: 'OK', def: true, fn: () => {
+        if (!dfn.querySelector('input').checked) { if (s) { setVal(c, c.scope, c.id, null); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = non défini'); redraw(); } return; }
+        const i = rs.findIndex(x => x.querySelector('input').checked); if (i < 0) { er.textContent = 'Choisissez un mode de démarrage.'; return false; }
+        const v = START_MODES[i][0]; if (!s || s.value !== v) { setVal(c, c.scope, c.id, v); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = ' + START_MODES[i][1]); redraw(); } } }, { label: 'Annuler' }] }); return;
+    }
     /* activé / désactivé : option de sécurité (case « Définir ce paramètre ») ou modèle d'administration (trois états) */
     if (/bool$/.test(c.kind)) {
       const secB = c.kind === 'sec-bool'; const cur = !s ? null : onOff(s.value); const err0 = h('div', { style: { color: '#b00020', minHeight: '16px' } });

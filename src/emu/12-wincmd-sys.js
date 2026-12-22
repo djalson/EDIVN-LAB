@@ -56,14 +56,14 @@ C.sc = C.sc_exe = (s, a, o, r) => {
     const nm = args[1] && !/=/.test(args[1]) ? args[1] : null;
     if (nm) {
       const key = W_.svcFind(d, nm); if (!key) { o.blank(); o.l('[SC] EnumQueryServicesStatus:OpenService a échoué 1060 :', 'e'); o.blank(); o.l('Le service spécifié n’existe pas en tant que service installé.', 'e'); r.ok = false; return; }
-      o.blank(); scQueryLines(d, key).forEach(x => o.l(x)); return;
+      o.blank(); scQueryLines(d, key).forEach(x => o.l(x)); s.env.obs('svc:' + d.id + ':' + key, true); return;
     }
     Object.keys(d.win.svc).filter(k => d.win.svc[k].state === 'running').forEach(k => { o.blank(); scQueryLines(d, k).forEach(x => o.l(x)); }); return;
   }
   if (verb === 'qc') {
     const key = W_.svcFind(d, args[1] || ''); if (!key) { o.blank(); o.l('[SC] OpenService a échoué 1060 :', 'e'); o.blank(); o.l('Le service spécifié n’existe pas en tant que service installé.', 'e'); r.ok = false; return; }
     const sv = d.win.svc[key]; const S = START[sv.start] || START.manual;
-    o.l('[SC] QueryServiceConfig réussite(s)'); o.blank(); o.l('NOM_SERVICE: ' + key); o.l('        TYPE               : 20  WIN32_SHARE_PROCESS'); o.l('        TYPE_DÉMARRAGE     : ' + S[0] + '   ' + S[1]); o.l('        CONTRÔLE_ERREUR    : 1   NORMAL');
+    s.env.obs('svc:' + d.id + ':' + key, true); o.l('[SC] QueryServiceConfig réussite(s)'); o.blank(); o.l('NOM_SERVICE: ' + key); o.l('        TYPE               : 20  WIN32_SHARE_PROCESS'); o.l('        TYPE_DÉMARRAGE     : ' + S[0] + '   ' + S[1]); o.l('        CONTRÔLE_ERREUR    : 1   NORMAL');
     o.l('        NOM_CHEMIN_BINAIRE : C:\\Windows\\system32\\svchost.exe -k ' + key); o.l('        GROUPE_ORDRE_CHARGE:'); o.l('        TAG                : 0'); o.l('        NOM_AFFICHAGE      : ' + (WIN.SVC_DISPLAY[key] || key)); o.l('        DÉPENDANCES        :'); o.l('        NOM_DÉMARRAGE_SERVICE : LocalSystem'); return;
   }
   if (verb === 'start' || verb === 'stop') {

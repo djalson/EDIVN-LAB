@@ -201,9 +201,9 @@ S.reboot = (s, a, o, r) => doReboot(s, o, r, 'reboot'); S.shutdown = (s, a, o, r
 C.reboot = (s, a, o, r) => (isRoot(s) ? doReboot(s, o, r, 'reboot') : (o.l('Failed to set wall message, ignoring: Interactive authentication required.', 'e'), o.l('Failed to reboot system via logind: Interactive authentication required.', 'e'), o.l('Failed to open initctl fifo: Permission denied', 'e'), o.l('Failed to talk to init daemon.', 'e'), 1));
 C.shutdown = C.reboot; C.poweroff = C.reboot;
 S.ifup = (s, a, o, r) => {
-  const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm]) { o.l('ifup: unknown interface ' + (nm || ''), 'e'); return 1; }
+  const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifup: unknown interface ' + (nm || ''), 'e'); return 1; }
   d.ifaces[nm].adminDown = false; const x = LX.netApply(s.W, d); r.mutated = true; s.env.touch('iface'); if (!x.ok) { x.errors.forEach(e => o.l('ifup: ' + e, 'e')); return 1; } };
-S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } d.ifaces[nm].adminDown = true; r.mutated = true; s.env.touch('iface'); };
+S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } /* ifupdown ne connaît que /etc/network/interfaces : interface retirée du fichier = inconnue */ d.ifaces[nm].adminDown = true; r.mutated = true; s.env.touch('iface'); };
 
 /* ------------------------------------------------------------------ Apache / nginx / BIND / sshd / rndc */
 function apacheCtl(s, a, o, r) {
