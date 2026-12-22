@@ -301,7 +301,6 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **sshd-bad-option** — /etc/ssh/sshd_config: line … (60-linux.js)
 - **sshd-bad-port** — /etc/ssh/sshd_config line … (60-linux.js)
 - **sshd-terminating** — /etc/ssh/sshd_config: terminating, … (60-linux.js)
-- **sudo-not-in-sudoers** — (texte composé dans 20-bash.js)
 - **svc-gui** — Services (services.msc) : libellés des colonnes, du menu contextuel, des boîtes « Propriétés » et « Contrôle de service », message d’erreur « Windows n’a pas pu démarrer le service… » reconstitués ; descriptions des services volontairement absentes (non vérifiées).
 - **svc-nlasvc-name** — Connaissance des emplacements réseau
 - **sysprops-remote** — Propriétés système › onglet « Utilisation à distance » : libellés des options (« Ne pas autoriser… », « Autoriser les connexions à distance à cet ordinateur », authentification au niveau du réseau) reconstitués de mémoire ; l’option NLA n’est pas modélisée (case informative).

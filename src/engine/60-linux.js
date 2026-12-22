@@ -110,8 +110,9 @@ LX.access = function (d, user, path, mode) {
   return { ok: true, trav };
 };
 LX.modeStr = function (n) {
-  const t = n.t === 'd' ? 'd' : n.t === 'l' ? 'l' : '-'; const dg = LX.modeDigits(n.m); const sp = (v, i) => ((v & 4) ? 'r' : '-') + ((v & 2) ? 'w' : '-') + ((v & 1) ? 'x' : '-');
-  let s = sp(dg[0]) + sp(n.acl ? LX.aclBits(n.acl.mask || 'rwx') & 7 : dg[1]) + sp(dg[2]);
+  const t = n.t === 'd' ? 'd' : n.t === 'l' ? 'l' : '-'; const dg = LX.modeDigits(n.m); const xb = parseInt(String(n.m).padStart(4, '0').slice(-4, -3), 8) || 0;
+  const sp = (v, i) => ((v & 4) ? 'r' : '-') + ((v & 2) ? 'w' : '-') + (xb & [4, 2, 1][i] ? (v & 1 ? 'sst' : 'SST')[i] : (v & 1) ? 'x' : '-');   /* setuid, setgid, sticky : s, s, t */
+  let s = sp(dg[0], 0) + sp(n.acl ? LX.aclBits(n.acl.mask || 'rwx') & 7 : dg[1], 1) + sp(dg[2], 2);
   return t + s + (n.acl ? '+' : '');
 };
 

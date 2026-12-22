@@ -378,6 +378,7 @@ E.curlRun = function (s, a, o, r, flavor) {
   const d = s.d; let url = null, head = false, insecure = false, silent = false, verbose = false;
   for (let i = 0; i < a.length; i++) { const x = a[i]; if (x === '-I' || x === '--head') head = true; else if (x === '-k' || x === '--insecure') insecure = true; else if (x === '-s' || x === '--silent') silent = true; else if (x === '-v' || x === '-i') verbose = true; else if (x === '-L' || x === '-sS' || x === '-o' || x === '-m' || x === '--max-time' || x === '--connect-timeout') { if (x === '-o' || x === '-m' || x === '--max-time' || x === '--connect-timeout') i++; } else if (!/^-/.test(x)) url = x; }
   if (!url) { o.l('curl: try \'curl --help\' or \'curl --manual\' for more information', 'e'); r.ok = false; return; }
+  const sch = String(url).match(/^([a-z][a-z0-9+.-]*):\/\//i); if (flavor === 'lx' && sch && !/^https?$/i.test(sch[1])) { if (/^(dict|file|ftps?|gophers?|imaps?|ldaps?|mqtt|pop3s?|rtmp[est]*|rtsp|scp|sftp|smbs?|smtps?|telnet|tftp|wss?)$/i.test(sch[1])) o.l(E.lx.note('curl ' + sch[1] + '://'), 'w'); else o.l('curl: (1) Protocol "' + sch[1] + '" not supported', 'e'); r.ok = false; return; }
   const pu = WEB.parseUrl(url); if (!pu) { o.l('curl: (3) URL using bad/illegal format or missing URL', 'e'); r.ok = false; return; }
   const res = WEB.fetch(s.W, d.id, url, { ignoreTls: insecure, noCache: false });
   s.env.advance(res.err === 'timeout' ? 21 : 1);

@@ -91,7 +91,7 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
 {
   const { env } = fresh(); const root = () => SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'root', tty: 'tty1' });
   const s = root(); const x = c => text(s.exec(c));
-  ['tar -czf a.tgz /etc', 'useradd bob', 'dpkg -l', 'pkill nginx', 'fdisk -l'].forEach(c => ok(NOTE.test(text(root().exec(c))), 'Debian : « ' + c + ' » → non gérée'));
+  ['openssl version', 'visudo', 'dpkg-reconfigure tzdata', 'split a.txt', 'fdisk -l'].forEach(c => ok(NOTE.test(text(root().exec(c))), 'Debian : « ' + c + ' » → non gérée'));
   ok(/command not found/.test(x('htop')) && /command not found/.test(x('zzcommande')), 'paquet non installé ou commande inventée : « command not found »');
   ok(x('which tar').trim() === '/usr/bin/tar', 'which connaît une commande non modélisée');
   x('printf "a\nb\nc\n" > /tmp/f1'); x('printf "a\nB\nc\nd\n" > /tmp/f2');
@@ -101,7 +101,7 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
 /* ------------------------------------------------------------------ commandes internes et syntaxe de bash ; find et findstr après un tube */
 {
   const { env } = fresh(); const s = SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'root', tty: 'tty1' }); const x = c => text(s.exec(c));
-  ['set -e', 'ulimit -n', 'exec bash', 'eval ls', 'time ls', 'pushd /tmp', 'if true; then echo a; fi', 'for i in 1 2; do echo $i; done', 'f() { ls; }', '(cd /tmp; ls)', '!!'].forEach(c => ok(NOTE.test(x(c)) && !/command not found/.test(x(c)), 'bash : « ' + c + ' » → non gérée, jamais « command not found »'));
+  ['ulimit -n', 'time ls', 'trap ls EXIT', 'shopt -s nullglob', 'a=(1 2 3)', 'select x in a b; do echo $x; done'].forEach(c => ok(NOTE.test(x(c)) && !/command not found/.test(x(c)), 'bash : « ' + c + ' » → non gérée, jamais « command not found »'));
   ok(/^cd is a shell builtin$/m.test(x('type cd')) && x('which cd').trim() === '' && x('command -v cd').trim() === 'cd' && x('command -v ls').trim() === '/usr/bin/ls' && x('type ls').trim() === 'ls is /usr/bin/ls', 'type, which et command -v distinguent commande interne et programme');
   ok(/^a$/m.test(x('echo "(test)" > /tmp/p; echo a')) && x('echo {ok}').trim() === '{ok}' && !NOTE.test(x('[ -f /etc/passwd ] && echo oui')), 'parenthèses et accolades ailleurs qu’en tête : inchangées');
   const cmd = SIM.emu.openWinShell(env, 'PC-01', { mode: 'cmd', user: 'a.martin' }), ps = SIM.emu.openWinShell(env, 'PC-01', { mode: 'ps', user: 'a.martin' }); const c = l => text(cmd.exec(l)), p = l => text(ps.exec(l));
