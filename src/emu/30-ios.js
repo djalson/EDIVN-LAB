@@ -318,7 +318,7 @@ I.applyFilter = function (lines, f) {
 };
 
 /* ------------------------------------------------------------------ instantané de configuration (startup-config) */
-const CFG_KEYS = ['hostname', 'domain', 'ports', 'vlans', 'svi', 'ifaces', 'routes', 'acls', 'nat', 'dhcp', 'lines', 'ssh', 'users', 'enableSecret', 'enablePwd', 'enablePwdEnc', 'pwdEncrypt', 'banner', 'defaultGateway', 'ipRouting', 'ospf', 'stp'];
+const CFG_KEYS = ['hostname', 'domain', 'ports', 'vlans', 'svi', 'ifaces', 'routes', 'acls', 'nat', 'dhcp', 'lines', 'ssh', 'users', 'enableSecret', 'enablePwd', 'enablePwdEnc', 'pwdEncrypt', 'banner', 'defaultGateway', 'ipRouting', 'ospf', 'stp', 'snoop', 'dai', 'srcBind', 'relayTrustAll'];
 I.snapshot = function (d) { const o = {}; CFG_KEYS.forEach(k => { if (d[k] !== undefined) { if (k === 'ports' || k === 'ifaces') { o[k] = {}; Object.keys(d[k]).forEach(n => { const c = U.clone(d[k][n]); delete c.cable; delete c.errdisabled; o[k][n] = c; }); } else o[k] = U.clone(d[k]); } }); return o; };
 I.restore = function (d, snap) {
   CFG_KEYS.forEach(k => {

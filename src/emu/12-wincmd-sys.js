@@ -201,7 +201,7 @@ C.net = C.net1 = (s, a, o, r) => {
       o.blank(); o.l('Nom de partage  Ressource                        Remarque'); o.blank(); o.l('-------------------------------------------------------------------------------');
       const sys = [['IPC$', '', 'IPC distant'], ['ADMIN$', 'C:\\Windows', 'Administration à distance'], ['C$', 'C:\\', 'Partage par défaut']];
       sys.concat(sh.map(x => [x.name, x.path, x.comment || ''])).forEach(x => o.l(E.padR(x[0], 16) + E.padR(x[1], 32) + x[2]));
-      o.l('La commande s’est terminée correctement.'); return;
+      o.l('La commande s’est terminée correctement.'); s.env.obs('shares:' + d.id, true); return;
     }
     /* création : net share Nom=chemin [/GRANT:utilisateur,{READ|CHANGE|FULL}] [/REMARK:"texte"] ; suppression : net share Nom /DELETE */
     const dflag = rest.some(x => /^\/(d|delete)$/i.test(x));
@@ -283,6 +283,10 @@ C.net = C.net1 = (s, a, o, r) => {
       else if (!s.elevated) return netErr(o, r, 5, NET_MSG[5]);
       const act = flags.find(f => /^\/active:/.test(f));
       if (act) { const yes = /yes|oui/.test(act); if (dom) u.enabled = yes; else u.enabled = yes; s.env.touch('aduser'); r.mutated = true; o.l('La commande s’est terminée correctement.'); return; }
+      if (flags.indexOf('/delete') >= 0) {
+        if (dom) { o.l(U.av('net-user-del-dom', 'Non géré par le simulateur : net user /delete /domain. Utilise la console « Utilisateurs et ordinateurs Active Directory » ou Remove-ADUser.'), 'w'); r.ok = false; return; }
+        W_.localUserDel(s, u); r.mutated = true; o.l('La commande s’est terminée correctement.'); return;
+      }
       const nonOpt = mod.filter(x => !/^\//.test(x));
       if (nonOpt.length) {
         const np = nonOpt[0] === '*' ? '*' : nonOpt[0];

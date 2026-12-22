@@ -230,7 +230,7 @@ LxShell.prototype.dispatch = function (name, args, o, r, stdin, opts) {
 };
 /* commandes réelles non modélisées, par dossier. Seules y figurent celles des paquets installés d'office (coreutils, util-linux, procps, passwd, dpkg, apt, e2fsprogs, systemd…) */
 const REAL_BIN = 'tar gunzip bzip2 xz cmp seq nice renice nohup md5sum sha256sum base64 mktemp dd od paste column nl expr watch pkill pgrep pidof vmstat lspci localectl loginctl chage dpkg dpkg-query apt-cache apt-mark openssl ssh-copy-id chattr lsattr'.split(' ');
-const REAL_SBIN = 'useradd userdel deluser groupadd addgroup groupdel fdisk nft mkfs mkfs.ext4 swapon swapoff visudo'.split(' ');
+const REAL_SBIN = 'useradd groupadd addgroup groupdel fdisk nft mkfs mkfs.ext4 swapon swapoff visudo'.split(' ');
 B.REAL_UNSUPPORTED = REAL_BIN.concat(REAL_SBIN);
 /* commandes internes de bash : non modélisées (SHELL_WORDS) ou gérées plus haut ; aucune n'a de chemin */
 B.SHELL_WORDS = new Set('set ulimit umask jobs fg bg unalias exec eval trap let declare typeset local readonly time pushd popd dirs shopt hash builtin bind disown suspend getopts shift return break continue caller compgen complete enable mapfile readarray times'.split(' '));

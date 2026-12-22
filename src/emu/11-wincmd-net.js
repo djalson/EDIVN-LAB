@@ -22,7 +22,8 @@ W_.resolveHost = function (s, name) {
   if (!r.ok) s.env.advance(r.err === 'nxdomain' ? 0 : 4);
   return r;
 };
-W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
+/* viewer : l'équipement qui pose la question ARP. Un intrus de son réseau peut répondre à la place du vrai (chapitre 17). */
+W_.macOfIp = function (W, ip, viewer) { const sp = viewer && SIM.sec ? SIM.sec.arpSpoof(W, viewer, ip) : null; if (sp) return sp.mac; const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
 W_.ptrName = function (s, ip) {
   const rev = ip.split('.').reverse().join('.') + '.in-addr.arpa';
   for (const sv of N.dnsServersOf(s.W, s.d)) {
@@ -35,7 +36,7 @@ W_.ptrName = function (s, ip) {
 const noteArp = (s, ip) => {
   const W = s.W, d = s.d; const l3 = N.l3up(W, d); const on = l3.find(x => U.inNet(ip, x.ip, x.mask)); const rt = N.route(W, d, ip);
   let nh = on ? ip : (rt && rt.nh); if (!nh) return;
-  const mac = W_.macOfIp(W, nh); if (!mac) return;
+  const mac = W_.macOfIp(W, nh, d); if (!mac) return;
   d._rt.arp = d._rt.arp || {}; d._rt.arp[nh] = { mac, t: W.clock.elapsed };
 };
 

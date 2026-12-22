@@ -381,7 +381,7 @@ C.ip = (s, a, o, r) => {
     }
     names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; if (i.gw) o.l('default via ' + i.gw + ' dev ' + n + ' onlink '); }); names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; o.l(U.netAddr(i.ip, i.mask) + '/' + U.mask2len(i.mask) + ' dev ' + n + ' proto kernel scope link src ' + i.ip + (st.up ? '' : ' linkdown ')); }); return;
   }
-  if (isNeigh) { names.forEach(n => { const i = d.ifaces[n]; if (!i.gw) return; const mac = W_.macOfIp(s.W, i.gw); if (mac) o.l(i.gw + ' dev ' + n + ' lladdr ' + E.macColon(mac) + ' REACHABLE'); }); return; }
+  if (isNeigh) { names.forEach(n => { const i = d.ifaces[n]; if (!i.gw) return; const mac = W_.macOfIp(s.W, i.gw, d); if (mac) o.l(i.gw + ' dev ' + n + ' lladdr ' + E.macColon(mac) + ' REACHABLE'); }); return; }
   o.l('Object "' + args[0] + '" is unknown, try "ip help".', 'e'); return 1;
 };
 function ssTable(s, a, o) {
@@ -691,7 +691,7 @@ C.apt = (s, a, o, r) => aptCmd(s, a, o, r, 'apt'); C['apt-get'] = C.apt;
 /* ------------------------------------------------------------------ ssh / scp (client) */
 C.ssh = (s, a, o, r) => { if (!E.sshCommand) { o.l('ssh: command not found', 'e'); return 127; } return E.sshCommand(s, a, o, r, 'lx'); };
 C.scp = (s, a, o, r) => { o.l('scp: transfert non pris en charge dans cette simulation', 'e'); return 1; };
-C['ssh-keygen'] = (s, a, o, r) => { o.l('ssh-keygen: non pris en charge dans cette simulation', 'e'); return 1; };
+C['ssh-keygen'] = (s, a, o, r) => E.sshKeygen(s, a, o, r, 'lx');
 
 /* ------------------------------------------------------------------ appartenance aux groupes : usermod -aG, gpasswd -a/-d, adduser <u> <g>
    Écrit /etc/group (même source que groups / id / les droits de fichiers). Autres options : signalées comme non gérées, jamais ignorées en silence. */

@@ -160,7 +160,7 @@ I.coldBoot = function (W, d) {
   if (d._rt.vlanDatDeleted && d.kind === 'ios-sw') { d.vlans = { 1: { name: 'default' } }; d._rt.vlanDatDeleted = false; }
   Object.keys(d.ports || {}).forEach(n => { d.ports[n].errdisabled = false; });
   if (d.nat) d._rt.nat = { tr: [] };
-  d._rt.bootAt = W.clock.elapsed; d._rt.cfgDirty = false; d._rt.arp = {};
+  d._rt.bootAt = W.clock.elapsed; d._rt.cfgDirty = false; d._rt.arp = {}; d._rt.snoopBind = {}; d._rt.l2cnt = {};
 };
 def('P', 'reload', 'Halt and perform a cold restart', function (a, rest, o, r) {
   const doReload = () => {

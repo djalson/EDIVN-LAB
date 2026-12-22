@@ -91,6 +91,9 @@ W_.normPath = function (cwd, p) {
 };
 U.av('sysvol-policies-folders', 'Dossiers des GPO dans SYSVOL\\<domaine>\\Policies : un dossier par GPO nommé par son identifiant {GUID} (valeurs ici dérivées de l’identifiant interne, sauf « Default Domain Policy » = {31B2F340-016D-11D2-945F-00C04FB984F9}) ; casse d’affichage des GUID dans l’Explorateur à confirmer par la capture R-74 ; contenu d’un dossier (GPT.INI, Machine, User) non modélisé ; seul « ntds.dit » est attendu sous NTDS, tout autre fichier est à vérifier.');
 W_.gpoGuid = g => { if (g.guid) return g.guid; if (g.id === 'GPO1') return '{31B2F340-016D-11D2-945F-00C04FB984F9}'; const h = k => U.hash8(g.id + k).toUpperCase(); return '{' + h('a') + '-' + h('b').slice(0, 4) + '-' + h('c').slice(0, 4) + '-' + h('d').slice(0, 4) + '-' + h('e') + h('f').slice(0, 4) + '}'; };
+/* taille des exécutables suivis : cmd.exe et utilman.exe de Windows 10 (valeurs indicatives) */
+U.av('win-sysfile-size', 'Taille des fichiers cmd.exe, Utilman.exe et sethc.exe de Windows 10 22H2 : valeurs indicatives, à relever sur une vraie machine (dir C:\\Windows\\System32\\utilman.exe).');
+W_.SYSFILES = { 'cmd.exe': 289792, 'utilman.exe': 109056, 'sethc.exe': 98816, 'osk.exe': 648704 };
 W_.userDirs = ['Bureau', 'Documents', 'Images', 'Musique', 'Téléchargements', 'Vidéos'];
 W_.tree = function (W, d) {
   /* dossier → { dirs:[…], files:[…] } construit à la demande ; sur serveur : dossiers NTFS et fichiers déclarés */
@@ -103,6 +106,7 @@ W_.tree = function (W, d) {
   const users = new Set([W_.sessionUser(d)].concat(d.win.cachedLogons || []).concat((d.win.localUsers || []).map(u => u.name)).filter(Boolean));
   users.forEach(u => { ensure('C:\\Users\\' + u); W_.userDirs.forEach(x => ensure('C:\\Users\\' + u + '\\' + x)); });
   dir('C:\\Windows\\System32\\drivers\\etc').files.set('hosts', { size: W_.hostsText(d).length, date: new Date(W.clock.base - 86400000 * 30) });
+  if (d.sysfiles) Object.keys(d.sysfiles).forEach(f => { const real = d.sysfiles[f] || f; if (W_.SYSFILES[real]) dir('C:\\Windows\\System32').files.set(f, { size: W_.SYSFILES[real], date: new Date(W.clock.base - 86400000 * (real === f || /\.bak$/.test(f) ? 200 : 1)) }); });   /* exécutables suivis par un incident (chapitre 17) */
   const nt = d.win.ntfs || {}; Object.keys(nt).forEach(ensure);
   const files = d.win.files || {}; Object.keys(files).forEach(p => { ensure(p); files[p].forEach(f => dir(p).files.set(f, { size: 12288 + U.hash8(p + f).charCodeAt(0) * 211, date: new Date(W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40)) })); });
   const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), Object.assign({ size: mem[fp].length, date: W.now() }, W_.fileMeta(d, fp))); });
@@ -495,7 +499,15 @@ C.del = C.erase = (s, a, o, r) => {
   if (!k) { o.l('Fichier introuvable - ' + f, 'e'); r.ok = false; return; }
   delete mem[k]; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
 };
-C.copy = (s, a, o, r) => { o.l('        1 fichier(s) copié(s).'); };
+C.copy = (s, a, o, r) => {
+  const f = a.filter(x => !/^\//.test(x)).map(x => W_.normPath(s.cwd, x.replace(/^"(.*)"$/, '$1'))); if (!f.length) { o.l('La syntaxe de la commande est incorrecte.', 'e'); r.ok = false; return; }
+  const x = s.readFile(f[0]); if (x.err) { o.l(x.err === 'denied' ? 'Accès refusé.' : x.err === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Le fichier spécifié est introuvable.', 'e'); if (x.err === 'denied') o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
+  const nm = f[0].slice(f[0].lastIndexOf('\\') + 1); let to = f[1] || W_.normPath(s.cwd, nm); if (W_.dirNode(s.W, s.d, to)) to = to.replace(/\\$/, '') + '\\' + nm;
+  /* un fichier système appartient à TrustedInstaller : un administrateur n'a que la lecture */
+  if (/^c:\\windows\\system32\\[^\\]+$/i.test(to) && s.d.sysfiles && s.d.sysfiles[lc(to.slice(20))] !== undefined) { o.l('Accès refusé.', 'e'); o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
+  const w = s.writeFile(to, x.text, false); if (!w.ok) { w.out.forEach(l => o.lines.push(l)); o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
+  o.l('        1 fichier(s) copié(s).');
+};
 C.whoami = (s, a, o, r) => {
   const d = s.d, W = s.W; const me = W_.whoami(W, d, s.user);
   if (a.some(x => /^\/user$/i.test(x))) { o.blank(); o.l('INFORMATIONS UTILISATEUR'); o.l('------------------------'); o.blank(); E.table([{ n: me, s: AD.pid ? 'S-1-5-21-' + U.hash8(me).replace(/[a-f]/g, '3') + '-' + (1000 + parseInt(U.hash8(me + 'r').slice(0, 3), 16) % 8000) : '' }], [{ h: 'Nom d’utilisateur', key: 'n' }, { h: 'SID', key: 's' }]).forEach(x => o.l(x)); return; }

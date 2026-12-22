@@ -74,6 +74,7 @@ function cfgLines(d, v) {
       push('ip dhcp pool ' + p.name); if (p.net) push(' network ' + p.net + ' ' + p.mask); if (p.domain) push(' domain-name ' + p.domain); if (p.dns && p.dns.length) push(' dns-server ' + p.dns.join(' ')); if (p.gw) push(' default-router ' + p.gw); if (p.leaseDays && p.leaseDays !== 1) push(' lease ' + p.leaseDays); push('!');
     });
   }
+  if (I.l2secGlobal) I.l2secGlobal(v).forEach(t => push(t));   // DHCP snooping, DAI (37-ios-l2sec.js)
   if (v.domainLookup === false) push('no ip domain-lookup');
   if (v.domain) push('ip domain-name ' + v.domain);
   if (v.ssh && v.ssh.version) push('ip ssh version ' + v.ssh.version);
@@ -556,7 +557,7 @@ function arpEntries(s) {
 I.arpLearn = function (s, ip) {
   const d = s.d, W = s.W; const l3 = N.l3up(W, d); const on = l3.find(x => U.inNet(ip, x.ip, x.mask)); let nh = ip, ifn;
   if (on) ifn = on.name; else { const rt = N.route(W, d, ip); if (!rt || !rt.nh) return; nh = rt.nh; ifn = rt.iface; }
-  const mac = W_.macOfIp(W, nh); if (!mac) return; d._rt.arp = d._rt.arp || {};
+  const mac = W_.macOfIp(W, nh, d); if (!mac) return; d._rt.arp = d._rt.arp || {};
   if (!d._rt.arp[nh]) { d._rt.arp[nh] = { mac: dotted(mac), ifn, t: W.clock.elapsed }; return true; } return false;
 };
 function arpShow(s, o) {
