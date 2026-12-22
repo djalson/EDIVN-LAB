@@ -244,4 +244,3 @@ Limites connues :
 - **Le technicien devient administrateur local** du poste qu'il installe : c'est ce que fait l'exemple de Microsoft repris par le modèle (`DomainAccounts`). Correct pour l'exercice, à remplacer par LAPS dans une vraie infrastructure.
 - **Le pilote de `wds_pilote`** (carte Realtek 2,5 Gbit/s) sert d'exemple : son absence du `boot.wim` de Windows 10 22H2 n'a pas été relevée sur une vraie image, et des administrateurs signalent un refus d'import de pilotes Realtek par WDS sur Windows Server 2022 (erreur 0xC10408A6), non simulé. La méthode (Maj+F10, `.inf`, bonne architecture, ajout à l'image de démarrage) est celle de Microsoft.
 - **Le poste est en UEFI**, sans Secure Boot modélisé. Le démarrage BIOS (génération 1 sous Hyper-V) n'existe pas.
-- **`Select-String`** n'est pas gérée et renvoie au Bloc-notes ; `findstr` reste limité à `cmd`.
