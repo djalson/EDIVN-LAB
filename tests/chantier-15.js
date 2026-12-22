@@ -9,7 +9,7 @@
      F. terminaux : erreurs, droits, options réelles « non gérées », rien d'inventé.
    ============================================================================ */
 'use strict';
-const SIM = require('./load.js')(); const G = SIM.game, F = SIM.fault, C = SIM.camp, AU = SIM.audit;
+const SIM = require('./load.js')(); const AD = SIM.ad, G = SIM.game, F = SIM.fault, C = SIM.camp, AU = SIM.audit;
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('  ✗ ' + m); } else if (process.env.V) console.log('  ✓ ' + m); };
 const text = r => r.out.map(x => x.t).join('\n');
 let now = 0; const clock = () => now;
@@ -145,7 +145,11 @@ console.log('== D. mise en place jouée au terminal');
   p.col('wecutil ds ' + SUB); const fs = p.m.W.dev[COL]._rt.userFiles, f = Object.keys(fs)[0]; fs[f] = fs[f].replace(/\(EventID.*?\)/, '(' + IDS.map(i => 'EventID=' + i).join(' or ') + ')').replace(';;;DC)', ';;;DD)').replace('Normal', 'MinLatency'); p.col('wecutil cs C:\\WEF\\' + SUB + '.xml');
   ok(p.ko() === '', 'les neuf objectifs sont verts (reste : ' + p.ko() + ')'); ok(p.m.state === 'running', 'rien n’est encore prouvé : la mission reste ouverte');
   p.wait(61); p.dc('New-ADUser -Name test.audit -SamAccountName test.audit'); p.wait(40); p.fwd(); ok(p.m.state === 'running', 'création seule relue : il manque la suppression');
-  p.dc('Remove-ADUser -Identity test.audit -Confirm:$false'); ok(p.m.state === 'running' && /4726/.test(p.dc('Get-WinEvent -LogName Security -MaxEvents 5')) && p.m.state === 'running', 'relu sur le contrôleur : cela ne prouve rien');
+  /* la suppression passe par l'invite du terminal : refusée, elle ne fait et ne journalise rien ; acceptée, elle écrit un seul 4726 */
+  const nb = id => p.m.W.logs(DC, AU.CH.SEC).filter(e => e.id === id).length, avant = nb(4726), crees = nb(4720);
+  ok(/CN=test\.audit,CN=Users/.test(p.dc('Remove-ADUser -Identity test.audit')) && AD.userOf(p.A, 'test.audit'), 'Remove-ADUser demande confirmation avant d’agir'); p.dc('N');
+  ok(AD.userOf(p.A, 'test.audit') && nb(4726) === avant, 'réponse N : le compte reste, aucun 4726'); p.dc('Remove-ADUser -Identity test.audit'); p.dc('O');
+  ok(!AD.userOf(p.A, 'test.audit') && nb(4726) === avant + 1 && nb(4720) === crees, 'réponse O : compte supprimé, un seul 4726 (' + (nb(4726) - avant) + ')'); ok(p.m.state === 'running' && /4726/.test(p.dc('Get-WinEvent -LogName Security -MaxEvents 5')) && p.m.state === 'running', 'relu sur le contrôleur : cela ne prouve rien');
   p.wait(40); p.fwd(); ok(p.closed() && p.m.result.total === 100, 'les deux événements lus sur le collecteur : mission close à 100 (' + p.res() + ')');
   ok(p.m.reportSpec() === null, 'pas de fiche d’intervention après une mise en place');
 }
@@ -206,6 +210,18 @@ console.log('== F. terminaux : erreurs, droits, options non gérées');
   const W = SIM.buildHealthyWorld({ seed: 1 }), env = new SIM.emu.Env(W, {}); const h = SIM.emu.openWinShell(env, DC, { elevated: true, user: 'Administrateur' });
   ok(/Gestion des comptes/.test(text(h.exec('auditpol /get /category:*'))) && /Voir et prouver/.test(text(h.exec('auditpol /set /category:"Gestion des comptes" /success:disable'))), 'hors du chapitre : lecture possible, écriture annoncée comme non modélisée');
   const names = SIM.emu.cmdIndex('cmd', W.dev[DC]).groups.reduce((a, g) => a.concat(g.items.map(i => i.name)), []); ok(['auditpol', 'wevtutil', 'wecutil', 'winrm'].every(x => names.indexOf(x) >= 0), 'aide-mémoire : les quatre commandes y sont');
+}
+
+{ /* tube : aucun, un ou plusieurs objets ; listes entre guillemets ; paramètres réels non modélisés */
+  const p = play(SETUP), qui = () => p.dc('Get-ADUser -Filter {Name -like "lot*"} | Select-Object Name').match(/^lot\d/gm) || [];
+  ['lot1', 'lot2', 'lot3', 'lot4'].forEach(u => p.dc('New-ADUser -Name ' + u + ' -SamAccountName ' + u));
+  ok(['Disable-ADAccount', 'Remove-ADUser', 'Set-ADUser -Enabled $false', 'Add-ADGroupMember -Members lot1'].every(c => p.dc('Get-ADUser -Filter {Name -eq "rien"} | ' + c).trim() === ''), 'tube vide : l’applet suivante n’affiche rien et ne fait rien');
+  p.dc('"lot1","lot2" | Remove-ADUser'); p.dc('N'); p.dc('O'); ok(qui().join() === 'lot1,lot3,lot4', 'deux comptes reçus : une question par compte (' + qui().join() + ')');
+  const mix = p.dc('"lot1","absent" | Remove-ADUser -Confirm:$false'); ok(/absent/.test(mix) && qui().join() === 'lot3,lot4', 'un nom absent est signalé, les autres sont traités');
+  p.dc('Get-ADUser -Filter {Name -like "lot*"} | Remove-ADUser'); p.dc('T'); ok(!qui().length, 'réponse T : tout le lot est supprimé');
+  ok(/^Name\n----\n/m.test(p.dc('Get-ADUser -Identity Administrateur | Select-Object Name')), 'Select-Object d’un seul objet : un tableau');
+  ok(/non géré/.test(p.dc('Set-ADUser -Identity a.martin -Description x')) && /introuvable/.test(p.dc('Set-ADUser -Identity a.martin -Toto x')), 'paramètre réel : « non géré » ; paramètre inventé : « introuvable »');
+  const t = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Select-Object Id,Message'), w = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Format-Table Id,Message -Wrap'); ok(/supprimé\.\.\.\./.test(t) && !/Sujet/.test(t) && /Sujet/.test(w), 'tableau : première ligne du message, message entier avec -Wrap');
 }
 
 console.log('\n' + n + ' contrôles, ' + bad + ' échec' + (bad > 1 ? 's' : ''));

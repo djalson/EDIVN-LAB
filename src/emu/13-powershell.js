@@ -59,6 +59,8 @@ function interp(s, ctx) {
 function evalValue(tok, ctx) {
   tok = tok.trim();
   if (tok === '') return '';
+  /* « "a","b" » : liste, à reconnaître avant la chaîne entre guillemets */
+  if (/^["']/.test(tok) && tok.indexOf(',') > 0) { const l = splitTop(tok, ','); if (l.length > 1 && l.every(x => /^\s*("[^"]*"|'(?:[^']|'')*'|[^"'\s]+)\s*$/.test(x))) return l.map(x => evalValue(x, ctx)); }
   if (/^'.*'$/s.test(tok)) return tok.slice(1, -1).replace(/''/g, "'");
   if (/^".*"$/s.test(tok)) return interp(tok.slice(1, -1).replace(/`n/g, '\n'), ctx);
   if (/^\$true$/i.test(tok)) return true; if (/^\$false$/i.test(tok)) return false; if (/^\$null$/i.test(tok)) return null;
@@ -148,12 +150,14 @@ const TABLES = {
 const RIGHT = { ifIndex: 1, Id: 1, 'Bytes': 1, 'Time(ms)': 1, TTL: 1, Handles: 1, 'NPM(K)': 1, 'PM(K)': 1, 'WS(K)': 1, 'CPU(s)': 1, SI: 1 };
 const LISTS = new Set(['pso', 'addomain', 'adobject', 'netconnprof', 'netipconfig', 'netip', 'aduser', 'adcomputer', 'fwrule', 'fwprof', 'tnc', 'tncp', 'date', 'adgroup', 'gpo', 'dhcpopt', 'cim']);
 function fmtVal(v) { if (v === null || v === undefined) return ''; if (v === true) return 'True'; if (v === false) return 'False'; if (Array.isArray(v)) return v.map(x => (x && x.Name !== undefined && typeof x === 'object' ? x.Name : String(x))).join(', '); if (v instanceof Date) return E.frDate(v) + ' ' + E.frTime(v); if (typeof v === 'object') return '{' + Object.keys(v).map(k => k + '=' + v[k]).join(', ') + '}'; return String(v); }
-function formatTable(objs, cols) {
-  const rows = objs.map(o => cols.map(c => fmtVal(propOf(o, c))));
+/* une cellule de tableau ne garde que la première ligne d'un texte (« … supprimé.... »), comme Format-Table de Windows PowerShell 5.1 sans -Wrap */
+const cell1 = v => { const i = v.indexOf('\n'); return i < 0 ? v : v.slice(0, i).replace(/\r$/, '') + '...'; };
+function formatTable(objs, cols, wrap) {
+  const rows = objs.map(o => cols.map(c => (wrap ? fmtVal(propOf(o, c)) : cell1(fmtVal(propOf(o, c))))));
   const widths = cols.map((c, i) => Math.max(c.length, ...rows.map(r => r[i].length)));
   const out = [''];
   out.push(cols.map((c, i) => (RIGHT[c] ? E.padL(c, widths[i]) : E.padR(c, widths[i]))).join(' ').replace(/\s+$/, ''));
-  out.push(cols.map((c, i) => E.padR('-'.repeat(c.length), widths[i])).join(' ').replace(/\s+$/, ''));
+  out.push(cols.map((c, i) => (RIGHT[c] ? E.padL : E.padR)('-'.repeat(c.length), widths[i])).join(' ').replace(/\s+$/, ''));
   rows.forEach(r => out.push(r.map((v, i) => (RIGHT[cols[i]] ? E.padL(v, widths[i]) : E.padR(v, widths[i]))).join(' ').replace(/\s+$/, '')));
   out.push('');
   return out;
@@ -174,13 +178,13 @@ function formatDefault(objs) {
   const t = objs[0].__t;
   if (t === 'event') {
     const out = []; const by = {}; objs.forEach(o => { (by[o.ProviderName] = by[o.ProviderName] || []).push(o); });
-    Object.keys(by).forEach(pn => { out.push(''); out.push('   ProviderName: ' + pn); out.push(''); const rows = by[pn].map(o => [E.frDateTime(new Date(o.TimeCreated)), String(o.Id), o.LevelDisplayName, String(o.Message).split('\n')[0]]); const w0 = Math.max(11, ...rows.map(r => r[0].length)), w1 = Math.max(2, ...rows.map(r => r[1].length)), w2 = Math.max(16, ...rows.map(r => r[2].length)); out.push(E.padR('TimeCreated', w0) + ' ' + E.padL('Id', w1) + ' ' + E.padR('LevelDisplayName', w2) + ' Message'); out.push('-'.repeat(11).padEnd(w0) + ' ' + '--'.padStart(w1) + ' ' + '----------------'.padEnd(w2) + ' -------'); rows.forEach(r => out.push(E.padR(r[0], w0) + ' ' + E.padL(r[1], w1) + ' ' + E.padR(r[2], w2) + ' ' + r[3])); });
+    Object.keys(by).forEach(pn => { out.push(''); out.push('   ProviderName: ' + pn); out.push(''); const rows = by[pn].map(o => [E.frDateTime(new Date(o.TimeCreated)), String(o.Id), o.LevelDisplayName, cell1(String(o.Message))]); const w0 = Math.max(11, ...rows.map(r => r[0].length)), w1 = Math.max(2, ...rows.map(r => r[1].length)), w2 = Math.max(16, ...rows.map(r => r[2].length)); out.push(E.padR('TimeCreated', w0) + ' ' + E.padL('Id', w1) + ' ' + E.padR('LevelDisplayName', w2) + ' Message'); out.push('-'.repeat(11).padEnd(w0) + ' ' + '--'.padStart(w1) + ' ' + '----------------'.padEnd(w2) + ' -------'); rows.forEach(r => out.push(E.padR(r[0], w0) + ' ' + E.padL(r[1], w1) + ' ' + E.padR(r[2], w2) + ' ' + r[3])); });
     out.push(''); return out;
   }
   if (t && TABLES[t] && TABLES[t].length) return formatTable(objs, TABLES[t]);
   if (t && LISTS.has(t)) return formatList(objs);
   const keys = Object.keys(objs[0]).filter(k => k[0] !== '_');
-  if (keys.length <= 4 && objs.length > 1) return formatTable(objs, keys);
+  if (keys.length <= 4 && (objs.length > 1 || objs[0].__sel)) return formatTable(objs, keys); /* quatre propriétés choisies au plus : tableau, même pour un seul objet */
   return formatList(objs);
 }
 
@@ -950,7 +954,7 @@ const FILTERS = {
     for (let i = 0; i < toks.length; i++) { const t = toks[i]; if (/^-first$/i.test(t)) first = +toks[++i]; else if (/^-last$/i.test(t)) last = +toks[++i]; else if (/^-expandproperty$/i.test(t)) exp = String(evalValue(toks[++i], ctx)); else if (/^-unique$/i.test(t)) uniq = true; else if (/^-property$/i.test(t)) { listOf(evalValue(toks[++i], ctx)).forEach(x => names.push(String(x))); } else if (!/^-/.test(t)) listOf(evalValue(t, ctx)).forEach(x => names.push(String(x))); }
     let out = objs; if (first !== null) out = out.slice(0, first); if (last !== null) out = out.slice(-last);
     if (exp) return out.reduce((a, o) => { const v = propOf(o, exp); return v === undefined || v === null ? a : a.concat(v); }, []);
-    if (names.length) { const keys = names; out = out.map(o => { const n = { __t: undefined }; keys.forEach(k => { if (k.indexOf('*') >= 0 && typeof o === 'object') Object.keys(o).filter(x => wild(k, x) && x[0] !== '_').forEach(x => { n[x] = o[x]; }); else n[k] = propOf(o, k); }); return n; }); }
+    if (names.length) { const keys = names; out = out.map(o => { const n = { __t: undefined, __sel: true }; keys.forEach(k => { if (k.indexOf('*') >= 0 && typeof o === 'object') Object.keys(o).filter(x => wild(k, x) && x[0] !== '_').forEach(x => { n[x] = o[x]; }); else n[k] = propOf(o, k); }); return n; }); }
     if (uniq) { const seen = new Set(); out = out.filter(o => { const k = JSON.stringify(o); if (seen.has(k)) return false; seen.add(k); return true; }); }
     return out;
   },
@@ -982,9 +986,13 @@ function parenProperty(inner, prop, ctx) {
 const COMMON_P = ['verbose', 'debug', 'erroraction', 'warningaction', 'informationaction', 'errorvariable', 'warningvariable', 'informationvariable', 'outvariable', 'outbuffer', 'pipelinevariable', 'vb', 'db', 'ea', 'wa', 'infa', 'ev', 'wv', 'iv', 'ov', 'ob', 'pv'];
 const CHANGE_VERB = /^(set|new|remove|add|enable|disable|restart|start|stop|clear|install|uninstall|unlock|move|rename|reset|register|unregister|import|update|suspend|resume|grant|revoke|block|unblock)-/;
 const NO_WHATIF = { 'start-sleep': 1, 'new-timespan': 1, 'import-module': 1 };
+/* Paramètres réels propres à une applet AD (documentation Microsoft du module ActiveDirectory), non modélisés */
+const AD_USER_P = ['accountnotdelegated', 'allowreversiblepasswordencryption', 'cannotchangepassword', 'certificates', 'city', 'company', 'country', 'department', 'description', 'displayname', 'division', 'emailaddress', 'employeeid', 'employeenumber', 'fax', 'givenname', 'homedirectory', 'homedrive', 'homepage', 'homephone', 'initials', 'instance', 'kerberosencryptiontype', 'logonworkstations', 'manager', 'mobilephone', 'office', 'officephone', 'organization', 'othername', 'passwordneverexpires', 'passwordnotrequired', 'pobox', 'postalcode', 'profilepath', 'samaccountname', 'scriptpath', 'serviceprincipalnames', 'smartcardlogonrequired', 'state', 'streetaddress', 'surname', 'title', 'trustedfordelegation', 'userprincipalname', 'accountexpirationdate', 'passthru'];
+const REAL_P = { 'set-aduser': AD_USER_P.concat(['add', 'remove', 'replace']), 'new-aduser': AD_USER_P.concat(['otherattributes', 'type']), 'get-aduser': ['ldapfilter', 'searchscope', 'resultpagesize', 'resultsetsize'],
+  'unlock-adaccount': ['passthru'], 'enable-adaccount': ['passthru'], 'disable-adaccount': ['passthru'], 'set-adaccountpassword': ['passthru'], 'move-adobject': ['passthru', 'targetserver'], 'add-adgroupmember': ['passthru'], 'remove-adgroupmember': ['passthru'] };
 function realParam(cn, tok) {
   const nm = lc(tok.slice(1).replace(/:.*$/, '')); const is = l => l.some(x => x === nm || (nm.length > 2 && x.indexOf(nm) === 0));
-  return is(COMMON_P) || (CHANGE_VERB.test(cn) && !NO_WHATIF[cn] && is(['whatif', 'confirm', 'wi', 'cf'])) || (/^[a-z]+-ad[a-z]/.test(cn) && !/^[a-z]+-adds/.test(cn) && is(['authtype', 'credential', 'partition', 'server']));
+  return is(COMMON_P) || is(REAL_P[cn] || []) || (CHANGE_VERB.test(cn) && !NO_WHATIF[cn] && is(['whatif', 'confirm', 'wi', 'cf'])) || (/^[a-z]+-ad[a-z]/.test(cn) && !/^[a-z]+-adds/.test(cn) && is(['authtype', 'credential', 'partition', 'server']));
 }
 /* Paramètre attendu absent (« Disable-ADAccount » seul) : le vrai PowerShell le demande au clavier, invite non modélisée ; on nomme le paramètre au lieu d'afficher une identité vide */
 const EXPECTED = { identity: ['unlock-adaccount', 'enable-adaccount', 'disable-adaccount', 'set-adaccountpassword', 'set-aduser', 'remove-aduser', 'add-adgroupmember', 'remove-adgroupmember', 'get-adgroupmember', 'get-adprincipalgroupmembership', 'move-adobject', 'set-addomain', 'set-adobject', 'remove-adcomputer', 'get-aduserresultantpasswordpolicy',
@@ -1010,7 +1018,7 @@ function runStatement(text, ctx, input) {
   if (m && !/^=/.test(m[2])) { const r = runStatement(m[2], ctx, null); ctx.vars[m[1]] = r.objs && r.objs.length === 1 ? r.objs[0] : (r.objs || []); const res = { objs: [], errLines: r.errLines, err: r.err, mutated: r.mutated }; return res; }
   /* variable seule ou propriété */
   if (/^\$[\w:]+(\.\w+)*$/.test(text)) { const v = evalValue(text, ctx); return { objs: v === undefined || v === null ? [] : Array.isArray(v) ? v : [v] }; }
-  if (/^"/.test(text) || /^'/.test(text)) { return { objs: [evalValue(text, ctx)] }; }
+  if (/^"/.test(text) || /^'/.test(text)) { return { objs: listOf(evalValue(text, ctx)) }; }
   const paren = text.match(/^\((.+)\)\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$/s);
   if (paren) { const r = parenProperty(paren[1], paren[2], ctx); if (r) return r; }
   if (/^-?\d/.test(text) && /^[\d.+\-*\/ ]+$/.test(text)) { const v = arith(text); if (v === null) return { objs: [text] }; if (!isFinite(v)) return { err: [L('Tentative de division par zéro.', 'e')] }; return { objs: [v] }; }
@@ -1094,7 +1102,7 @@ const regConfirm = (cn, plan) => {
   cmd.fn = (ctx, P) => {
     if (ctx.noConfirm || P.confirm === false || (P.force && plan.force && P.confirm !== true)) return orig(ctx, P);
     const pl = plan.plan(ctx, P); if (!pl) return orig(ctx, P); if (pl.err) return pl; if (!pl.steps.length) return orig(ctx, P);
-    return { objs: [], confirm: { text: ctx.text, steps: pl.steps.map(st => ({ op: ctx.name, target: st.target, run: () => orig(Object.assign({}, ctx, { noConfirm: true }), Object.assign({}, P, st.P, { confirm: false })) })) } };
+    return { objs: [], confirm: { text: ctx.text, steps: pl.steps.map(st => ({ op: ctx.name, target: st.target, silent: !!st.silent, run: () => orig(Object.assign({}, ctx, { noConfirm: true }), Object.assign({}, P, st.P, { confirm: false })) })) } };
   };
 };
 Object.keys(CONFIRM).forEach(cn => regConfirm(cn, CONFIRM[cn]));
@@ -1110,6 +1118,7 @@ function confirmFlow(ctx, cf, pre) {
     while (st.i < cf.steps.length) {
       const step = cf.steps[st.i];
       if (st.none) { st.i++; continue; }
+      if (step.silent) { render(step.run()).forEach(x => out.push(x)); st.i++; continue; } /* objet introuvable : l'erreur s'affiche sans question */
       if (st.all) { runStep(step, 'T').forEach(x => out.push(x)); st.i++; continue; }
       [L(''), L('Confirmer'), L('Voulez-vous vraiment effectuer cette action ?'), L('Opération « ' + step.op + ' » en cours sur la cible « ' + step.target + ' ».')].forEach(x => out.push(x));
       return { out, ask: again(), ok: true };
@@ -1154,8 +1163,8 @@ W_.psPipeline = function (s, text) {
   for (let i = 1; i < segs.length; i++) {
     const toks = psTokens(segs[i]); const nm = lc(toks[0] || ''); const fn = ALIASF[nm] || ALIAS[nm] || nm;
     if (fn === 'format-table' || fn === 'format-list') {
-      const names = toks.slice(1).filter(t => !/^-/.test(t)).flatMap(t => listOf(evalValue(t, ctx))).map(String).filter(x => x !== 'true'); const auto = toks.some(t => /^-auto/i.test(t));
-      fmt = (os) => { const cols = names.length ? names : (os[0] && os[0].__t && TABLES[os[0].__t] && TABLES[os[0].__t].length ? TABLES[os[0].__t] : Object.keys(os[0] || {}).filter(k => k[0] !== '_')); const expanded = cols.indexOf('*') >= 0 ? Object.keys(os[0]).filter(k => k[0] !== '_') : cols; return fn === 'format-table' ? formatTable(os, expanded) : formatList(os, names.length ? expanded : null); };
+      const names = toks.slice(1).filter(t => !/^-/.test(t)).flatMap(t => listOf(evalValue(t, ctx))).map(String).filter(x => x !== 'true'); const wrap = toks.some(t => /^-wrap$/i.test(t));
+      fmt = (os) => { const cols = names.length ? names : (os[0] && os[0].__t && TABLES[os[0].__t] && TABLES[os[0].__t].length ? TABLES[os[0].__t] : Object.keys(os[0] || {}).filter(k => k[0] !== '_')); const expanded = cols.indexOf('*') >= 0 ? Object.keys(os[0]).filter(k => k[0] !== '_') : cols; return fn === 'format-table' ? formatTable(os, expanded, wrap) : formatList(os, names.length ? expanded : null); };
       continue;
     }
     if (FILTERS[fn]) { objs = FILTERS[fn](ctx, objs, toks.slice(1)); head = { objs }; continue; }
@@ -1168,7 +1177,10 @@ W_.psPipeline = function (s, text) {
     }
     const cmd = fn === 'select-string' ? null : CMD[fn];
     if (cmd) {
-      const c2 = Object.assign({}, ctx, { name: nameCase(fn), text: segs[i], input: objs }); const P = bind(cmd.spec, toks.slice(1), c2); c2.P = P; const r2 = paramError(cmd, fn, c2, P) || cmd.fn(c2, P) || { objs: [] };
+      const c2 = Object.assign({}, ctx, { name: nameCase(fn), text: segs[i], input: objs }); const P = bind(cmd.spec, toks.slice(1), c2); c2.P = P; const pe = paramError(cmd, fn, c2, P);
+      /* tube vide (« Get-ADUser -Filter … » sans résultat) : l'applet suivante n'a aucun objet à traiter, elle ne fait et n'affiche rien */
+      if (!pe && !objs.length && EXPECTED_OF[fn] === 'identity' && P.identity === undefined) { head = { objs: [] }; continue; }
+      const r2 = pe || cmd.fn(c2, P) || { objs: [] };
       if (r2.err) { return { out: render(Object.assign({}, r2, { raw: rawAcc, errLines: errAcc })), ok: false, mutated: mutated || r2.mutated }; }
       mutated = mutated || !!r2.mutated; impact = impact || r2.impact; (r2.errLines || []).forEach(x => errAcc.push(x)); objs = r2.objs || []; head = r2; continue;
     }

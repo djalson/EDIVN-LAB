@@ -92,14 +92,22 @@ const cRepl = fn => (ctx, P) => { const c = K.adCtx(ctx); if (c.err) return c; c
 const at = (ctx, age) => (age === null ? null : new Date(ctx.W.now().getTime() - age * 1000));
 K.def('Get-ADReplicationPartnerMetadata', { p: ['target', 'scope', 'partition', 'partnertype', 'server'], pos: ['target'], sw: [] }, cRepl((ctx, l, dn, A) => ({ __t: 'adrepl', LastReplicationResult: l.code, LastReplicationSuccess: at(ctx, l.age), Partition: 'DC=' + A.domain.split('.').join(',DC='), Partner: dn, PartnerType: 'Inbound', Server: R.fqdn(l.dst) })));
 K.def('Get-ADReplicationFailure', { p: ['target', 'scope', 'server'], pos: ['target'], sw: [] }, cRepl((ctx, l, dn) => (l.ok ? null : { __t: 'adreplf', FailureType: 'Link', LastError: l.code, Partner: dn, Server: R.fqdn(l.dst) })));
-K.def('Remove-ADUser', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, (ctx, P) => {
+const removeUser = (ctx, P) => {
+  /* plusieurs comptes reçus par le tube : tous traités, une erreur n'arrête pas les suivants */
+  if (P.identity === undefined && ctx.input.length > 1) {
+    const all = ctx.input.map(o => removeUser(Object.assign({}, ctx, { input: [o] }), P));
+    return { objs: [], mutated: all.some(r => r.mutated), errLines: [].concat(...all.map(r => r.err || [])) };
+  }
   const c = K.adCtx(ctx); if (c.err) return c; const id = String(K.idOf(P.identity !== undefined ? P.identity : ctx.input[0]) || ''); const inp = typeof (P.identity || ctx.input[0]) === 'object' ? (P.identity || ctx.input[0]).SamAccountName : id;
   if (!K.adAdmin(ctx, c.A)) return K.adDenied(ctx, id); const u = AD.userOf(c.A, inp || id); if (!u) return K.adNotFound(ctx, id, 'ADUser');
   if (lc(u.sam) === 'administrateur') return { err: K.psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + id + ':ADUser) [Remove-ADUser], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.RemoveADUser', ctx.text) };
   SIM.audit.dropUser(c.A, u); K.adAudit(ctx, c.dev, 4726, u.sam); ctx.s.env.touch('aduser'); return { objs: [], mutated: true };
-});
+};
+K.def('Remove-ADUser', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, removeUser);
 K.confirm('remove-aduser', { force: false, plan: (ctx, P) => {
-  const v = P.identity !== undefined ? P.identity : ctx.input[0]; const c = K.adCtx(ctx); if (c.err || !K.adAdmin(ctx, c.A)) return null; const u = AD.userOf(c.A, String((v && typeof v === 'object' ? v.SamAccountName : v) || '')); return u ? { steps: [{ target: 'CN=' + u.name + ',' + u.ou, P: { identity: u.sam } }] } : null;
+  const c = K.adCtx(ctx); if (c.err || !K.adAdmin(ctx, c.A)) return null; const ids = P.identity !== undefined ? [P.identity] : ctx.input;
+  const steps = ids.map(v => { const id = String((v && typeof v === 'object' ? v.SamAccountName : v) || ''); const u = AD.userOf(c.A, id); return u ? { target: 'CN=' + u.name + ',' + u.ou, P: { identity: u.sam } } : { target: id, silent: true, P: { identity: id } }; });
+  return steps.some(x => !x.silent) ? { steps } : null;
 } });
 
 /* ------------------------------------------------------------------ installation du rôle et promotion */

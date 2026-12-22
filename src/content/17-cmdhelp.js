@@ -116,7 +116,6 @@ ps('Active Directory : délégation et PSO', {
   'Get-ADFineGrainedPasswordPolicy': ['Liste les PSO et leur précédence', 'Get-ADFineGrainedPasswordPolicy -Filter *'],
   'Get-ADUserResultantPasswordPolicy': ['PSO qui s’applique réellement à un compte (rien : stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy -Identity tssr'],
   'Remove-ADComputer': ['Supprime un compte ordinateur (sans invite de confirmation dans le simulateur)', 'Remove-ADComputer -Identity PC-AIDE-01'],
-  'Remove-ADUser': ['Supprime un compte utilisateur (avec -Confirm:$false, sans question)', 'Remove-ADUser -Identity e.test -Confirm:$false'],
   'Remove-ADGroupMember': ['Retire un membre d’un groupe (sans invite de confirmation dans le simulateur)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
   'Remove-ADFineGrainedPasswordPolicy': ['Supprime une PSO (stratégie de mot de passe affinée)', 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Exemple'],
   'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']
@@ -131,6 +130,6 @@ ps('Active Directory : contrôleurs et réplication', {
   'Install-ADDSDomainController': ['Promeut un serveur membre en contrôleur de domaine supplémentaire', 'Install-ADDSDomainController -DomainName toulouse.local -InstallDns'],
   'Get-ADReplicationPartnerMetadata': ['Dernière réplication reçue de chaque partenaire (résultat 0 : réussite)', 'Get-ADReplicationPartnerMetadata -Target toulouse.local'],
   'Get-ADReplicationFailure': ['Échecs de réplication en cours, avec leur code d’erreur', 'Get-ADReplicationFailure -Target toulouse.local'],
-  'Remove-ADUser': ['Supprime un compte utilisateur (demande confirmation ; désactive-le d’abord en cas de doute)', 'Remove-ADUser -Identity e.test']
+  'Remove-ADUser': ['Supprime un compte utilisateur (demande confirmation, sauf avec -Confirm:$false ; désactive-le d’abord en cas de doute)', 'Remove-ADUser -Identity e.test']
 });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

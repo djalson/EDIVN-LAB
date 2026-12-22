@@ -22,6 +22,11 @@
 
 ## Non publié — chapitre 15, « Voir et prouver » (audit et centralisation des journaux)
 
+### Corrigé (PowerShell, tous les chapitres)
+- Un tube vide (« Get-ADUser -Filter … | Disable-ADAccount » sans résultat) affichait une erreur : il ne fait plus rien, comme sur une vraie machine. `Remove-ADUser` ne traitait que le premier compte reçu.
+- `"a","b"` est lu comme une liste. `Select-Object` sur un seul objet s'affiche en tableau (quatre propriétés au plus). Un tableau ne garde que la première ligne d'un message, sauf avec `-Wrap`.
+- Les paramètres réels de `Set-ADUser`, `New-ADUser` et `Get-ADUser` que le simulateur ne gère pas (`-Description`, `-Manager`…) sont annoncés comme tels, au lieu d'être dits introuvables.
+
 ### Nouveau
 - **Chapitre 15 du parcours Sécurisation** : une mise en place (audit avancé par GPO, option de priorité, taille du journal Sécurité, collecteur WEF, GPO des sources, droit de lecture de SERVICE RÉSEAU, abonnement) puis 9 pannes de niveau 1 à 4 : `audit_journal_ecrase`, `audit_sans_verrouillage`, `audit_wef_injoignable` (3 causes), `audit_filtre_etroit`, `audit_wef_muet`, `audit_wef_source`, `audit_gpo_ecrasee`, `audit_avance_ignore`, `audit_effacement`. Chaque mission dit son origine (`origin` : vécue, constat, classique).
 - **La stratégie d'audit est calculée** : GPO par ordre de priorité, audit avancé contre ancienne stratégie, option « Audit : force… », `auditpol` jusqu'à la prochaine actualisation. Le contrôleur n'écrit que ce que cette stratégie demande (4720 à 4758, 4740, 4625, 4719, 1102), et ne garde que ce que la taille du journal permet.
