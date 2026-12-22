@@ -48,7 +48,12 @@ Remplacer les assets : `sh tools/sync-entry-assets.sh /chemin/vers/out_v6` (copi
 - `window` (manifeste) : les quatre coins de la fenêtre en pixels de la trame ; la pluie de l'entrée s'y découpe. `leds[]` avec `room:1` : voyants ajoutés par `render_room.py`.
 - Bandeau d'accueil : le titre est posé sur l'écran `main`, le chat mascotte sur le haut de l'écran `side`.
 - Carte d'entrée : sur grand écran (au moins 1000×640, hors personnalisation), elle se pose sous l'écran principal (`.en-dock`), sinon elle reste à sa place d'origine.
-- `assets/ui/node_<type>.webp` (176 px) : icônes 3D de la carte, embarquées dans `UI.ART` par `build.js` (200 Kio au plus).
+- `assets/ui/*.webp` : images 3D du reste du jeu, embarquées dans `UI.ART` par `build.js` (900 Kio au plus en tout, sinon la construction échoue). Préfixes :
+  - `node_<type>` : équipements de la carte (`icons.py`) ;
+  - `site_<id>`, `lv_<n>`, `md_<mode>`, `cup_<rang>` : maquettes des sites, niveaux, modes de jeu et coupes (`sites.py`) ;
+  - `ch_<id>` : maquette de chaque chapitre, même identifiant que dans `src/content/31-chapters.js` (`dioramas.py`) ; `tests/ui/ecrans.js` échoue s'il en manque une ;
+  - `rk_1` à `rk_11` : insignes de grade ; `ob_<objet>` : objets des récompenses, des succès et de l'arbre de compétences (`objets.py`).
+- Panneau de l'avatar : à droite de la scène sur grand écran, pour laisser l'avatar visible pendant les essais.
 - Graphismes légers (`html.gfx-light`) : scène immobile, ni pluie ni poussières, pas de cinématique.
 
 ## Divers

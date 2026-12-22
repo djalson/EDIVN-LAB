@@ -29,6 +29,12 @@
 - **Entrée** : fenêtre sur la ville de nuit, ventilateurs et câbles sous le bureau, halos, pluie et poussières ; sur grand écran, la carte se pose sous l'écran principal.
 - **Accueil** : le bureau 3D sert de bandeau (titre sur l'écran, chat choisi en mascotte, chats cachés), le décor pixel-art disparaît.
 - **Reste du jeu** : mêmes panneaux, boutons et titres sur les fenêtres, la barre de partie, la colonne du ticket, les onglets et le débrief ; équipements de la carte en 3D.
+- **Écran de jeu** : barre du haut sur une ligne, « Clôturer le ticket » ramené à la taille des autres boutons et placé en dernier ; la carte occupe toute la place disponible, sans barre de défilement.
+- **Maquettes 3D** des sites, des chapitres, des niveaux et des modes de jeu.
+- **Carrière** : onze insignes de grade, échelle des grades, objets 3D pour l'arbre de compétences, les récompenses et les succès.
+- **Avatar** : le panneau se range à droite, l'avatar reste visible pendant les essais. **Débrief** : décor pleine largeur et maquette du chapitre.
+- **Téléphone** : décor en tête d'accueil, onglets sur une ligne, boutons pleine largeur.
+- Tests : `tests/ui/ecrans.js`.
 - **Réglage « Graphismes »** (Auto, Complets, Légers) pour les PC modestes, avec bascule automatique.
 
 #### Corrigé
