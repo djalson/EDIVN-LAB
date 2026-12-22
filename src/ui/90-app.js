@@ -216,11 +216,13 @@ P.begin = function (opts) {
     tabs.append(h('div.spacer'));
     const sel = tabs.querySelector('.tab.on'); if (sel && had) sel.focus({ preventScroll: true }); if (sel) sel.scrollIntoView({ block: 'nearest', inline: phone() ? 'center' : 'nearest' });
   };
+  /* un élément retiré de la page perd sa position de défilement : on la garde pour retrouver la console là où on l'a laissée */
+  const keepScroll = () => { const o = open.find(x => view.contains(x.el)); if (!o) return; o.scrolls = [[o.el, o.el.scrollTop]].concat(Array.from(o.el.querySelectorAll('*')).filter(e => e.scrollTop > 0).map(e => [e, e.scrollTop])).filter(x => x[1] > 0); };
   const select = key => {
     current = key; mv.closePop(); main.classList.toggle('pticket', key === 'ticket'); if (key === 'ticket') { render(); return; }   /* écran étroit : le ticket prend la place de la carte */
-    UI.clear(view);
+    keepScroll(); UI.clear(view);
     if (key.indexOf('site:') === 0) { view.append(mv.siteView(key.slice(5))); }
-    else { const o = open.find(x => x.key === key); if (o) { view.append(o.el); if (o.focus) setTimeout(o.focus, 20); } }
+    else { const o = open.find(x => x.key === key); if (o) { view.append(o.el); (o.scrolls || []).forEach(([el, y]) => { el.scrollTop = y; }); if (o.focus) setTimeout(o.focus, 20); } }
     render();
   };
   const closeTab = key => { const i = open.findIndex(x => x.key === key); if (i >= 0) open.splice(i, 1); select(current === key ? ('site:' + siteOf(firstSite)) : current); };
@@ -290,14 +292,14 @@ P.hint = function () {
 P.closeTicket = function () {
   const run = this.run, m = run.m; const r = m.close();
   if (r.ok || r.already) { run.finish(); return; }
-  UI.modal('Le ticket est rouvert', h('p', r.message), [{ label: 'Reprendre', primary: true }]);
+  UI.modal('Le ticket est rouvert', h('div', h('p', r.message), r.left && r.left.length ? h('ul.cleft', r.left.map(x => h('li', x))) : null), [{ label: 'Reprendre', primary: true }]);
   run.emit('act', { text: 'Clôture refusée' }, null);
 };
 
 /* ------------------------------------------------------------------ débrief */
 P.debrief = function (m, rec) {
   const d = m.debrief(); const r = d.result; const self = this; const root = UI.clear(this.root);
-  const ok = r.passed;
+  const ok = r.passed, setup = d.fault.parts.length === 1 && m.parts[0].kind === 'setup';   /* chantier : rien n'était cassé */
   const head = r.perfect ? 'Ticket parfait' : r.passed ? 'Ticket validé' : r.kind === 'resolved' ? 'Ticket résolu, mais à repasser' : r.kind === 'timeout' ? 'Temps écoulé : à repasser' : 'Ticket abandonné : à repasser';
   const sc = r.score;
   const line = (k, v) => v ? h('tr', h('td', k), h('td', { style: { textAlign: 'right' } }, (v > 0 ? '+' : '') + v)) : null;
@@ -312,8 +314,8 @@ P.debrief = function (m, rec) {
     unlocks: UI.rewards.debriefUnlocks(rec && rec.prog),
     prog: UI.prog.debriefPanel(rec && rec.prog),
     report: UI.camp.debriefReport(r.report) || UI.camp.debriefSetup(m),
-    cause: [h('h2', 'Cause racine et correction'), h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, 'Correction : ' + d.fault.solution)])],
-    causeCard: h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, 'Correction : ' + d.fault.solution)]),
+    cause: [h('h2', setup ? 'Le chantier et sa marche à suivre' : 'Cause racine et correction'), h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, (setup ? 'Marche à suivre : ' : 'Correction : ') + d.fault.solution)])],
+    causeCard: h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, (setup ? 'Marche à suivre : ' : 'Correction : ') + d.fault.solution)]),
     refusals: d.closeRefusals && d.closeRefusals.length ? [h('h2', 'Pourquoi la clôture a été refusée'), h('div.card', [...new Set(d.closeRefusals.map(x => x.note))].map(x => h('div', x)))] : null,
     traps: d.fault.traps.length ? [h('h2', 'Pièges de ce scénario'), h('div.card', d.fault.traps.map(x => h('div', '• ' + x)))] : null,
     path: [h('h2', 'Chemin suivi et chemin optimal'), h('div.grid.c2', h('div.card', h('h3', 'Chemin optimal'), d.path.optimal.map((s, i) => h('div', (i + 1) + '. ' + s))), h('div.card', h('h3', 'Impasses (modifications sans effet ou régressions)'), d.path.deadEnds.length ? d.path.deadEnds.slice(0, 10).map(x => h('div', h('span.muted', UI.fmtDur(x.t) + ' '), (x.dev ? x.dev + ' — ' : '') + x.text)) : h('div.muted', 'Aucune.')))],

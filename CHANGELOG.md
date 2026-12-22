@@ -14,6 +14,17 @@
 - PowerShell : un « ; » dans `@{…}`, `(…)` ou entre apostrophes ne coupe plus la commande.
 - `ipconfig /all` indique si NetBIOS sur TCP/IP est désactivé ; un hôte Windows peut utiliser 127.0.0.1 comme serveur DNS.
 
+### Corrigé après une partie complète jouée à l'écran (mise en place, six pannes, examen)
+- **`dc_dns_public` était injouable à l'écran** : un contrôleur de domaine cherchait son domaine par le DNS pour ouvrir une session sur lui-même. Il s'authentifie maintenant sur sa propre base (vaut aussi pour `dns_svc`, `ad_srv_missing` et `multi_postes_rh`). Le nouveau mot de passe à tester est écrit dans le ticket.
+- **Terminaux** : les lignes d'erreur et d'avertissement avaient perdu leur mise en forme (couleur, colonnes) dans tous les terminaux. Les erreurs de PowerShell sont en rouge ; celles d'un programme externe (`repadmin`, `ping`) gardent la couleur du texte.
+- Clôture refusée d'une mise en place : la fenêtre liste les objectifs qui restent, ou rappelle la vérification demandée. Un test croisé déjà fait reste valable quand un autre objectif est terminé après lui.
+- « cette nuit », « hier soir », « ce matin » dans un ticket correspondent aux heures des journaux, quelle que soit l'heure de la mission.
+- Accueil, campagne terminée : la suite (chapitre de sécurisation ouvert) est annoncée et proposée ; le bilan d'un examen annonce le chapitre qu'il ouvre.
+- Menu Démarrer : Échap le ferme, la recherche accepte les noms de programme (`cmd`, `eventvwr.msc`, `dsa.msc`…), Entrée ouvre le premier résultat, l'icône de l'utilisateur propose Verrouiller et Se déconnecter.
+- Console DHCP : fenêtre « Options d'étendue » élargie, un double-clic ouvre l'option choisie. `Get-DhcpServerv4OptionValue` : type `String` pour l'option 015.
+- Revenir sur l'onglet d'une machine retrouve la position de défilement de ses consoles.
+- Gestionnaire de serveur : « Ajouter des rôles et des fonctionnalités » renvoie vers PowerShell au lieu d'affirmer que les rôles sont installés.
+
 ### Inchangé
 - Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : SRV-DC3 n'existe que dans les missions du chapitre 12.
 

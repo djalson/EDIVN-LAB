@@ -62,9 +62,9 @@ UI.app('dhcp', {
         } }, { label: r ? 'Annuler' : 'Fermer' }] });
     };
     /* options (003, 006, 015) : conteneur = serveur ou étendue */
-    const dlgOptions = (holder, title, label) => {
+    const dlgOptions = (holder, title, label, first) => {
       holder.options = holder.options || {}; const work = {}; OPT_KEYS.forEach(k => { work[k] = holder.options[k] === undefined ? null : String(holder.options[k]); });
-      let curK = 3; const listHost = h('div'), dataHost = h('div');
+      let curK = first || 3; const listHost = h('div'), dataHost = h('div');
       /* comme la vraie boîte « Options » : la case à cocher active l'option, un clic sur le libellé la SÉLECTIONNE (sans la décocher) pour afficher ses données */
       const checks = OPT_KEYS.map(k => {
         const box = h('input', { type: 'checkbox', checked: work[k] !== null, on: { click: e => e.stopPropagation(), change: () => { if (box.checked && work[k] === null) work[k] = ''; if (!box.checked) work[k] = null; curK = k; draw(); } } });
@@ -79,7 +79,7 @@ UI.app('dhcp', {
         const lst = values(curK); const box = h('div.dlist', lst.map((v, i) => h('div.dli' + (i === dataHost._sel ? '.sel' : ''), { on: { click: () => { dataHost._sel = i; draw(); } } }, v)));
         const ib = UI.w.ipBox(''); const err = h('div', { style: { color: '#b00020', minHeight: '16px' } });
         const set = arr => { work[curK] = arr.join(' '); draw(); };
-        dataHost.append(h('div', { style: { display: 'flex', gap: '10px' } }, h('div', { style: { flex: 1 } }, UI.w.field('Adresse IP :', ib, { lw: 90 }), UI.w.btn('Ajouter', () => { const v = ib.getValue(); if (!U.isIP(v)) { err.textContent = 'Entrez une adresse IP valide.'; return; } set(lst.concat([v])); }), err), h('div', { style: { flex: 1 } }, box, h('div', { style: { display: 'flex', gap: '6px', marginTop: '6px' } }, UI.w.btn('Supprimer', () => { if (dataHost._sel === undefined) return; lst.splice(dataHost._sel, 1); dataHost._sel = undefined; set(lst); }), UI.w.btn('Monter', () => { const i = dataHost._sel; if (i > 0) { const x = lst.splice(i, 1)[0]; lst.splice(i - 1, 0, x); dataHost._sel = i - 1; set(lst); } }), UI.w.btn('Descendre', () => { const i = dataHost._sel; if (i !== undefined && i < lst.length - 1) { const x = lst.splice(i, 1)[0]; lst.splice(i + 1, 0, x); dataHost._sel = i + 1; set(lst); } })))));
+        dataHost.append(h('div', { style: { display: 'flex', gap: '10px' } }, h('div', { style: { flex: 1, minWidth: 0 } }, UI.w.field('Adresse IP :', ib, { lw: 90 }), UI.w.btn('Ajouter', () => { const v = ib.getValue(); if (!U.isIP(v)) { err.textContent = 'Entrez une adresse IP valide.'; return; } set(lst.concat([v])); }), err), h('div', { style: { flex: 1 } }, box, h('div', { style: { display: 'flex', gap: '6px', marginTop: '6px' } }, UI.w.btn('Supprimer', () => { if (dataHost._sel === undefined) return; lst.splice(dataHost._sel, 1); dataHost._sel = undefined; set(lst); }), UI.w.btn('Monter', () => { const i = dataHost._sel; if (i > 0) { const x = lst.splice(i, 1)[0]; lst.splice(i - 1, 0, x); dataHost._sel = i - 1; set(lst); } }), UI.w.btn('Descendre', () => { const i = dataHost._sel; if (i !== undefined && i < lst.length - 1) { const x = lst.splice(i, 1)[0]; lst.splice(i + 1, 0, x); dataHost._sel = i + 1; set(lst); } })))));
       };
       const apply = () => {
         const bad = OPT_KEYS.filter(k => work[k] !== null && k !== 15 && !values(k).every(U.isIP));
@@ -90,7 +90,7 @@ UI.app('dhcp', {
         void bad; void empty;
       };
       draw();
-      const w2 = UI.dialog(desk, win, { title: title, w: 470, h: 420, body: h('div', h('div', { style: { fontWeight: 600, margin: '2px 0 4px' } }, 'Options disponibles'), h('div.dlist.tall', checks), UI.w.sep(), dataHost), buttons: [{ label: 'OK', def: true, fn: apply }, { label: 'Annuler' }, { label: 'Appliquer', fn: () => { apply(); return false; } }] });
+      const w2 = UI.dialog(desk, win, { title: title, w: 580, h: 440, body: h('div', h('div', { style: { fontWeight: 600, margin: '2px 0 4px' } }, 'Options disponibles'), h('div.dlist.tall', checks), UI.w.sep(), dataHost), buttons: [{ label: 'OK', def: true, fn: apply }, { label: 'Annuler' }, { label: 'Appliquer', fn: () => { apply(); return false; } }] });
       return w2;
     };
     const dlgScopeProps = (s) => {
@@ -156,8 +156,8 @@ UI.app('dhcp', {
         acts = [{ title: 'Réservations', items: [{ label: 'Nouvelle réservation…', fn: () => dlgResa(s) }, { label: 'Actualiser', fn: refresh }] }];
       } else if (sub === 'opts' || k === 'sopts') {
         const hold = s || dh(); const opts = (s ? s.options : dh().serverOptions) || {};
-        el = listOf([{ key: 'name', label: 'Nom de l’option', w: 240, sort: false }, { key: 'vend', label: 'Fournisseur', w: 130, sort: false }, { key: 'val', label: 'Valeur', w: 260, sort: false }, { key: 'pol', label: 'Nom de la stratégie', w: 140, sort: false }], OPT_KEYS.filter(x => opts[x] !== undefined).map(x => ({ name: OPT_NAMES[x], vend: 'Standard', val: String(opts[x]).replace(/ /g, ', '), pol: 'Aucun' })), { key: r => r.name, onOpen: () => holderDlg(), onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Propriétés', def: true, fn: () => holderDlg() }]), onContextEmpty: e => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Configurer les options…', fn: () => holderDlg() }, '-', { label: 'Actualiser', fn: refresh }]) });
-        const holderDlg = () => { if (s) { s.options = s.options || {}; dlgOptions(s, 'Options d’étendue', 'd’étendue ' + s.id); } else dlgOptions({ get options() { return dh().serverOptions; }, set options(v) { dh().serverOptions = v; } }, 'Options de serveur', 'de serveur'); };
+        el = listOf([{ key: 'name', label: 'Nom de l’option', w: 240, sort: false }, { key: 'vend', label: 'Fournisseur', w: 130, sort: false }, { key: 'val', label: 'Valeur', w: 260, sort: false }, { key: 'pol', label: 'Nom de la stratégie', w: 140, sort: false }], OPT_KEYS.filter(x => opts[x] !== undefined).map(x => ({ name: OPT_NAMES[x], vend: 'Standard', val: String(opts[x]).replace(/ /g, ', '), pol: 'Aucun' })), { key: r => r.name, onOpen: r => holderDlg(r), onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Propriétés', def: true, fn: () => holderDlg(r) }]), onContextEmpty: e => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Configurer les options…', fn: () => holderDlg() }, '-', { label: 'Actualiser', fn: refresh }]) });
+        const holderDlg = r => { const first = r && r.name ? parseInt(r.name, 10) : undefined; if (s) { s.options = s.options || {}; dlgOptions(s, 'Options d’étendue', 'd’étendue ' + s.id, first); } else dlgOptions({ get options() { return dh().serverOptions; }, set options(v) { dh().serverOptions = v; } }, 'Options de serveur', 'de serveur', first); };
         void hold; acts = [{ title: s ? 'Options d’étendue' : 'Options de serveur', items: [{ label: 'Configurer les options…', fn: holderDlg }, { label: 'Actualiser', fn: refresh }] }];
       } else {
         el = listOf([{ key: 'name', label: 'Nom', w: 360 }], [], { empty: 'Aucun élément à afficher dans cette vue.' }); acts = [{ title: n.label, items: [{ label: 'Actualiser', fn: refresh }] }];

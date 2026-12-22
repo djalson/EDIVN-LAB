@@ -57,7 +57,7 @@ add({ id: 'dc_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2400, ti
     '1. Promouvoir SRV-DC3 en contrôleur supplémentaire de toulouse.local, avec le rôle DNS (en PowerShell : Install-WindowsFeature, puis Install-ADDSDomainController). Choisis toi-même le mot de passe DSRM.\n' +
     '2. Croiser les DNS des deux serveurs : chacun interroge l’autre d’abord, puis lui-même (127.0.0.1).\n' +
     '3. Obtenir une réplication sans erreur dans les DEUX sens (repadmin /replsummary).\n' +
-    '4. Annoncer les deux serveurs DNS aux postes (option DHCP 006 de l’étendue 10.10.20.0).\n' +
+    '4. Annoncer les deux serveurs DNS aux postes (option DHCP 006 de l’étendue 10.10.20.0), puis vérifier que PC-01 les a bien reçus.\n' +
     'Je considère le chantier fini quand un poste peut ouvrir une session avec SRV-DC1 arrêté. Ne l’arrête pas en pleine journée : prouve la réplication par un test croisé, ' + CROSS),
   cause: 'Mission de mise en place : rien n’était cassé, mais toulouse.local n’avait qu’un contrôleur de domaine et qu’un serveur DNS. Son arrêt bloquait toutes les ouvertures de session.',
   solution: 'Sur SRV-DC3 : Install-WindowsFeature AD-Domain-Services -IncludeManagementTools, puis Install-ADDSDomainController -DomainName toulouse.local -InstallDns. DNS de la carte : SRV-DC1 → 10.10.10.11 puis 127.0.0.1, SRV-DC3 → 10.10.10.10 puis 127.0.0.1 (Set-DnsClientServerAddress). Juste après la promotion, SRV-DC1 n’a pas encore de connexion entrante : repadmin /kcc SRV-DC1, puis repadmin /syncall /AdeP. Option 006 : Set-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -DnsServer 10.10.10.10,10.10.10.11, puis ipconfig /renew sur les postes. Test croisé pour finir.',
@@ -74,7 +74,7 @@ add({ id: 'dc_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2400, ti
   ],
   roots: [{ probe: { t: 'isdc', dev: D3 } }, { probe: { t: 'adrepl', src: D3, dst: D1 } }, { probe: { t: 'dhcpdns', dev: D1, scope: '10.10.20.0', has: [IP1, IP3] } }],
   fix: BUILD,
-  verify: ['replic:' + D1 + '>' + D3, 'replic:' + D3 + '>' + D1], verifyAll: true,
+  verify: ['replic:' + D1 + '>' + D3, 'replic:' + D3 + '>' + D1], verifyAll: true, verifyAnyTime: true,
   checks: ['repadmin /replsummary', 'Get-ADDomainController -Filter *', 'nltest /dclist:toulouse.local', 'Get-DhcpServerv4OptionValue -ScopeId 10.10.20.0', 'Get-ADUser -Identity <compte de test> -Server SRV-DC3'],
   verifyText: 'Test croisé : ' + CROSS,
   okDanger: [{ id: 'ad-priv', match: D3 + '/' }, 'ad-delete'],
@@ -98,8 +98,8 @@ add({ id: 'dc_journal', base: 'ch12', track: SEC, level: 2, origin: 'vécue', ti
     { do: 'push', path: D1 + '.win.ad.users', item: { sam: 'adm-stage', name: 'adm-stage', ou: OU_IT, enabled: true, pwd: 'Stage#Adm-2026', pwdSetDays: 14 } },
     { do: 'push', path: D1 + '.win.ad.users', item: { sam: 'adm-presta', name: 'adm-presta', ou: OU_IT, enabled: true, pwd: 'Presta#Adm-2026', pwdSetDays: 14 } },
     { do: 'ad.settle' },
-    { do: 'ad.audit', dev: D3, id: 4724, who: '{{c.sam}}', target: 'c.lefevre', ageSec: 17820 },
-    { do: 'ad.audit', dev: D1, id: 4724, who: 'Administrateur', target: 'c.lefevre', ageSec: 2400 }
+    { do: 'ad.audit', dev: D3, id: 4724, who: '{{c.sam}}', target: 'c.lefevre', at: [0, '02:47'], ageSec: 5400 },
+    { do: 'ad.audit', dev: D1, id: 4724, who: 'Administrateur', target: 'c.lefevre', at: [0, '08:05'], ageSec: 1800 }
   ],
   probes: [
     { t: 'aduser', dev: D1, user: '{{c.sam}}', enabled: true, not: true }, { t: 'aduser', dev: D3, user: '{{c.sam}}', enabled: true, not: true }
@@ -127,7 +127,7 @@ add({ id: 'dc_option006', base: 'ch12', track: SEC, level: 2, origin: 'classique
   fix: [{ do: 'set', path: SCOPE6, value: IP1 + ',' + IP3 }, { do: 'renew', dev: 'PC-01' }],
   workarounds: { statique: [{ do: 'set', path: 'PC-01.ifaces.Ethernet0.dnsManual', value: [IP1, IP3] }] },
   verify: ['ipconfig:PC-01:all'],
-  verifyText: 'Sur PC-01, ipconfig /renew puis ipconfig /all : les deux serveurs DNS doivent apparaître.',
+  verifyText: 'Une fois la correction faite, relis sur PC-01 la configuration réseau complète que le poste a reçue (ipconfig /all).',
   traps: ['Régler les DNS à la main sur PC-01 dépanne un poste sur tous.', 'Arrêter SRV-DC1 pour tester en pleine journée coupe aussi le DHCP.', 'Chercher une erreur de réplication : elle fonctionne, le problème est chez les clients.'],
   optimal: ['repadmin /replsummary : réplication correcte', 'ipconfig /all sur PC-01 : un seul serveur DNS', 'Lire l’option 006 de l’étendue', 'Ajouter 10.10.10.11', 'ipconfig /renew puis ipconfig /all sur PC-01'] });
 
@@ -138,7 +138,7 @@ add({ id: 'dc_parefeu', base: 'ch12', track: SEC, level: 2, origin: 'classique',
   cause: 'Le compte est désactivé sur SRV-DC3 mais encore actif sur SRV-DC1, qui a ouvert la session. SRV-DC1 ne peut plus tirer les changements de SRV-DC3 : la règle de pare-feu « Services de domaine Active Directory » y a été désactivée, le port RPC 135 ne répond plus (erreur 1722).',
   solution: 'repadmin /replsummary depuis SRV-DC1 : SRV-DC1 en destination, 1722. Sur SRV-DC3, réactiver la règle entrante « Services de domaine Active Directory (TCP, trafic entrant) » (wf.msc ou Enable-NetFirewallRule), forcer la réplication (repadmin /syncall SRV-DC1), puis vérifier que j.ribeiro est désactivé sur SRV-DC1.',
   hints: ['Chaque contrôleur a sa copie de l’annuaire. Comparez j.ribeiro sur les deux : Get-ADUser -Identity j.ribeiro -Server SRV-DC1, puis -Server SRV-DC3 depuis le serveur lui-même.', 'repadmin /replsummary sur SRV-DC1 donne le code de l’erreur et le sens en panne. 1722 : le serveur RPC du partenaire n’est pas joignable. Testez le port 135 de SRV-DC3.', 'Sur SRV-DC3, regardez les règles entrantes du pare-feu Windows : celle des services de domaine Active Directory est désactivée. Réactivez-la, puis repadmin /syncall SRV-DC1.'],
-  inject: [{ do: 'set', path: D3 + '.win.fw.rules[id=ad-tcp].enabled', value: false }, { do: 'set', path: D3 + '.win.ad.users[sam=j.ribeiro].enabled', value: false }, { do: 'ad.audit', dev: D3, id: 4725, who: 'Administrateur', target: 'j.ribeiro', ageSec: 50400 }, { do: 'ad.lastok', src: D3, dst: D1, ago: 54000 }],
+  inject: [{ do: 'set', path: D3 + '.win.fw.rules[id=ad-tcp].enabled', value: false }, { do: 'set', path: D3 + '.win.ad.users[sam=j.ribeiro].enabled', value: false }, { do: 'ad.audit', dev: D3, id: 4725, who: 'Administrateur', target: 'j.ribeiro', at: [-1, '18:12'], ageSec: 50400 }, { do: 'ad.lastok', src: D3, dst: D1, at: [-1, '17:38'], ago: 54000 }],
   probes: [{ t: 'adrepl', src: D3, dst: D1 }, { t: 'adsame', user: 'j.ribeiro' }],
   roots: [{ path: D3 + '.win.fw.rules[id=ad-tcp].enabled', eq: true }, { probe: { t: 'aduser', dev: D1, user: 'j.ribeiro', enabled: false } }],
   fix: [{ do: 'set', path: D3 + '.win.fw.rules[id=ad-tcp].enabled', value: true }, { do: 'ad.sync' }],
@@ -155,7 +155,7 @@ add({ id: 'dc_sens_unique', base: 'ch12', track: SEC, level: 3, origin: 'classiq
   cause: 'L’option DISABLE_INBOUND_REPL a été posée sur SRV-DC1 pendant la maintenance et jamais retirée. SRV-DC1 envoie toujours ses changements mais refuse d’en recevoir : le compte créé sur SRV-DC3 n’existe pas sur SRV-DC1, qui authentifie PC-01. repadmin affiche 8457 (la destination rejette la réplication).',
   solution: 'repadmin /options SRV-DC1 montre DISABLE_INBOUND_REPL ; repadmin /options SRV-DC1 -DISABLE_INBOUND_REPL la retire. Puis repadmin /syncall SRV-DC1 et Get-ADUser -Identity n.perrin -Server SRV-DC1.',
   hints: ['La réplication se vérifie sens par sens. Les changements de SRV-DC1 arrivent sur SRV-DC3 : et l’inverse ?', 'repadmin /replsummary : SRV-DC1 en destination est en échec avec 8457, « le serveur de destination rejette les demandes ». Ce n’est ni le réseau ni le DNS, c’est un réglage de SRV-DC1.', 'repadmin /options SRV-DC1, puis repadmin /options SRV-DC1 -DISABLE_INBOUND_REPL et repadmin /syncall SRV-DC1.'],
-  inject: [{ do: 'set', path: D1 + '.win.repl.noIn', value: true }, { do: 'push', path: D3 + '.win.ad.users', item: NEW }, { do: 'ad.audit', dev: D3, id: 4720, who: 'Administrateur', target: 'n.perrin', ageSec: 5400 }, { do: 'ad.lastok', src: D3, dst: D1, ago: OLD * 4 }],
+  inject: [{ do: 'set', path: D1 + '.win.repl.noIn', value: true }, { do: 'push', path: D3 + '.win.ad.users', item: NEW }, { do: 'ad.audit', dev: D3, id: 4720, who: 'Administrateur', target: 'n.perrin', at: [0, '08:03'], ageSec: 1800 }, { do: 'ad.lastok', src: D3, dst: D1, at: [-1, '18:41'], ago: OLD * 4 }],
   probes: [{ t: 'adrepl', src: D3, dst: D1 }, { t: 'whocan', host: 'PC-01', user: 'n.perrin', pwd: NEW.pwd }],
   roots: [{ path: D1 + '.win.repl.noIn', eq: false }, { probe: { t: 'aduser', dev: D1, user: 'n.perrin', enabled: true } }],
   fix: [{ do: 'set', path: D1 + '.win.repl.noIn', value: false }, { do: 'ad.sync' }],
@@ -167,11 +167,11 @@ add({ id: 'dc_sens_unique', base: 'ch12', track: SEC, level: 3, origin: 'classiq
 /* classique : code 8524 */
 add({ id: 'dc_dns_public', base: 'ch12', track: SEC, level: 3, origin: 'classique', title: 'Réplication 8524 : DNS public sur un contrôleur', skills: ['ad-install', 'dns', 'ad-compte', 'diag'],
   ticket: tk('Bruno Durand (RH)', 'Mon nouveau mot de passe est refusé',
-    'Bonjour, le support a réinitialisé mon mot de passe ce matin (sur SRV-DC1). Le nouveau est refusé sur PC-02, l’ancien fonctionne encore ! Le support m’a dit de l’essayer sur PC-01 : là, le nouveau passe. Hier soir, quelqu’un a modifié la carte réseau de SRV-DC3 parce que ses mises à jour Windows étaient lentes.'),
+    'Bonjour, le support a réinitialisé mon mot de passe ce matin (sur SRV-DC1). Le nouveau, Durand#2026-RH, est refusé sur PC-02, l’ancien fonctionne encore ! Le support m’a dit de l’essayer sur PC-01 : là, le nouveau passe. Hier soir, quelqu’un a modifié la carte réseau de SRV-DC3 parce que ses mises à jour Windows étaient lentes.'),
   cause: 'SRV-DC3 utilise des DNS publics (8.8.8.8, 1.1.1.1), qui ne connaissent pas toulouse.local. Il ne trouve plus SRV-DC1 : il ne tire plus ses changements (erreur 8524, échec de recherche DNS) et ne peut pas non plus lui redemander un mot de passe refusé. PC-02, authentifié par SRV-DC3, garde donc l’ancien mot de passe. NetBIOS est désactivé sur ce serveur durci : aucun repli ne masque le problème.',
   solution: 'Sur SRV-DC3 : Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.10,127.0.0.1, puis repadmin /syncall SRV-DC3 et vérifier avec repadmin /replsummary : 0 échec. L’accès à Internet passe par les redirecteurs du serveur DNS, jamais par la carte réseau d’un contrôleur.',
   hints: ['Le même compte n’a pas le même mot de passe selon le poste : chaque poste est authentifié par un contrôleur différent (nltest /dsgetdc:toulouse.local).', 'repadmin /replsummary : SRV-DC3 en destination est en échec avec 8524, un échec de recherche DNS. Quel serveur DNS SRV-DC3 utilise-t-il ?', 'ipconfig /all sur SRV-DC3 : 8.8.8.8. Remettez 10.10.10.10 puis 127.0.0.1, puis repadmin /syncall SRV-DC3.'],
-  inject: [{ do: 'set', path: DNS3, value: ['8.8.8.8', '1.1.1.1'] }, { do: 'set', path: D1 + '.win.ad.users[sam=b.durand].pwd', value: 'Durand#2026-RH' }, { do: 'set', path: D1 + '.win.ad.users[sam=b.durand].pwdSetDays', value: 0 }, { do: 'ad.audit', dev: D1, id: 4724, who: 'Administrateur', target: 'b.durand', ageSec: 4200 }, { do: 'ad.lastok', src: D1, dst: D3, ago: OLD * 4 }],
+  inject: [{ do: 'set', path: DNS3, value: ['8.8.8.8', '1.1.1.1'] }, { do: 'set', path: D1 + '.win.ad.users[sam=b.durand].pwd', value: 'Durand#2026-RH' }, { do: 'set', path: D1 + '.win.ad.users[sam=b.durand].pwdSetDays', value: 0 }, { do: 'ad.audit', dev: D1, id: 4724, who: 'Administrateur', target: 'b.durand', at: [0, '08:07'], ageSec: 1800 }, { do: 'ad.lastok', src: D1, dst: D3, at: [-1, '18:26'], ago: OLD * 4 }],
   probes: [{ t: 'adrepl', src: D1, dst: D3 }, { t: 'login', host: 'PC-02', user: 'b.durand' }],
   roots: [{ path: DNS3, hasNot: '8.8.8.8' }, { path: DNS3, hasNot: '1.1.1.1' }],
   fix: [{ do: 'set', path: DNS3, value: [IP1, LO] }, { do: 'ad.sync' }],

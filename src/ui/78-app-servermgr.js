@@ -84,7 +84,7 @@ UI.app('servermgr', {
       c.append(h('div.smsec', h('div.smsh', 'RÔLES ET GROUPES DE SERVEURS'), h('div.smsub', 'Rôles : ' + rl.length + ' | Groupes de serveurs : 1 | Serveurs : 1')), h('div.smtiles', h('div.smtile', h('div.smth', h('b', 'Serveur local'), h('span.muted', ' 1')), h('div.smtr', h('span', 'Facilité de gestion'), h('i.smok', '✔')), h('div.smtr.lk', { on: { click: () => open('eventvwr') } }, h('span', 'Événements'), h('b.smn', '')), h('div.smtr.lk', { on: { click: () => open('services') } }, h('span', 'Services'), h('b.smn', ''))), rl.map(tile)));
       return c;
     };
-    const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : l’assistant n’est pas simulé dans cette version. Les rôles de ce serveur sont déjà installés.' });
+    const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : cet assistant n’est pas géré par le simulateur.' + (/rôles/.test(what) ? ' Pour ajouter un rôle, passe par PowerShell en administrateur : Get-WindowsFeature, puis Install-WindowsFeature.' : '') });
     const local = () => {
       const net = d.ifaces && d.ifaces.Ethernet0; const cfg = net ? N.effCfg(d, 'Ethernet0') : null;
       const rdpOn = !!(d.win.rdp && d.win.rdp.enabled);
