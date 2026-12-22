@@ -42,7 +42,7 @@ C.redircmp = (s, a, o) => {
   if (!hasAdTools(s.d)) return notFound('redircmp');
   const A = domA(s); if (!A) { o.e('Erreur, impossible de contacter un contrôleur de domaine.'); return { ok: false }; }
   const dn = unq(a.join(' ')).trim(); if (!dn) { o.l('Syntaxe : redircmp nom-unique-du-conteneur'); o.blank(); return { ok: false }; }
-  const tok = s.runas ? AD.token(s.W, A.domain, s.runas.user) : W_.token(s.W, s.d);
+  const tok = s.runas ? AD.token(s.W, A.domain, s.runas.user, { A }) : W_.token(s.W, s.d);
   if ((s.runas || !s.d.win.ad) && !PR.isAdmin(A, tok)) { o.e('Erreur, accès refusé.'); return { ok: false }; }
   if (!PR.containerExists(A, dn)) { o.e('Erreur, impossible de trouver le conteneur ' + dn + '.'); o.blank(); return { ok: false }; }
   A.computersContainer = /^CN=Computers,/i.test(dn) ? undefined : (A.ous.find(x => lc(x.dn) === lc(dn)) || { dn }).dn; if (A.computersContainer === undefined) delete A.computersContainer;
@@ -60,7 +60,7 @@ C.dsacls = (s, a, o) => {
   if (!PR.containerExists(A, dn)) { o.e('Aucun objet de ce type sur le serveur.'); o.blank(); o.l('La commande n’a pas pu s’exécuter.'); o.blank(); return { ok: false }; }
   const gi = a.findIndex(x => /^\/g$/i.test(x));
   if (gi >= 0) {
-    const tok = s.runas ? AD.token(s.W, A.domain, s.runas.user) : W_.token(s.W, s.d);
+    const tok = s.runas ? AD.token(s.W, A.domain, s.runas.user, { A }) : W_.token(s.W, s.d);
     if ((s.runas || !s.d.win.ad) && !PR.isAdmin(A, tok)) { o.e('Accès refusé.'); o.blank(); o.l('La commande n’a pas pu s’exécuter.'); o.blank(); return { ok: false }; }
     const spec = unq(a[gi + 1] || ''); const m = spec.match(/^(?:([^\\:]+)\\)?([^:]+):CC;computer$/i);
     if (!m) { o.e(U.av('adpriv-dsacls-spec', 'Le simulateur ne modélise que la délégation « créer des objets ordinateur » : /G DOMAINE\\groupe:CC;computer.')); return { ok: false }; }

@@ -7,7 +7,7 @@ Ce dossier mélange la documentation du jeu et les notes de travail de son déve
 | Fichier | Contenu |
 |---|---|
 | [CAMPAGNE.md](CAMPAGNE.md) | Campagne en 11 chapitres, infra progressive, fiche d'intervention |
-| [CHANTIERS.md](CHANTIERS.md) | Parcours Sécurisation : construire un service (mise en place) puis le dépanner ; chapitre 13 pilote, comment en ajouter un |
+| [CHANTIERS.md](CHANTIERS.md) | Parcours Sécurisation : construire un service (mise en place) puis le dépanner ; chapitres 12, 13 et 15, comment en ajouter un |
 | [PROGRESSION.md](PROGRESSION.md) | Niveaux, XP, arbre de compétences, succès, thèmes |
 | [LIMITES.md](LIMITES.md) | Limites connues et compromis du simulateur (à lire avant de présenter le jeu) |
 | [PANNES-PROXY.md](PANNES-PROXY.md) | Pannes proxy Squid / SquidGuard sur pfSense |

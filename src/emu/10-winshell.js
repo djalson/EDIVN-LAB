@@ -14,8 +14,8 @@ U.av('win-fr-syntax-errors', 'Messages d’erreur cmd.exe en français : « n’
 
 /* ------------------------------------------------------------------ utilitaires hôte */
 const lc = s => String(s).toLowerCase();
-const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'wevtutil', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk',
-  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'auditpol', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
+const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk',
+  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
 E.REAL_CMD_UNSUPPORTED = REAL_CMD_UNSUPPORTED;
 W_.fqdn = d => (d.win && d.win.domain ? d.name.toLowerCase() + '.' + d.win.domain.toLowerCase() : d.name);
 W_.sessionUser = d => (d._rt.session && d._rt.session.user) || d.user || null;
@@ -177,14 +177,17 @@ WinShell.prototype.run = function (line) {
   return res;
 };
 WinShell.prototype.splitChain = function (line) {
-  const parts = []; let cur = '', q = false, op = null;
+  const parts = []; let cur = '', q = false, op = null, depth = 0; const ps = this.mode === 'ps';
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === '"') q = !q;
+    /* PowerShell : un texte entre apostrophes se recopie tel quel ; un « ; » dans @{ … }, { … } ou ( … ) sépare des éléments, pas des commandes */
+    if (ps && !q && c === "'") { const e = line.indexOf("'", i + 1); if (e > 0) { cur += line.slice(i, e + 1); i = e; continue; } }
+    if (ps && !q) { if (c === '{' || c === '(') depth++; else if ((c === '}' || c === ')') && depth) depth--; }
     if (!q && c === '&' && line[i + 1] === '&') { parts.push({ text: cur, op }); cur = ''; op = '&&'; i++; continue; }
     if (!q && c === '|' && line[i + 1] === '|') { parts.push({ text: cur, op }); cur = ''; op = '||'; i++; continue; }
     if (!q && c === '&' && line[i - 1] !== '>') { parts.push({ text: cur, op }); cur = ''; op = '&'; continue; }
-    if (!q && c === ';' && this.mode === 'ps') { parts.push({ text: cur, op }); cur = ''; op = ';'; continue; }
+    if (!q && c === ';' && ps && !depth) { parts.push({ text: cur, op }); cur = ''; op = ';'; continue; }
     cur += c;
   }
   parts.push({ text: cur, op });
@@ -305,7 +308,7 @@ WinShell.prototype.runFilter = function (cmd, input) {
     const first = args.indexOf('-First'); if (first >= 0) { const n = +args[first + 1]; return { out: input.slice(0, n + 2), ok: true }; }
     return { out: input.slice(), ok: true };
   }
-  if (REAL_CMD_UNSUPPORTED[name]) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
+  if (REAL_CMD_UNSUPPORTED[name] || E.REAL_CATALOG.hasCmd(this.d, name)) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   return { out: [L('\'' + args[0] + '\' n’est pas reconnu en tant que commande interne ou externe,', 'e'), L('un programme exécutable ou un fichier de commandes.', 'e')], ok: false };
 };
 
@@ -346,9 +349,11 @@ WinShell.prototype.runOne = function (text, input) {
   /* D-99 : commandes dont l'existence sur Windows Server 2019 ET Windows 10 (Pro et au-dessus, donc tout poste joint à un domaine) ne fait pas de doute et que le simulateur n'émule pas :
      on le dit, au lieu de prétendre qu'elles n'existent pas. Liste volontairement courte ; « telnet » en est exclue (fonctionnalité optionnelle, absente par défaut : « n'est pas reconnu » y est la vraie réponse). */
   /* manage-bde : présent sur un poste Pro ; sur un serveur, seulement avec la fonctionnalité BitLocker */
-  if (REAL_CMD_UNSUPPORTED[bare] || (bare === 'manage-bde' && !W_.isServer(this.d))) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + bare + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
+  if (REAL_CMD_UNSUPPORTED[bare] || (bare === 'manage-bde' && !W_.isServer(this.d)) || E.REAL_CATALOG.hasCmd(this.d, bare)) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + bare + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   /* outils réels des contrôleurs de domaine que le simulateur n'émule pas : on le dit, au lieu de prétendre qu'ils n'existent pas */
-  if (this.d.win && this.d.win.ad && /^(netdom|dcdiag|repadmin|dsquery|dsget|setspn|ntdsutil|dnscmd)(\.exe)?$/i.test(name)) return { out: [L(U.av('win-unsupported-tool', 'Outil réel non géré par le simulateur : ' + name.replace(/\.exe$/i, '') + '. Utilise la console graphique correspondante (Utilisateurs et ordinateurs AD, Sites et services AD, Domaines et approbations) ou nltest.'), 'w'), L('')], ok: false };
+  /* outils d'administration AD DS : présents sur un contrôleur, un serveur où le rôle est installé et le poste d'administration */
+  const adTools = this.d.win && (this.d.win.ad || (this.d.win.features && this.d.win.features['AD-Domain-Services']) || this.d.id === 'PC-ADM');
+  if (adTools && /^(netdom|dcdiag|repadmin|dsquery|dsget|setspn|ntdsutil|dnscmd)(\.exe)?$/i.test(name)) return { out: [L(U.av('win-unsupported-tool', 'Outil réel non géré par le simulateur : ' + name.replace(/\.exe$/i, '') + '. Utilise la console graphique correspondante (Utilisateurs et ordinateurs AD, Sites et services AD, Domaines et approbations) ou nltest.'), 'w'), L('')], ok: false };
   if (this.mode === 'ps') return { out: [L('Le terme «' + name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'e'), L('Au caractère Ligne:1 : 1', 'e'), L('+ ' + text, 'e'), L('+ ~~~~', 'e'), L('    + CategoryInfo          : ObjectNotFound: (' + name + ':String) [], CommandNotFoundException', 'e'), L('    + FullyQualifiedErrorId : CommandNotFoundException', 'e'), L('')], ok: false };
   return { out: [L('\'' + name + '\' n’est pas reconnu en tant que commande interne', 'e'), L('ou externe, un programme exécutable ou un fichier de commandes.', 'e'), L('')], ok: false };
 };
