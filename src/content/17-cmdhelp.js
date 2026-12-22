@@ -122,4 +122,33 @@ ps('Active Directory : contrôleurs et réplication', {
   'Get-ADReplicationFailure': ['Échecs de réplication en cours, avec leur code d’erreur', 'Get-ADReplicationFailure -Target toulouse.local'],
   'Remove-ADUser': ['Supprime un compte utilisateur (demande confirmation ; désactive-le d’abord en cas de doute)', 'Remove-ADUser -Identity e.test']
 });
+/* chapitre 16 (services de déploiement Windows) : ces commandes n'existent que sur un serveur WDS ; tests/cmdhelp.js exécute les exemples sur SRV-WDS */
+add('cmd', 'Déploiement de postes (serveur WDS)', {
+  wdsutil: ['Configure un serveur WDS : /Initialize-Server, /Get-Server /Show:Config, /Set-Server /AnswerClients:All|Known|None', 'wdsutil /Get-Server /Show:Config'],
+  reg: ['Lit ou modifie le registre (query, add, delete)', 'reg query HKLM\\SYSTEM\\CurrentControlSet\\Services\\WdsServer /s']
+});
+ps('Déploiement de postes (serveur WDS)', {
+  'Get-WindowsFeature': ['Liste les rôles du serveur et leur état', 'Get-WindowsFeature WDS'],
+  'Get-WindowsImage': ['Liste les images contenues dans un fichier .wim', 'Get-WindowsImage -ImagePath D:\\Sources\\Win10_22H2\\sources\\install.wim'],
+  'Get-WdsBootImage': ['Images de démarrage (ce que le poste charge par le réseau : Windows PE), avec leur version', 'Get-WdsBootImage'],
+  'Import-WdsBootImage': ['Ajoute une image de démarrage (le boot.wim de l’ISO)', 'Import-WdsBootImage -Path D:\\Sources\\Win10_22H2\\sources\\boot.wim -NewImageName "Essai"'],
+  'Disable-WdsBootImage': ['Désactive une image de démarrage sans la supprimer', 'Disable-WdsBootImage -ImageName "Essai" -Architecture X64'],
+  'Enable-WdsBootImage': ['Réactive une image de démarrage', 'Enable-WdsBootImage -ImageName "Essai" -Architecture X64'],
+  'Remove-WdsBootImage': ['Supprime une image de démarrage', 'Remove-WdsBootImage -ImageName "Essai" -Architecture X64'],
+  'Get-WdsInstallImageGroup': ['Groupes d’images d’installation (les droits de lecture se règlent sur leur dossier)', 'Get-WdsInstallImageGroup'],
+  'New-WdsInstallImageGroup': ['Crée un groupe d’images', 'New-WdsInstallImageGroup -Name Essais'],
+  'Get-WdsInstallImage': ['Images d’installation (le Windows qui sera posé sur le disque)', 'Get-WdsInstallImage'],
+  'Import-WdsInstallImage': ['Ajoute une image d’installation (-UnattendFile : fichier de réponses)', 'Import-WdsInstallImage -Path D:\\Sources\\Win10_22H2\\sources\\install.wim -ImageGroup Essais -ImageName "Windows 10 Éducation"'],
+  'Set-WdsInstallImage': ['Modifie une image d’installation (-UnattendFile … -OverwriteUnattend : remplace le fichier de réponses)', 'Set-WdsInstallImage -ImageName "Windows 10 Éducation" -ImageGroup Essais -UnattendFile D:\\Modeles\\ImageUnattend.xml'],
+  'Disable-WdsInstallImage': ['Retire une image de la liste proposée, sans la supprimer', 'Disable-WdsInstallImage -ImageName "Windows 10 Éducation" -ImageGroup Essais'],
+  'Enable-WdsInstallImage': ['Remet une image dans la liste proposée', 'Enable-WdsInstallImage -ImageName "Windows 10 Éducation" -ImageGroup Essais'],
+  'Export-WdsInstallImage': ['Écrit une image complète dans un fichier .wim (les fichiers de RemoteInstall sont incomplets)', 'Export-WdsInstallImage -ImageName "Windows 10 Éducation" -ImageGroup Essais -Destination D:\\WSIM\\essai.wim'],
+  'Remove-WdsInstallImage': ['Supprime une image d’installation', 'Remove-WdsInstallImage -ImageName "Windows 10 Éducation" -ImageGroup Essais'],
+  'Import-WdsDriverPackage': ['Ajoute un pilote au serveur (fichier .inf, jamais un .exe)', 'Import-WdsDriverPackage -Path D:\\Pilotes\\RTL8125\\WIN10\\64\\rt25cx21x64.inf'],
+  'Get-WdsDriverPackage': ['Pilotes connus du serveur', 'Get-WdsDriverPackage'],
+  'Add-WdsDriverPackage': ['Injecte un pilote dans une image de démarrage', 'Add-WdsDriverPackage -Name "Realtek Gaming 2.5GbE Family Controller" -Architecture X64 -ImageName "Microsoft Windows Setup (x64)"'],
+  'Remove-WdsDriverPackage': ['Retire un pilote du serveur', 'Remove-WdsDriverPackage -Name "Realtek Gaming 2.5GbE Family Controller"'],
+  'Remove-DhcpServerv4OptionValue': ['Retire une option DHCP d’une étendue', 'Remove-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -OptionId 15'],
+  'Copy-Item': ['Copie un fichier', 'Copy-Item D:\\Modeles\\ImageUnattend.xml D:\\WSIM\\ImageUnattend.xml']
+});
 })(typeof globalThis !== 'undefined' ? globalThis : window);

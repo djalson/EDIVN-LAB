@@ -7,7 +7,7 @@ const SIM = require('./load.js')(); const T = require('./term.js')(SIM);
 const W = SIM.buildHealthyWorld({ seed: 1 }); const env = T.mk(W);
 const fails = []; const ok = (c, m) => { if (!c) { fails.push(m); console.log('✗ ' + m); } else console.log('✓ ' + m); };
 const text = r => (r.out || []).map(x => x.t).join('\n');
-const CMD = ['nbtstat -n', 'schtasks /query', 'wevtutil qe System /c:1', 'taskkill /im notepad.exe', 'query user', 'driverquery', 'certutil -?', 'ftp', 'diskpart', 'fsutil fsinfo drives', 'cipher /?', 'wmic os get caption', 'sfc /?', 'chkdsk'];
+const CMD = ['nbtstat -n', 'schtasks /query', 'wevtutil qe System /c:1', 'taskkill /im notepad.exe', 'query user', 'driverquery', 'certutil -?', 'ftp', 'diskpart', 'fsutil fsinfo drives', 'cipher /?', 'wmic os get caption', 'sfc /?', 'chkdsk', 'dism /?', 'bcdedit'];
 const PS = ['Get-HotFix', 'Get-ComputerInfo', 'Get-NetRoute', 'Get-Acl C:\\', 'Get-Volume', 'Get-Disk', 'Get-LocalUser', 'Get-ScheduledTask', 'Invoke-Command -ComputerName SRV-FIC -ScriptBlock { hostname }', 'Enter-PSSession -ComputerName SRV-FIC', 'Get-Item C:\\', 'Get-ItemProperty HKLM:\\SOFTWARE', 'Get-NetAdapterBinding', 'Get-NetTCPConnection', 'Get-Printer', 'Get-Module -ListAvailable'];
 const NOT_RECOGNIZED = /n’est pas reconnu|n'est pas reconnu/;
 for (const dev of ['SRV-DC1', 'PC-ADM']) {

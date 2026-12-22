@@ -44,4 +44,4 @@ Un scénario sans compétence du référentiel est refusé. Une notion hors fich
 ne doit pas être ajoutée sans arbitrage.
 
 ## Champs des chapitres de sécurisation
-`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`) ; `isdc`, `adrepl`, `aduser`, `dnsclient`, `dhcpdns`, `whatif`, `seen` (`src/engine/37-ad-repl.js`) ; `whocan`, `adsame`, `nbon` (`src/content/28a-chantier-12.js`).
+`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`) ; `isdc`, `adrepl`, `aduser`, `dnsclient`, `dhcpdns`, `whatif`, `seen` (`src/engine/37-ad-repl.js`) ; `whocan`, `adsame`, `nbon` (`src/content/28a-chantier-12.js`) ; `wdsdeploy`, `wdsboot`, `wdsdriver`, `wdsunattend`, `wdsnosecret`, `wdsnoopt60`, `wdshandsfree`, `wdsclg`, `dhcpok`, `notadmin`, `pwdchanged` (`src/engine/38-wds.js`).
