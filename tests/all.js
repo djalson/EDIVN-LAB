@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(no-crash|phone |keyboard |real-commands|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(no-crash|phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -31,6 +31,7 @@ t('Moteur', 'no-crash (aucune commande ne fait planter un terminal : toutes mach
 t('Moteur', 'regress (bugs déjà corrigés)', ['tests/regress.js'], { expect: /0 échec/ });
 t('Moteur', 'retired (variantes retirées du jeu : jamais tirées, contenu conservé, neutralisation)', ['tests/retired.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'win-unsupported (D-99 Windows : commandes réelles sûres de leur existence → « non gérée par le simulateur », un contrôle par commande + neutralisation)', ['tests/win-unsupported.js'], { timeout: 300, expect: /0 échec/ });
+t('Moteur', 'real-catalog (deuxième passe : liste indépendante de commandes Windows réelles, contre-exemples, applets DHCP / DNS / pare-feu ajoutées)', ['tests/real-catalog.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'ios-noeffect (D-99/D-111 : avis « sans effet dans le simulateur » quand il est vrai, absent quand il serait faux)', ['tests/ios-noeffect.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'ios-parcours (D-66/D-93 : pannes de redondance et OSPF, du ticket à la clôture par les terminaux ; clôture sur ping refusée avec motif ; neutralisation)', ['tests/ios-parcours.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'hsrp (passerelle redondante de Colomiers : élection, préemption, bascule, adresse et MAC virtuelles ; pannes hsrp_* réparées au terminal jusqu’à la clôture, contournements reconnus, mise en place tirée en premier)', ['tests/hsrp.js'], { expect: / 0 échec/ });

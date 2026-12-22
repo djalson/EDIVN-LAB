@@ -308,7 +308,7 @@ WinShell.prototype.runFilter = function (cmd, input) {
     const first = args.indexOf('-First'); if (first >= 0) { const n = +args[first + 1]; return { out: input.slice(0, n + 2), ok: true }; }
     return { out: input.slice(), ok: true };
   }
-  if (REAL_CMD_UNSUPPORTED[name]) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
+  if (REAL_CMD_UNSUPPORTED[name] || E.REAL_CATALOG.hasCmd(this.d, name)) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + name + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   return { out: [L('\'' + args[0] + '\' n’est pas reconnu en tant que commande interne ou externe,', 'e'), L('un programme exécutable ou un fichier de commandes.', 'e')], ok: false };
 };
 
@@ -349,7 +349,7 @@ WinShell.prototype.runOne = function (text, input) {
   /* D-99 : commandes dont l'existence sur Windows Server 2019 ET Windows 10 (Pro et au-dessus, donc tout poste joint à un domaine) ne fait pas de doute et que le simulateur n'émule pas :
      on le dit, au lieu de prétendre qu'elles n'existent pas. Liste volontairement courte ; « telnet » en est exclue (fonctionnalité optionnelle, absente par défaut : « n'est pas reconnu » y est la vraie réponse). */
   /* manage-bde : présent sur un poste Pro ; sur un serveur, seulement avec la fonctionnalité BitLocker */
-  if (REAL_CMD_UNSUPPORTED[bare] || (bare === 'manage-bde' && !W_.isServer(this.d))) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + bare + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
+  if (REAL_CMD_UNSUPPORTED[bare] || (bare === 'manage-bde' && !W_.isServer(this.d)) || E.REAL_CATALOG.hasCmd(this.d, bare)) return { out: [L(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : ' + bare + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')], ok: false };
   /* outils réels des contrôleurs de domaine que le simulateur n'émule pas : on le dit, au lieu de prétendre qu'ils n'existent pas */
   /* outils d'administration AD DS : présents sur un contrôleur, un serveur où le rôle est installé et le poste d'administration */
   const adTools = this.d.win && (this.d.win.ad || (this.d.win.features && this.d.win.features['AD-Domain-Services']) || this.d.id === 'PC-ADM');

@@ -1,0 +1,76 @@
+/* Catalogue des commandes Windows réelles que le simulateur n'émule pas.
+   Règle : une commande n'entre ici que si son existence sur Windows 10 et Windows Server 2019 / 2022 ne fait pas de doute (cmd, Windows PowerShell 5.1 et ses modules livrés),
+   ou, pour les listes par rôle, sur une machine qui porte le rôle. Elle répond alors « non gérée par le simulateur » au lieu de « n'est pas reconnu », qui affirmerait qu'elle n'existe pas.
+   Ce qui dépend d'une fonctionnalité optionnelle (telnet, tftp, lpr) n'y est PAS : « n'est pas reconnu » est alors la vraie réponse.
+   Une commande qu'un autre fichier se met à émuler sort seule du catalogue. Contrôle : tests/real-catalog.js. */
+(function (g) {
+'use strict';
+const SIM = g.SIM; const E = SIM.emu; const W_ = E.win; const lc = s => String(s).toLowerCase();
+const words = s => s.trim().split(/\s+/);
+const C = E.REAL_CATALOG = {};
+
+/* cmd : commandes internes, puis exécutables et consoles livrés avec Windows */
+C.cmd = words(`break call endlocal for goto if prompt setlocal shift verify
+  at bcdboot bitsadmin certreq chkntfs cleanmgr cmdkey compact convert cscript defrag diskperf dism dispdiag djoin doskey eventcreate expand finger fltmc format iscsicli lodctr logman makecab mklink mountvol msiexec odbcconf
+  perfmon pnputil print qprocess qwinsta rasdial reagentc recover regsvr32 relog replace reset resmon rpcping rundll32 rwinsta setx sigverif sxstrace systempropertiesadvanced tar tpmvscmgr tracerpt tscon tsdiscon tskill typeperf tzutil
+  unlodctr vssadmin waitfor winrs write wscript wusa sftp ssh-add ssh-keygen secpol certmgr taskschd fsmgmt printmanagement`);
+/* outils livrés avec le rôle AD DS (ou les outils d'administration du poste PC-ADM) */
+C.cmdAd = words('csvde ldifde dsadd dsmod dsmove dsrm redirusr ktpass gpfixup rendom dsdbutil adsiedit dssite');
+C.cmdServer = words('sconfig wbadmin');
+
+/* Windows PowerShell 5.1 : modules présents d'office sur un poste comme sur un serveur */
+C.ps = words(`Clear-EventLog Limit-EventLog New-EventLog Remove-EventLog Show-EventLog Write-EventLog Set-Alias New-Alias Export-Alias Import-Alias Clear-Variable Set-Variable New-Variable Remove-Variable
+  Invoke-History Clear-History Add-History Import-Module Remove-Module New-Module New-ModuleManifest Test-ModuleManifest Export-ModuleMember Get-Host Get-Culture Get-UICulture Set-Culture Get-WinUserLanguageList Set-WinUserLanguageList Get-WinSystemLocale Set-WinSystemLocale
+  Set-Date New-Guid New-TimeSpan New-Object Add-Type Add-Member Get-Unique Get-TypeData Update-TypeData Update-FormatData Measure-Command Start-Job Get-Job Receive-Job Stop-Job Remove-Job Wait-Job Stop-Process Wait-Process Debug-Process
+  New-Service Suspend-Service Resume-Service Set-Item Clear-Item Invoke-Item Set-ItemProperty New-ItemProperty Remove-ItemProperty Rename-ItemProperty Copy-ItemProperty Move-ItemProperty Clear-ItemProperty Get-ItemPropertyValue
+  Clear-Content Push-Location Pop-Location Resolve-Path Split-Path Join-Path Convert-Path Remove-PSDrive Get-PSProvider Set-Acl ConvertFrom-SecureString Get-AuthenticodeSignature Set-AuthenticodeSignature Get-PfxCertificate Get-CmsMessage Protect-CmsMessage Unprotect-CmsMessage
+  ConvertTo-Csv ConvertFrom-Csv ConvertFrom-Json ConvertFrom-StringData ConvertTo-Xml Export-Clixml Import-Clixml Format-Custom Format-Hex Out-Default Out-Printer Write-Error Write-Warning Write-Verbose Write-Debug Write-Progress Write-Information
+  Invoke-Expression Invoke-RestMethod Invoke-WmiMethod Invoke-CimMethod Set-WmiInstance Remove-WmiObject Register-WmiEvent Get-CimClass Get-CimAssociatedInstance New-CimInstance Set-CimInstance Remove-CimInstance New-CimSession New-CimSessionOption Get-CimSession Remove-CimSession
+  Exit-PSSession Remove-PSSession Connect-PSSession Disconnect-PSSession Receive-PSSession New-PSSessionOption Enable-PSRemoting Disable-PSRemoting Get-PSSessionConfiguration Register-PSSessionConfiguration Unregister-PSSessionConfiguration Test-WSMan Connect-WSMan Set-WSManQuickConfig Get-WSManInstance Set-WSManInstance
+  Reset-ComputerMachinePassword Remove-Computer Checkpoint-Computer Get-ComputerRestorePoint Enable-ComputerRestore Disable-ComputerRestore Restore-Computer Get-Clipboard Set-Clipboard New-WinEvent Export-Counter Import-Counter
+  Start-Transcript Stop-Transcript Select-Xml Update-Help Save-Help Set-StrictMode Set-PSDebug Trace-Command Get-TraceSource Unblock-File Compress-Archive Expand-Archive Send-MailMessage Set-PSBreakpoint Get-PSBreakpoint Remove-PSBreakpoint Get-Verb Get-PSCallStack
+  Register-ObjectEvent Register-EngineEvent Get-Event Wait-Event Remove-Event New-Event Get-EventSubscriber Unregister-Event Start-Transaction Get-Transaction Get-ControlPanelItem Show-ControlPanelItem Show-Command Get-Runspace
+  Register-ScheduledTask Get-ScheduledTaskInfo Start-ScheduledTask Stop-ScheduledTask Enable-ScheduledTask Disable-ScheduledTask Unregister-ScheduledTask Export-ScheduledTask New-ScheduledTaskAction New-ScheduledTaskTrigger New-ScheduledTaskPrincipal New-ScheduledTaskSettingsSet New-ScheduledTask Set-ScheduledTask
+  Get-NetIPInterface Set-NetRoute Find-NetRoute Remove-NetNeighbor New-NetNeighbor Set-NetNeighbor Get-NetTCPSetting Get-NetUDPSetting Get-NetIPv4Protocol Get-NetIPv6Protocol Get-NetPrefixPolicy Get-NetCompartment Get-NetOffloadGlobalSetting
+  Restart-NetAdapter Rename-NetAdapter Set-NetAdapter Get-NetAdapterAdvancedProperty Set-NetAdapterAdvancedProperty Reset-NetAdapterAdvancedProperty Enable-NetAdapterBinding Disable-NetAdapterBinding Set-NetAdapterBinding Get-NetAdapterHardwareInfo Get-NetAdapterPowerManagement Get-NetAdapterRss Get-NetAdapterVmq
+  Set-NetConnectionProfile Remove-NetFirewallRule Copy-NetFirewallRule Rename-NetFirewallRule Get-NetFirewallPortFilter Get-NetFirewallAddressFilter Get-NetFirewallApplicationFilter Get-NetFirewallServiceFilter Get-NetFirewallInterfaceFilter Get-NetFirewallSecurityFilter Get-NetFirewallSetting Set-NetFirewallSetting Get-NetIPsecRule New-NetIPsecRule Get-NetIPsecMainModeSA
+  Get-DnsClient Set-DnsClient Get-DnsClientGlobalSetting Set-DnsClientGlobalSetting Get-DnsClientNrptPolicy Get-DnsClientNrptRule Add-DnsClientNrptRule Remove-DnsClientNrptRule
+  Set-SmbShare Block-SmbShareAccess Unblock-SmbShareAccess Set-SmbPathAcl Close-SmbSession Close-SmbOpenFile Get-SmbConnection Get-SmbMapping New-SmbMapping Remove-SmbMapping Get-SmbServerConfiguration Set-SmbServerConfiguration Get-SmbClientConfiguration Set-SmbClientConfiguration Get-SmbServerNetworkInterface Get-SmbClientNetworkInterface Get-SmbMultichannelConnection
+  Set-LocalUser Remove-LocalUser Rename-LocalUser Enable-LocalUser Disable-LocalUser New-LocalGroup Set-LocalGroup Remove-LocalGroup Rename-LocalGroup Remove-LocalGroupMember
+  Initialize-Disk Clear-Disk Set-Disk Update-Disk New-Partition Remove-Partition Resize-Partition Set-Partition Add-PartitionAccessPath Remove-PartitionAccessPath Get-PartitionSupportedSize Format-Volume New-Volume Repair-Volume Optimize-Volume Set-Volume Get-VolumeCorruptionCount Get-StoragePool New-StoragePool Get-StorageJob Get-StorageReliabilityCounter Get-VirtualDisk New-VirtualDisk Mount-DiskImage Dismount-DiskImage Get-DiskImage Update-StorageProviderCache Update-HostStorageCache
+  Get-WindowsOptionalFeature Enable-WindowsOptionalFeature Disable-WindowsOptionalFeature Get-WindowsCapability Add-WindowsCapability Remove-WindowsCapability Get-WindowsPackage Add-WindowsPackage Remove-WindowsPackage Get-WindowsImage Mount-WindowsImage Dismount-WindowsImage Repair-WindowsImage Get-WindowsDriver Add-WindowsDriver Export-WindowsDriver Get-WindowsEdition Set-WindowsEdition
+  Get-AppxPackage Remove-AppxPackage Add-AppxPackage Get-AppxProvisionedPackage Remove-AppxProvisionedPackage Get-MpComputerStatus Get-MpPreference Set-MpPreference Add-MpPreference Remove-MpPreference Start-MpScan Start-MpWDOScan Update-MpSignature Get-MpThreat Get-MpThreatDetection Get-MpThreatCatalog Remove-MpThreat
+  Add-Printer Remove-Printer Set-Printer Rename-Printer Get-PrinterPort Add-PrinterPort Remove-PrinterPort Get-PrinterDriver Add-PrinterDriver Remove-PrinterDriver Get-PrinterProperty Set-PrinterProperty Get-PrintJob Remove-PrintJob Restart-PrintJob Resume-PrintJob Suspend-PrintJob Get-PrintConfiguration Set-PrintConfiguration
+  Enable-PnpDevice Disable-PnpDevice Get-PnpDeviceProperty Get-Tpm Initialize-Tpm Clear-Tpm Confirm-SecureBootUEFI Get-SecureBootPolicy Get-SecureBootUEFI Get-VpnConnection Add-VpnConnection Set-VpnConnection Remove-VpnConnection Get-WindowsUpdateLog Get-WindowsErrorReporting Get-WindowsSearchSetting Get-StartApps Get-ProcessMitigation Set-ProcessMitigation Get-DeliveryOptimizationStatus
+  Install-Module Find-Module Save-Module Get-InstalledModule Update-Module Uninstall-Module Publish-Module Install-Script Find-Script Install-Package Find-Package Get-Package Save-Package Uninstall-Package Get-PackageProvider Find-PackageProvider Install-PackageProvider Get-PackageSource Get-PSRepository Register-PSRepository Set-PSRepository Unregister-PSRepository
+  New-SelfSignedCertificate Import-Certificate Export-Certificate Import-PfxCertificate Export-PfxCertificate Get-PfxData Get-Certificate Test-Certificate Switch-Certificate Get-PSReadLineOption Set-PSReadLineOption Set-PSReadLineKeyHandler Get-PSReadLineKeyHandler Invoke-Pester
+  Get-NetQosPolicy New-NetQosPolicy Remove-NetQosPolicy Get-NetNat New-NetNat Remove-NetNat Get-NetNatSession Get-NetNatStaticMapping Add-NetNatStaticMapping Remove-NetNatStaticMapping Get-AppLockerPolicy Set-AppLockerPolicy Test-AppLockerPolicy Get-AppLockerFileInformation New-AppLockerPolicy Get-CIPolicy Resolve-DnsName Get-ComputerInfo Get-InstalledLanguage`);
+/* présentes sur un poste (BitLocker est une fonctionnalité à ajouter sur un serveur) */
+C.psClient = words('Get-BitLockerVolume Enable-BitLocker Disable-BitLocker Unlock-BitLocker Lock-BitLocker Suspend-BitLocker Resume-BitLocker Add-BitLockerKeyProtector Remove-BitLockerKeyProtector Backup-BitLockerKeyProtector');
+/* par rôle : mêmes clés que REAL_PS_ROLE (13-powershell.js) */
+C.role = {
+  ad: words(`Get-GPO New-GPO Remove-GPO Rename-GPO Get-GPPermission Set-GPPermission Get-GPRegistryValue Set-GPRegistryValue Remove-GPRegistryValue Get-GPPrefRegistryValue Set-GPPrefRegistryValue Remove-GPPrefRegistryValue Backup-GPO Restore-GPO Import-GPO Copy-GPO Get-GPResultantSetOfPolicy Get-GPStarterGPO New-GPStarterGPO
+    Reset-ADServiceAccountPassword Get-ADFineGrainedPasswordPolicySubject Get-ADAuthenticationPolicy New-ADAuthenticationPolicy Get-ADAuthenticationPolicySilo Get-ADDomainControllerPasswordReplicationPolicy Get-ADDomainControllerPasswordReplicationPolicyUsage Add-ADDomainControllerPasswordReplicationPolicy Get-ADAccountResultantPasswordReplicationPolicy Set-ADDomain Set-ADDomainMode Set-ADForestMode Disable-ADOptionalFeature
+    Get-ADCentralAccessPolicy Get-ADCentralAccessRule Get-ADClaimType Get-ADResourceProperty Get-ADComputerServiceAccount Add-ADComputerServiceAccount Remove-ADComputerServiceAccount Get-ADDCCloningExcludedApplicationList New-ADDCCloneConfigFile Get-ADReplicationSiteLinkBridge Remove-ADReplicationSubnet Set-ADReplicationSubnet Remove-ADReplicationSiteLink Add-KdsRootKey Get-KdsRootKey Get-KdsConfiguration Test-KdsRootKey Clear-KdsCache`),
+  dns: words(`Add-DnsServerPrimaryZone Remove-DnsServerZone Set-DnsServerPrimaryZone Add-DnsServerSecondaryZone Set-DnsServerSecondaryZone Add-DnsServerStubZone Add-DnsServerConditionalForwarderZone Set-DnsServerConditionalForwarderZone Add-DnsServerResourceRecord Add-DnsServerResourceRecordAAAA Add-DnsServerResourceRecordCName Add-DnsServerResourceRecordMX Add-DnsServerForwarder Remove-DnsServerForwarder
+    Get-DnsServerRootHint Add-DnsServerRootHint Get-DnsServerScavenging Set-DnsServerScavenging Start-DnsServerScavenging Get-DnsServerRecursion Set-DnsServerRecursion Get-DnsServerRecursionScope Get-DnsServerZoneAging Set-DnsServerZoneAging Get-DnsServerDsSetting Export-DnsServerZone Suspend-DnsServerZone Resume-DnsServerZone Start-DnsServerZoneTransfer ConvertTo-DnsServerPrimaryZone Get-DnsServerZoneDelegation Add-DnsServerZoneDelegation
+    Get-DnsServerGlobalQueryBlockList Get-DnsServerEDns Set-DnsServerCache Set-DnsServerDiagnostics Get-DnsServerQueryResolutionPolicy Add-DnsServerQueryResolutionPolicy Get-DnsServerResponseRateLimiting Get-DnsServerDirectoryPartition Get-DnsServerSigningKey Invoke-DnsServerZoneSign Clear-DnsServerStatistics Set-DnsServerSetting`),
+  dhcp: words(`Add-DhcpServerv4Scope Remove-DhcpServerv4Scope Remove-DhcpServerv4Lease Add-DhcpServerv4Lease Add-DhcpServerv4Reservation Remove-DhcpServerv4Reservation Remove-DhcpServerv4OptionValue Get-DhcpServerv4OptionDefinition Add-DhcpServerv4OptionDefinition Remove-DhcpServerInDC Get-DhcpServerSetting Set-DhcpServerSetting Get-DhcpServerv4Binding Set-DhcpServerv4Binding Get-DhcpServerAuditLog Set-DhcpServerAuditLog Get-DhcpServerDatabase Set-DhcpServerDatabase
+    Get-DhcpServerv4Filter Add-DhcpServerv4Filter Remove-DhcpServerv4Filter Get-DhcpServerv4FilterList Set-DhcpServerv4FilterList Get-DhcpServerv4FreeIPAddress Repair-DhcpServerv4IPRecord Get-DhcpServerv4Class Add-DhcpServerv4Class Get-DhcpServerv4Policy Add-DhcpServerv4Policy Get-DhcpServerv4Superscope Add-DhcpServerv4Superscope Get-DhcpServerVersion Get-DhcpServerv4DnsSetting Set-DhcpServerv4DnsSetting Get-DhcpServerDnsCredential Set-DhcpServerDnsCredential Add-DhcpServerSecurityGroup
+    Get-DhcpServerv6Scope Add-DhcpServerv6Scope Get-DhcpServerv6Lease Set-DhcpServerv4Failover Remove-DhcpServerv4Failover Invoke-DhcpServerv4FailoverReplication`),
+  server: words('Get-NetLbfoTeam New-NetLbfoTeam Remove-NetLbfoTeam Get-NetLbfoTeamMember Get-WindowsFeature')
+};
+
+/* ------------------------------------------------------------------ branchement sur les tables de 10-winshell.js et 13-powershell.js */
+const emulatedPs = new Set(W_.psCmdlets.map(lc)); const known = (c) => emulatedPs.has(lc(c));
+C.names = {};   /* casse réelle, pour l'affichage */
+C.cmd = C.cmd.filter(c => !W_.cmds[c] && !W_.apps[c] && !E.REAL_CMD_UNSUPPORTED[c]);
+C.ps = C.ps.filter(c => !known(c) && !W_.realPsKnown(lc(c)));
+Object.keys(C.role).forEach(r => { C.role[r] = C.role[r].filter(c => !known(c) && !W_.realPsKnown(lc(c))); });
+C.cmdSet = new Set(C.cmd); C.cmdAdSet = new Set(C.cmdAd.filter(c => !W_.cmds[c] && !W_.apps[c])); C.cmdServerSet = new Set(C.cmdServer.filter(c => !W_.cmds[c] && !W_.apps[c])); C.psClientSet = new Set(C.psClient.map(lc));
+[C.ps, C.psClient, ...Object.values(C.role)].forEach(l => l.forEach(c => { C.names[lc(c)] = c; }));
+C.psSet = new Set(C.ps.map(lc)); C.roleOf = {}; Object.keys(C.role).forEach(r => C.role[r].forEach(c => { C.roleOf[lc(c)] = r; }));
+const adTools = d => !!(d.win && (d.win.ad || (d.win.features && d.win.features['AD-Domain-Services']) || d.id === 'PC-ADM'));
+C.hasCmd = (d, name) => { const n = lc(name); return C.cmdSet.has(n) || (C.cmdAdSet.has(n) && adTools(d)) || (C.cmdServerSet.has(n) && W_.isServer(d)); };
+C.hasPs = (d, name) => { const n = lc(name); return C.psSet.has(n) || (C.psClientSet.has(n) && !W_.isServer(d)) || (!!C.roleOf[n] && W_.roleOk(d, C.roleOf[n])); };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

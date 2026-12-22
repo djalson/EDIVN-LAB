@@ -133,4 +133,19 @@ ps('Active Directory : contrôleurs et réplication', {
   'Get-ADReplicationFailure': ['Échecs de réplication en cours, avec leur code d’erreur', 'Get-ADReplicationFailure -Target toulouse.local'],
   'Remove-ADUser': ['Supprime un compte utilisateur (demande confirmation ; désactive-le d’abord en cas de doute)', 'Remove-ADUser -Identity e.test']
 });
+/* commandes usuelles ajoutées après l'audit (src/emu/17-win-extra.js) */
+add('cmd', 'Console', { chcp: ['Affiche ou change la page de codes de la console (850 : console française, 65001 : UTF-8)', 'chcp'], rem: ['Commentaire : la ligne n’est pas exécutée', 'rem vérification du lundi'],
+  pushd: ['Change de dossier en mémorisant le dossier actuel', 'pushd C:\\Windows'], popd: ['Revient au dossier mémorisé par pushd', 'popd'] });
+ps('Réseau, DHCP et DNS : compléments', {
+  'Push-Location': ['Change de dossier en mémorisant le dossier actuel', 'Push-Location C:\\Windows'], 'Pop-Location': ['Revient au dossier mémorisé par Push-Location', 'Pop-Location'],
+  'Restart-NetAdapter': ['Désactive puis réactive une carte réseau (coupe la connexion quelques secondes)', 'Restart-NetAdapter -Name Ethernet'],
+  'Set-NetConnectionProfile': ['Classe un réseau en Private ou Public (DomainAuthenticated est attribué par Windows seul)', 'Set-NetConnectionProfile -InterfaceAlias Ethernet -NetworkCategory Private'],
+  'Remove-NetFirewallRule': ['Supprime une règle de pare-feu (à réserver aux règles que tu as créées)', 'Remove-NetFirewallRule -DisplayName "Règle de test"'],
+  'Add-DhcpServerv4Reservation': ['Réserve une adresse pour une adresse MAC', 'Add-DhcpServerv4Reservation -ScopeId 10.10.20.0 -IPAddress 10.10.20.150 -ClientId 00-15-5D-00-AA-01 -Name Exemple'],
+  'Remove-DhcpServerv4Reservation': ['Supprime une réservation DHCP', 'Remove-DhcpServerv4Reservation -IPAddress 10.10.20.150'], 'Remove-DhcpServerv4Lease': ['Supprime un bail DHCP (l’adresse redevient libre)', 'Remove-DhcpServerv4Lease -IPAddress 10.10.20.100'],
+  'Add-DnsServerForwarder': ['Ajoute un redirecteur DNS', 'Add-DnsServerForwarder -IPAddress 9.9.9.9'], 'Remove-DnsServerForwarder': ['Retire un redirecteur DNS', 'Remove-DnsServerForwarder -IPAddress 9.9.9.9 -Force'],
+  'Add-DnsServerResourceRecordCName': ['Ajoute un alias (CNAME)', 'Add-DnsServerResourceRecordCName -ZoneName toulouse.local -Name aide -HostNameAlias srv-fic.toulouse.local'],
+  'Add-DnsServerResourceRecordPtr': ['Ajoute un pointeur (adresse → nom) dans une zone inverse', 'Add-DnsServerResourceRecordPtr -ZoneName 10.10.10.in-addr.arpa -Name 99 -PtrDomainName test.toulouse.local'],
+  'Clear-EventLog': ['Vide un journal d’événements : à éviter, il contient les preuves du diagnostic', 'Clear-EventLog -LogName Application']
+});
 })(typeof globalThis !== 'undefined' ? globalThis : window);
