@@ -79,6 +79,8 @@ P.open = function (spec) {
     });
   }
   el.addEventListener('pointerdown', () => { if (!win.owner || true) self.focus(win); }, true);
+  /* écran étroit : une fenêtre agrandissable s'ouvre en plein écran, il n'y a pas la place pour deux */
+  if (UI.device && UI.device.phone() && !spec.owner && spec.maximizable !== false && spec.resizable !== false) win.toggleMax();
   this.focus(win); this.emit('change');
   return win;
 };

@@ -125,7 +125,7 @@ console.log('== B. campagne : ouverture, mise en place d’abord, examen');
   const ex = C.exam(p, 13, 'e1', { k: 0 }); ok(PRIV.indexOf(ex.faultId) >= 0 && ex.camp.exam === true && ex.parts === 1, 'ticket d’examen : une panne du chapitre');
   ok(C.examSet(13).length === 4 && new Set(C.examSet(13).map(t => t.anchor)).size === 4, 'série d’examen : 4 tickets, 4 pannes différentes');
   /* enregistrement d'une mise en place réussie par Game.record */
-  const q = G.cleanProfile(null); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80;
+  const q = G.cleanProfile(null); for (let i = 1; i <= 11; i++) q.camp.exams[i] = 80; C.ext().filter(c => c.n < 13).forEach(c => { q.camp.exams[c.n] = 80; });
   const m = G.create({ seed: 'r1', level: 'confirme', mode: 'free', faultId: 'priv_mise_en_place', camp: { ch: 13, review: false, setup: true }, clock, profile: q });
   m.check(); doSetup(m, { withTests: true });
   m.check(); ok(m.state === 'done' && m.result.passed, 'mise en place réussie : mission close et validée (' + (m.result && m.result.total) + ')');

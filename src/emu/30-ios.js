@@ -253,6 +253,8 @@ IosShell.prototype.dispatchLine = function (toks, line, tk, res) {
   }
   const r = I.resolve(this, toks, mode);
   if (r.err) {
+    /* commande réelle non modélisée : jamais « Invalid input » (src/emu/36-ios-real.js) */
+    if (r.err !== 'ambiguous' && I.isRealUnsupported && I.isRealUnsupported(this, toks, mode)) { res.out.push(L(I.UNSUPPORTED_NOTE, 'w')); res.out.push(L('')); return res; }
     if (r.err === 'invalid') { res.out.push(this.caret(line, tk.pos[r.at + off] || 0)); res.out.push(L("% Invalid input detected at '^' marker.")); res.out.push(L('')); }
     else if (r.err === 'ambiguous') { res.out.push(L('% Ambiguous command:  "' + toks.slice(0, r.at + 1).join(' ') + '"')); }
     else { res.out.push(L('% Incomplete command.')); res.out.push(L('')); }
@@ -316,7 +318,7 @@ I.applyFilter = function (lines, f) {
 };
 
 /* ------------------------------------------------------------------ instantané de configuration (startup-config) */
-const CFG_KEYS = ['hostname', 'domain', 'ports', 'vlans', 'svi', 'ifaces', 'routes', 'acls', 'nat', 'dhcp', 'lines', 'ssh', 'users', 'enableSecret', 'enablePwd', 'banner', 'defaultGateway', 'ipRouting', 'ospf', 'stp'];
+const CFG_KEYS = ['hostname', 'domain', 'ports', 'vlans', 'svi', 'ifaces', 'routes', 'acls', 'nat', 'dhcp', 'lines', 'ssh', 'users', 'enableSecret', 'enablePwd', 'enablePwdEnc', 'pwdEncrypt', 'banner', 'defaultGateway', 'ipRouting', 'ospf', 'stp'];
 I.snapshot = function (d) { const o = {}; CFG_KEYS.forEach(k => { if (d[k] !== undefined) { if (k === 'ports' || k === 'ifaces') { o[k] = {}; Object.keys(d[k]).forEach(n => { const c = U.clone(d[k][n]); delete c.cable; delete c.errdisabled; o[k][n] = c; }); } else o[k] = U.clone(d[k]); } }); return o; };
 I.restore = function (d, snap) {
   CFG_KEYS.forEach(k => {
@@ -396,6 +398,20 @@ I.err = (o, text) => o.l(text);
 I.maskOk = m => U.isIP(m) && U.validMask(m);
 I.wildToMask = U.wild2mask;
 I.curIfs = function (s) { return (s.ctx.ifs || []).map(n => I.ifRef(s.d, n, false)).filter(Boolean); };
+/* Mots de passe « type 7 » (service password-encryption) : chiffrement réversible historique d'IOS, à clé fixe connue.
+   Format : sel sur deux chiffres décimaux (0-15) puis un octet hexadécimal par caractère. */
+const T7KEY = 'dsfd;kfoA,.iyewrkldJKDHSUBsgvca69834ncxv9873254k;fg87';
+const t7xor = (salt, k) => T7KEY.charCodeAt((salt + k) % T7KEY.length);
+const hex2 = n => (n < 16 ? '0' : '') + n.toString(16).toUpperCase();
+I.type7 = function (pw, salt) {
+  const s = salt === undefined ? String(pw).split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 16 : salt;
+  return (s < 10 ? '0' : '') + s + String(pw).split('').map((c, k) => hex2((c.charCodeAt(0) ^ t7xor(s, k)) & 255)).join('');
+};
+I.type7decode = function (h) {
+  const m = String(h).match(/^(\d\d)((?:[0-9A-Fa-f]{2})+)$/); if (!m || +m[1] > 15) return null;
+  const out = m[2].match(/../g).map((x, k) => String.fromCharCode(parseInt(x, 16) ^ t7xor(+m[1], k))).join('');
+  return /^[\x20-\x7e]+$/.test(out) ? out : null;
+};
 I.hashSecret = function (pw) { const h = U.hash8(pw) + U.hash8(pw + 'a') + U.hash8(pw + 'b'); const b = h.replace(/[^a-z0-9]/gi, 'x'); return '$1$' + b.slice(0, 4) + '$' + (b + b).slice(4, 26); };
 I.macDotted = m => { const h = String(m).replace(/[^0-9a-f]/gi, '').toLowerCase(); return h.slice(0, 4) + '.' + h.slice(4, 8) + '.' + h.slice(8, 12); };
 I.portMac = (d, name) => I.macDotted(U.mac(d.id + ':' + name));

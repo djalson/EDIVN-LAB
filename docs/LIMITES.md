@@ -66,6 +66,16 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - **Écarts assumés** : les réglages s'appliquent à l'enregistrement (la vraie interface demande de redémarrer l'instance dans certains cas) ; un fichier `custom.rules` invalide est accepté à l'enregistrement mais l'instance ne démarre pas (texte d'erreur propre au jeu, pas celui de Snort) ; « default » pour HOME_NET et la liste de passage = adresses/sous-réseaux des interfaces, passerelles, DNS, routes et VPN (contenu exact à vérifier).
 - **Textes à confirmer sur capture** (`docs/A-VERIFIER.md`, clés `pfsense-gui-snort*`, `snort-*`) : libellés et colonnes de tous les écrans, messages d'enregistrement, ligne « Snort IDS/IPS Daemon » de Status ▸ Services, libellés des classtype, journal de pare-feu d'un blocage. Captures demandées : lot E (E1 à E6) de `docs/CAPTURES-A-DEMANDER-V21.md`.
 
+## Commandes réelles non modélisées
+
+Les trois terminaux distinguent une commande qui n'existe pas d'une commande qui existe mais que le simulateur ne modélise pas. Les listes sont volontairement limitées aux commandes sûres : une commande réelle absente des listes répond encore comme une commande inconnue.
+
+- IOS : la liste n'est consultée que lorsque l'interpréteur allait refuser la ligne. Les abréviations acceptées pour ces commandes sont approximatives (deux lettres au moins par mot), et « ? » ne les propose pas.
+- Un mode de configuration non modélisé (`router rip`, `interface loopback 0`…) n'est pas ouvert : les lignes tapées ensuite sont lues en configuration globale.
+- Active Directory : les comptes intégrés `krbtgt` et `Invité` ne sont pas modélisés ; une recherche des comptes désactivés ne les renvoie donc pas, contrairement à un vrai domaine.
+- PowerShell : les filtres AD ne comprennent que « Champ -eq|-ne|-like|-notlike valeur », reliés par `-and`.
+- `findstr` sans `/l` ni `/c:` traite ici la chaîne comme un texte exact (le vrai `findstr` l'interprète comme une expression régulière simple).
+
 ## Accueil, décor et thèmes
 - Illustrations pixel-art, mascotte et **décor de salle serveur** dessinés dans le code (SVG, couleurs tirées du thème actif), aucune police ni asset tiers ; la pile de polices est celle du système (la police monospace de l'accueil dépend donc de l'OS).
 - Le décor est ancré à gauche et pensé pour des fenêtres de **1280 px de large ou plus** ; en dessous il est simplement rogné (les 4 chats cachés restent dans les 1 100 premiers pixels). Testé à 1024, 1280 et 1440 px.
@@ -190,6 +200,7 @@ Limites connues :
 - **Vérification des tickets** : 173 pannes sur 179 n'affichent pas de description de vérification dans le ticket (proposition de dérivation en attente).
 
 ## Parcours Sécurisation — chapitre 12, deux contrôleurs de domaine
+- **PowerShell : paramètres réels non modélisés.** `-WhatIf`, `-ErrorAction`, `-Verbose`, `-Credential`… répondent « Paramètre réel non géré » et la commande n'est pas exécutée, seule ou après un tube. Un paramètre attendu et absent (`Disable-ADAccount` seul) est nommé ; la vraie invite au clavier n'est pas reproduite.
 - **`repadmin` : quatre commutateurs seulement** (`/replsummary`, `/kcc`, `/syncall`, `/options`). `/showrepl`, `/queue`, `/replicate`, `/istg`, `/showobjmeta`… répondent « non géré » : leur mise en forme française n'a pas été relevée. `dcdiag` reste non géré, sur un ou deux contrôleurs.
 - **Textes relevés et textes reconstitués.** Relevés sur un Windows Server 2022 français : l'en-tête, les colonnes et les lignes sans erreur de `/replsummary`, « Synchronisation totale terminée », le bloc « n'a pas pu être atteint (topologie incomplète) », la première phrase de l'événement 4724. Les textes des codes 1396, 1398, 1722, 8456, 8457 et 8524 viennent de Microsoft Learn en français. Le reste (ligne en échec de `/replsummary`, `/options`, fin de `/syncall` sans erreur, `Install-WindowsFeature`, `Install-ADDSDomainController`) est reconstitué : clés `repadmin-*`, `ps-addsdc*`, `ps-install-feature*`, `ps-adreplication` de `docs/A-VERIFIER.md`.
 - **Quel contrôleur sert quel poste** : un vrai client en tire un au hasard à priorité égale. Ici le choix est fixe (PC-01 : SRV-DC1 ; PC-02 et PC-ADM : SRV-DC3) pour qu'une même panne donne toujours le même symptôme.
@@ -206,6 +217,22 @@ Limites connues :
 - **`runas`** n'ouvre que cmd et PowerShell. `Remove-AD*` (dont `Remove-ADFineGrainedPasswordPolicy`) s'exécute sans invite de confirmation. `Get-ADDomain` n'affiche qu'un sous-ensemble des propriétés. Les autres cmdlets RSAT non listées dans `docs/CHANTIERS.md` ne sont pas émulées (« n'est pas reconnu »).
 - **Limite générale du PowerShell émulé (antérieure à ce chapitre)** : les expressions entre parenthèses suivies d'une propriété, comme `(Get-ADUser x).Name`, ne sont pas évaluées ; utiliser `| Select-Object -ExpandProperty Name`.
 - **Quatre pannes sur les huit du plan** ; AdminSDHolder, la délégation donnée à un utilisateur parti et le ticket « rien à corriger » ne sont pas écrits (voir `docs/CHANTIERS.md`).
+
+## Téléphone, tactile et clavier
+
+- La mise en page à une colonne s'active sous **760 px de large**, ou sur un écran tactile de moins de 480 px de haut (`src/ui/05-device.js`).
+- Vérifiée dans Chromium en émulation tactile (390×844, 844×390, 320×640), avec un texte composé comme par un clavier virtuel. **Pas encore essayée sur un vrai téléphone**, ni dans Safari sur iPhone : l'ouverture du clavier, l'appui long et la hauteur restante au-dessus du clavier dépendent du navigateur.
+- Les écrans simulés gardent leur densité d'origine : une console MMC sur 390 px reste serrée, et son volet « Actions » est masqué (les mêmes choix sont dans le menu contextuel, par appui long).
+- Au clavier, l'habillage du jeu et la vue physique sont entièrement atteignables. L'intérieur du bureau Windows simulé (icônes, arbres MMC) ne l'est que partiellement : il se pilote surtout à la souris ou au doigt.
+
+## Parcours Sécurisation — chapitre 15, audit et centralisation des journaux
+- **Un seul contrôleur source, un seul collecteur.** SRV-FIC sert de collecteur parce que le lab n'a pas de serveur dédié ; en production, le collecteur est une machine à part, protégée comme un contrôleur (dit dans le débrief).
+- **Volume du journal** : la durée de conservation suppose 40 Mo par heure avec l'audit activé (valeur du simulateur, choisie pour que 4 194 240 Ko tiennent plus de trois jours et 20 480 Ko une demi-heure). Un vrai contrôleur dépend de son activité.
+- **WEF** : abonnements initiés par la source, en HTTP 5985, journal Sécurité vers Événements transférés, filtre par ID. Non modélisés, et annoncés « non gérés » : HTTPS et certificats, abonnement initié par le collecteur, mode Custom, requêtes XPath autres que des ID, SID précis dans un fichier XML, `wevtutil qe`, `auditpol /backup`.
+- **Collecteur Windows Server 2019 et plus récent** : le conflit de droits d'URL entre WinRM et Wecsvc (KB 4494462), qui donne aussi un 105, n'est pas simulé.
+- **Sorties à confirmer par capture** : mise en page de `wecutil gs` et `gr`, messages d'erreur de `wevtutil` et `wecutil`, textes des 102 et 105, corps de l'événement 111 (laissé vide). Clés `audit-*` de `docs/A-VERIFIER.md`.
+- **PowerShell** : `Set-NetFirewallRule` ne gère que `-Enabled` ; les autres réglages d'une règle répondent « non gérée ».
+- **Signature LDAP** (relevée dans le même rapport d'audit) : non livrée, il faudrait modéliser les liaisons LDAP des clients.
 
 ## Parcours Sécurisation — chapitre 16, déployer les postes (WDS)
 - **Textes relevés et textes reconstitués.** Vérifiés à la source : les messages PXE-E12, E16 et E18 (code d'EDK2, micrologiciel UEFI de référence ; celui d'un constructeur peut différer), le message du `boot.wim` de Windows 11 (Microsoft Learn), le nom et l'effet de `AllowHandsFreeFunctionality`, les variables des fichiers de réponses. Reconstitués, et marqués dans `docs/A-VERIFIER.md` : la sortie française de `wdsutil` et des applets WDS, les libellés de la console WDS et de WSIM, les écrans de Windows PE, la mise en forme de `NetSetup.LOG`. Priorité de capture : `wdsutil /Get-Server /Show:Config`, un `NetSetup.LOG` en échec, l'écran de choix d'image, sur un serveur français.

@@ -210,6 +210,21 @@ if (want('E')) {
     const pw = usr(m.W, D3, 'b.durand').pwd; o.logon('PC-02', 'b.durand', pw); ok(closed(m), 'heure ' + k + ' : la session de Bruno Durand clôt la mission (' + st(m) + ')');
   }
   ok(signs.size === 2, 'dc_heure : les deux variantes sont tirées (avance, retard)');
+  /* commandes et paramètres réels non modélisés : on le dit, et rien n'est exécuté */
+  m = mission('dc_mise_en_place'); o = mkPlay(m); const NG = /géré(e)? par le simulateur/;
+  ok(NG.test(o.run(D3, 'Install-WindowsFeature AD-Domain-Services -WhatIf')) && !(m.W.d(D3).win.features || {})['AD-Domain-Services'], '-WhatIf : non géré, le rôle n’est pas installé');
+  ok(/n’est pas reconnu/.test(o.run(D3, 'Test-ADDSDomainControllerInstallation')), 'module ADDSDeployment absent avant le rôle'); o.run(D3, 'Install-WindowsFeature AD-Domain-Services -IncludeManagementTools');
+  ['Test-ADDSDomainControllerInstallation', 'Install-ADDSForest -DomainName x.local', 'Install-ADDSDomainController -DomainName toulouse.local -WhatIf', 'dcdiag', 'netdom query fsmo'].forEach(x => ok(NG.test(o.run(D3, x)), x + ' : non géré'));
+  ['Sync-ADObject -Object x', 'Get-ADReplicationSite', 'Get-ADReplicationConnection', 'Get-ADTrust -Filter *', 'Remove-ADUser j.ribeiro -WhatIf', 'Disable-ADAccount j.ribeiro -WhatIf', 'repadmin /showrepl', 'dcdiag /test:replications'].forEach(x => ok(NG.test(o.run(D1, x)), x + ' : non géré'));
+  ok(m.W.d(D1).win.ad.users.some(u => u.sam === 'j.ribeiro' && u.enabled !== false), '-WhatIf ne touche pas l’annuaire');
+  ok(NG.test(o.run(D1, 'Get-ADUser j.ribeiro | Disable-ADAccount -WhatIf')) && m.W.d(D1).win.ad.users.find(u => u.sam === 'j.ribeiro').enabled !== false, '-WhatIf après un tube : rien n’est exécuté');
+  ok(/-Identity/.test(o.run(D1, 'Disable-ADAccount')) && !/undefined/.test(o.run(D1, 'Set-DnsClientServerAddress')), 'paramètre attendu absent : il est nommé');
+  ok(/introuvable/.test(o.run(D1, 'Get-ADUser j.ribeiro -WhatIf')) && /introuvable/.test(o.run(D1, 'Get-ADUser j.ribeiro -Zorro')), 'paramètre qui n’existe pas : erreur conservée');
+  /* clôture par le geste de l'utilisateur : la session qui échouait s'ouvre ; la même session avant la réparation ne prouve rien */
+  m = mission('dc_sens_unique'); o = mkPlay(m); o.logon('PC-01', 'n.perrin', 'Perrin#2026'); ok(st(m) === 'active', 'sens unique : session refusée avant réparation, rien n’est clos'); o.run(D1, 'repadmin /options SRV-DC1 -DISABLE_INBOUND_REPL'); o.run(D1, 'repadmin /syncall'); ok(!closed(m) && o.logon('PC-01', 'n.perrin', 'Perrin#2026').ok && closed(m), 'sens unique : la session de n.perrin sur PC-01 clôt la mission');
+  m = mission('dc_dns_public'); o = mkPlay(m); o.run(D3, 'Set-DnsClientServerAddress -InterfaceAlias Ethernet0 -ServerAddresses 10.10.10.10,127.0.0.1'); o.run(D3, 'repadmin /syncall'); ok(!closed(m) && o.logon('PC-02', 'b.durand', 'Durand#2026-RH').ok && closed(m), 'dns public : la session de b.durand sur PC-02 clôt la mission');
+  /* un critère de clôture affiché dès l'ouverture ne dit jamais quel contrôleur est en retard */
+  ['dc_parefeu', 'dc_sens_unique', 'dc_dns_public'].forEach(id => ok(!/SRV-DC\d|repadmin|1722|8457|8524/.test(mission(id).parts[0].verifyText), id + ' : le critère de clôture ne donne pas le diagnostic'));
   /* neutralisation commune : attendre n'arrange rien */
   FAULTS.forEach(id => { m = mission(id); o = mkPlay(m); o.wait(3600); ok(st(m) === 'active' && m.state === 'running', id + ' NEUTRALISATION : attendre une heure ne répare rien (' + st(m) + ')'); });
 }
@@ -229,6 +244,8 @@ if (want('F')) {
   t = o.run(D1, 'Write-Output un; Write-Output deux'); ok(/un\ndeux/.test(t), 'PowerShell : « ; » hors accolades sépare deux commandes');
   ok(!/n’est pas reconnu/.test(o.run(D1, 'Get-WinEvent -FilterHashtable @{LogName="Security";Id=4724}')), 'PowerShell : « ; » dans @{…} ne coupe pas la commande');
   ok(/un \( ; deux\ntrois/.test(o.run(D1, "Write-Output 'un ( ; deux'; Write-Output trois")), 'PowerShell : « ; » et parenthèse entre apostrophes font partie du texte');
+  /* plusieurs comptes par le tube : chaque désactivation est tracée sur le contrôleur interrogé */
+  o.run(D1, 'Get-ADUser -Filter {SamAccountName -like "b.*"} | Disable-ADAccount -Server SRV-DC3'); t = o.run(D3, 'Get-WinEvent -FilterHashtable @{LogName="Security";Id=4725} | Format-List'); ok(usr(m.W, D3, 'b.durand').enabled === false && usr(m.W, D1, 'b.durand').enabled !== false && /b\.durand/.test(t), 'tube vers -Server SRV-DC3 : la copie de SRV-DC3 change, l’audit y est écrit');
   /* suppression confirmée */
   o.run(D1, 'New-ADUser -Name t.sup -SamAccountName t.sup'); o.run(D1, 'Remove-ADUser -Identity t.sup', 'N'); ok(!!usr(m.W, D1, 't.sup'), 'Remove-ADUser refusé à l’invite : le compte reste'); o.run(D1, 'Remove-ADUser -Identity t.sup', 'O'); ok(!usr(m.W, D1, 't.sup'), 'Remove-ADUser confirmé : le compte est supprimé');
   /* monde d'origine, un seul contrôleur : mêmes réponses qu'avant le chapitre */

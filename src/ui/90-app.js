@@ -40,8 +40,8 @@ P.home = function () {
     const L = Game.LEVELS.find(x => x.level === sel.level), M = Game.MODES.find(x => x.id === sel.mode); const par = Game.levelPar(L.level);
     UI.clear(sum); sum.append(h('div.hsumt', h('b', 'Niveau ' + L.label), ' · ', h('b', M.label), ' · ', L.faults > 1 ? L.faults + ' pannes dans le ticket' : '1 panne'), h('div.muted', M.timed ? 'Compte à rebours d’environ ' + mins(par * Game.TIMED_FACTOR) + ' min, sans indice.' : 'Temps cible ≈ ' + mins(par) + ' min' + (M.hintsFree ? ' — indices gratuits, assistant pas à pas.' : ' — chaque indice coûte des points.') + ' Validé à partir de ' + Game.PASS + ' / 100.'));
   };
-  const drawL = () => { UI.clear(lv); Game.LEVELS.forEach(l => { const done = passed.filter(x => x.level === l.level).length; lv.append(h('button.hlv' + (sel.level === l.level ? '.on' : ''), { style: '--c:' + LVC[l.level], on: { click: () => { sel.level = l.level; self.lastLevel = l.level; drawL(); refresh(); } } }, h('div.hlvn', UI.pixel('l' + l.level, 4)), h('div.hlvt', h('b', l.label), diff(l.level)), h('div.hlvd', l.desc), h('div.hlvi', lvInfo(l)), h('div.hlvf', 'Cible ≈ ' + mins(Game.levelPar(l.level)) + ' min', done ? h('span.tag.ok', done + ' validé' + (done > 1 ? 's' : '')) : null))); }); };
-  const drawM = () => { UI.clear(md); Game.MODES.forEach(m => md.append(h('button.hmd' + (sel.mode === m.id ? '.on' : ''), { on: { click: () => { sel.mode = m.id; self.lastMode = m.id; drawM(); refresh(); } } }, h('span.hmdi', UI.pixel('m_' + m.id, 4)), h('div', h('b', m.label), h('small', m.desc))))); };
+  const drawL = () => { UI.clear(lv); Game.LEVELS.forEach(l => { const done = passed.filter(x => x.level === l.level).length; lv.append(h('button.hlv' + (sel.level === l.level ? '.on' : ''), { style: '--c:' + LVC[l.level], on: { click: () => { sel.level = l.level; self.lastLevel = l.level; drawL(); refresh(); } } }, h('div.hlvn', UI.artImg('lv_' + l.level, '.hlv3') || UI.pixel('l' + l.level, 4)), h('div.hlvt', h('b', l.label), diff(l.level)), h('div.hlvd', l.desc), h('div.hlvi', lvInfo(l)), h('div.hlvf', 'Cible ≈ ' + mins(Game.levelPar(l.level)) + ' min', done ? h('span.tag.ok', done + ' validé' + (done > 1 ? 's' : '')) : null))); }); };
+  const drawM = () => { UI.clear(md); Game.MODES.forEach(m => md.append(h('button.hmd' + (sel.mode === m.id ? '.on' : ''), { on: { click: () => { sel.mode = m.id; self.lastMode = m.id; drawM(); refresh(); } } }, h('span.hmdi', UI.artImg('md_' + m.id, '.hmd3') || UI.pixel('m_' + m.id, 4)), h('div', h('b', m.label), h('small', m.desc))))); };
   drawL(); drawM(); refresh();
   const skillSel = h('select.txt', h('option', { value: '' }, 'Toutes les compétences'), Object.keys(SIM.skills).map(id => h('option', { value: id }, SIM.skills[id].domaine + ' — ' + SIM.skills[id].label)));
   const faultSel = h('select.txt', h('option', { value: '' }, '(tirage selon le profil)'), SIM.faults.slice().sort((a, b) => a.level - b.level || a.title.localeCompare(b.title)).map(f => h('option', { value: f.id }, 'N' + f.level + ' — ' + f.title)));
@@ -76,7 +76,8 @@ P.home = function () {
   const TIPS = ['Lis le ticket deux fois : le demandeur ne dit jamais tout.', 'Avant de clôturer, teste depuis le poste de l’utilisateur.', 'Mode guidé : indices gratuits, parfait pour débuter.', 'En mode libre, chaque indice coûte des points : réfléchis d’abord.', 'Après un ticket, tu peux rejouer le même incident depuis le débrief.', 'Chaque action est tracée : le débrief compare ton chemin à l’optimal.', 'Une action dangereuse coûte des points, même si elle « marche ».', 'Une panne peut en cacher une autre. Vérifie tout, pas seulement le symptôme.', 'Dès Admin, un ticket peut cacher plusieurs pannes : liste les symptômes un par un.', 'Il faut ' + Game.PASS + ' / 100 pour valider. Un 100, c’est du travail propre, sans indice, dans le temps.', 'Campagne : chaque chapitre ajoute des équipements à ton périmètre. Réussis l’examen pour ouvrir le suivant.', 'La fiche d’intervention demande la cause racine : réparer sans comprendre, ça se voit.', 'Une panne ratée revient deux tickets plus tard. Ce n’est pas une punition, c’est de la révision.'];
   let tipN = Math.floor(Math.random() * TIPS.length);
   const bubble = h('div.hbubble', { role: 'status' }, TIPS[tipN]);
-  const cat = h('button.hcat', { title: 'Un autre conseil ?', 'aria-label': 'Mascotte : afficher un autre conseil', on: { click: () => { tipN = (tipN + 1) % TIPS.length; bubble.textContent = TIPS[tipN]; cat.classList.remove('hop'); void cat.offsetWidth; cat.classList.add('hop'); } } }, UI.pixel('cat', 7));
+  const cat3d = !this.legacy && UI.entry && UI.entry.hasAssets() ? UI.entry.mascot() : null;   /* la mascotte : le chat choisi à l'entrée */
+  const cat = h('button.hcat' + (cat3d ? '.hcat3d' : ''), { title: 'Un autre conseil ?', 'aria-label': 'Mascotte : afficher un autre conseil', on: { click: () => { tipN = (tipN + 1) % TIPS.length; bubble.textContent = TIPS[tipN]; cat.classList.remove('hop'); void cat.offsetWidth; cat.classList.add('hop'); } } }, cat3d || UI.pixel('cat', 7));
   /* ---- décor pixel-art : salle serveur (bandeau d'en-tête + faux plancher en bas), chats cachés dans le décor ---- */
   const found = new Set((Game.store.get('cats') || []).filter(x => typeof x === 'string'));
   const catCount = h('span.hcount', 'Chats cachés : ' + found.size + '/4');
@@ -89,10 +90,10 @@ P.home = function () {
   const band = h('div.hband'); const pixelBand = () => { band.classList.remove('hb3', 'hb3-on'); UI.clear(band); band.innerHTML = UI.sceneSvg('top', theme).html; wire(band); hero3d(false); };
   const hero3d = on => { const hh = band.parentNode; if (hh) hh.classList.toggle('h3d', on); };
   const use3d = !this.legacy && UI.entry && UI.entry.banner(band, wire, pixelBand); if (!use3d) { band.innerHTML = UI.sceneSvg('top', theme).html; wire(band); }
-  const floor = h('div.hfloor'); floor.innerHTML = UI.sceneSvg('bottom', theme).html; wire(floor);
+  const floor = h('div.hfloor'); if (!(use3d && UI.entry.floor(floor, wire))) { floor.innerHTML = UI.sceneSvg('bottom', theme).html; wire(floor); }
   const lightBg = (m => !!m && (parseInt(m[1], 16) * .299 + parseInt(m[2], 16) * .587 + parseInt(m[3], 16) * .114) > 140)(/^#(..)(..)(..)$/.exec(theme.vars['--bg']));   /* thème clair : le décor sombre est voilé presque en entier */
-  const hero = h('header.hhero' + (use3d ? '.h3d' + (lightBg ? '.light' : '') : ''), band, h('div.hheroin', h('div.hmasc', cat, bubble), h('div.grow.htitle', h('h1', h('span.glitch', { 'data-t': 'EDIVN_LAB' }, 'EDIVN_LAB'), h('i.hcur')), h('div.hsub', 'Le ticket est flou, la panne est réelle. ', h('b', 'À toi de la trouver.'))), h('div.hwho', h('label.muted', 'Technicien'), nameIn, !this.legacy && UI.entry && UI.entry.hasLooks() ? h('button.btn.small.hlook', { title: 'Choisir le sweat, le teint et les cheveux de l’avatar', on: { click: () => UI.entry.show(self, { edit: true }) } }, 'Changer d’avatar') : null, h('button.btn.small.hthemetop', { title: 'Changer le thème de l’interface', on: { click: () => self.themeModal() } }, '🎨 ' + theme.name))));
-  const tuto = firstVisit ? h('div.htuto', h('div.htutoi', UI.icon('question', 26)), h('div.grow', h('b', 'Première visite ?'), h('div', 'Fais le tutoriel interactif (3 min) : il te montre l’interface sur un vrai ticket, sans stress.')), h('button.btn.primary', { on: { click: () => self.startTour() } }, 'Lancer le tutoriel')) : null;
+  const hero = h('header.hhero' + (use3d ? '.h3d' + (lightBg ? '.light' : '') : ''), band, h('div.hheroin', h('div.hmasc', cat, bubble), h('div.grow.htitle', h('h1', h('span.glitch', { 'data-t': 'EDIVN_LAB' }, 'EDIVN_LAB'), h('i.hcur')), h('div.hsub', 'Le ticket est flou, la panne est réelle. ', h('b', 'À toi de la trouver.'))), h('div.hwho', h('label.muted', 'Technicien'), nameIn, !this.legacy && UI.entry && UI.entry.hasLooks() ? h('button.btn.small.hlook', { title: 'Choisir le sweat, le teint et les cheveux de l’avatar', on: { click: () => UI.entry.show(self, { edit: true }) } }, 'Changer d’avatar') : null, h('button.btn.small.hthemetop', { title: 'Changer le thème de l’interface', on: { click: () => self.themeModal() } }, this.legacy ? '🎨 ' + theme.name : 'Thème : ' + theme.name))));
+  const tuto = firstVisit ? h('div.htuto', h('div.htutoi', UI.artImg('md_guided', '.htuto3') || UI.icon('question', 26)), h('div.grow', h('b', 'Première visite ?'), h('div', 'Fais le tutoriel interactif (3 min) : il te montre l’interface sur un vrai ticket, sans stress.')), h('button.btn.primary', { on: { click: () => self.startTour() } }, 'Lancer le tutoriel')) : null;
   const main = h('div.hmain',
     h('section', h('h2', h('span.hn', '1'), 'Choisis ta difficulté'), lv),
     h('section', h('h2', h('span.hn', '2'), 'Comment tu joues ?'), md),
@@ -100,7 +101,7 @@ P.home = function () {
   const cta = h('div.hcta', sum, h('button.btn.primary.hgo', { on: { click: start } }, h('span', 'Prendre le ticket'), h('i.hgoa', '▶')));
   /* trois entrées : Campagne (mise en avant), Astreinte, Bac à sable (le jeu d'origine, tout ouvert) */
   const left = UI.camp.homeLeft(self, prof, { sandbox: [main, cta], daily: () => UI.prog.dailyCard(prof, self) });
-  const scr = h('div.screen.home', h('div.hwrap', hero, tuto, h('div.hcols', left, side), h('div.muted.hfoot', h('span', SIM.faults.filter(SIM.mainDraw).length + ' pannes au catalogue · simulateur de pannes d’infrastructure, consoles et journaux fidèles aux systèmes réels · pixel-art et icônes originaux, aucune police ni capture d’éditeur tiers.'), catCount), floor));
+  const scr = h('div.screen.home', h('div.hwrap', hero, tuto, h('div.hcols', left, side), h('div.muted.hfoot', h('span', SIM.faults.filter(SIM.mainDraw).length + ' pannes au catalogue · simulateur de pannes d’infrastructure, consoles et journaux fidèles aux systèmes réels · décor 3D et icônes originaux, aucune police ni capture d’éditeur tiers.'), catCount), floor));
   root.append(scr);
 };
 
@@ -170,32 +171,54 @@ P.begin = function (opts) {
   const root = UI.clear(this.root);
   const timer = h('span.timer', '00:00'); const pillSite = h('span.pill', '');
   const btnHint = h('button.btn.small', { on: { click: () => self.hint() } }, 'Indice');
-  const btnClose = h('button.btn.small.primary.gclose', { on: { click: () => self.closeTicket() } }, UI.icon('check', 16), ' Clôturer le ticket');
+  const btnClose = h('button.btn.small.gclose' + (this.legacy ? '.primary' : ''), { title: 'Le ticket se clôt tout seul après ta vérification. Ce bouton sert à le clôturer toi-même.', on: { click: () => self.closeTicket() } }, UI.icon('check', 14), h('span', 'Clôturer', h('span.gcx', ' le ticket')));
   const btnGive = h('button.btn.small.danger.ggive', { on: { click: () => UI.modal('Abandonner ?', h('p', 'Le ticket sera clos sans résolution et le débrief affichera la cause.'), [{ label: 'Continuer à chercher' }, { label: 'Abandonner', danger: true, fn: () => { m.giveUp(); run.finish(); } }]) } }, 'Abandonner');
-  const bar = h('div.gbar', h('div.brand', UI.svg(UI.iconSvg('network'), 22), 'EDIVN Lab'), h('span.pill', h('b', run.id)), m.camp ? h('span.pill.campill', 'Chapitre ', h('b', String(m.camp.ch)), m.camp.exam ? ' · examen' : m.camp.review ? ' · révision' : '') : h('span.pill', 'Niveau ', h('b', m.lv.label)), h('span.pill', h('b', m.mode.label)), UI.rewards.contractPills(m), h('div.grow'), timer, btnHint, btnClose, btnGive, UI.prog.notesAvailable(run) ? h('button.btn.small', { title: 'Carnet de bord de ce ticket', on: { click: () => UI.prog.notesModal(run) } }, UI.icon('note', 14), ' Carnet') : null, h('button.btn.small', { on: { click: () => self.vaultModal() } }, 'Identifiants'), h('button.btn.small', { title: 'Plan d’adressage attendu (IP, masques, passerelles, DNS)', on: { click: () => self.planModal() } }, 'Adressage'), UI.bugreport ? UI.bugreport.button(run) : null);
+  /* écran étroit : les outils secondaires se rangent derrière ce bouton (caché sur un écran large) */
+  const btnMore = h('button.btn.small.gmore', { type: 'button', 'aria-label': 'Autres outils', 'aria-expanded': 'false', on: { click: ev => { ev.stopPropagation(); moreMenu(!bar.classList.contains('open')); } } }, '⋯');
+  const moreMenu = v => { bar.classList.toggle('open', v); btnMore.setAttribute('aria-expanded', String(v)); };
+  const bar = h('div.gbar', h('div.brand', UI.svg(UI.iconSvg('network'), 22), 'EDIVN Lab'), h('span.pill', h('b', run.id)), m.camp ? h('span.pill.campill', 'Chapitre ', h('b', String(m.camp.ch)), m.camp.exam ? ' · examen' : m.camp.review ? ' · révision' : '') : h('span.pill', 'Niveau ', h('b', m.lv.label)), h('span.pill', h('b', m.mode.label)), UI.rewards.contractPills(m), h('div.grow'), timer, btnHint, h('div.gtools', UI.prog.notesAvailable(run) ? h('button.btn.small', { title: 'Carnet de bord de ce ticket', on: { click: () => UI.prog.notesModal(run) } }, UI.icon('note', 14), ' Carnet') : null, h('button.btn.small', { on: { click: () => self.vaultModal() } }, 'Identifiants'), h('button.btn.small', { title: 'Plan d’adressage attendu (IP, masques, passerelles, DNS)', on: { click: () => self.planModal() } }, 'Adressage'), UI.bugreport ? UI.bugreport.button(run) : null, btnGive), btnClose, btnMore);
   const t = m.fault.ticket;
   const ticket = h('div.card.ticket', h('h3', 'Ticket ' + run.id + (m.daily ? ' · ticket du jour' : '')), h('div.from', 'De : ' + t.from), h('div.subject', t.subject), h('div.body', UI.rewards.ticketBody(m, t.body)), UI.camp.verifBox(m), this.legacy ? UI.prog.goalsBox(run) : UI.simple.goalsFold(run));
   const hintsBox = h('div'); const guide = h('div'); const log = h('div.actlog');
   const guideCard = m.mode.steps ? h('div.card', h('h3', 'Assistant pas à pas'), guide) : null;
   const hintsCard = h('div.card.hintscard', h('h3', 'Indices'), hintsBox);
   const side = h('div.side', ticket, guideCard, hintsCard, h('div.card', h('h3', 'Journal de vos actions'), log));
-  const tabs = h('div.tabs'); const view = h('div.view');
+  const tabs = h('div.tabs', { role: 'tablist', 'aria-label': 'Sites et équipements ouverts' }); const view = h('div.view');
+  /* beaucoup d'onglets ouverts : la rangée défile, à la molette aussi */
+  tabs.addEventListener('wheel', ev => { if (!ev.deltaX && tabs.scrollWidth > tabs.clientWidth) { tabs.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
   const stage = h('div.stage', tabs, view);
-  root.append(bar, h('div.main', side, stage));
+  const main = h('div.main', side, stage); root.append(bar, main);
+  root.onclick = ev => { if (bar.classList.contains('open') && !(ev.target.closest && ev.target.closest('.gmore'))) moreMenu(false); };
+  const phone = () => !!(UI.device && UI.device.phone());
   /* onglets */
   const siteIds = ['toulouse', 'bordeaux', 'ramonville', 'labege', 'colomiers', 'exterieur'].filter(s => !run.scope || run.scope.sites.indexOf(s) >= 0);
   const mv = new UI.MapView(run, (id, what) => openDev(id, what));
   const open = []; let current = null;
   const tabEls = {};
   const render = () => {
-    UI.clear(tabs);
-    siteIds.forEach(sid => tabs.append(h('div.tab' + (current === 'site:' + sid ? '.on' : ''), { on: { click: () => select('site:' + sid) } }, UI.icon('network', 14), UI.SITES[sid].label)));
+    const had = tabs.contains(document.activeElement); UI.clear(tabs);
+    /* un seul onglet dans l'ordre de tabulation ; les flèches passent de l'un à l'autre, Entrée ouvre, Suppr ferme */
+    const tab = (key, label, icon, close) => {
+      const on = current === key; const t = h('div.tab' + (on ? '.on' : ''), { on: { click: () => select(key) } }, UI.icon(icon, 14), label, close ? h('span.x', { title: 'Fermer l’onglet', on: { click: ev => { ev.stopPropagation(); close(); } } }, '✕') : null);
+      UI.keyable(t, label, 'tab'); t.tabIndex = on ? 0 : -1; t.setAttribute('aria-selected', String(on)); if (close) t.setAttribute('aria-keyshortcuts', 'Delete');
+      t.addEventListener('keydown', ev => {
+        const all = Array.from(tabs.querySelectorAll('.tab')), i = all.indexOf(t); const to = ev.key === 'ArrowRight' ? all[(i + 1) % all.length] : ev.key === 'ArrowLeft' ? all[(i + all.length - 1) % all.length] : ev.key === 'Home' ? all[0] : ev.key === 'End' ? all[all.length - 1] : null;
+        if (to) { ev.preventDefault(); to.focus(); } else if (ev.key === 'Delete' && close) { ev.preventDefault(); close(); }
+      });
+      tabs.append(t);
+    };
+    if (phone()) tab('ticket', 'Ticket', 'mail');
+    const devs = () => open.forEach(o => tab(o.key, o.label, o.icon, () => closeTab(o.key)));
+    if (phone()) devs();   /* écran étroit : les équipements ouverts restent à côté du ticket */
+    siteIds.forEach(sid => tab('site:' + sid, UI.SITES[sid].label, 'network'));
     tabs.append(h('div', { style: { width: '14px' } }));
-    open.forEach(o => tabs.append(h('div.tab' + (current === o.key ? '.on' : ''), { on: { click: () => select(o.key) } }, UI.icon(o.icon, 14), o.label, h('span.x', { title: 'Fermer l’onglet', on: { click: ev => { ev.stopPropagation(); closeTab(o.key); } } }, '✕'))));
+    if (!phone()) devs();
     tabs.append(h('div.spacer'));
+    const sel = tabs.querySelector('.tab.on'); if (sel && had) sel.focus({ preventScroll: true }); if (sel) sel.scrollIntoView({ block: 'nearest', inline: phone() ? 'center' : 'nearest' });
   };
   const select = key => {
-    current = key; UI.clear(view);
+    current = key; mv.closePop(); main.classList.toggle('pticket', key === 'ticket'); if (key === 'ticket') { render(); return; }   /* écran étroit : le ticket prend la place de la carte */
+    UI.clear(view);
     if (key.indexOf('site:') === 0) { view.append(mv.siteView(key.slice(5))); }
     else { const o = open.find(x => x.key === key); if (o) { view.append(o.el); if (o.focus) setTimeout(o.focus, 20); } }
     render();
@@ -249,9 +272,11 @@ P.begin = function (opts) {
   /* site de départ */
   const ts = t.site; firstSite = Array.isArray(ts) ? ts[0] : ts; if (!UI.SITES[firstSite] || siteIds.indexOf(firstSite) < 0) firstSite = siteIds[0];
   const siteOf = x => x;
-  select('site:' + firstSite);
+  select(phone() ? 'ticket' : 'site:' + firstSite);
+  this.showTicket = () => { if (phone()) select('ticket'); };
+  if (UI.device) { if (this._offDevice) this._offDevice(); this._offDevice = UI.device.onChange(() => { if (self.run !== run || run.ended || !main.isConnected) return; mv.views = {}; select(phone() && !current ? 'ticket' : !phone() && current === 'ticket' ? 'site:' + firstSite : current); }); }
   /* bandeau d'accueil du ticket */
-  UI.toast('Nouveau ticket ' + run.id + ' : ' + t.subject, 'ok', 6000);
+  if (!phone()) UI.toast('Nouveau ticket ' + run.id + ' : ' + t.subject, 'ok', 6000);   /* écran étroit : le ticket est déjà à l'écran */
   if (opts.tour && UI.Tour) setTimeout(() => UI.Tour.start(self, run), 350);
 };
 
@@ -260,7 +285,7 @@ P.hint = function () {
   if (r.denied) { UI.toast(r.why, 'warn'); return; }
   if (r.none) { UI.toast('Plus d’indice disponible.', 'warn'); return; }
   if (r.cost) UI.toast('Indice ' + r.n + ' : −' + r.cost + ' points', 'warn', 3500);
-  this.drawHints();
+  this.drawHints(); if (this.showTicket) this.showTicket();
 };
 P.closeTicket = function () {
   const run = this.run, m = run.m; const r = m.close();

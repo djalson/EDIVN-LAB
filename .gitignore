@@ -3,3 +3,4 @@ dist/*.png
 *.log
 tests/.audit/
 __pycache__/
+tools/blender/work/

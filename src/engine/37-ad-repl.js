@@ -189,7 +189,8 @@ U.av('evt-sec-4724', '4724 : première phrase relevée sur un Windows Server 202
 U.av('evt-sec-accounts', 'Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français.');
 R.AUDIT = { 4720: 'Un compte d’utilisateur a été créé.', 4722: 'Un compte d’utilisateur a été activé.', 4724: 'Une tentative de réinitialisation de mot de passe d’un compte a été effectuée.', 4725: 'Un compte d’utilisateur a été désactivé.', 4726: 'Un compte d’utilisateur a été supprimé.' };
 R.auditMsg = (A, id, who, target) => R.AUDIT[id] + '\n\nSujet :\n   Nom du compte : ' + who + '\n   Domaine du compte : ' + A.netbios + '\n\nCompte cible :\n   Nom du compte : ' + target + '\n   Domaine du compte : ' + A.netbios;
-R.audit = function (W, dc, id, who, target, ageSec) { W.log(dc.id, 'evt:Sécurité', { id, level: 'Succès de l’audit', source: 'Microsoft-Windows-Security-Auditing', msg: R.auditMsg(dc.win.ad, id, who, target) }, ageSec || 0); };
+/* chapitre 15 : quand la stratégie d'audit d'un contrôleur est modélisée, c'est elle qui décide de ce qui s'écrit (src/engine/74-audit-wef.js) ; rien à ajouter ici */
+R.audit = function (W, dc, id, who, target, ageSec) { if (SIM.audit && SIM.audit.has(dc)) return; W.log(dc.id, 'evt:Sécurité', { id, level: 'Succès de l’audit', source: 'Microsoft-Windows-Security-Auditing', msg: R.auditMsg(dc.win.ad, id, who, target) }, ageSec || 0); };
 
 /* ------------------------------------------------------------------ étapes et sondes */
 const S = SIM.steps = SIM.steps || {}, P = SIM.probes = SIM.probes || {};

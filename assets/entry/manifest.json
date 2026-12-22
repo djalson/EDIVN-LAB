@@ -17,9 +17,9 @@
    "id": "desk",
    "file": "desk.webp",
    "x": 214,
-   "y": 194,
+   "y": 148,
    "w": 1706,
-   "h": 886,
+   "h": 932,
    "depth": 0.45
   },
   {
@@ -462,6 +462,56 @@
    "period_s": 2.94,
    "phase": 0.29,
    "r": 2.5
+  },
+  {
+   "x": 1483.8,
+   "y": 666.8,
+   "color": "#2fbf71",
+   "period_s": 1.41,
+   "phase": 0.5,
+   "r": 2.5,
+   "layer": "desk",
+   "room": 1
+  },
+  {
+   "x": 1502.0,
+   "y": 667.1,
+   "color": "#2fbf71",
+   "period_s": 2.16,
+   "phase": 0.03,
+   "r": 2.5,
+   "layer": "desk",
+   "room": 1
+  },
+  {
+   "x": 1520.3,
+   "y": 667.3,
+   "color": "#2fbf71",
+   "period_s": 1.44,
+   "phase": 0.93,
+   "r": 2.5,
+   "layer": "desk",
+   "room": 1
+  },
+  {
+   "x": 1538.5,
+   "y": 667.6,
+   "color": "#f0a63a",
+   "period_s": 1.31,
+   "phase": 0.13,
+   "r": 2.5,
+   "layer": "desk",
+   "room": 1
+  },
+  {
+   "x": 1402.8,
+   "y": 986.0,
+   "color": "#e5534b",
+   "period_s": 2.72,
+   "phase": 0.62,
+   "r": 2.5,
+   "layer": "desk",
+   "room": 1
   }
  ],
  "steam": {
@@ -913,5 +963,23 @@
   "head": "av/head_{hair}_{skin}.webp",
   "arm": "av/arm_{hoodie}_{skin}_{i}.webp",
   "cat": "av/cat_{cat}.webp"
- }
+ },
+ "window": [
+  [
+   363.4,
+   170.8
+  ],
+  [
+   792.7,
+   177.9
+  ],
+  [
+   794.9,
+   536.4
+  ],
+  [
+   371.6,
+   540.7
+  ]
+ ]
 }

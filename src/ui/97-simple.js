@@ -40,6 +40,7 @@ US.debrief = function (app, m, rec, d, r, B) {
   second.forEach(b => { if (b.classList) b.classList.remove('primary'); });
   const hero = h('section.dhero.' + state,
     h('div.dhres',
+      UI.artImg('cup_' + (['ko', 'bronze', 'argent', 'or'][r.passed ? Math.max(1, r.stars || 0) : 0]), '.dhcup'),
       h('div.stars.dhstars', { 'aria-label': (r.stars || 0) + ' étoile(s) sur 3' }, UI.stars(r.stars || 0)),
       h('div.dhnote', String(r.total), h('small', ' / 100')),
       h('div.dhsub', sub)),
@@ -87,14 +88,15 @@ US.side = function (app, prof, theme, o) {
   const btns = card.querySelector('.hbtns');
   if (btns) { UI.clear(btns); btns.append(h('button.btn' + (pts ? '.primary' : ''), { 'data-act': 'career', on: { click: () => UI.prog.screen(app, 'tree') } }, pts ? 'Ma carrière · ' + pts + ' point' + (pts > 1 ? 's' : '') + ' à dépenser' : 'Ma carrière')); }
   /* les pastilles ne restent que si elles disent quelque chose : la série en cours */
-  const chips = card.querySelector('.pchips'); if (chips) { UI.clear(chips); if (st.alive) chips.append(h('span.pchip', UI.icon('flame', 14), 'Série : ' + st.n + ' jour' + (st.n > 1 ? 's' : ''))); else chips.remove(); }
+  const chips = card.querySelector('.pchips'); if (chips) { UI.clear(chips); if (st.alive) chips.append(h('span.pchip', UI.prog.obj('flame', 20), 'Série : ' + st.n + ' jour' + (st.n > 1 ? 's' : ''))); else chips.remove(); }
   const tools = h('details.hcard.htools', h('summary', 'Outils et options'), h('div.hbtns',
     h('button.btn', { on: { click: () => app.startTour() } }, 'Revoir le tutoriel'),
     h('button.btn', { on: { click: () => app.vaultModal() } }, 'Mots de passe de l’infra'),
     h('button.btn', { on: { click: () => app.planModal() } }, 'Plan d’adressage'),
     h('button.btn', { on: { click: () => app.scenarioModal() } }, 'Scénarios formateur'),
     h('button.btn', { on: { click: () => UI.prog.backupModal(app) } }, 'Sauvegarde du profil'),
-    h('button.btn', { on: { click: () => app.aboutModal() } }, 'À propos et limites')));
+    h('button.btn', { on: { click: () => app.aboutModal() } }, 'À propos et limites'),
+    UI.gfx ? h('button.btn.hgfx', { title: 'Sur un PC modeste, les graphismes légers coupent les animations du décor', on: { click: e => { UI.gfx.set(UI.gfx.next()); e.currentTarget.textContent = UI.gfx.label(); } } }, UI.gfx.label()) : null));
   const passed = o.passed;
   return h('aside.hside',
     card,

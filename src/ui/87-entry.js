@@ -154,7 +154,8 @@ const FOOT = 'Projet personnel conçu pendant une formation TSSR option cybersé
 E.show = function (app, opts) {
   opts = opts || {};
   const D = UI.ENTRY, M = D && D.manifest, fr = (M && M.frame) || { w: 1920, h: 1080 };
-  const edit = !!opts.edit, still = reduced(), hasLooks = E.hasLooks();
+  const edit = !!opts.edit, hasLooks = E.hasLooks();
+  let still = reduced() || (!!UI.gfx && UI.gfx.apply());   /* immobile : mouvement réduit, ou graphismes légers (choisis, ou mesurés trop lents) */
   const saved = E.savedLook(), first = !edit && !saved;     /* première visite : écran « Commencer » */
   const prof = Game.profile();
   let look = edit ? E.currentLook() : (saved || E.defaultLook()), phase = first || edit ? 'start' : 'cine';
@@ -287,8 +288,20 @@ E.show = function (app, opts) {
       Zend = Math.max(vw / (qw * sc), vh / (qh * sc)) * 1.04;
     }
     if (phase !== 'cine' || !cine) stage.style.transform = 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
+    if (phase !== 'cine') dock(q);
     el.classList.add('en-ready');
   };
+  /* « Commencer » sur grand écran : la carte se range sous l'écran principal (le titre est alors affiché sur la dalle), la fenêtre et l'avatar restent visibles.
+     Fenêtre trop petite, personnalisation, mobile : la carte garde sa place en haut à gauche. */
+  function dock(q) {
+    const want = !!(q && !edit && !custom && !portrait && vh >= 640 && vw >= 1000 && el.classList.contains('en-pic'));
+    el.classList.toggle('en-dock', want);
+    if (!want) { card.style.left = card.style.top = card.style.width = ''; return; }
+    const xs = q.quad.map(p => ox + p[0] * sc), ys = q.quad.map(p => oy + p[1] * sc), l = Math.min.apply(null, xs), r = Math.max.apply(null, xs);
+    const w = clamp(r - l, 430, 560), top = Math.max.apply(null, ys) + 16;
+    card.style.width = w + 'px'; card.style.left = clamp((l + r) / 2 - w / 2, 12, vw - w - 12) + 'px'; card.style.top = top + 'px';
+    if (top + card.offsetHeight > vh - (bar.offsetHeight || 40) - 44) { el.classList.remove('en-dock'); card.style.left = card.style.top = card.style.width = ''; }
+  }
   layout();
   let rt = 0; const onResize = () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { layout(); }); };
   g.addEventListener('resize', onResize);
@@ -414,16 +427,33 @@ E.show = function (app, opts) {
     /* chat endormi : calque du bureau (même profondeur, même parallaxe), une image par robe */
     const cat = I.cat && I.boxes.cat ? mkImg(I.cat, I.boxes.cat, 'en-cat') : null; if (cat) deskG.appendChild(cat);
     fgG.appendChild(mk(byId.fg));
+    ambience(bgG, deskG);
     parts.forEach(p => { p.el.style.willChange = 'transform'; });
     scene = { brG, headG, body, head, armImgs, hd, br, ar, cat, deskG };
     layout();
-    requestAnimationFrame(() => el.classList.add('en-pic'));
+    requestAnimationFrame(() => { el.classList.add('en-pic'); if (!done) layout(); });
     drawSide(0);
     if (phase === 'cine') { if (still) { leave({}); return; } startCine(true); return; }   /* visite suivante : la cinématique raccourcie démarre dès que tout est décodé */
     if (still) return;
     g.addEventListener('pointermove', onMove, { passive: true });
     if ('DeviceOrientationEvent' in g && typeof g.DeviceOrientationEvent.requestPermission !== 'function') g.addEventListener('deviceorientation', onTilt, { passive: true });
     raf = requestAnimationFrame(tick);
+  }
+
+  /* ---- ambiance, en CSS seul (compositeur, aucun calcul par image) : pluie derrière la fenêtre, poussières dans la lumière des écrans ---- */
+  function ambience(bgG, deskG) {
+    if (still) return;
+    const w = M.window;
+    if (w) { const x = Math.min(w[0][0], w[3][0]), y = Math.min(w[0][1], w[1][1]); bgG.appendChild(h('div.en-rain', { 'aria-hidden': 'true', style: { left: x + 'px', top: y + 'px', width: (Math.max(w[1][0], w[2][0]) - x) + 'px', height: (Math.max(w[2][1], w[3][1]) - y) + 'px' } }, h('i'))); }
+    for (let i = 0; i < 8; i++) deskG.appendChild(h('i.en-mote', { 'aria-hidden': 'true', style: { left: (900 + (i * 367) % 960) + 'px', top: (300 + (i * 211) % 380) + 'px', animationDuration: (9 + (i * 7) % 8) + 's', animationDelay: -((i * 13) % 11) + 's' } }));
+  }
+  /* images trop lentes pendant l'écran « Commencer » : on fige la scène (et le jeu passe en graphismes légers, en automatique) */
+  const gaps = []; let measured = false;
+  /* plus d'une image sur deux au-delà de 25 ms (moins de 40 images par seconde) : la machine peine */
+  function measure(gap) {
+    if (measured || !UI.gfx) return; gaps.push(gap); if (gaps.length < 90) return; measured = true;
+    const mid = gaps.slice(20).sort((a, b) => a - b)[35];
+    if (mid > 25 && UI.gfx.reportSlow()) { still = true; el.classList.add('en-still'); cancelAnimationFrame(raf); raf = 0; parts.forEach(p => { p.el.style.transform = ''; p.el.style.willChange = 'auto'; }); g.removeEventListener('pointermove', onMove); }
   }
 
   /* ---- cinématique : le conteneur de trame est translaté / mis à l'échelle pour que le quadrilatère de l'écran principal remplisse la fenêtre ;
@@ -439,7 +469,8 @@ E.show = function (app, opts) {
   let lastSt = '';
   function stepCine(ct) {
     const T = tl, u = ease((ct - T.z0) / (T.z1 - T.z0));
-    lg.style.opacity = ((0.3 + 0.7 * ease((ct - T.on) / 0.45)) * (1 - ease((ct - T.f0) / ((T.end - T.f0) * 0.5)))).toFixed(3);   /* le texte de la page s'efface d'abord : pas de double texte avec l'accueil */
+    const lg0 = el.classList.contains('en-dock') ? 1 : 0.3;   /* carte rangée sous l'écran : le titre y est déjà en pleine lumière */
+    lg.style.opacity = ((lg0 + (1 - lg0) * ease((ct - T.on) / 0.45)) * (1 - ease((ct - T.f0) / ((T.end - T.f0) * 0.5)))).toFixed(3);   /* le texte de la page s'efface d'abord : pas de double texte avec l'accueil */
     const p = clamp((ct - T.b0) / (T.b1 - T.b0), 0, 1); barFill.style.transform = 'scaleX(' + p.toFixed(3) + ')';
     const st = p >= 1 ? 'Session ouverte' : 'Connexion en cours'; if (st !== lastSt) { status.textContent = st; lastSt = st; }
     if (!homeBuilt && ct >= T.home) home();
@@ -469,11 +500,15 @@ E.show = function (app, opts) {
 
   /* ---- boucle d'animation (< 4 ms par image, en pause quand l'onglet est caché) : avatar, courbes, parallaxe ou cinématique ---- */
   let armState = { mode: 'rest', until: 1.2, frame: 0, nextFrame: 0 };
-  let lastSide = 0;
+  let lastSide = 0, odd = false;
   function tick(now) {
     raf = 0; if (done || !visible) return;
     const s0 = performance.now(); if (!t0) { t0 = now; last = now; }
-    const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000);
+    if (now > last && phase === 'start' && !still) { measure(now - last); if (still) return; }
+    last = now;
+    /* au repos (ni cinématique ni souris en mouvement), une image sur deux suffit : la respiration et la tête bougent lentement */
+    if (!(cine && !cine.wait) && Math.abs(tgt.x - cur.x) + Math.abs(tgt.y - cur.y) < 0.002) { odd = !odd; if (odd) { raf = requestAnimationFrame(tick); return; } }
     /* parallaxe lissée (souris / inclinaison) */
     const k = 1 - Math.exp(-dt * 5); cur.x += (tgt.x - cur.x) * k; cur.y += (tgt.y - cur.y) * k;
     if (cine && !cine.wait) { if (!cine.t0) cine.t0 = now; stepCine((now - cine.t0) / 1000); if (done) return; }
@@ -502,62 +537,119 @@ E.show = function (app, opts) {
   return el;
 };
 
-/* ------------------------------------------------------------------ bandeau de l'accueil : recadrage `crops.banner` du même décor */
-/* Remplit `band` d'un composite canvas des calques recadrés (fond, bureau, avatar du look choisi, avant-plan) et de zones cliquables pour les chats cachés.
-   Retourne false si les calques ne sont pas embarqués. `wire(el)` branche les chats, `fallback()` est appelé si le décodage échoue. */
-/* Recadrage du bandeau : calculé ici d'après l'écran et l'avatar (le `crops.banner` du manifeste est ignoré : il coupait le haut de l'écran).
-   Toute la largeur de la trame, depuis un peu sous le haut de l'écran principal : mur vide en haut (le titre de l'accueil s'y pose), tête, épaules et écran dessous. */
-const BANNER_RATIO = 0.1943;   /* hauteur / largeur du recadrage (≈ 5,15:1) ; la hauteur du bandeau suit (35-home.css : 19,4 vw) */
+/* ------------------------------------------------------------------ accueil : le même décor, en grand bandeau */
+/* Remplit `band` d'un composite canvas des calques (fond, bureau, avatar du look choisi, avant-plan) : une image fixe, dessinée une fois (aucun coût ensuite).
+   Le titre de l'accueil se pose sur l'écran principal (variables --sx/--sy/--sw/--sh), le chat du bureau est la mascotte (--cx/--cy/--cw/--ch).
+   Retourne false si les calques ne sont pas embarqués. `wire(el)` branche les chats cachés, `fallback()` est appelé si le décodage échoue. */
+const BANNER_RATIO = 0.36;   /* hauteur / largeur du recadrage : la fenêtre, l'avatar, l'écran entier et le dessus du bureau */
 E.bannerCrop = M => {
   const fr = M.frame || { w: 1920, h: 1080 }, q = (M.screens || []).find(s => s.id === 'main');
   const top = q ? Math.min.apply(null, q.quad.map(p => p[1])) : 224, h = Math.round(fr.w * BANNER_RATIO);
-  return { x: 0, y: clamp(Math.round(top + 30), 0, fr.h - h), w: fr.w, h };
+  return { x: 0, y: clamp(Math.round(top - 56), 0, fr.h - h), w: fr.w, h };
 };
+/* petits chats cachés : la robe d'un des calques du chat endormi */
+const catImg = (coat, cls) => h('img' + cls, { src: UI.ENTRY.av && UI.ENTRY.av['cat_' + coat] || '', alt: '', draggable: false });
+const catCoats = () => { const L = LOOKS(); return L && L.cat ? L.cat.map(c => c.id) : []; };
+const otherCoat = i => { const all = catCoats().filter(c => c !== (E.currentLook() || {}).cat); return all.length ? all[i % all.length] : null; };
+const hiddenCat = (id, label, i, style) => h('button.hcatg.hspot', { type: 'button', 'data-cat': id, 'aria-label': label, style }, catImg(otherCoat(i), '.hspot-cat'));
+/* la mascotte de l'accueil : le chat choisi à l'entrée (null sans les calques du chat) */
+E.mascot = () => { const look = E.currentLook(); return look && look.cat && UI.ENTRY.av && UI.ENTRY.av['cat_' + look.cat] ? catImg(look.cat, '.hcatimg') : null; };
+
+const screenPaint = (ctx, w, hh) => {   /* écran principal : fond de session et barre des tâches ; le titre est du vrai texte posé par-dessus */
+  const gr = ctx.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, '#231466'); gr.addColorStop(.55, '#140c40'); gr.addColorStop(1, '#090620'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, hh);
+  const rg = ctx.createRadialGradient(w * .5, hh * .38, 10, w * .5, hh * .38, w * .55); rg.addColorStop(0, 'rgba(124,58,237,.38)'); rg.addColorStop(1, 'rgba(124,58,237,0)'); ctx.fillStyle = rg; ctx.fillRect(0, 0, w, hh);
+  ctx.fillStyle = '#1a1250'; ctx.fillRect(0, hh - 28, w, 28); ctx.fillStyle = 'rgba(140,120,255,.32)'; ctx.fillRect(0, hh - 29, w, 1);
+  [['#22d3ee', 26], ['rgba(168,85,247,.6)', 48], ['rgba(34,211,238,.45)', 70], ['rgba(240,171,252,.45)', 92]].forEach(t => { ctx.fillStyle = t[0]; ctx.fillRect(t[1], hh - 21, 14, 14); });
+  ctx.fillStyle = 'rgba(200,190,255,.35)'; ctx.fillRect(w - 66, hh - 18, 44, 8);
+  const sh = ctx.createLinearGradient(0, 0, w * .6, hh); sh.addColorStop(0, 'rgba(255,255,255,.08)'); sh.addColorStop(.45, 'rgba(255,255,255,.015)'); sh.addColorStop(.46, 'rgba(255,255,255,0)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, w, hh);
+};
+const sidePaint = (ctx, w, hh) => { ctx.fillStyle = '#0d0a24'; ctx.fillRect(0, 0, w, hh); ['#22d3ee', '#a855f7', '#f0abfc'].forEach((col, k) => { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); for (let x = 0; x <= w; x += 6) { const u = x / w * 6.2 + k * 2; const y = hh * (0.28 + 0.2 * k) + Math.sin(u) * hh * 0.1 + Math.sin(u * 2.3 + k) * hh * 0.045; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }); };
+
+/* compose la scène dans un contexte 2D, repère de la trame décalé de (c.x, c.y) ; `withCat` : le chat endormi du bureau (sinon il est rendu à part, en bouton) */
+const paintScene = (ctx, c, L, I, withCat) => {
+  const M = UI.ENTRY.manifest, B = I.boxes, byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
+  const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
+  ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
+  if (withCat) put(I.cat, B.cat);
+  put(I.body, B.body); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
+  if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
+  const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
+    ctx.setTransform((Q[1][0] - Q[0][0]) / w, (Q[1][1] - Q[0][1]) / w, (Q[3][0] - Q[0][0]) / hh, (Q[3][1] - Q[0][1]) / hh, Q[0][0] - c.x, Q[0][1] - c.y); paint(ctx, w, hh); ctx.restore(); };
+  scr('main', SCR_W, 360, screenPaint); scr('side', 360, 270, sidePaint);
+  (M.leds || []).forEach(l => { if (l.x >= c.x && l.x <= c.x + c.w && l.y >= c.y && l.y <= c.y + c.h) { ctx.fillStyle = l.color; ctx.shadowColor = l.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(l.x - c.x, l.y - c.y, l.r || 2.5, 0, 6.2832); ctx.fill(); } });
+  ctx.shadowBlur = 0;
+};
+/* thème coloré : le décor de l'accueil prend sa teinte (une seule passe au dessin, rien à l'affichage) ; Néon et le thème clair gardent les couleurs du rendu */
+const grade = (ctx, w, hh) => {
+  const t = UI.themes && UI.themes.current(); if (!t || t.id === 'neon' || t.id === 'paper') return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = 0.62; const g2 = ctx.createLinearGradient(0, 0, w, 0); g2.addColorStop(0, t.vars['--hv']); g2.addColorStop(1, t.vars['--accent']); ctx.fillStyle = g2; ctx.fillRect(0, 0, w, hh); ctx.restore();
+};
+const sceneAssets = () => Promise.all([E.load(), E.lookImages(E.currentLook())]);
+
 E.banner = function (band, wire, fallback) {
   if (!E.hasAssets()) return false;
-  const M = UI.ENTRY.manifest, c = E.bannerCrop(M), A = M.avatar || {}, hd = (A.head || {}).pivot || [c.x + c.w * 0.35, c.y];
-  const main = (M.screens || []).find(s => s.id === 'main'); const mx = main ? main.quad.reduce((a, p) => a + p[0], 0) / 4 : hd[0];
-  const focusMid = clamp(((hd[0] + mx) / 2 - c.x) / c.w, 0, 1), focusHead = clamp((hd[0] + 40 - c.x) / c.w, 0, 1), focusY = 0.55;   /* bandeau plus court que le recadrage (écrans larges) : on sacrifie le haut de l'écran avant les épaules */
+  const M = UI.ENTRY.manifest, c = E.bannerCrop(M), hd = ((M.avatar || {}).head || {}).pivot || [c.x + c.w * 0.26, c.y];
+  const main = (M.screens || []).find(s => s.id === 'main'), Q = main ? main.quad : [[957, 224], [1547, 227], [1540, 558], [957, 560]];
+  const sx = Math.min(Q[0][0], Q[3][0]), sy = Math.min(Q[0][1], Q[1][1]), sw = Math.max(Q[1][0], Q[2][0]) - sx, sh = Math.max(Q[2][1], Q[3][1]) - sy;
+  /* la mascotte de l'accueil dort sur le petit écran : au niveau du bureau, le recadrage du bandeau la coupait */
+  const deskCat = (M.av_boxes || {}).cat || { x: 1728, y: 560, w: 155, h: 151 };
+  const side = (M.screens || []).find(s => s.id === 'side'), SQ = side ? side.quad : [[1562, 416], [1813, 416], [1807, 613], [1557, 608]];
+  const catBox = { x: (SQ[0][0] + SQ[1][0]) / 2 - deskCat.w * 0.38, y: SQ[0][1] - deskCat.h * 0.8, w: deskCat.w, h: deskCat.h };
   const inner = h('div.hb3-in', { style: { aspectRatio: c.w + ' / ' + c.h } });
   const cv = h('canvas.hb3-cv', { width: c.w, height: c.h, 'aria-hidden': 'true' }); inner.appendChild(cv);
-  /* chats cachés : positions du manifeste (`cats.c1`, `cats.c2`, en pixels de la trame) ou, à défaut, deux endroits discrets du décor : sous l'écran principal, et derrière l'écran secondaire (hors du bloc « Technicien » à droite) */
-  const spots = [['c1', 'Chat caché sur le bureau', 860, 585], ['c2', 'Chat caché derrière l’écran', 1590, 452]];
-  spots.forEach(([id, label, fx, fy]) => {
+  /* chats cachés : positions du manifeste (`cats.c1`, `cats.c2`, en pixels de la trame) ou, à défaut : sur l'appui de la fenêtre, et perché sur l'écran secondaire */
+  [['c1', 'Chat caché à la fenêtre', 742, 516], ['c2', 'Chat caché derrière l’écran', 1836, 600]].forEach(([id, label, fx, fy], i) => {
     const P = M.cats && M.cats[id] ? M.cats[id] : { x: fx, y: fy };
-    const p = [clamp((P.x - c.x) / c.w, 0.03, 0.97), clamp((P.y - c.y) / c.h, 0.06, 0.9)];
-    inner.appendChild(h('button.hcatg.hspot', { type: 'button', 'data-cat': id, 'aria-label': label, style: { left: (p[0] * 100).toFixed(2) + '%', top: (p[1] * 100).toFixed(2) + '%' } }, UI.pixel('cat', 2)));
+    inner.appendChild(hiddenCat(id, label, i, { left: (clamp((P.x - c.x) / c.w, 0.03, 0.97) * 100).toFixed(2) + '%', top: (clamp((P.y - c.y) / c.h, 0.06, 0.9) * 100).toFixed(2) + '%' }));
   });
   band.classList.add('hb3'); band.appendChild(inner);
-  /* cadrage « cover » à la main, centré sur l'avatar et l'écran : la boîte interne déborde, elle n'est jamais déformée */
+  /* cadrage « cover » à la main : la boîte interne déborde, elle n'est jamais déformée. Large : l'écran principal reste entier, sous le haut du bandeau. */
   const fit = () => {
     const bw = band.clientWidth, bh = band.clientHeight; if (!bw || !bh) return;
-    const s = Math.max(bw / c.w, bh / c.h), W = c.w * s, H = c.h * s, focusX = W > bw * 2 ? focusHead : focusMid;   /* bandeau étroit (mobile) : on garde l'avatar plutôt que le milieu */
+    const s = Math.max(bw / c.w, bh / c.h), W = c.w * s, H = c.h * s, narrow = W > bw * 2;
     inner.style.width = W + 'px'; inner.style.height = H + 'px';
-    inner.style.left = clamp(W > bw * 2 ? -(hd[0] - c.x - 260) * s : bw / 2 - focusX * W, bw - W, 0) + 'px';   /* bandeau étroit : l'avatar entier à gauche, le début de l'écran à droite */ inner.style.top = clamp(bh * 0.5 - focusY * H, bh - H, 0) + 'px';
+    const left = clamp(narrow ? -(hd[0] - c.x - 260) * s : bw / 2 - W / 2, bw - W, 0), top = clamp(-(sy - c.y - 22) * s, bh - H, 0);   /* bandeau étroit (mobile) : l'avatar entier à gauche, le début de l'écran à droite */
+    inner.style.left = left + 'px'; inner.style.top = top + 'px';
+    const hero = band.parentNode; if (!hero) return;
+    const set = (k, v) => hero.style.setProperty(k, Math.round(v) + 'px');
+    set('--sx', left + (sx - c.x) * s); set('--sy', top + (sy - c.y) * s); set('--sw', sw * s); set('--sh', sh * s);
+    set('--cx', left + (catBox.x - c.x) * s); set('--cy', top + (catBox.y - c.y) * s); set('--cw', catBox.w * s); set('--ch', catBox.h * s);
   };
-  fit(); if (g.ResizeObserver) { const ro = new g.ResizeObserver(fit); ro.observe(band); } else g.addEventListener('resize', fit);
+  if (g.ResizeObserver) { const ro = new g.ResizeObserver(fit); ro.observe(band); } else g.addEventListener('resize', fit);
+  g.requestAnimationFrame(fit);
   wire(band);
-  Promise.all([E.load(), E.lookImages(E.currentLook())]).then(R => {
-    const L = R[0], I = R[1], B = I.boxes;
-    const ctx = cv.getContext('2d'); const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
-    const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
-    ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
-    put(I.cat, B.cat); put(I.body, B.body); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
-    if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
-    /* écrans allumés : l'écran principal (titre et fenêtres) et l'écran secondaire (courbes), en approximation affine du quadrilatère (assez fidèle : écrans quasi frontaux) */
-    const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
-      ctx.setTransform((Q[1][0] - Q[0][0]) / w, (Q[1][1] - Q[0][1]) / w, (Q[3][0] - Q[0][0]) / hh, (Q[3][1] - Q[0][1]) / hh, Q[0][0] - c.x, Q[0][1] - c.y); paint(w, hh); ctx.restore(); };
-    scr('main', SCR_W, 360, (w, hh) => {   /* même repère 640x360 que la page de l'entrée ; ici sans le titre (celui de l'accueil est à côté) : barres d'accroche, fenêtres du ticket et du terminal */
-      const gr = ctx.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, '#1b1155'); gr.addColorStop(1, '#0a0722'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, hh);
-      [[28, 120, 250, 12, .26], [28, 146, 200, 10, .18], [28, 170, 226, 10, .18], [28, 216, 118, 34, .32]].forEach(r => { ctx.fillStyle = 'rgba(168,85,247,' + r[4] + ')'; ctx.fillRect(r[0], r[1], r[2], r[3]); });
-      ctx.fillStyle = '#1d1456'; ctx.fillRect(392, 56, 224, 76); ctx.fillStyle = '#31267a'; ctx.fillRect(392, 56, 224, 20); ctx.fillStyle = 'rgba(230,224,255,.55)'; ctx.fillRect(402, 94, 170, 7); ctx.fillRect(402, 110, 120, 7);
-      ctx.fillStyle = '#07051a'; ctx.fillRect(392, 150, 224, 120); ctx.fillStyle = '#31267a'; ctx.fillRect(392, 150, 224, 20);
-      ctx.font = '14px ui-monospace, Consolas, "DejaVu Sans Mono", monospace'; ctx.fillStyle = '#86efac'; ctx.fillText('C:\\Users\\poste14>', 400, 194); ctx.fillStyle = '#c9f5ff'; ctx.fillText('ipconfig /all', 400, 212);
-    });
-    scr('side', 360, 270, (w, hh) => { ctx.fillStyle = '#0d0a24'; ctx.fillRect(0, 0, w, hh); ['#22d3ee', '#a855f7', '#f0abfc'].forEach((col, k) => { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); for (let x = 0; x <= w; x += 6) { const u = x / w * 6.2 + k * 2; const y = hh * (0.28 + 0.2 * k) + Math.sin(u) * hh * 0.1; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }); });
-    (M.leds || []).forEach(l => { if (l.x >= c.x && l.x <= c.x + c.w && l.y >= c.y && l.y <= c.y + c.h) { ctx.fillStyle = l.color; ctx.shadowColor = l.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(l.x - c.x, l.y - c.y, l.r || 2.5, 0, 6.2832); ctx.fill(); } });
-    ctx.shadowBlur = 0; band.classList.add('hb3-on'); fit();
+  sceneAssets().then(R => {
+    paintScene(cv.getContext('2d'), c, R[0], R[1], !E.mascot()); grade(cv.getContext('2d'), c.w, c.h); band.classList.add('hb3-on'); fit(); E.backdrop();
   }, () => { if (fallback) fallback(); });
   return true;
+};
+/* pied de l'accueil : le dessous du bureau (tour, câbles), avec deux autres chats à trouver ; false : pied dessiné d'origine */
+E.floor = function (floor, wire) {
+  if (!E.hasAssets() || !catCoats().length) return false;
+  const c = { x: 0, y: 760, w: 1920, h: 300 };
+  const inner = h('div.hf3-in', { style: { aspectRatio: c.w + ' / ' + c.h } });
+  const cv = h('canvas.hb3-cv', { width: c.w, height: c.h, 'aria-hidden': 'true' }); inner.appendChild(cv);
+  [['f1', 'Chat caché près de l’unité centrale', 1140, 975, 2], ['f2', 'Chat caché sous le bureau', 1700, 930, 3]].forEach(([id, label, x, y, i]) => {
+    inner.appendChild(hiddenCat(id, label, i, { left: ((x - c.x) / c.w * 100).toFixed(2) + '%', top: ((y - c.y) / c.h * 100).toFixed(2) + '%' }));
+  });
+  floor.classList.add('hf3'); floor.appendChild(inner); wire(floor);
+  sceneAssets().then(R => { paintScene(cv.getContext('2d'), c, R[0], R[1], true); grade(cv.getContext('2d'), c.w, c.h); floor.classList.add('hb3-on'); }, () => { /* décodage impossible : pied vide, les chats restent trouvables */ });
+  return true;
+};
+/* fond flouté du décor pour le reste du jeu (variable CSS --da-room) : calculé une seule fois, en tout petit, puis étiré par le navigateur (aucun flou CSS) */
+let backdropDone = '';
+E.backdrop = function () {
+  const tid = UI.themes ? UI.themes.saved() : 'neon'; if (backdropDone === tid || !doc || !E.hasAssets()) return; backdropDone = tid;
+  sceneAssets().then(R => {
+    const full = doc.createElement('canvas'); full.width = 480; full.height = 270; const fx = full.getContext('2d');
+    fx.setTransform(.25, 0, 0, .25, 0, 0); const M = UI.ENTRY.manifest, byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
+    ['bg', 'desk'].forEach(id => { const l = byId[id]; fx.drawImage(R[0][baseName(l.file)], l.x, l.y, l.w, l.h); });
+    const small = doc.createElement('canvas'); small.width = 160; small.height = 90; const sx = small.getContext('2d'); sx.drawImage(full, 0, 0, 160, 90); grade(sx, 160, 90);
+    const img = sx.getImageData(0, 0, 160, 90), d = img.data, tmp = new Uint8ClampedArray(d.length);
+    const pass = (from, to, dx, dy) => { for (let y = 0; y < 90; y++) for (let x = 0; x < 160; x++) for (let k = 0; k < 4; k++) { let t = 0; for (let j = -2; j <= 2; j++) { const xx = clamp(x + j * dx, 0, 159), yy = clamp(y + j * dy, 0, 89); t += from[(yy * 160 + xx) * 4 + k]; } to[(y * 160 + x) * 4 + k] = t / 5; } };
+    for (let i = 0; i < 2; i++) { pass(d, tmp, 1, 0); pass(tmp, d, 0, 1); }
+    sx.putImageData(img, 0, 0);
+    doc.documentElement.style.setProperty('--da-room', 'url(' + small.toDataURL('image/png') + ')');
+  }).catch(() => { backdropDone = ''; });
 };
 })(typeof window !== 'undefined' ? window : globalThis);

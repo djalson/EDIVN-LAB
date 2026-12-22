@@ -350,14 +350,14 @@ C.ip = (s, a, o, r) => {
     return;
   }
   if (isAddr && modify) {
-    const nm = args[args.indexOf('dev') + 1]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; }
+    const di = args.indexOf('dev'); if (di < 0) { o.l('Not enough information: "dev" argument is required.', 'e'); return 255; } const nm = args[di + 1]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; }
     if (cmd === 'add') { const cidr = args[2]; const m = (cidr || '').match(/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/); if (!m || !U.isIP(m[1])) { o.l('Error: any valid prefix is expected rather than "' + (cidr || '') + '".', 'e'); return 1; } if (ic.ip && ic.ip === m[1]) { o.l('RTNETLINK answers: File exists', 'e'); return 2; } if (!ic.ip) { ic.ip = m[1]; ic.mask = U.len2mask(+m[2]); } else { ic.extra = ic.extra || []; ic.extra.push(cidr); } }
     else if (cmd === 'del' || cmd === 'delete') { const cidr = args[2]; if (ic.ip && cidr.split('/')[0] === ic.ip) { ic.ip = ''; ic.mask = ''; ic.gw = ''; } else if (ic.extra && ic.extra.indexOf(cidr) >= 0) ic.extra.splice(ic.extra.indexOf(cidr), 1); else { o.l('Error: ipv4: Address not found.', 'e'); return 2; } }
     else if (cmd === 'flush') { ic.ip = ''; ic.mask = ''; ic.gw = ''; ic.extra = []; }
     r.mutated = true; s.env.touch('iface'); return;
   }
   if (isLink) {
-    if (cmd === 'set') { const nm = args[2]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; } if (args.indexOf('down') >= 0) ic.adminDown = true; else if (args.indexOf('up') >= 0) ic.adminDown = false; r.mutated = true; s.env.touch('iface'); return; }
+    if (cmd === 'set') { const nm = args[2] === 'dev' ? args[3] : args[2]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; } if (args.indexOf('down') >= 0) ic.adminDown = true; else if (args.indexOf('up') >= 0) ic.adminDown = false; r.mutated = true; s.env.touch('iface'); return; }
     if (brief) { o.l(B.padR('lo', 16) + B.padR('UNKNOWN', 15) + '00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> '); names.forEach(n => { const st = ifState(s, n); o.l(B.padR(n, 16) + B.padR(st.state, 15) + E.macColon(d.ifaces[n].mac) + ' ' + st.flags); }); return; }
     o.l('1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000'); o.l('    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00');
     names.forEach((n, i) => { const st = ifState(s, n); o.l((i + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' mode DEFAULT group default qlen 1000'); o.l('    link/ether ' + E.macColon(d.ifaces[n].mac) + ' brd ff:ff:ff:ff:ff:ff'); }); return;
@@ -365,7 +365,17 @@ C.ip = (s, a, o, r) => {
   if (isRoute) {
     if (modify) {
       const via = args[args.indexOf('via') + 1]; const dst = args[2];
-      if (cmd === 'add' || cmd === 'replace' || cmd === 'change') { if (dst === 'default') { const ic = d.ifaces[args[args.indexOf('dev') + 1] || names[0]]; if (!via || !U.isIP(via)) { o.l('Error: inet address is expected rather than "' + (via || '') + '".', 'e'); return 1; } if (!U.inNet(via, ic.ip, ic.mask)) { o.l('Error: Nexthop has invalid gateway.', 'e'); return 2; } if (ic.gw && cmd === 'add') { o.l('RTNETLINK answers: File exists', 'e'); return 2; } ic.gw = via; } else { o.l('ip route : routes statiques autres que default non prises en charge dans cette simulation', 'e'); return 1; } }
+      if (cmd === 'add' || cmd === 'replace' || cmd === 'change') {
+        if (dst !== 'default') { o.l('ip route : routes statiques autres que default non prises en charge dans cette simulation', 'e'); return 1; }
+        if (!via || !U.isIP(via)) { o.l('Error: inet address is expected rather than "' + (via || '') + '".', 'e'); return 1; }
+        /* « dev » est facultatif : comme sur Linux, l'interface est celle dont le sous-réseau contient la passerelle */
+        const di = args.indexOf('dev'); const onNet = n => { const i = d.ifaces[n]; return !!(i && i.ip && i.mask && U.inNet(via, i.ip, i.mask)); };
+        if (di >= 0 && !d.ifaces[args[di + 1]]) { o.l('Cannot find device "' + (args[di + 1] || '') + '"', 'e'); return 1; }
+        const nm = di >= 0 ? args[di + 1] : names.find(n => onNet(n) && !d.ifaces[n].adminDown);
+        if (!nm || !onNet(nm)) { o.l('Error: Nexthop has invalid gateway.', 'e'); return 2; }
+        if (cmd === 'add' && names.some(n => d.ifaces[n].gw)) { o.l('RTNETLINK answers: File exists', 'e'); return 2; }
+        names.forEach(n => { if (n !== nm && d.ifaces[n].gw) d.ifaces[n].gw = ''; }); d.ifaces[nm].gw = via;
+      }
       else if (cmd === 'del' || cmd === 'delete') { if (dst === 'default') { let hit = false; names.forEach(n => { if (d.ifaces[n].gw) { d.ifaces[n].gw = ''; hit = true; } }); if (!hit) { o.l('RTNETLINK answers: No such process', 'e'); return 2; } } }
       r.mutated = true; s.env.touch('route'); return;
     }
@@ -547,7 +557,10 @@ function sqlSession(s, p, tgt, row) {
     const out = new E.Out(); const t = line.trim();
     if (!t) return { out: [] };
     if (/^(exit|quit|\\q)\s*;?$/i.test(t)) { out.l('Bye'); return { out: out.lines, pop: true, exit: false }; }
-    this.buf += (this.buf ? ' ' : '') + t; if (!/;\s*$/.test(this.buf) && !/\\g$/.test(this.buf)) return { out: [] };
+    /* commandes du client mysql : sans « ; », comme sur le vrai */
+    if (/\\c\s*;?$/.test(t)) { this.buf = ''; return { out: [] }; }
+    if (!this.buf && /^(help|status|\\s|\\h|\\\?|\?)\s*;?$/i.test(t)) { out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + t.slice(0, 40)), 'w'); return { out: out.lines }; }
+    this.buf += (this.buf ? ' ' : '') + t; if (!/;\s*$/.test(this.buf) && !/\\g$/.test(this.buf) && !/^use\s+`?\w+`?$/i.test(this.buf)) return { out: [] };
     const q = this.buf.replace(/;\s*$/, '').replace(/\\g$/, '').trim(); this.buf = ''; let m;
     if (/^show\s+databases$/i.test(q)) { const dbs = dev.db.databases.filter(x => row.db === '*' ? true : x === row.db || x === 'information_schema').slice().sort(); table(['Database'], dbs.map(x => [x])).forEach(l => out.l(l)); }
     else if ((m = q.match(/^use\s+`?(\w+)`?$/i))) { if (!dev.db.databases.includes(m[1])) out.l('ERROR 1049 (42000): Unknown database \'' + m[1] + '\'', 'e'); else if (!canSee(m[1]) && m[1] !== 'information_schema') out.l("ERROR 1044 (42000): Access denied for user '" + p.user + "'@'" + tgt.ip + "' to database '" + m[1] + "'", 'e'); else { cur = m[1]; out.l('Database changed'); } }
@@ -587,7 +600,8 @@ function sqlSession(s, p, tgt, row) {
       }
       else if (/^flush\s+privileges$/i.test(q)) out.l('Query OK, 0 rows affected (0.001 sec)\n');
       else out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + q.slice(0, 40)), 'w');
-    } else if (/^(select|insert|update|delete|set|describe|desc|explain|truncate|replace|call|source)\b/i.test(q)) out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + q.slice(0, 40)), 'w');
+    } else if (/^show\s+((full\s+)?(processlist|columns|tables)|(global\s+|session\s+)?(variables|status)|create|engines?|character\s+set|charset|collation|warnings|errors|index(es)?|keys|table\s+status|triggers|events|plugins|privileges|master\s+status|slave\s+status|open\s+tables|(procedure|function)\s+status)\b/i.test(q)
+      || /^(select|insert|update|delete|set|describe|desc|explain|truncate|replace|call|source|begin|commit|rollback|start\s+transaction|lock|unlock|optimize|analyze|check|repair|kill|reset)\b/i.test(q)) out.l(U.av('mysql-unsupported', 'Requête non gérée par le simulateur : ' + q.slice(0, 40)), 'w');
     else out.l('ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near \'' + q.slice(0, 30) + '\' at line 1', 'e');
     const res = { out: out.lines }; if (this.changedFlag) { res.mutated = true; this.changedFlag = false; } return res;
   };

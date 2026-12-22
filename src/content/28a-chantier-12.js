@@ -144,7 +144,7 @@ add({ id: 'dc_parefeu', base: 'ch12', track: SEC, level: 2, origin: 'classique',
   fix: [{ do: 'set', path: D3 + '.win.fw.rules[id=ad-tcp].enabled', value: true }, { do: 'ad.sync' }],
   workarounds: { coupe: [{ do: 'set', path: D3 + '.win.fw.profiles.domain.enabled', value: false }, { do: 'ad.sync' }] },
   verify: ['replic:' + D3 + '>' + D1],
-  verifyText: 'Vérifie que la désactivation est arrivée sur SRV-DC1 : Get-ADUser -Identity j.ribeiro -Server SRV-DC1 (Enabled : False).',
+  verifyText: 'Lis le compte j.ribeiro sur chacun des deux contrôleurs (Get-ADUser -Identity j.ribeiro -Server <contrôleur>) : Enabled doit valoir False partout.',
   traps: ['Désactiver aussi le compte sur SRV-DC1 règle j.ribeiro, mais le prochain départ posera le même problème.', 'Couper le pare-feu de SRV-DC3 rétablit la réplication en supprimant la protection.', 'Regarder la réplication depuis SRV-DC3 seulement : le sens SRV-DC1 vers SRV-DC3 fonctionne et rassure à tort.'],
   optimal: ['Comparer le compte sur les deux contrôleurs', 'repadmin /replsummary sur SRV-DC1 : 1722', 'Tester le port 135 de SRV-DC3', 'Réactiver la règle Active Directory du pare-feu', 'repadmin /syncall SRV-DC1, vérifier le compte sur SRV-DC1'] });
 
@@ -159,8 +159,8 @@ add({ id: 'dc_sens_unique', base: 'ch12', track: SEC, level: 3, origin: 'classiq
   probes: [{ t: 'adrepl', src: D3, dst: D1 }, { t: 'whocan', host: 'PC-01', user: 'n.perrin', pwd: NEW.pwd }],
   roots: [{ path: D1 + '.win.repl.noIn', eq: false }, { probe: { t: 'aduser', dev: D1, user: 'n.perrin', enabled: true } }],
   fix: [{ do: 'set', path: D1 + '.win.repl.noIn', value: false }, { do: 'ad.sync' }],
-  verify: ['replic:' + D3 + '>' + D1],
-  verifyText: 'Vérifie que le compte est arrivé sur SRV-DC1 : Get-ADUser -Identity n.perrin -Server SRV-DC1.',
+  verify: ['login:PC-01:n.perrin', 'replic:' + D3 + '>' + D1],
+  verifyText: 'Ouvre la session de n.perrin sur PC-01, ou lis son compte sur chacun des deux contrôleurs (Get-ADUser -Identity n.perrin -Server <contrôleur>).',
   traps: ['Recréer n.perrin sur SRV-DC1 : la session s’ouvre, mais rien d’autre ne réplique et les deux comptes entreront en conflit.', 'Réinitialiser encore le mot de passe : ce n’est pas le mot de passe, le compte n’existe pas sur le contrôleur interrogé.', 'Conclure que tout réplique parce qu’un sens fonctionne.'],
   optimal: ['Get-ADUser n.perrin sur SRV-DC1 : introuvable', 'repadmin /replsummary : 8457 vers SRV-DC1', 'repadmin /options SRV-DC1', 'Retirer DISABLE_INBOUND_REPL', 'repadmin /syncall SRV-DC1, relire le compte sur SRV-DC1'] });
 
@@ -176,8 +176,8 @@ add({ id: 'dc_dns_public', base: 'ch12', track: SEC, level: 3, origin: 'classiqu
   roots: [{ path: DNS3, hasNot: '8.8.8.8' }, { path: DNS3, hasNot: '1.1.1.1' }],
   fix: [{ do: 'set', path: DNS3, value: [IP1, LO] }, { do: 'ad.sync' }],
   workarounds: { hosts: [{ do: 'push', path: D3 + '.hostsFile', item: { ip: IP1, name: 'srv-dc1.toulouse.local' } }, { do: 'ad.sync' }] },
-  verify: ['replic:' + D1 + '>' + D3],
-  verifyText: 'Vérifie que le compte est à jour sur SRV-DC3 : Get-ADUser -Identity b.durand -Server SRV-DC3 -Properties PasswordLastSet.',
+  verify: ['login:PC-02:b.durand', 'replic:' + D1 + '>' + D3],
+  verifyText: 'Ouvre la session de Bruno Durand sur PC-02 avec son nouveau mot de passe, ou lis son compte sur chacun des deux contrôleurs (Get-ADUser -Identity b.durand -Server <contrôleur> -Properties PasswordLastSet).',
   traps: ['Réinitialiser le mot de passe sur SRV-DC3 : Bruno ouvre sa session, mais SRV-DC3 reste coupé de l’annuaire.', 'Garder 8.8.8.8 en second : dès que le premier DNS tarde à répondre, le contrôleur interroge Internet sur toulouse.local.', 'Ajouter SRV-DC1 dans le fichier hosts : cela cache la panne au lieu de la réparer.'],
   optimal: ['nltest /dsgetdc sur PC-02 : SRV-DC3', 'repadmin /replsummary : 8524 vers SRV-DC3', 'ipconfig /all sur SRV-DC3 : DNS publics', 'Remettre 10.10.10.10 puis 127.0.0.1', 'repadmin /syncall SRV-DC3, relire le compte sur SRV-DC3'] });
 

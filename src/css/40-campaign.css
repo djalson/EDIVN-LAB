@@ -56,7 +56,6 @@
 .chlearn { margin: 0; padding-left: 18px; } .chlearn li { margin: 3px 0; }
 
 /* carte : rappel du périmètre */
-.map { position: relative; }
 .mapscope { position: absolute; left: 12px; bottom: 10px; right: 12px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; pointer-events: none; }
 .pill.campill { border-color: var(--hc); }
 
