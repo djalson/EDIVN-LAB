@@ -10,11 +10,12 @@
 'use strict';
 const SIM = g.SIM, UI = SIM.ui, h = UI.h;
 
-/* sites : zones, noeuds (id, x, y, type, libellé secondaire) et liaisons nominales */
+/* sites : zones (only : dessinée seulement si cet équipement est là), noeuds (id, x, y, type, libellé secondaire) et liaisons nominales */
 const SITES = {
   toulouse: {
     label: 'Toulouse', w: 1180, h: 650,
-    zones: [{ x: 30, y: 10, w: 640, h: 120, t: 'Périmètre' }, { x: 30, y: 250, w: 580, h: 130, t: 'Salle serveurs' }, { x: 640, y: 250, w: 450, h: 130, t: 'Étage — commutateurs d’accès' }, { x: 520, y: 420, w: 640, h: 160, t: 'Bureaux' }, { x: 700, y: 10, w: 390, h: 120, t: 'DMZ' }],
+    zones: [{ x: 30, y: 10, w: 640, h: 120, t: 'Périmètre' }, { x: 30, y: 250, w: 580, h: 130, t: 'Salle serveurs' }, { x: 640, y: 250, w: 450, h: 130, t: 'Étage — commutateurs d’accès' }, { x: 520, y: 420, w: 640, h: 160, t: 'Bureaux' }, { x: 700, y: 10, w: 390, h: 120, t: 'DMZ' },
+      { x: 385, y: 420, w: 128, h: 160, t: 'Atelier', only: 'PC-NEUF' }],
     nodes: [
       ['ISP', 60, 30, 'cloud', 'Internet (FAI)'], ['pfsense-tls', 360, 30, 'firewall', 'Pare-feu pfSense'],
       ['SW-DMZ', 740, 30, 'switch', 'Commutateur DMZ'], ['SRV-WEB', 940, 30, 'linux', 'Serveur web (DMZ)'],
@@ -86,7 +87,7 @@ MapView.prototype.phoneView = function (id) {
     };
     if (flat) { list.append(h('div.mapscope', 'Contrat « Sans plan » : la topologie n’est pas affichée.')); nodes.slice().sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(n => list.append(card(n))); return; }
     const left = nodes.slice(); const inZ = (z, n) => n[1] + 56 >= z.x && n[1] + 56 <= z.x + z.w && n[2] + 26 >= z.y && n[2] + 26 <= z.y + z.h;
-    const groups = S.zones.map(z => ({ t: z.t, n: nodes.filter(n => inZ(z, n)) })); groups.forEach(gp => gp.n.forEach(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); }));
+    const groups = S.zones.filter(z => !z.only || vis(z.only)).map(z => ({ t: z.t, n: nodes.filter(n => inZ(z, n)) })); groups.forEach(gp => gp.n.forEach(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); }));
     if (left.length) groups.splice(1, 0, { t: 'Cœur de réseau', n: left });
     groups.filter(gp => gp.n.length).forEach(gp => list.append(h('h3.pzone', gp.t), ...gp.n.map(card)));
     if (scope && S.nodes.length > nodes.length) list.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention.'));
@@ -108,7 +109,7 @@ MapView.prototype.schemaView = function (id) {
   /* cadrage : en campagne la carte se resserre sur ce qui est visible (ox, oy : décalage ; MW, MH : taille utile) */
   let ox = 0, oy = 0, MW = S.w, MH = S.h;
   if (scope) {
-    const zs = S.zones.filter(inZone), ns = S.nodes.filter(n => vis(n[0])); const pad = 30;
+    const zs = S.zones.filter(z => (!z.only || vis(z.only)) && inZone(z)), ns = S.nodes.filter(n => vis(n[0])); const pad = 30;
     const x0 = Math.min.apply(null, zs.map(z => z.x).concat(ns.map(n => n[1]))), y0 = Math.min.apply(null, zs.map(z => z.y).concat(ns.map(n => n[2])));
     const x1 = Math.max.apply(null, zs.map(z => z.x + z.w).concat(ns.map(n => n[1] + 130))), y1 = Math.max.apply(null, zs.map(z => z.y + z.h).concat(ns.map(n => n[2] + 90)));
     if (isFinite(x0) && isFinite(y0)) { ox = x0 - pad; oy = y0 - pad; MW = Math.max(520, x1 - x0 + 2 * pad); MH = Math.max(300, y1 - y0 + 2 * pad); }
@@ -117,7 +118,7 @@ MapView.prototype.schemaView = function (id) {
   const flat = !!(UI.rewards && UI.rewards.has(run.m, 'nomap')); const flatPos = {};
   if (flat) { const ns = S.nodes.filter(n => vis(n[0])).map(n => n[0]).sort(); ns.forEach((id, i) => { flatPos[id] = [30 + (i % 5) * 150, 30 + Math.floor(i / 5) * 110]; }); ox = 0; oy = 0; MW = 800; MH = Math.max(300, 60 + Math.ceil(ns.length / 5) * 110); }
   inner.style.width = MW + 'px'; inner.style.height = MH + 'px';
-  S.zones.filter(z => !flat && (!scope || inZone(z))).forEach(z => inner.append(h('div.zone', { style: { left: (z.x - ox) + 'px', top: (z.y - oy) + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.t)));
+  S.zones.filter(z => !flat && (!z.only || vis(z.only)) && (!scope || inZone(z))).forEach(z => inner.append(h('div.zone', { style: { left: (z.x - ox) + 'px', top: (z.y - oy) + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.t)));
   /* maquette du site, dans un coin libre de la carte (décor seul, jamais un état du réseau) ; absente si le périmètre resserré ne la contient pas */
   const A = ART_AT[id], ah = A ? A.w * 0.75 : 0;
   if (A && !flat && A.x >= ox && A.y >= oy && A.x + A.w <= ox + MW && A.y + ah <= oy + MH) { const im = UI.artImg('site_' + id, '.siteart'); if (im) { im.style.left = (A.x - ox) + 'px'; im.style.top = (A.y - oy) + 'px'; im.style.width = A.w + 'px'; inner.append(im); } }

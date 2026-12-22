@@ -121,14 +121,14 @@ add({ id: 'wds_relais', base: 'ch16', track: SEC, level: 1, origin: 'classique',
 
 /* classique */
 add({ id: 'wds_relais_remplace', base: 'ch16', track: SEC, level: 2, origin: 'classique', title: 'Relais DHCP remplacé par le relais WDS', skills: ['dhcp-relay', 'dhcp', 'diag'],
-  ticket: tk('Alice Martin, comptabilité', 'Plus de réseau sur PC-01 depuis ce matin', 'Bonjour, mon poste PC-01 n’a plus de réseau depuis que je l’ai allumé. Mon collègue du bureau d’à côté, qui n’a pas éteint le sien hier, travaille normalement. L’informatique est passée hier soir « pour les postes neufs », d’après l’accueil.'),
-  cause: 'Pour faire démarrer les postes neufs, on a remplacé l’adresse de relais 10.10.10.10 (SRV-DC1, DHCP) par 10.10.10.40 (SRV-WDS) sur l’interface Vlan20 de SW-T1. SRV-WDS ne distribue pas d’adresses : tout poste du VLAN 20 qui redémarre finit en 169.254.x.x. Ceux qui ont encore un bail ne voient rien, pour l’instant.',
+  ticket: tk('Alice Martin, comptabilité', 'Pas de réseau sur PC-01 à mon retour de congé', 'Bonjour, je rentre de deux semaines de congé, j’ai allumé mon poste PC-01 et il n’a aucun réseau. Mes collègues du même bureau travaillent normalement. L’informatique est passée hier soir « pour les postes neufs », d’après l’accueil.'),
+  cause: 'Pour faire démarrer les postes neufs, on a remplacé l’adresse de relais 10.10.10.10 (SRV-DC1, DHCP) par 10.10.10.40 (SRV-WDS) sur l’interface Vlan20 de SW-T1. SRV-WDS ne distribue pas d’adresses : un poste sans bail valide (retour de congé, poste neuf) finit en 169.254.x.x. Les autres ne voient rien : ils renouvellent leur bail en s’adressant directement à SRV-DC1, sans diffusion, donc sans relais.',
   solution: 'SW-T1 : interface vlan 20, ip helper-address 10.10.10.10 en plus de 10.10.10.40. Une interface accepte plusieurs adresses de relais. Puis ipconfig /renew sur PC-01.',
   hints: ['Quelle adresse a PC-01 ? D’où aurait-elle dû venir ?', 'Le serveur DHCP est dans un autre VLAN que les postes. Regarde ce que SW-T1 fait de leurs demandes, et ce qui a changé hier soir.', 'show running-config interface vlan 20 : il reste l’adresse de SRV-WDS, celle de SRV-DC1 a disparu. Il faut les deux.'],
   inject: [set(HELP, [IPW]), { do: 'release', dev: 'PC-01' }, { do: 'renew', dev: 'PC-01' }],
   probes: [{ t: 'lease', host: 'PC-01', net: '10.10.20.0/24' }, deploy], roots: [{ path: HELP, has: IPDC }, { path: HELP, has: IPW }], fix: [set(HELP, [IPDC, IPW]), { do: 'renew', dev: 'PC-01' }],
   verify: ['ipconfig:PC-01:renew'], verifyText: 'Sur PC-01 : ipconfig /renew doit rendre une adresse en 10.10.20.x. Le déploiement de PC-NEUF doit marcher aussi.',
-  traps: ['Remettre 10.10.10.10 en retirant 10.10.10.40 : PC-01 revient, le déploiement tombe. Il faut les deux.', 'Mettre une adresse fixe à PC-01 : les autres postes tomberont un par un, au renouvellement de leur bail.'],
+  traps: ['Remettre 10.10.10.10 en retirant 10.10.10.40 : PC-01 revient, le déploiement tombe. Il faut les deux.', 'Mettre une adresse fixe à PC-01 : le prochain poste qui rentre de congé, ou qui sort du carton, tombera dans la même panne.'],
   optimal: ['ipconfig /all sur PC-01 : 169.254.x.x', 'Vérifier l’étendue sur SRV-DC1 : saine', 'show running-config interface vlan 20 sur SW-T1', 'ip helper-address 10.10.10.10 en plus de 10.10.10.40', 'ipconfig /renew'] });
 
 /* classique */

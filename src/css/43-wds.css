@@ -22,3 +22,4 @@
 .oobe { min-height: 100%; background: linear-gradient(#0a4a8f, #062d59); color: #fff; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; font-family: var(--font); position: relative; } .oobe .oc { max-width: 560px; text-align: center; } .oobe h2 { font-weight: 300; font-size: 28px; margin: 0 0 12px; }
 .oobe .od { display: grid; grid-template-columns: auto auto; gap: 4px 16px; text-align: left; margin: 18px auto 0; width: fit-content; font-size: 13px; color: #cfe2f7; }
 .pe .muted { color: #5a5a5a; }
+.phone .barebar .btn { min-height: 38px; } .phone .pe button { min-height: 36px; min-width: 76px; }

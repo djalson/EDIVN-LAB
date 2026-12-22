@@ -105,7 +105,7 @@ K.confirm('remove-aduser', { force: false, plan: (ctx, P) => {
 /* ------------------------------------------------------------------ installation du rôle et promotion */
 U.av('ps-install-feature', 'Install-WindowsFeature : colonnes Success / Restart Needed / Exit Code / Feature Result d’après la documentation ; noms français des fonctionnalités installées reconstitués.');
 const featErr = (ctx, n) => ({ err: K.psError(ctx.name, U.av('ps-install-feature-unknown', 'Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : ' + n + '.'), 'InvalidArgument: (' + n + ':Object) [Install-WindowsFeature], Exception', 'NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) });
-K.def('Install-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw: ['includemanagementtools', 'includeallsubfeature', 'restart', 'confirm', 'whatif'] }, (ctx, P) => {
+K.def('Install-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw: ['includemanagementtools', 'includeallsubfeature', 'restart', 'confirm'] }, (ctx, P) => {
   const d = ctx.d; const names = K.listOf(P.name).map(String); if (!names.length) return K.badArg(ctx, 'le paramètre -Name est obligatoire');
   /* module ServerManager : absent d'un poste client sans les outils d'administration */
   if (!/server/i.test(d.os || '') && d.id !== 'PC-ADM') return { err: K.notRecognized(ctx) };

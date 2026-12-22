@@ -2,11 +2,12 @@
    1. campagne et carte : SRV-WDS et PC-NEUF dans les missions du chapitre, nulle part ailleurs ;
    2. mise en place jouée à la souris : rôle, configuration, images, fichier de réponses, relais, puis déploiement complet à l'écran de PC-NEUF ;
    3. pannes : message de Windows 11, pilote absent (Maj+F10), poste hors du domaine (NetSetup.LOG), option 060 dans la console DHCP, WSIM ;
-   4. poste nu : coupure de courant, câble, mauvais mot de passe. */
+   4. poste nu : coupure de courant, câble, mauvais mot de passe ;
+   5. téléphone : la panne wds_relais jouée au doigt sur PC-NEUF. */
 const { chromium } = require('playwright');
 const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href; const SHOT = process.env.SHOT;
 /* node tests/ui/chantier-16.js 3 4 : ne joue que ces parties (elles sont indépendantes) */
-const ONLY = process.argv.slice(2).filter(a => /^[1-4]$/.test(a)); const part = n => !ONLY.length || ONLY.indexOf(String(n)) >= 0;
+const ONLY = process.argv.slice(2).filter(a => /^[1-5]$/.test(a)); const part = n => !ONLY.length || ONLY.indexOf(String(n)) >= 0;
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); p.setDefaultTimeout(6000); const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
@@ -80,6 +81,19 @@ const ONLY = process.argv.slice(2).filter(a => /^[1-4]$/.test(a)); const part = 
   await p.click('.frame:visible .btn:has-text("Poste physique")'); await p.waitForTimeout(300); await p.locator('.frig .rpwr').click(); await p.waitForTimeout(300); chk('poste éteint : écran sans signal, démarrage impossible', await p.evaluate(() => !SIM.net.powered(SIM_APP.run.W.dev['PC-NEUF'])) && await p.$eval('.barebar [data-act=pxe]', e => e.disabled));
   await start('dns_svc'); const o = await nodes(); chk('mission d’origine : ni SRV-WDS ni PC-NEUF', o.indexOf('SRV-WDS') < 0 && o.indexOf('PC-NEUF') < 0);
 
+  }
+  /* ---- 5. téléphone : le poste neuf se déploie au doigt */
+  if (part(5)) {
+  const mc = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await mc.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  const shown = re => q.waitForFunction(s => new RegExp(s, 'i').test((document.querySelector('.barescr') || {}).innerText || ''), re, { timeout: 14000 }).then(() => true, () => false);
+  const inside = () => q.evaluate(() => [...document.querySelectorAll('.barescr button, .barescr input, .barescr select, .barebar .btn')].filter(e => e.offsetParent).every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }));
+  await q.goto(URL + '#legacy'); await q.waitForFunction(() => window.SIM_APP); await q.evaluate(() => SIM_APP.begin({ level: 'confirme', mode: 'free', seed: 'u1', faultId: 'wds_relais' })); await q.waitForTimeout(300);
+  await q.locator('.tabs .tab', { hasText: 'Toulouse' }).tap(); await q.waitForTimeout(200); chk('téléphone : PC-NEUF rangé dans la zone « Atelier »', await q.evaluate(() => { const e = [...document.querySelectorAll('.pnode')].find(x => x.querySelector('b').textContent === 'PC-NEUF'); return !!e && e.previousElementSibling.textContent === 'Atelier'; }));
+  await q.locator('.pnode b', { hasText: /^PC-NEUF$/ }).tap(); await q.locator('.psheet .btn', { hasText: 'regarder l’écran' }).tap(); await q.waitForTimeout(300); await q.tap('.barebar [data-act=pxe]'); chk('téléphone : PXE-E16 lisible', await shown('PXE-E16') && await inside());
+  await q.evaluate(() => { const s = SIM.emu.openIos(SIM_APP.run.env, 'SW-T1', { via: 'console', priv: 15 }); ['configure terminal', 'interface vlan 20', 'ip helper-address 10.10.10.40', 'end'].forEach(l => s.exec(l)); });
+  await q.tap('.barebar [data-act=pxe]'); await shown('Press ENTER'); await q.locator('.barescr button', { hasText: 'Entrée' }).tap(); chk('téléphone : Windows PE, boutons dans l’écran', await shown('Paramètres régionaux') && await inside());
+  await q.tap('.barescr [data-act=next]'); await q.fill('.barescr input[data-f=user]', 'TOULOUSE\\dep-mercier'); await q.fill('.barescr input[data-f=pwd]', 'Depl0y#Poste'); chk('téléphone : connexion dans l’écran', await inside()); await q.tap('.barescr [data-act=login]'); await q.waitForTimeout(250);
+  await q.tap('.barescr [data-img]'); await q.tap('.barescr [data-act=next]'); await q.waitForTimeout(150); chk('téléphone : choix du disque dans l’écran', await inside()); await q.tap('.barescr [data-act=next]'); chk('téléphone : poste dans le domaine', await shown('toulouse\\.local')); await q.waitForTimeout(1700); chk('téléphone : mission close', await q.evaluate(() => SIM_APP.run.m.state === 'done' && SIM_APP.run.m.result.kind === 'resolved')); await mc.close();
   }
   chk('aucune erreur de page', errs.length === 0); if (errs.length) console.log(errs.slice(0, 5));
   await b.close(); console.log(ok ? 'OK chapitre 16' : 'ÉCHEC'); process.exit(ok ? 0 : 1);
