@@ -347,7 +347,7 @@ E.show = function (app, opts) {
     if (!raf && !done) raf = requestAnimationFrame(tick);
     /* L'accueil se construit AVANT que la cinématique démarre (≈ 0,2 s de travail du navigateur, mesuré : une image de 230 ms en plein zoom, visible sur les lettres de l'écran) :
        l'interface s'efface d'abord (une image peinte), puis l'accueil est bâti sous le voile, puis le temps de la cinématique commence (cine.t0 est pris à la première image qui suit). */
-    requestAnimationFrame(() => setTimeout(() => { if (done) return; home(); cine.wait = false; if (!raf) raf = requestAnimationFrame(tick); }, 0));
+    requestAnimationFrame(() => setTimeout(() => { if (done) return; home(); markSeen(); cine.wait = false; if (!raf) raf = requestAnimationFrame(tick); }, 0));
   }
   const focusables = () => Array.prototype.filter.call(el.querySelectorAll('button, input'), n => !n.disabled && !n.hidden && !n.closest('[hidden]') && n.getClientRects().length && g.getComputedStyle(n).visibility !== 'hidden');
   function onKey(e) {

@@ -133,7 +133,7 @@ UP.screen = function (app, tab) {
           pr && !o ? h('div.xpbar.small', h('i', { style: { width: Math.min(100, Math.round(100 * pr[0] / pr[1])) + '%' } }), h('span', Math.min(pr[0], pr[1]) + ' / ' + pr[1])) : null),
           h('span.pgxp', '+' + (b.xp || 0) + ' XP')); })));
   };
-  const draw = () => { UI.clear(box); box.append(head()); const ld = UP.ladder(P.levelOf(prof.xp).level); if (ld) box.append(ld); box.append(tabsEl(), h('div.pgbody', cur === 'tree' ? treeView() : cur === 'rewards' ? UI.rewards.view(app, prof, save, draw) : cur === 'mastery' ? masteryView() : achView())); };
+  const draw = () => { UI.clear(box); box.append(head()); const ld = UP.ladder(P.levelOf(prof.xp).level); if (ld) { box.append(ld); const c = ld.querySelector('.cur'); if (c && ld.scrollWidth > ld.clientWidth) ld.scrollLeft = c.offsetLeft - ld.clientWidth / 2; } box.append(tabsEl(), h('div.pgbody', cur === 'tree' ? treeView() : cur === 'rewards' ? UI.rewards.view(app, prof, save, draw) : cur === 'mastery' ? masteryView() : achView())); };
   document.body.appendChild(ov); draw();
   ov.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); ov.tabIndex = -1; ov.focus();
   return { close };

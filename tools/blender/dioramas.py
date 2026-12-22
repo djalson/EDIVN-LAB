@@ -309,7 +309,83 @@ def d_privilege(c, M):
     put(c, padlock, (1.35, 0.0, 0), 1.0, -6, M); put(c, key, (-0.85, -0.95, 0.3), 1.0, 8, M)
 
 
-ALL = dict(bureau=d_bureau, serveur=d_serveur, fichiers=d_fichiers, commute=d_commute, linux=d_linux, perimetre=d_perimetre, filtrage=d_filtrage, bordeaux=d_bordeaux, ramonville=d_ramonville, ha=d_ha, astreinte=d_astreinte, privilege=d_privilege)
+def sheet_card(c, M, m='violet'):
+    """Fiche d'annuaire : une silhouette, trois lignes."""
+    box(c, 'fc', (0, 0, 0), (0.92, 0.05, 0.62), M['mug'], bevel=0.04, seg=3); box(c, 'fh', (0, -0.03, 0.24), (0.88, 0.012, 0.1), M[m], bevel=0)
+    ellipsoid(c, 'f1', (-0.27, -0.035, 0.07), (0.085, 0.03, 0.09), M['body']); ellipsoid(c, 'f2', (-0.27, -0.03, -0.13), (0.15, 0.03, 0.1), M['body'])
+    for i in range(3): box(c, f'fl{i}', (0.16, -0.03, 0.09 - i * 0.13), (0.42 - i * 0.07, 0.012, 0.04), M['body2'], bevel=0)
+
+
+def d_deuxdc(c, M):
+    """Deux contrôleurs de domaine jumeaux qui se répliquent dans les deux sens, chacun avec sa copie de l'annuaire."""
+    slab(c, M, 4.2, 3.1, neon='green'); grid(c, M, 4.2, 3.1)
+    for s, m in ((-1, 'cyan'), (1, 'violet')):
+        cyl(c, f'pd{s}', (s * 1.25, 0.15, 0.09), 0.72, 0.18, M['body2'], seg=64, bevel=0.03); put(c, rack, (s * 1.25, 0.15, 0.18), 0.92, 0, M, 4, led=m); put(c, sheet_card, (s * 1.25, 0.05, 1.92), 0.95, 0, M, m)
+    for y, z, d, m in ((-0.32, 0.98, 1, 'green'), (-0.32, 0.6, -1, 'amber')):
+        tube(c, f'ar{d}', [(-0.6 * d, y, z), (0, y - 0.1, z), (0.42 * d, y, z)], 0.045, M[m]); cyl(c, f'at{d}', (0.54 * d, y, z), 0.13, 0.26, M[m], r2=0.0, rot=(0, radians(90 * d), 0))
+    for x in (-1.25, 0, 1.25): put(c, icons.m_pc, (x, -1.08, 0.26), 0.48, 0, M)
+    for x in (-1.25, 1.25): tube(c, f'cb{x}', [(x, -0.42, 0.03), (x * 0.9, -0.62, 0.03), (x, -0.86, 0.03)], 0.02, M['cyan'])
+
+
+def d_secrets(c, M):
+    """Coffre des mots de passe locaux (LAPS) et comptes de service gérés (gMSA) : chaque poste a sa clé, le coffre les renouvelle."""
+    slab(c, M, 4.2, 3.1, neon='amber'); grid(c, M, 4.2, 3.1)
+    box(c, 'v', (0, 0.45, 0.78), (1.5, 1.1, 1.36), M['body'], bevel=0.09, seg=5); box(c, 'vs', (0, 0.45, 0.06), (1.62, 1.22, 0.12), M['body2'], bevel=0.03)
+    box(c, 'vd', (0, -0.13, 0.78), (1.22, 0.08, 1.1), M['body2'], bevel=0.05, seg=4); box(c, 'vl', (0, -0.176, 0.78), (1.06, 0.012, 0.94), M['violet'], bevel=0); box(c, 'vf', (0, -0.185, 0.78), (1.02, 0.012, 0.9), M['body'], bevel=0.01)
+    cyl(c, 'w', (0, -0.24, 0.84), 0.25, 0.09, M['gold'], rot=(radians(90), 0, 0), seg=48, bevel=0.02)
+    for i in range(3): a = i * 2 * pi / 3 + 0.5; tube(c, f'wh{i}', [(0, -0.3, 0.84), (0.4 * cos(a), -0.3, 0.84 + 0.4 * sin(a))], 0.032, M['light']); ellipsoid(c, f'wk{i}', (0.4 * cos(a), -0.3, 0.84 + 0.4 * sin(a)), 0.06, M['light'])
+    for i in range(4): ellipsoid(c, f'pt{i}', (-0.33 + i * 0.22, -0.2, 0.43), 0.045, M['green'])
+    # renouvellement : anneau et deux pointes au-dessus du coffre
+    for k in (0, 1):
+        ts = [k * pi + 0.25 + i * 0.4 for i in range(7)]; tube(c, f'r{k}', [(0.5 * cos(t), 0.45 + 0.34 * sin(t), 1.72) for t in ts], 0.035, M['cyan'])
+        t = ts[-1] + 0.14; cyl(c, f'rp{k}', (0.5 * cos(t), 0.45 + 0.34 * sin(t), 1.72), 0.15, 0.3, M['cyan'], r2=0.0, rot=(radians(-90), 0, t))
+    for i, (x, m) in enumerate(((-1.45, 'cyan'), (0, 'pink'), (1.45, 'green'))):
+        put(c, icons.m_pc, (x, -0.95 if x else -1.12, 0.28), 0.52, 0, M)
+        if x: put(c, key, (x - 0.24, 0.3, 1.0), 0.62, -20 * (1 if x > 0 else -1), M); tube(c, f'k{i}', [(x * 0.62, 0.1, 0.03), (x, -0.1, 0.03), (x, -0.62, 0.03)], 0.02, M[m])
+
+
+def d_audit(c, M):
+    """Voir et prouver : un journal qui se remplit, une loupe sur la ligne qui compte, un collecteur à côté."""
+    slab(c, M, 4.2, 3.1, neon='cyan'); grid(c, M, 4.2, 3.1)
+    box(c, 'e', (-0.35, 0.55, 1.08), (2.3, 0.12, 1.62), M['body'], bevel=0.06, seg=4); box(c, 'f', (-0.35, 0.485, 1.08), (2.16, 0.012, 1.48), M['face'], bevel=0.01); box(c, 'b', (-0.35, 0.475, 1.74), (2.16, 0.012, 0.13), M['violet'], bevel=0)
+    for x in (-1.1, 0.4): box(c, f'p{x}', (x, 0.6, 0.14), (0.12, 0.34, 0.28), M['body2'], bevel=0.02)
+    for i in range(7):
+        z = 1.52 - i * 0.17; hot = i == 3; ellipsoid(c, f'd{i}', (-1.28, 0.47, z), 0.035, M['red' if hot else 'green' if i % 3 else 'cyan'])
+        box(c, f'l{i}', (-0.62 + (0.12 if i % 2 else 0), 0.475, z), (1.0 + (0.24 if i % 2 else 0), 0.012, 0.045), M['amber' if hot else 'body2'], bevel=0); box(c, f'm{i}', (0.42, 0.475, z), (0.3, 0.012, 0.045), M['amber' if hot else 'body2'], bevel=0)
+    # loupe
+    p = (0.1, -0.05, 1.0); room.tube(c, 'lo', [(p[0] + 0.42 * cos(t), p[1], p[2] + 0.42 * sin(t)) for t in [i * pi / 8 for i in range(16)]], 0.06, M['gold'], cyclic=True)
+    cyl(c, 'lv', p, 0.4, 0.02, M['holo'], rot=(radians(90), 0, 0), seg=64); tube(c, 'lm', [(p[0] + 0.32, p[1], p[2] - 0.32), (p[0] + 0.82, p[1] - 0.05, p[2] - 0.84)], 0.08, M['body2'])
+    put(c, rack, (1.5, 0.35, 0), 0.82, 0, M, 5, led='cyan')
+    for i in range(3): box(c, f'cl{i}', (-1.35, -0.75, 0.06 + i * 0.11), (0.82 - i * 0.04, 0.6, 0.09), M[('folder', 'pot', 'folder2')[i]], bevel=0.02, rot=(0, 0, radians(6 - i * 7)))
+    for i, x in enumerate((-0.35, 0.55)): put(c, icons.m_pc, (x, -1.05, 0.26), 0.48, 0, M); tube(c, f't{i}', [(x + 0.3, -0.95, 0.03), (1.0 + i * 0.2, -0.8, 0.03), (1.4 + i * 0.12, -0.05, 0.03)], 0.02, M['green'])
+
+
+def d_deploiement(c, M):
+    """Déployer les postes : le serveur envoie la même image à une rangée de postes, dont un encore nu."""
+    slab(c, M, 4.2, 3.1, neon='violet'); grid(c, M, 4.2, 3.1)
+    put(c, rack, (-1.35, 0.6, 0), 1.0, 0, M, 5, led='pink')
+    # l'image système : un disque lumineux dans un boîtier
+    box(c, 'im', (0.35, 0.75, 1.25), (0.86, 0.1, 0.86), M['mug'], bevel=0.06, seg=4); cyl(c, 'dk', (0.35, 0.685, 1.25), 0.34, 0.03, M['violet'], rot=(radians(90), 0, 0), seg=64); cyl(c, 'dk2', (0.35, 0.665, 1.25), 0.11, 0.03, M['mug'], rot=(radians(90), 0, 0), seg=48); cyl(c, 'dk3', (0.35, 0.648, 1.25), 0.045, 0.02, M['face'], rot=(radians(90), 0, 0))
+    tube(c, 'tx', arc((-0.85, 0.5, 1.3), (-0.12, 0.7, 1.3), 0.16), 0.035, M['cyan'])
+    for i, (x, m) in enumerate(((-0.55, 'green'), (0.45, 'green'), (1.45, 'amber'))):
+        tube(c, f'dl{i}', arc((0.35, 0.62, 0.8), (x, -0.42, 0.72), 0.05), 0.024, M[m]); put(c, icons.m_pc, (x, -0.75, 0.33), 0.62, 0, M)
+        box(c, f'bg{i}', (x, -1.28, 0.05), (0.62, 0.12, 0.05), M['face'], bevel=0.01); w = (0.58, 0.4, 0.14)[i]; box(c, f'bp{i}', (x - 0.29 + w / 2, -1.28, 0.08), (w, 0.09, 0.02), M[m], bevel=0)
+    for i in range(2): box(c, f'ca{i}', (1.55 - i * 0.12, 0.75, 0.24 + i * 0.44), (0.72 - i * 0.12, 0.6 - i * 0.1, 0.44), M['folder'], bevel=0.02); box(c, f'cb{i}', (1.55 - i * 0.12, 0.75, 0.465 + i * 0.44), (0.12, 0.61 - i * 0.1, 0.012), M['mug'], bevel=0)
+
+
+def d_incidents(c, M):
+    """Incident de sécurité : un poste compromis isolé derrière une barrière, le reste du réseau protégé."""
+    slab(c, M, 4.2, 3.1, neon='red'); grid(c, M, 4.2, 3.1)
+    put(c, icons.m_pc, (-1.2, -0.1, 0.46), 0.9, 0, M); box(c, 'al', (-1.42, -0.33, 0.72), (0.56, 0.02, 0.32), M['red'], bevel=0, smooth=False)
+    room.tube(c, 'iso', [(-1.2 + 0.85 * cos(t), -0.15 + 0.85 * sin(t), 0.04) for t in [i * pi / 6 for i in range(12)]], 0.035, M['red'], cyclic=True)
+    put(c, wall, (0.02, 0.1, 0), 1.0, 90, M, -1.1, 1.1, 0, 4)
+    put(c, rack, (1.25, 0.6, 0), 0.9, 0, M, 4, led='cyan'); put(c, icons.m_pc, (1.2, -0.85, 0.3), 0.58, 0, M)
+    pts = [(0, .5), (.36, .36), (.36, 0), (.24, -.28), (0, -.5), (-.24, -.28), (-.36, 0), (-.36, .36)]
+    bm = bmesh.new(); vs = [bm.verts.new((x, -.06, z)) for x, z in pts]; f = bm.faces.new(vs); e = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, verts=[q for q in e['geom'] if isinstance(q, bmesh.types.BMVert)], vec=(0, .12, 0)); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); room.bm_to_obj(bm, 'sh', c, M['cyan'], loc=(1.25, 0.1, 1.85))
+    for i, a in enumerate((0.4, 1.5, 2.6)): tube(c, f'pi{i}', [(-1.2 + 0.2 * cos(a), -0.1, 1.05 + 0.2 * sin(a)), (-1.2 + 0.42 * cos(a), -0.1, 1.05 + 0.42 * sin(a))], 0.03, M['red'])
+
+
+ALL = dict(bureau=d_bureau, serveur=d_serveur, fichiers=d_fichiers, commute=d_commute, linux=d_linux, perimetre=d_perimetre, filtrage=d_filtrage, bordeaux=d_bordeaux, ramonville=d_ramonville, ha=d_ha, astreinte=d_astreinte, privilege=d_privilege, deuxdc=d_deuxdc, secrets=d_secrets, audit=d_audit, deploiement=d_deploiement, incidents=d_incidents)
 
 
 def stage(samples, w, h, scale, target=(0, 0, 0.42), az=-30, el=27, k=1.0):

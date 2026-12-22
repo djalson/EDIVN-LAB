@@ -103,11 +103,11 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dur = (Date.now() - tj) / 1000; console.log('  cinématique complète : ' + dur.toFixed(1) + ' s');
   chk('cinématique complète : 4 à 6,5 s, puis l’accueil affiché, bandeau d’accueil, pseudo « Admin42 »', dur > 4 && dur < 6.5 && !!(await p.$('.screen.home')) && await p.evaluate(() => document.querySelector('.hname').value === 'Admin42'));
   chk('accueil : bandeau 3D (canvas), titre, mascotte, thème, « Changer d’avatar »', !!(await p.$('.hband.hb3 canvas')) && !!(await p.$('.hhero h1')) && !!(await p.$('.hcat')) && !!(await p.$('.hthemetop')) && !!(await p.$('.hlook')));
-  await p.reload(); await p.waitForFunction(() => window.SIM_APP); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
+  await p.reload(); await p.waitForFunction(() => window.SIM_APP); await p.waitForSelector('.screen.home, .en-root', { timeout: 8000 }); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
   /* bandeau de l'accueil et chats cachés */
   await p.waitForSelector('.hb3-on', { timeout: 8000 });
   chk('bandeau : 2 chats cachés cliquables sur le bandeau + 2 sur le faux plancher, compteur', (await p.$$('.hband .hcatg')).length === 2 && (await p.$$('.hfloor .hcatg')).length === 2 && /Chats cachés : 0\/4/.test(await p.innerText('.hcount')));
-  await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForTimeout(200);
+  await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForFunction(() => /1\/4/.test(document.querySelector('.hcount').innerText), null, { timeout: 3000 }).catch(() => {});
   chk('chat du bandeau : trouvé, compteur 1/4, mémorisé (cats)', /Chats cachés : 1\/4/.test(await p.innerText('.hcount')) && await p.evaluate(() => (SIM.game.store.get('cats') || []).length === 1));
   chk('bandeau : pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   /* changer d'avatar depuis l'accueil */
