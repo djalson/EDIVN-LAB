@@ -15,7 +15,7 @@ U.av('win-fr-syntax-errors', 'Messages d’erreur cmd.exe en français : « n’
 /* ------------------------------------------------------------------ utilitaires hôte */
 const lc = s => String(s).toLowerCase();
 const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk',
-  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
+  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start', 'rsop', 'secpol'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
 E.REAL_CMD_UNSUPPORTED = REAL_CMD_UNSUPPORTED;
 W_.fqdn = d => (d.win && d.win.domain ? d.name.toLowerCase() + '.' + d.win.domain.toLowerCase() : d.name);
 W_.sessionUser = d => (d._rt.session && d._rt.session.user) || d.user || null;
