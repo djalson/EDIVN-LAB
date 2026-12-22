@@ -61,7 +61,7 @@ UC.chantier = function (app, n, then) {
   const devs = ch.devices.concat(ch.extraDevices || []).map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.artImg('node_' + (TYPE_ICON[nd.type] || 'pc'), '.chdi3') || UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
   const body = h('div.chantier',
     UI.artImg('ch_' + ch.id, '.chart'),
-    h('div.chkick', chLabel(n) + ' · ' + ch.kicker),
+    h('div.chkick', chLabel(n) + (chLabel(n).startsWith(ch.kicker) ? '' : ' · ' + ch.kicker)),
     h('p.chstory', ch.story),
     devs.length ? [h('h3', n === 1 ? 'Ton périmètre' : 'Nouveau dans ton périmètre'), h('div.chdevs', devs)] : [h('h3', 'Ton périmètre'), h('p.muted', 'Aucun nouvel équipement : tu approfondis ceux que tu connais déjà.')],
     h('h3', 'Au programme'), h('ul.chlearn', ch.learn.map(x => h('li', x))),

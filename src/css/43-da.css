@@ -231,6 +231,8 @@ html[data-theme=paper].v3ui .main { background: var(--bg); }
 
 /* ---------- apparition des écrans : un seul mouvement, court ---------- */
 .v3ui .hcols > *, .v3ui .htuto, .v3ui .dsimple > * { animation: da-rise .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+/* la carte Carrière suit le défilement : sinon la colonne reste vide à côté du parcours ; outils dépliés, elle défile avec la page */
+@media (min-width: 1181px) and (min-height: 600px) { .v3ui .hcols > .hside:not(:has(.htools[open])) { position: sticky; top: 16px; } }
 .v3ui .hcols > :nth-child(2), .v3ui .dsimple > :nth-child(2) { animation-delay: .07s; }
 .v3ui .dsimple > :nth-child(n+3) { animation-delay: .13s; }
 .v3ui .modal { animation: da-rise .22s cubic-bezier(.2, .8, .2, 1); }
