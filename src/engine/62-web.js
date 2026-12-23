@@ -114,6 +114,7 @@ function originHandle(W, c, req, clientId, u) {
   if (srv.kind === 'pf') return pfHandler(W, srv, req, sip);
   if (srv.kind === 'isp') return ispHandler(W, srv, req, c.trace.dip);
   if (srv.kind === 'printer') return { status: 200, server: 'printer', page: { kind: 'html', title: 'Imprimante', html: '<h1>' + U.esc(srv.model || srv.name) + '</h1><p>État : prête</p>' } };
+  if (srv.page) return { status: 200, server: 'box', page: { kind: 'html', title: srv.page.title, html: srv.page.html } };
   return { status: 404, server: 'inconnu' };
 }
 /* hôtes publics : page propre à l'adresse (pub[ip].pages[chemin]), sinon page générique */
