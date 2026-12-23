@@ -156,6 +156,15 @@
 .v3ui .xpbar, .v3ui .hbar, .v3ui .hbar i { border-radius: 999px; }
 .v3ui .screen.home .tag { border-radius: 999px; }
 .v3ui .pdaily { border-width: 1px; border-radius: var(--da-r); box-shadow: var(--da-shadow); }
+/* choix du thème : l'écran de jeu en miniature, aux couleurs de chaque thème */
+.thmini { position: relative; height: 104px; margin-bottom: 10px; border-radius: 8px; overflow: hidden; background: var(--t1); border: 1px solid color-mix(in srgb, var(--t3) 45%, transparent); }
+.thmini .tm-bar { position: absolute; inset: 0 0 auto; height: 18px; display: flex; align-items: center; gap: 6px; padding: 0 7px; background: var(--t2); border-bottom: 1px solid var(--t3); }
+.thmini .tm-bar b { margin: 0; font: 800 8px var(--mono); letter-spacing: .1em; color: var(--t5); } .thmini .tm-bar i { flex: 1; } .thmini .tm-bar u { width: 34px; height: 9px; border-radius: 3px; background: var(--t3); }
+.thmini .tm-tk { position: absolute; left: 6px; top: 24px; bottom: 6px; width: 27%; padding: 6px; border-radius: 5px; background: var(--t2); border: 1px solid color-mix(in srgb, var(--t4) 40%, transparent); }
+.thmini .tm-tk b, .thmini .tm-tk i { display: block; height: 3px; margin: 0 0 6px; border-radius: 2px; background: var(--t5); opacity: .45; } .thmini .tm-tk b { width: 60%; height: 4px; background: var(--t4); opacity: 1; } .thmini .tm-tk i:last-child { width: 70%; }
+.thmini .tm-map { position: absolute; left: calc(27% + 14px); right: 6px; top: 24px; bottom: 6px; }
+.thmini .tm-map img { position: absolute; width: 38px; height: 38px; transform: translate(-50%, -50%); } .thmini .n1 { left: 16%; top: 30%; } .thmini .n2 { left: 52%; top: 30%; } .thmini .n3 { left: 34%; top: 78%; } .thmini .n4 { left: 82%; top: 74%; }
+.thmini .tm-map s { position: absolute; height: 2px; background: var(--t4); transform-origin: 0 50%; opacity: .8; } .thmini .l1 { left: 16%; top: 30%; width: 36%; } .thmini .l2 { left: 52%; top: 30%; width: 22%; transform: rotate(131deg); } .thmini .l3 { left: 52%; top: 30%; width: 33%; transform: rotate(25deg); }
 .v3ui .thprev { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 
 /* ---------- partie : barre du haut, colonne, onglets de site ---------- */

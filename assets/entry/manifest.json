@@ -930,6 +930,12 @@
     "label": "Siamois",
     "hex": "#e8dcc6"
    }
+  ],
+  "hair_layer": [
+   "queue",
+   "carre",
+   "long",
+   "chignon"
   ]
  },
  "av_boxes": {
@@ -956,13 +962,20 @@
    "y": 560,
    "w": 155,
    "h": 151
+  },
+  "cheveux": {
+   "x": 404,
+   "y": 422,
+   "w": 209,
+   "h": 236
   }
  },
  "av_files": {
   "body": "av/body_{hoodie}.webp",
   "head": "av/head_{hair}_{skin}.webp",
   "arm": "av/arm_{hoodie}_{skin}_{i}.webp",
-  "cat": "av/cat_{cat}.webp"
+  "cat": "av/cat_{cat}.webp",
+  "cheveux": "av/cheveux_{hair}.webp"
  },
  "window": [
   [
