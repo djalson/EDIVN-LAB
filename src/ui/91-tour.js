@@ -103,7 +103,7 @@ UI.Tour = {
     const wrong = r.report && !r.report.allOk;
     const body = h('div.tend',
       h('div.tendh', UI.artImg && UI.artImg(won ? 'cup_or' : 'cup_ko', '.tendcup'), h('div.grow',
-        h('p.tends', won ? 'Premier ticket réparé en ' + UI.fmtDur(d.mttrSec) + '. Tu connais maintenant la boucle du jeu : lire, constater, réparer, prouver.' : 'Tu n’as pas fini ce ticket, ce n’est pas grave : le tutoriel ne compte pas dans tes notes.'),
+        h('p.tends', won ? 'Premier ticket réparé en ' + UI.fmtDur(d.mttrSec) + '. Tu connais maintenant la boucle du jeu : lire, constater, réparer, prouver.' : 'Tu n’as pas fini ce ticket, ce n’est pas grave : un tutoriel interrompu ne compte pas dans tes notes.'),
         !won || wrong ? h('p.tendc', h('b', 'La panne : '), d.fault.cause, ' ', h('b', 'La réparation : '), d.fault.solution) : null,
         pg ? h('div.dhchips', h('span.dchip', '+' + pg.xp + ' XP'), pg.levelUps.length ? h('span.dchip', '★ Niveau ' + pg.to.level + ' atteint') : null) : null)),
       h('h3', 'À quoi veux-tu jouer ?'),

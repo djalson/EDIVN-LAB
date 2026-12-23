@@ -50,6 +50,7 @@ const play = async (b, nom, ctx, tel) => {
   chk(nom + ' : la bannière du tutoriel a disparu', !(await p.$('.htuto')));
   /* tutoriel refait puis abandonné : la réponse est donnée, et les modes aussi ; le bouton Campagne lance un ticket du chapitre 1 */
   await p.evaluate(() => SIM_APP.startTour()); await p.waitForSelector('.tcard'); await p.keyboard.press('Escape'); await p.evaluate(() => { SIM_APP.run.m.giveUp(); SIM_APP.run.finish(); }); await p.waitForSelector('.tendm');
+  chk(nom + ' : tutoriel abandonné, rien dans l’historique ni dans les notes', await p.evaluate(() => SIM.game.profile().history.length === 1));
   chk(nom + ' : tutoriel abandonné, la panne et la réparation sont expliquées', /interrompu/.test(await p.innerText('.tendm h2')) && /La panne :[\s\S]*La réparation :/.test(await p.innerText('.tendm')));
   await p.click('.tmode[data-mode=camp] .btn'); await p.waitForTimeout(900); chk(nom + ' : « Prendre un ticket » ouvre la campagne (présentation du chapitre 1)', /CHAPITRE 1/i.test(await p.innerText('.modal')));
   chk(nom + ' : aucune erreur de page', !errs.length, errs); await c.close();

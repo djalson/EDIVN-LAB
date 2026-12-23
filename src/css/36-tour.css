@@ -35,3 +35,10 @@
 .phone .tcard, .phone .tcard.big { width: calc(100vw - 20px); padding: 16px 16px 14px; } .phone .tcard h3, .phone .tcard.big h3 { font-size: 19px; } .phone .tcard p, .phone .tcard.big p { font-size: 15px; margin-bottom: 8px; } .phone .tart { width: 34%; max-height: 120px; margin: -6px -6px 4px 10px; }
 .phone .tbtns { flex-wrap: wrap; } .phone .tbtns .grow { display: none; } .phone .tbtns .btn { flex: 1 1 auto; padding: 9px 12px; }
 .phone .modal.tendm { width: calc(100vw - 16px); padding: 16px 14px 18px; } .phone .tmodes { grid-template-columns: 1fr; } .phone .tmart { height: 96px; }
+/* fenêtre basse (petit portable, téléphone à l'horizontale) */
+@media (max-height: 660px) and (min-width: 621px) { .tmart { height: 64px; } .tendcup { width: 56px; height: 56px; } .tendx { display: none; } }
+@media (max-height: 480px) and (min-width: 621px) {
+  .v3ui .tcard, .v3ui .tcard.big { width: min(600px, calc(100vw - 20px)); padding: 14px 18px 12px; } .v3ui .tcard h3, .v3ui .tcard.big h3 { font-size: 19px; margin: 4px 0 6px; } .v3ui .tcard p, .v3ui .tcard.big p { font-size: 15px; line-height: 1.4; margin-bottom: 6px; }
+  .v3ui .twait { padding: 5px 10px; margin-bottom: 6px; } .v3ui .tdots { margin: 8px 0 10px; } .v3ui .tbtns .btn { min-height: 40px; padding: 6px 16px; } .tart { max-height: 120px; margin-top: 0; }
+  .tmart { display: none; }
+}
