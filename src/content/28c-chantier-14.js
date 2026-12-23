@@ -93,19 +93,20 @@ add({ id: 'laps_mise_en_place', kind: 'setup', track: SEC, level: 3, par: 4200, 
     'A. Mots de passe locaux : Windows LAPS (celui de Windows, pas l’ancien LAPS à installer).\n' +
     '1. Préparer le schéma Active Directory. Le groupe Administrateurs du schéma a été vidé par le durcissement : il doit être vide de nouveau à la fin.\n' +
     '2. Les postes de l’OU Postes écrivent eux-mêmes leur mot de passe dans l’annuaire.\n' +
-    '3. Une GPO liée à l’OU Postes : sauvegarde dans Active Directory, 16 caractères au moins (4 types), 30 jours au plus, mot de passe chiffré que seul le groupe ' + LECT + ' peut déchiffrer. Le même GPO active le compte Administrateur local.\n' +
+    '3. Une GPO liée à l’OU Postes : sauvegarde dans Active Directory, 16 caractères au moins (4 types), 30 jours au plus, mot de passe chiffré que seul le groupe ' + LECT + ' peut déchiffrer. La même GPO active le compte Administrateur local.\n' +
     '4. ' + LECT + ' (groupe global, OU Groupes) contient le support niveau 2 et peut lire les mots de passe de l’OU Postes. Le support niveau 1 ne lit rien.\n' +
     'B. Sauvegarde de SRV-FIC sans mot de passe à gérer.\n' +
     '5. Un gMSA « ' + SVC + ' », utilisable par les seuls membres du groupe global GG_Serveurs_Sauvegarde (SRV-FIC).\n' +
     '6. Ce compte est opérateur de sauvegarde sur SRV-FIC, rien de plus : ni administrateur local, ni Admins du domaine.\n' +
     '7. C:\\Scripts protégé : contrôle total pour Administrateurs et Système, lecture et exécution pour le gMSA, personne d’autre.\n' +
-    '8. Une tâche « ' + TASK + ' », tous les jours à 22:00, qui exécute C:\\Scripts\\backup.ps1 avec le gMSA et se termine par 0.\n' + PWD),
+    '8. Une tâche « ' + TASK + ' », tous les jours à 22:00, qui exécute C:\\Scripts\\backup.ps1 avec le gMSA et se termine par 0.'),
   cause: 'Mission de mise en place : rien n’était cassé. Le mot de passe Administrateur local était identique partout, et la sauvegarde dépendait d’un compte humain.',
   solution: 'Schéma : ajouter son compte à Administrateurs du schéma, rouvrir une session, Update-LapsADSchema, puis le retirer. Droits : Set-LapsADComputerSelfPermission et Set-LapsADReadPasswordPermission sur l’OU Postes. GPO_LAPS liée à Postes (BackupDirectory = Active Directory, longueur 16, âge 30, déchiffreur TOULOUSE\\' + LECT + ', statut du compte Administrateur : Activé), puis gpupdate sur les postes. gMSA : Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10)) (un seul contrôleur), New-ADServiceAccount -PrincipalsAllowedToRetrieveManagedPassword GG_Serveurs_Sauvegarde, renouveler le ticket de SRV-FIC (redémarrage ou klist -li 0x3e7 purge). SRV-FIC : net localgroup "' + OPS + '" /add, icacls sur C:\\Scripts, tâche planifiée avec -LogonType Password.',
   hints: ['Deux chantiers séparés : termine LAPS (schéma, droits, GPO, gpupdate sur les postes) avant de passer au gMSA (clé KDS, compte, serveur, tâche).', 'Un groupe ajouté à un compte ne compte qu’à la prochaine ouverture de session. C’est vrai pour ton compte (schéma) et pour le compte ordinateur de SRV-FIC (gMSA).', 'Si un poste ne sauvegarde rien, lis le journal Microsoft-Windows-LAPS/Operational sur ce poste. Si la tâche échoue, vérifie d’abord Test-ADServiceAccount, puis les droits sur C:\\Scripts, puis le groupe local.'],
   inject: START,
   probes: [
     { t: 'lapsschema', label: 'Schéma Active Directory étendu pour Windows LAPS' },
+    { t: 'groupempty', group: 'Administrateurs du schéma', label: 'Groupe Administrateurs du schéma vide' },
     { t: 'lapsself', dn: OU_PC, label: 'Les postes de l’OU Postes peuvent écrire leur mot de passe' },
     { t: 'lapspolicy', host: 'PC-01', minLen: 16, maxAge: 30, label: 'GPO LAPS : sauvegarde dans AD, 16 caractères, 30 jours' },
     { t: 'lapspolicy', host: 'PC-02', decryptor: LECT, label: 'Mots de passe chiffrés pour ' + LECT + ' seulement' },
@@ -122,7 +123,8 @@ add({ id: 'laps_mise_en_place', kind: 'setup', track: SEC, level: 3, par: 4200, 
   ],
   roots: [{ path: AD + '.groups[name=Administrateurs du schéma].members', eq: [] }, { probe: { t: 'lapsself', dn: OU_PC } }, { probe: P_GMSA }],
   fix: BUILD,
-  verify: ['lapsread:PC-ADM:y.mercier:PC-*', 'lapsdeny:PC-ADM:s.roux:PC-*', 'locallogin:PC-*:Administrateur', V_TASK], verifyAll: true,
+  verify: ['lapsread:PC-ADM:y.mercier:PC-*', 'lapsdeny:PC-ADM:s.roux:PC-*', 'locallogin:PC-*:Administrateur', V_TASK], verifyAll: true, verifyAnyTime: true,
+  verifyLabels: ['Lecture d’un mot de passe de poste avec y.mercier, depuis PC-ADM', 'Même lecture avec s.roux, depuis PC-ADM : rien ne doit s’afficher', 'Connexion ou élévation sur un poste avec .\\Administrateur et le mot de passe LAPS', 'Exécution de la tâche ' + TASK + ' sur SRV-FIC, puis lecture de son résultat (0)'],
   checks: ['Find-LapsADExtendedRights -Identity "' + OU_PC + '"', 'Get-WinEvent -LogName Microsoft-Windows-LAPS/Operational (sur le poste)', 'runas /user:TOULOUSE\\y.mercier powershell, puis Get-LapsADPassword -Identity PC-01 -AsPlainText', 'Test-ADServiceAccount -Identity ' + SVC + ' (sur SRV-FIC)', 'icacls C:\\Scripts', 'Get-ScheduledTaskInfo -TaskName ' + TASK],
   verifyText: 'Cahier de tests. 1) ' + readTest + ', avec y.mercier (mot de passe affiché) puis avec s.roux (rien ne s’affiche). 2) Utilise ce mot de passe sur le poste : connexion ou élévation avec .\\Administrateur. 3) ' + taskTest + '. ' + PWD,
   traps: ['Update-LapsADSchema refusé juste après l’ajout au groupe : ta session date d’avant, rouvre-la (ou ouvre une console avec runas).', 'Oublier de vider Administrateurs du schéma à la fin.', 'Avec le déchiffreur ' + LECT + ', même un Admin du domaine ne déchiffre plus les mots de passe : c’est voulu, teste avec y.mercier.', 'Tester le script à la main avec ton compte d’administrateur ne prouve rien : c’est le compte de la tâche qui compte.', 'Mettre le gMSA dans Admins du domaine « pour que ça passe ».'],

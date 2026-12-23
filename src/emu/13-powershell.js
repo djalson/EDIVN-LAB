@@ -189,8 +189,11 @@ function formatDefault(objs) {
 }
 
 /* ------------------------------------------------------------------ erreurs PowerShell */
+/* soulignement : le nom seul quand la commande est inconnue (à sa place dans la ligne), l'instruction entière sinon */
 function psError(cmd, msg, cat, fq, text) {
-  return [L(cmd + ' : ' + msg, 'e'), L('Au caractère Ligne:1 : 1', 'e'), L('+ ' + text, 'e'), L('+ ' + '~'.repeat(Math.max(1, Math.min(text.length, 40))), 'e'), L('    + CategoryInfo          : ' + cat, 'e'), L('    + FullyQualifiedErrorId : ' + fq, 'e'), L('')];
+  const at = /^CommandNotFound/.test(fq) ? lc(text).indexOf(lc(cmd)) : -1;
+  const line = '~'.repeat(Math.max(1, Math.min(at >= 0 ? cmd.length : text.length, 40)));
+  return [L(cmd + ' : ' + msg, 'e'), L('Au caractère Ligne:1 : ' + (Math.max(0, at) + 1), 'e'), L('+ ' + text, 'e'), L('+ ' + ' '.repeat(Math.max(0, at)) + line, 'e'), L('    + CategoryInfo          : ' + cat, 'e'), L('    + FullyQualifiedErrorId : ' + fq, 'e'), L('')];
 }
 
 /* ------------------------------------------------------------------ définition des cmdlets */
@@ -764,7 +767,7 @@ def('disable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confir
 def('get-childitem', { p: ['path'], pos: ['path'], sw: ['recurse', 'force'] }, (ctx, P) => {
   const s = ctx.s; const p = W_.normPath(s.cwd, String(P.path || '.')); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   if (!(W_.localRights(ctx.W, ctx.d, node.name) & 1)) return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + p + ' » refusé.', 'PermissionDenied: (' + p + ':String) [Get-ChildItem], UnauthorizedAccessException', 'DirUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
-  const rows = [...node.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: W_.fileMeta(ctx.d, node.name.replace(/\\$/, '') + '\\' + n).date || ctx.W.now(), Length: '', Name: n })).concat([...node.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: node.files.get(n).date, Length: node.files.get(n).size, Name: n })));
+  const rows = [...node.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: W_.dirDate(ctx.W, ctx.d, node.name.replace(/\\$/, '') + '\\' + n), Length: '', Name: n })).concat([...node.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: node.files.get(n).date, Length: node.files.get(n).size, Name: n })));
   return { objs: rows, head: '    Répertoire : ' + node.name, table: ['Mode', 'LastWriteTime', 'Length', 'Name'], fmt: { LastWriteTime: v => E.frDate(v) + '   ' + E.frTime(v).slice(0, 5) } };
 });
 def('get-content', { p: ['path'], pos: ['path'], sw: [] }, (ctx, P) => { const path = W_.normPath(ctx.s.cwd, String(P.path || '')); const x = ctx.s.readFile(path); if (x.err === 'denied') return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + path + ' » refusé.', 'PermissionDenied: (' + path + ':String) [Get-Content], UnauthorizedAccessException', 'GetContentReaderUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetContentCommand', ctx.text) }; if (x.err) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + path + ' », car il n’existe pas.', 'ObjectNotFound: (' + path + ':String) [Get-Content], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand', ctx.text) }; return { objs: x.text.replace(/\r\n$/, '').split(/\r?\n/) }; });
@@ -890,7 +893,7 @@ def('remove-adfinegrainedpasswordpolicysubject', { p: ['identity', 'subjects', '
   const subs = listOf(P.subjects).map(x => String(idOf(x))); const left = (p.appliesTo || []).filter(x => !subs.some(s => lc(s) === lc(x))); if (left.length === (p.appliesTo || []).length) return adNotFound(ctx, subs.join(','), 'ADPrincipal');
   p.appliesTo = left; ctx.s.env.touch('pso'); return { objs: [], mutated: true };
 });
-U.av('ps-adremove-noconfirm', 'Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy : l’invite de confirmation (« Voulez-vous vraiment effectuer cette action ? ») n’est pas émulée, l’action s’exécute directement ; à comparer avec un Windows Server réel.');
+U.av('ps-adremove-confirm', 'Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy demandent confirmation (documentation Microsoft : -Confirm:$false pour l’éviter) ; opération « Set » ou « Remove » et nom distinctif de la cible de mémoire, à comparer avec un Windows Server réel. Remove-ADFineGrainedPasswordPolicySubject : confirmation non émulée.');
 def('remove-adcomputer', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, (ctx, P) => {
   const c = adCtx(ctx); if (c.err) return c; const A = c.A; const id = String(idOf(P.identity) || '').replace(/\$$/, ''); const cm = AD.compOf(A, id); if (!cm) return adNotFound(ctx, id, 'ADComputer');
   if (!adAdmin(ctx, A)) return adDenied(ctx, id); if (cm.dc) return { err: psError(ctx.name, 'Le contrôleur de domaine ne peut pas être supprimé de cette façon.', 'PermissionDenied: (' + id + ':ADComputer) [Remove-ADComputer], ADException', 'ActiveDirectoryServer:8453,Microsoft.ActiveDirectory.Management.Commands.RemoveADComputer', ctx.text) };
@@ -1094,6 +1097,7 @@ const CF_PROMPT = '[O] Oui  [T] Oui pour tout  [N] Non  [U] Non pour tout  [S] S
 const CF_HELP = ['O - Continuer avec uniquement l’étape suivante de l’opération.', 'T - Continuer avec toutes les étapes de l’opération.', 'N - Ignorer cette opération et passer à la suivante.', 'U - Ignorer cette opération et toutes les opérations suivantes.', 'S - Suspendre le pipeline actuel et retourner à l’invite de commandes. Tapez « exit » pour reprendre le pipeline.'];
 const inNames = ctx => (ctx.input || []).filter(o => o && typeof o === 'object' && o.Name).map(o => String(o.Name));
 const smbShareOf = (ctx, n) => (ctx.d.win.shares || []).find(x => lc(x.name) === lc(n || ''));
+const adPlan = (dnOf, op) => (ctx, P) => { const c = adCtx(ctx); if (c.err || !adAdmin(ctx, c.A)) return null; const dn = dnOf(c.A, String(idOf(P.identity) || '')); return dn ? { steps: [{ op, target: dn, P: {} }] } : null; };
 const CONFIRM = {
   'remove-smbshare': { force: true, plan: (ctx, P) => {
     if (!ctx.s.elevated) return { err: smbDenied(ctx) };
@@ -1113,7 +1117,11 @@ const CONFIRM = {
     const names = W_.ifaceNames(ctx.d).filter(n => !given.length || given.some(g => wild(g, n)));
     if (!names.length) return null; /* l'absence de carte est signalée par la cmdlet elle-même */
     return { steps: names.map(n => ({ target: n, P: { name: n } })) };
-  } }
+  } },
+  /* objet introuvable ou droit manquant : la cmdlet répond elle-même, sans question */
+  'remove-adgroupmember': { plan: adPlan((A, id) => { const x = A.groups.find(y => lc(y.name) === lc(id)); return x && 'CN=' + x.name + ',' + (x.ou || 'CN=Users,' + PR.root(A)); }, 'Set') },
+  'remove-adcomputer': { plan: adPlan((A, id) => { const x = AD.compOf(A, id.replace(/\$$/, '')); return x && !x.dc && 'CN=' + x.name + ',' + (x.ou || 'CN=Computers,' + PR.root(A)); }, 'Remove') },
+  'remove-adfinegrainedpasswordpolicy': { plan: adPlan((A, id) => { const x = (A.psos || []).find(y => lc(y.name) === lc(id)); return x && 'CN=' + x.name + ',CN=Password Settings Container,CN=System,' + PR.root(A); }, 'Remove') }
 };
 const regConfirm = (cn, plan) => {
   const cmd = CMD[cn]; const orig = cmd.fn;
@@ -1121,7 +1129,7 @@ const regConfirm = (cn, plan) => {
   cmd.fn = (ctx, P) => {
     if (ctx.noConfirm || P.confirm === false || (P.force && plan.force && P.confirm !== true)) return orig(ctx, P);
     const pl = plan.plan(ctx, P); if (!pl) return orig(ctx, P); if (pl.err) return pl; if (!pl.steps.length) return orig(ctx, P);
-    return { objs: [], confirm: { text: ctx.text, steps: pl.steps.map(st => ({ op: ctx.name, target: st.target, silent: !!st.silent, run: () => orig(Object.assign({}, ctx, { noConfirm: true }), Object.assign({}, P, st.P, { confirm: false })) })) } };
+    return { objs: [], confirm: { text: ctx.text, steps: pl.steps.map(st => ({ op: st.op || ctx.name, target: st.target, silent: !!st.silent, run: () => orig(Object.assign({}, ctx, { noConfirm: true }), Object.assign({}, P, st.P, { confirm: false })) })) } };
   };
 };
 Object.keys(CONFIRM).forEach(cn => regConfirm(cn, CONFIRM[cn]));

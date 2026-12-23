@@ -110,8 +110,16 @@ P.clearScreen = function () { UI.clear(this.out); this._lineCount = 0; };
 /* ------------------------------------------------------------------ événements */
 P._bind = function () {
   const self = this;
-  this.el.addEventListener('mousedown', function (e) { if (window.getSelection && String(window.getSelection()).length) return; setTimeout(() => self.focus(), 0); });
-  this.el.addEventListener('click', function () { if (!(window.getSelection && String(window.getSelection()).length)) self.focus(); });
+  /* clic : la saisie reprend. Glisser ou double-cliquer : le texte reste sélectionné, Ctrl + C le copie puis rend la main, et toute autre touche continue la saisie. */
+  const picked = () => (window.getSelection ? String(window.getSelection()) : '');
+  const typing = e => {
+    if (!self.el.isConnected || !picked()) { document.removeEventListener('keydown', typing, true); return; }
+    if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock)$/.test(e.key)) return;
+    document.removeEventListener('keydown', typing, true);
+    if ((e.ctrlKey || e.metaKey) && /^(c|insert)$/i.test(e.key)) { setTimeout(() => { window.getSelection().removeAllRanges(); self.focus(); }, 0); return; }
+    window.getSelection().removeAllRanges(); self.focus(); self._key(e);
+  };
+  this.el.addEventListener('click', function () { document.removeEventListener('keydown', typing, true); if (!picked()) self.focus(); else document.addEventListener('keydown', typing, true); });
   this.ta.addEventListener('input', function () { if (self.soft) { UI.soft.input(self); return; } const v = self.ta.value; self.ta.value = ''; if (v && self._acceptsText()) self._insert(v.replace(/\r?\n/g, ' ').replace(/\t/g, ' ')); });
   this.ta.addEventListener('paste', function (e) {
     const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t) return; e.preventDefault();

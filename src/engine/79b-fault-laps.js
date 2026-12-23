@@ -8,7 +8,7 @@ const lc = s => String(s == null ? '' : s).toLowerCase();
 
 /* ------------------------------------------------------------------ étapes d'injection */
 const S = SIM.steps;
-S.winfile = (W, s) => { const d = W.d(s.dev); d._rt.userFiles = d._rt.userFiles || {}; d._rt.userFiles[s.path] = s.content; d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; };
+S.winfile = (W, s) => { const d = W.d(s.dev); d._rt.userFiles = d._rt.userFiles || {}; d._rt.userFiles[s.path] = s.content; d._rt.fileSeen = d._rt.fileSeen || {}; d._rt.fileSeen[lc(s.path)] = { text: s.content, t: W.clock.base - 86400000 * (s.days || 12) }; d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; };
 S.ntfsdir = (W, s) => { const d = W.d(s.dev); d.win.ntfs = d.win.ntfs || {}; d.win.files = d.win.files || {}; if (s.acl) d.win.ntfs[s.path] = { inherit: !!s.inherit, owner: 'BUILTIN\\Administrateurs', acl: U.clone(s.acl) }; if (!d.win.files[s.path]) d.win.files[s.path] = []; };
 /* fige les groupes que le serveur connaît de lui-même (ticket en cours) ; without : groupe ajouté depuis, que le ticket ignore encore */
 S.comptoken = (W, s) => { const d = W.d(s.dev); const A = AD.byDomain(W, d.win.domain).win.ad; d._rt.compGroups = [...AD.token(W, d.win.domain, d.name + '$', { computer: true })].filter(x => !s.without || x !== lc(AD.pid(A, s.without))); };
@@ -29,6 +29,8 @@ const P = SIM.probes = SIM.probes || {};
 const dom = (W, p) => { const dev = AD.byDomain(W, p.domain || 'toulouse.local'); return dev ? dev.win.ad : null; };
 const no = why => ({ ok: false, why }), yes = why => ({ ok: true, why });
 P.lapsschema = (W, p) => { const A = dom(W, p); return A && A.lapsSchema ? yes('schéma étendu') : no('attributs ms-LAPS absents du schéma'); };
+/* groupe qui doit être vide (Administrateurs du schéma une fois le schéma étendu) */
+P.groupempty = (W, p) => { const A = dom(W, p); const x = A && A.groups.find(y => lc(y.name) === lc(p.group)); return x && !(x.members || []).length ? yes('groupe vide') : no((x ? x.members.join(', ') : p.group) + ' : encore dans le groupe'); };
 P.lapsself = (W, p) => (LP.selfOk(dom(W, p), p.dn) ? yes('les postes écrivent leur mot de passe') : no('aucun droit SELF sur ' + p.dn));
 /* stratégie LAPS résultante d'un poste, lue dans l'annuaire (ce que gpupdate lui donnerait) */
 P.lapspolicy = (W, p) => {

@@ -228,7 +228,7 @@ P.openStart = function (focusSearch) {
   /* Échap ferme le menu, où que soit le curseur */
   const esc = e => { if (self.start !== m) { document.removeEventListener('keydown', esc, true); return; } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.removeEventListener('keydown', esc, true); self.closeStart(); } };
   document.addEventListener('keydown', esc, true);
-  this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch) setTimeout(() => search.focus(), 20);
+  this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch || !(UI.device && UI.device.touch())) setTimeout(() => search.focus(), 20);
 };
 
 /* ------------------------------------------------------------------ session */

@@ -22,7 +22,7 @@ SIM.CREDS = [
   { scope: 'Domaine toulouse.local', who: 'l.fontaine', secret: 'Fontaine#2026', note: 'Utilisateur : Liam Fontaine, direction (passe sur PC-01)' },
   { scope: 'Domaine bordeaux.local', who: 'e.garcia', secret: 'Bordeaux#26', note: 'Utilisatrice : Elena Garcia, Bordeaux' },
   { scope: 'Postes et serveurs Windows (local)', who: 'tech', secret: 'T3ch#2026', note: 'Compte local d’intervention' },
-  { scope: 'Postes et serveurs Windows (local)', who: 'Administrateur', secret: 'Loc@l-2026', note: 'Administrateur local' },
+  { scope: 'Postes et serveurs Windows (local)', who: 'Administrateur', secret: 'Loc@l-2026', note: 'Administrateur local ; ne vaut pas pour un poste dont LAPS gère le mot de passe' },
   { scope: 'Serveurs Debian', who: 'tssr', secret: 'Tssr-2026!', note: 'Clé SSH installée sur PC-ADM ; sudo' },
   { scope: 'Serveurs Debian', who: 'tech', secret: 'T3ch#2026', note: 'Compte d’intervention (sans sudo)' },
   { scope: 'SRV-RV (Ramonville)', who: 'admin', secret: 'Ramonville#2026', note: 'sudo' },

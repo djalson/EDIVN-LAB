@@ -81,9 +81,26 @@ P.open = function (spec) {
   el.addEventListener('pointerdown', () => { if (!win.owner || true) self.focus(win); }, true);
   /* écran étroit : une fenêtre agrandissable s'ouvre en plein écran, il n'y a pas la place pour deux */
   if (UI.device && UI.device.phone() && !spec.owner && spec.maximizable !== false && spec.resizable !== false) win.toggleMax();
+  if (spec.owner && spec.resizable === false && spec.className !== 'msgbox') dialogKeys(win, spec);
   this.focus(win); this.emit('change');
   return win;
 };
+/* boîte de dialogue au clavier, comme sous Windows : le premier champ est prêt à la saisie (texte sélectionné), Entrée valide le bouton par défaut, Échap annule.
+   Une boîte qui gère elle-même la touche (preventDefault, ou fermeture) garde la main. */
+function dialogKeys(win, spec) {
+  const el = win.el; const btn = re => [...el.querySelectorAll('.w10btn')].find(b => !b.disabled && b.offsetParent && re.test(b.textContent.trim()));
+  if (spec.className !== 'propsheet') setTimeout(() => {
+    if (win.closed || el.contains(document.activeElement) || (UI.device && UI.device.touch())) return;
+    const f = [...el.querySelectorAll('input.w10in, select.w10in, textarea.w10in')].find(x => !x.disabled && !x.readOnly && x.offsetParent); if (f) { f.focus(); if (f.select) f.select(); return; }
+    const d = [...el.querySelectorAll('.w10btn.def')].pop(); if (d && !d.disabled) d.focus();
+  }, 20);
+  el.addEventListener('keydown', e => {
+    if (e.defaultPrevented || win.closed || win.children.length) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = btn(/^(Annuler|Fermer)$/i); if (b) b.click(); else win.close(true); return; }
+    if (e.key !== 'Enter' || !/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+    const d = [...el.querySelectorAll('.w10btn.def')].pop(); if (d && !d.disabled && d.offsetParent) { e.preventDefault(); d.click(); }
+  });
+}
 WM.seq = 0;
 P.top = function () { const vis = this.wins.filter(w => w.state !== 'min' && !w.closed && !w.owner); vis.sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex)); return vis[0] || null; };
 P.focus = function (win) {

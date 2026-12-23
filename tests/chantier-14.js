@@ -140,23 +140,25 @@ function schema(o) {
 function build(o, edit) { const err = []; const s = schema(o); if (BAD.test(s)) err.push('schéma → ' + s); SETUP_CMDS.forEach(c => { const x = edit ? edit(c) : c; if (!x) return; if (x[0] === 'sec') { o.secAdmin(x[1]); return; } const t = o.on(x[0], x[1]); if (BAD.test(t)) err.push(x[1] + ' → ' + t.split('\n')[0]); }); return err; }
 {
   const o = start(SETUP); const pt = o.m.parts[0];
-  ok(pt.rt.probes.length === 14 && pt.rt.probes.filter(p => p.ok).length === 0, 'départ : 14 objectifs, aucun atteint (' + pt.rt.probes.filter(p => p.ok).map(p => p.label) + ')');
+  ok(pt.rt.probes.length === 15 && pt.rt.probes.filter(p => p.ok).map(p => p.label).join() === 'Groupe Administrateurs du schéma vide', 'départ : 15 objectifs, seul le groupe du schéma est déjà vide (' + pt.rt.probes.filter(p => p.ok).map(p => p.label) + ')');
   ok(!/Set-Laps|Update-Laps|New-ADServiceAccount|Add-Kds|icacls C:\\Scripts \//.test(pt.verifyText + pt.def.ticket.body), 'ni le ticket ni le cahier de tests ne donnent les commandes de construction');
   ok(/Accès refusé|insuffisant|denied/i.test(o.on(DC, 'Update-LapsADSchema -Confirm:$false')), 'schéma refusé tant que le groupe est vide');
   const err = build(o); ok(err.length === 0, 'commandes acceptées' + (err.length ? ' : ' + err.join(' | ') : ''));
   ok(o.st() === 'fixed' && o.m.state === 'running', 'construction faite, pas encore close (' + o.st() + ' ; ' + o.ko() + ')');
-  ok(o.m.counters.regress === 0, 'aucune étape de construction ne compte comme un recul (' + o.m.trace.filter(e => e.cls === 'regress').map(e => e.text) + ')');
+  ok(o.m.counters.regress === 0 && o.m.counters.detour === 0 && o.m.counters.step > 5, 'construire dans l’ordre ne compte ni recul ni fausse manipulation (' + JSON.stringify(o.m.counters) + ' ' + o.m.trace.filter(e => e.cls === 'regress' || e.cls === 'detour').map(e => e.text) + ')');
+  { const c = o.m.close(); ok(!c.ok && c.why === 'unverified' && c.left.length === 4 && /cahier de tests/.test(c.message), 'clôture sans tests : les quatre preuves manquantes sont nommées (' + (c.left || []).join(' | ') + ')'); }
   ok(/True/.test(o.on(FIC, 'Test-ADServiceAccount -Identity gMSA-BACKUP')), 'Test-ADServiceAccount : True');
   const r = o.as('y.mercier', 'Get-LapsADPassword -Identity PC-01 -AsPlainText'); ok(/EncryptedPassword/.test(r) && /Success/.test(r) && /Password\s*: \S{16}/.test(r), 'y.mercier lit et déchiffre');
   ok(!/Password\s*: \S{16}/.test(o.as('s.roux', 'Get-LapsADPassword -Identity PC-01 -AsPlainText')), 's.roux n’obtient rien');
   ok(o.m.state === 'running', 'les deux lectures ne suffisent pas');
+  { const c = o.m.close(); ok(!c.ok && c.left.length === 2 && /Administrateur/.test(c.left[0]) && /tâche/i.test(c.left[1]), 'clôture après les lectures : il reste la connexion locale et la tâche (' + (c.left || []).join(' | ') + ')'); }
   ok(o.runas('PC-01', '.\\Administrateur', 'Mauvais#2026').sh === undefined, 'mauvais mot de passe local : refusé');
   ok(!!o.local('PC-01').sh && o.m.state === 'running', 'connexion locale avec le mot de passe LAPS : reste la tâche');
   const inf = o.task(); ok(/LastTaskResult\s*: 0\b/.test(inf) && o.m.state === 'done' && o.m.result.passed, 'résultat 0 lu : mission close et validée (' + (o.m.result && o.m.result.total) + ')');
 }
 /* neutralisations : une étape mal faite laisse exactement l'objectif concerné en échec */
 const neutral = (label, edit, re, after) => { const o = start(SETUP, 'n' + label.length); build(o, edit); if (after) after(o); const s = o.st(), ko = o.ko().join(' | '); ok(s !== 'fixed' && s !== 'resolved' && re.test(ko), 'NEUTRALISATION ' + label + ' : ' + s + ' (' + ko + ')'); };
-neutral('schéma laissé ouvert', null, /^$/, o => o.on(DC, 'Add-ADGroupMember -Identity "Administrateurs du schéma" -Members Administrateur'));
+neutral('schéma laissé ouvert', null, /^Groupe Administrateurs du schéma vide$/, o => o.on(DC, 'Add-ADGroupMember -Identity "Administrateurs du schéma" -Members Administrateur'));
 neutral('sans SELF', c => (/SelfPermission/.test(c[1]) ? null : c), /écrire leur mot de passe/);
 neutral('longueur 12', c => [c[0], c[1].replace('PasswordLength -Type DWord -Value 16', 'PasswordLength -Type DWord -Value 12')], /16 caractères/);
 neutral('déchiffreur absent', c => (/EncryptionPrincipal/.test(c[1]) ? null : c), /GG_LAPS_Lecteurs/);
@@ -263,6 +265,14 @@ console.log('== F. terminaux');
   ok(/not found|introuvable|Impossible|Failed/i.test(o.on(DC, 'Get-LapsADPassword -Identity PC-ZZ')), 'poste inconnu : erreur');
   ok(!BAD.test(o.on(DC, 'Get-Help Get-LapsADPassword')), 'aide disponible');
   const g = o.on('PC-01', 'gpupdate /target:computer'); ok(/ordinateur/.test(g) && !/utilisateur/.test(g), 'gpupdate /target:computer : la partie ordinateur seule');
+  /* défauts trouvés en jouant à l'écran le 23/12 */
+  const nu = o.on('PC-01', 'net user Administrateur'); ok(/groupes locaux\s+\*Administrateurs\s*$/m.test(nu), 'net user : Administrateur est membre du groupe Administrateurs');
+  const ls1 = o.on(FIC, 'ls C:\\'), sc1 = o.on(FIC, 'ls C:\\Scripts'); now += 3600000; o.W.clock.elapsed += 3600; ok(ls1 === o.on(FIC, 'ls C:\\') && sc1 === o.on(FIC, 'ls C:\\Scripts') && /backup\.ps1/.test(sc1), 'une heure plus tard, les dossiers et le script gardent leur date');
+  const md = o.on(FIC, 'mkdir C:\\Essai14'); const h1 = (/(\d\d:\d\d)/.exec(md) || [])[1]; o.W.clock.elapsed += 1800; ok(!!h1 && new RegExp(h1 + '\\s+Essai14').test(o.on(FIC, 'ls C:\\')), 'un dossier créé garde son heure de création (' + h1 + ')');
+  const L2 = o.on(DC, 'n').split('\n'); const i2 = L2.findIndex(x => /^\+ ~/.test(x)); ok(i2 > 0 && L2[i2] === '+ ~' && L2[i2 - 1] === '+ n', 'commande inconnue d’une lettre : un seul « ~ » (' + L2.join(' | ') + ')');
+  const q = o.on(DC, 'Remove-ADGroupMember -Identity GG_LAPS_Lecteurs -Members GG_IT_Support_2'); const mem = () => o.A().groups.find(x => x.name === 'GG_LAPS_Lecteurs').members.length;
+  ok(/Opération « Set » en cours sur la cible « CN=GG_LAPS_Lecteurs,/.test(q) && mem() === 1, 'Remove-ADGroupMember demande confirmation'); o.on(DC, 'N'); ok(mem() === 1, 'réponse N : rien n’est retiré');
+  ok(/Non géré par le simulateur/.test(o.on('PC-01', 'Get-ScheduledTask')), 'Get-ScheduledTask sans tâche : la limite est dite');
 }
 console.log((bad ? '✗ ' : '✓ ') + (n - bad) + '/' + n + ' contrôles du chapitre 14');
 process.exit(bad ? 1 : 0);

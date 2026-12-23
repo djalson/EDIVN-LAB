@@ -305,7 +305,7 @@ C.net = C.net1 = (s, a, o, r) => {
       P('Appartient aux groupes locaux', ''); P('Appartient aux groupes globaux', groups.join('  ')); o.l('La commande s’est terminée correctement.'); return;
     }
     const P = (k, v) => o.l(E.padR(k, 37) + v);
-    P('Nom d’utilisateur', u.name); P('Nom complet', ''); P('Commentaire', ''); P('Compte : actif', u.enabled === false ? 'Non' : 'Oui'); P('Le compte expire', 'Jamais'); P('Appartient aux groupes locaux', u.admin ? '*Administrateurs  *Utilisateurs' : '*Utilisateurs'); o.l('La commande s’est terminée correctement.'); return;
+    P('Nom d’utilisateur', u.name); P('Nom complet', ''); P('Commentaire', ''); P('Compte : actif', u.enabled === false ? 'Non' : 'Oui'); P('Le compte expire', 'Jamais'); P('Appartient aux groupes locaux', u.admin || lc(u.name) === 'administrateur' ? (lc(u.name) === 'administrateur' ? '*Administrateurs' : '*Administrateurs  *Utilisateurs') : '*Utilisateurs'); o.l('La commande s’est terminée correctement.'); return;
   }
   /* ---- net group (domaine) / localgroup ---- */
   if (verb === 'group' || verb === 'localgroup') {
