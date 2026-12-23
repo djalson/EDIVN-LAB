@@ -15,8 +15,9 @@ const OU_PC = 'OU=Postes,' + ROOT, OU_IT = 'OU=Informatique,OU=Utilisateurs,' + 
 const LECT = 'GG_LAPS_Lecteurs', SVC = 'gMSA-BACKUP', SVC_FULL = 'TOULOUSE\\gMSA-BACKUP$', TASK = 'Sauvegarde_Partages', OPS = 'Opérateurs de sauvegarde';
 const tk = (from, subject, body) => ({ from, subject, body, site: 'toulouse' });
 const SEC = 'securisation';
-const PWD2 = 'Mot de passe de test : y.mercier → Mercier#Supp0rt2.';
-const PWD = 'Mots de passe de test : s.roux → Roux#Supp0rt1 ; y.mercier → Mercier#Supp0rt2.';
+/* mots de passe des techniciens : dans la fiche Identifiants (SIM.vaultFor), une seule source */
+const PWD2 = 'Son mot de passe est dans Identifiants, onglet Utilisateurs.';
+const PWD = 'Leurs mots de passe sont dans Identifiants, onglet Utilisateurs.';
 const set = (path, value) => ({ do: 'set', path, value }), push = (path, item) => ({ do: 'push', path, item });
 const gpo = p => AD + '.gpos[name=GPO_LAPS]' + (p || '');
 const gpr = dev => ({ do: 'gpocomputer', dev });

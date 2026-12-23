@@ -228,6 +228,7 @@ Limites connues :
 - **LAPS non modélisé** : historique des mots de passe (`-IncludeHistory`), actions après authentification, mot de passe DSRM des contrôleurs, sauvegarde dans Microsoft Entra ID, `Get-LapsDiagnostics`. Ces demandes répondent « non géré ».
 - **Version de Windows** : Windows LAPS n'existe que sur un système à jour d'avril 2023. Dans le monde de base, les postes ont une version antérieure ; le chapitre 14 les met à jour. Avant cela, les commandes LAPS n'y sont pas reconnues, comme en vrai.
 - **Déchiffrement** : un Admin du domaine n'est pas déchiffreur quand la GPO désigne un autre groupe. C'est le comportement documenté de Windows LAPS.
+- **État « Désactivé »** d'un modèle d'administration à options (LAPS, papier peint…) : affiché en gris, « non géré par le simulateur ». « Non configuré » et « Activé » fonctionnent.
 - **`Set-GPRegistryValue`** ne comprend que les clés de Windows LAPS et de l'ancien LAPS. Les autres réglages se font dans la console de stratégie de groupe.
 - **Tâches planifiées** : seuls le déclencheur quotidien et l'action `powershell.exe -File script.ps1` sont exécutés. Une tâche avec gMSA se crée en PowerShell ; la fenêtre du Planificateur permet de lire, lancer, modifier, désactiver et supprimer, pas de créer. `schtasks` répond « non gérée ».
 - **Scripts `.ps1`** : le simulateur lit vraiment le fichier, mais ne comprend que les instructions du script de sauvegarde (variables, `New-Item`, `robocopy`, `if ($LASTEXITCODE …)`, `exit`). Toute autre ligne est signalée, avec son numéro, et le script n'est pas exécuté.
