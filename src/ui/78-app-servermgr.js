@@ -183,7 +183,7 @@ UI.app('compmgmt', {
 /* ------------------------------------------------------------------ applications non simulées */
 const NOT_SIM = { taskmgr: ['Gestionnaire des tâches', 'wrench'], devmgmt: ['Gestionnaire de périphériques', 'gear'], diskmgmt: ['Gestion des disques', 'gear'], msinfo: ['Informations système', 'info'], regedit: ['Éditeur du Registre', 'gear'], gpedit: ['Éditeur de stratégie de groupe locale', 'shield'], mmc: ['Console de gestion Microsoft', 'gear'], ise: ['Windows PowerShell ISE', 'terminal'] };
 Object.keys(NOT_SIM).forEach(id => {
-  UI.app(id, { title: NOT_SIM[id][0], icon: NOT_SIM[id][1], open: (desk) => { desk.msg({ title: NOT_SIM[id][0], icon: 'info', text: NOT_SIM[id][0] + ' n’est pas simulé dans cette version : aucun scénario n’en dépend. Utilisez les consoles et les commandes disponibles.' }); return null; } });
+  UI.app(id, { notSim: true, title: NOT_SIM[id][0], icon: NOT_SIM[id][1], open: (desk) => { desk.msg({ title: NOT_SIM[id][0], icon: 'info', text: NOT_SIM[id][0] + ' n’est pas simulé dans cette version : aucun scénario n’en dépend. Utilisez les consoles et les commandes disponibles.' }); return null; } });
 });
 
 /* hook public : Propriétés système depuis l'invite (sysdm.cpl) ou le Panneau de configuration */

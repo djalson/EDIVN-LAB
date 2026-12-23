@@ -80,8 +80,8 @@ add({ id: 'audit_mise_en_place', kind: 'setup', track: SEC, origin: 'vécue', le
   hints: ['Avance dans l’ordre du cahier des charges : ce qu’on écrit (audit), combien de temps on le garde (taille), puis comment on l’envoie (collecteur, GPO, droit de lecture, abonnement).', 'Vérifie chaque maillon : auditpol /get /category:* sur SRV-DC1, wecutil gr WEF-DC-Securite sur SRV-FIC, et le journal Microsoft-Windows-Forwarding/Operational de SRV-DC1 (100 = abonnement reçu, 102 = journal illisible, 105 = collecteur injoignable).', 'Le droit donné à SERVICE RÉSEAU par un groupe n’est pris en compte qu’au redémarrage de SRV-DC1. Et dans le modèle XML, l’alias DC veut dire « ordinateurs du domaine » : les contrôleurs n’en font pas partie (alias DD, ou choix de SRV-DC1 dans la fenêtre Abonnements).'],
   inject: START, needsReboot: true,   /* le droit de SERVICE RÉSEAU n'est pris en compte qu'au redémarrage : il ne coûte rien */
   probes: [
-    { t: 'audit.gpcover', dev: DC, subs: REQ, label: 'Audit avancé par GPO : comptes, groupes, sessions, Kerberos et stratégie d’audit en Succès et Échec' },
-    { t: 'audit.gpval', dev: DC, id: 'audit.force', eq: 1, label: 'Les sous-catégories d’audit l’emportent sur les anciennes catégories' },
+    { t: 'audit.gpcover', dev: DC, subs: REQ, label: 'Audit avancé appliqué sur SRV-DC1 par GPO : comptes, groupes, sessions, Kerberos et stratégie d’audit en Succès et Échec' },
+    { t: 'audit.gpval', dev: DC, id: 'audit.force', eq: 1, label: 'Sur SRV-DC1, les sous-catégories d’audit l’emportent sur les anciennes catégories' },
     { t: 'audit.keep', dev: DC, hours: 72, label: 'Le journal Sécurité du contrôleur garde au moins trois jours' },
     { t: 'audit.collector', dev: COL, auto: true, label: 'SRV-FIC collecte, et collectera encore après un redémarrage' },
     { t: 'audit.contact', dev: DC, to: COL, label: 'SRV-DC1 connaît l’adresse du collecteur et le joint' },

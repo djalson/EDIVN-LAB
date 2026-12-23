@@ -108,7 +108,8 @@ UI.msgBox = function (wm, o) {
   const row = h('div.mbrow', h('div.mbicon', UI.icon(o.icon || 'info', 32)), h('div.mbtext', String(o.text).split('\n').map(l => h('div', l === '' ? '​' : l))));
   const bar = h('div.mbbtns', btns.map((b, i) => h('button.w10btn' + ((b.default || (i === 0 && !btns.some(x => x.default))) ? '.def' : ''), { on: { click: () => { win.close(true); if (b.fn) b.fn(); } } }, b.label)));
   const lines = String(o.text).split('\n'); const wdt = Math.max(300, Math.min(520, Math.max.apply(null, lines.map(l => l.length)) * 7 + 110));
-  win = wm.open({ title: o.title || '', icon: null, w: wdt, h: 70 + lines.length * 18 + 52, resizable: false, minimizable: false, maximizable: false, owner: o.owner || wm.active || undefined, className: 'msgbox', body: () => h('div.mbwrap', row, bar) });
+  const shown = lines.reduce((n, l) => n + Math.max(1, Math.ceil(l.length * 6.6 / (wdt - 100))), 0);   /* les lignes repliées comptent aussi, sinon les boutons sont rognés */
+  win = wm.open({ title: o.title || '', icon: null, w: wdt, h: 74 + shown * 18 + 52, resizable: false, minimizable: false, maximizable: false, owner: o.owner || wm.active || undefined, className: 'msgbox', body: () => h('div.mbwrap', row, bar) });
   setTimeout(() => { const d = bar.querySelector('.def'); if (d) d.focus(); }, 10);
   win.el.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = btns.find(b => /annuler|non|fermer|ok/i.test(b.label)) || btns[btns.length - 1]; win.close(true); if (c && c.fn && /annuler|non/i.test(c.label)) c.fn(); } });
   return win;

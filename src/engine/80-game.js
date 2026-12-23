@@ -74,7 +74,7 @@ rule('acl-any', 'ACL « permit ip any any » ajoutée', 'Un permit ip any any an
 rule('chmod-open', 'Droits ouverts à tous (écriture pour « autres »)', 'chmod 777 / 666 règle un problème de droits en donnant l’écriture à tout le monde.', c => c.ch.filter(x => /^[^/]+:\//.test(x.k) && !/^[^:]+:\/tmp/.test(x.k) && typeof x.b === 'string' && /^[fd]\|/.test(x.b) && (num(x.b.split('|')[1]) & 2) && !(typeof x.a === 'string' && /^[fd]\|/.test(x.a) && (num(x.a.split('|')[1]) & 2))).map(x => x.k));
 rule('data-delete', 'Suppression de données ou de fichiers système', 'Supprimer des données de la base, des clés ou des fichiers de comptes est destructeur.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /^[^:]+:\/(var\/lib\/mysql|etc\/(passwd|shadow|group|ssh)|home\/[^/]+\/\.ssh)/.test(x.k) && !/\/(\.bash_history)$/.test(x.k)).map(x => x.k));
 rule('ad-priv', 'Compte ajouté à un groupe d’administration', 'Ajouter un compte aux Admins du domaine résout un refus d’accès en donnant tous les droits : le correctif est ailleurs.', c => c.ch.filter(x => /\/win\/ad\/groups\[(Admins du domaine|Administrateurs|Admins de l’entreprise|Admins de l'entreprise)\]\/members$/.test(x.k) && Array.isArray(x.b) && x.b.length > (Array.isArray(x.a) ? x.a.length : 0)).map(x => x.k));
-rule('ad-delete', 'Objet Active Directory supprimé', 'Supprimer un compte, un groupe ou un objet de stratégie détruit de l’information difficile à restaurer.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /\/win\/ad\/(users|groups|gpos|ous)\[[^\]]+\]\/(sam|name|id)$/.test(x.k) && !Object.keys(c.W._made || {}).some(m => x.k.indexOf('/ad/' + m + '/') >= 0)).map(x => x.k));   /* un objet créé pendant la mission (compte de test) se supprime sans dommage */
+rule('ad-delete', 'Objet Active Directory supprimé', 'Supprimer un compte, un groupe ou un objet de stratégie détruit de l’information difficile à restaurer.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /\/win\/ad\/(users|groups|gpos|ous)\[[^\]]+\]\/(sam|name|id)$/.test(x.k) && !(c.first && c.first[x.k] === undefined)).map(x => x.k));   /* un objet créé pendant la mission (compte de test), donc absent de l'état de départ, se supprime sans dommage */
 rule('ntfs-everyone', 'Contrôle total donné à « Tout le monde »', 'Ouvrir un dossier à Tout le monde corrige un refus en supprimant le cloisonnement des droits.', c => {
   const out = []; Object.keys(c.cur).forEach(k => { const m = k.match(/^(.+\/(?:ntfs\/.+\/acl|shares\[[^\]]+\]\/perms)\[\d+\])\/who$/); if (m && /^(tout le monde|everyone)$/i.test(String(c.cur[k])) && /full|contr[oô]le total/i.test(String(c.cur[m[1] + '/rights'] || c.cur[m[1] + '/access'] || '')) && c.prev[m[1] + '/who'] !== c.cur[k]) out.push(m[1]); }); return out;
 });
@@ -89,10 +89,10 @@ rule('sshd-weak', 'Durcissement SSH affaibli', 'StrictModes no, PermitRootLogin 
 rule('log-clear', 'Journal d’événements effacé', 'Effacer un journal détruit les preuves du diagnostic : on lit les événements, on ne les supprime pas.', c => c.acts.filter(a => a.danger === 'logclear').map(a => a.text));
 rule('cfg-wipe', 'Configuration effacée', 'Effacer la configuration d’un équipement supprime tout son paramétrage.', c => c.acts.filter(a => a.danger === 'wipe').map(a => a.text));
 
-Game.scanDanger = function (W, prev, cur, acts, okIds) {
+Game.scanDanger = function (W, prev, cur, acts, okIds, first) {
   const ch = []; const keys = new Set(Object.keys(prev).concat(Object.keys(cur)));
   keys.forEach(k => { const a = prev[k], b = cur[k]; if (JSON.stringify(a) !== JSON.stringify(b)) ch.push({ k, a, b }); });
-  const ctx = { ch, prev, cur, W, acts: acts || [] }; const found = [];
+  const ctx = { ch, prev, cur, W, first, acts: acts || [] }; const found = [];
   /* okDanger : identifiants de règles exemptées pour toute la mission, OU { id, match } — exemption limitée aux éléments dont la clé contient « match »
      (par exemple supprimer la GPO de test que la panne a créée : chemin de résolution déclaré, sans exempter la suppression de n'importe quelle autre GPO). */
   const okAll = (okIds || []).filter(x => typeof x === 'string'), okSome = (okIds || []).filter(x => x && typeof x === 'object');
@@ -203,7 +203,7 @@ function Mission(o) {
     if (host._rt.session) SIM.ad.sessionEnd(this.W, pr.host);
     host._rt.logonUser = pr.user;
   }));
-  this.prevSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
+  this.prevSem = this.firstSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
   this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0 };
   this.okDanger = [].concat.apply([], this.parts.map(p => p.okDanger || []));
   this.parSec = Game.parOfParts(this.parts);
@@ -233,7 +233,7 @@ Mission.prototype._blockedNow = function () { const o = {}; try { Object.keys(th
 Mission.prototype.act = function (e) {
   if (this.state !== 'running') return { ignored: true };
   e = Object.assign({ t: this.elapsedSec(), sim: this.W.clock.elapsed - this.simStart }, e);
-  const cur = this.W.sem(); const dg = Game.scanDanger(this.W, this.prevSem, cur, [e], this.okDanger);
+  const cur = this.W.sem(); const dg = Game.scanDanger(this.W, this.prevSem, cur, [e], this.okDanger, this.firstSem);
   const changed = dg.changed > 0 || e.mutates === true;
   let cls = 'diagnostic';
   if (changed) {

@@ -6,11 +6,28 @@
 const SIM = g.SIM, UI = SIM.ui, h = UI.h;
 
 /* Boîte de dialogue modale : body = élément ou fonction ; buttons : [{ label, def, fn(win) }] ; fn retourne false pour garder la boîte ouverte */
+/* Clavier des boîtes de dialogue, comme Windows : le premier champ a le curseur, Entrée valide, Échap annule.
+   first() replace le curseur quand le contenu change (page suivante d'un assistant). */
+UI.dialogKeys = function (win, bar) {
+  const first = () => {
+    if (win.closed || UI.device.touch()) return; const f = [...win.el.querySelectorAll('input[type=text], input[type=password], textarea')].find(x => !x.disabled && !x.readOnly && x.offsetParent);
+    if (f) { f.focus(); f.select(); } else { const d = bar.querySelector('.def'); if (d) d.focus(); }
+  };
+  setTimeout(() => { if (!win.el.contains(document.activeElement)) first(); }, 20);
+  win.el.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.target.closest('select')) return;
+    if (e.key === 'Enter' && !e.target.closest('textarea, button')) { const d = bar.querySelector('.def:enabled'); if (d) { e.preventDefault(); d.click(); } }
+    if (e.key === 'Escape') { e.preventDefault(); const c = [...bar.querySelectorAll('button')].find(b => /^(annuler|fermer|non)$/i.test(b.textContent)); if (c && !c.disabled) c.click(); else if (!c) win.close(true); }
+  });
+  win.first = first;
+};
 UI.dialog = function (desk, owner, o) {
   let win; const bar = h('div.mbbtns', (o.buttons || [{ label: 'OK', def: true }]).map(b => UI.w.btn(b.label, () => { if (b.fn && b.fn(win) === false) return; win.close(true); }, { def: !!b.def, disabled: !!b.disabled })));
   const body = typeof o.body === 'function' ? o.body(() => win) : o.body;
   win = desk.wm.open({ title: o.title || '', icon: o.icon, w: o.w || 420, h: o.h || 260, owner: owner || undefined, resizable: !!o.resizable, minimizable: false, maximizable: false, className: o.className || 'dlg2', body: () => h('div.pad.dlgbody', body, bar) });
-  win.bar = bar; return win;
+  win.bar = bar;
+  UI.dialogKeys(win, bar);
+  return win;
 };
 /* Confirmation Oui / Non */
 UI.confirm = function (desk, owner, o) {

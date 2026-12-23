@@ -200,7 +200,7 @@ w.propertySheet = function (spec) {
 w.mmc = function (spec) {
   const wm = spec.wm; let win; const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
   const tree = w.tree({ roots: spec.roots, onSelect: n => { if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
-  const left = h('div.mmcleft', tree.el);
+  const left = h('div.mmcleft', tree.el); if (spec.leftW && !UI.device.phone()) left.style.flexBasis = spec.leftW + 'px';
   const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => { } } }, '◀'), h('button.tb', { title: 'Suivant' }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
   const main = h('div.mmcbody', left, info.listHost, spec.noActions ? null : info.actHost);
   const api = {
