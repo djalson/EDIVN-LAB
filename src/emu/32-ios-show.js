@@ -129,7 +129,7 @@ function cfgLines(d, v) {
       if (i.ospfCost) push(' ip ospf cost ' + i.ospfCost);
       if (i.ospfPriority !== undefined) push(' ip ospf priority ' + i.ospfPriority);
       if (i.ospfHello) push(' ip ospf hello-interval ' + i.ospfHello);
-      if (i.ospfDead) push(' ip ospf dead-interval ' + i.ospfDead);
+      if (i.ospfDead && (i.ospfDeadExplicit || i.ospfDead !== (i.ospfHello || 10) * 4)) push(' ip ospf dead-interval ' + i.ospfDead);
       if (i.ospfArea !== undefined) push(' ip ospf ' + ((v.ospf && v.ospf.pid) || 1) + ' area ' + i.ospfArea);
       if (!i.parent && !i.virtual) { push(' duplex ' + (i.duplex || 'auto')); push(' speed ' + (i.speed || 'auto')); }
       (i.extra || []).forEach(t => push(' ' + t));

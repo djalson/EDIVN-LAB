@@ -658,8 +658,20 @@ GLOBAL_EXTRA.forEach(([spec, desc, kind]) => {
 def('C', 'no cdp run', 'Enable CDP', function (a, rest, o, r) { addExtra(this, 'global', 'no cdp run'); delExtra(this, 'global', 'cdp run'); this.mut(r, 'cfg'); });
 
 /* ------------------------------------------------------------------ sous-mode : repli sur les commandes globales (comme IOS) */
+/* « no » suivi de la commande complète, valeur comprise (« no ip ospf hello-interval 5 ») : IOS l'accepte et ignore la valeur.
+   On ne l'admet que si la forme sans « no » est elle-même valide : « no shutdown abc » reste une erreur. */
+function noWithValue(sess, toks) {
+  if (toks.length < 4 || !/^no$/i.test(toks[0]) || 'CILVADR'.indexOf(sess.mode) < 0) return toks;
+  const m = I.resolve(sess, toks, sess.mode).err ? (I.resolve(sess, toks, 'C').err ? null : 'C') : sess.mode; if (m) return toks;
+  for (const mode of [sess.mode, 'C']) {
+    if (I.resolve(sess, toks.slice(1), mode).err) continue;
+    for (let k = 1; k <= 2 && toks.length - k >= 3; k++) { const t = toks.slice(0, toks.length - k); const r = I.resolve(sess, t, mode); if (!r.err && /^no$/i.test(r.def.parts[0])) return t; }
+  }
+  return toks;
+}
 const dispatch0 = E.IosShell.prototype.dispatchLine;
 E.IosShell.prototype.dispatchLine = function (toks, line, tk, res) {
+  toks = noWithValue(this, toks);
   if (['I', 'L', 'V', 'A', 'D', 'R'].indexOf(this.mode) >= 0 && !/^do$/i.test(toks[0])) {
     const own = I.resolve(this, toks, this.mode);
     if (own.err) { const glob = I.resolve(this, toks, 'C'); if (!glob.err || (own.err === 'invalid' && !I.isRealUnsupported(this, toks, this.mode) && !/^no$/i.test(toks[0]) && I.isRealUnsupported(this, toks, 'C'))) { this.mode = 'C'; this.ctx = {}; } }

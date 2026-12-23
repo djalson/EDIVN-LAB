@@ -42,6 +42,9 @@ ok(/IP addresses may not be configured on L2 links/.test(text(open('SW-T1', ['co
   s.exec('router rip'); s.exec('end'); ok(s.prompt() === 'R-LB3#', '« end » revient au mode privilégié'); s.exec('conf t'); ok(REFUS.test(text(s.exec('blabla'))), 'le mode non géré ne survit pas à « end »');
   ok(JSON.stringify(s.d.routes || []) === before, 'aucune route modifiée'); }
 
+/* « no » + commande complète : la valeur est acceptée, comme sur IOS */
+{ const s = open('R-LB3', ['conf t', 'interface g0/0', 'ip ospf hello-interval 5'], T.mk(SIM.buildHealthyWorld({ seed: 1 }))); const i = s.d.ifaces['GigabitEthernet0/0']; ok(i.ospfHello === 5, 'hello-interval 5 posé'); ok(!REFUS.test(text(s.exec('no ip ospf hello-interval 5'))) && i.ospfHello === undefined, '« no ip ospf hello-interval 5 » rétablit la valeur par défaut'); ok(REFUS.test(text(s.exec('no shutdown abc'))), '« no shutdown abc » reste une erreur'); }
+
 /* depuis un sous-mode, une commande globale réelle mais non modélisée est reconnue, comme les commandes globales gérées */
 { const s = open('R-LB3', ['conf t', 'interface g0/0'], T.mk(SIM.buildHealthyWorld({ seed: 1 }))); ok(/non gérée/.test(text(s.exec('router rip'))) && s.prompt() === 'R-LB3(config)#', '« router rip » depuis une interface');
   const v = open('SW-T2', ['conf t', 'interface f0/5'], T.mk(SIM.buildHealthyWorld({ seed: 1 }))); ok(REFUS.test(text(v.exec('blabla'))) && v.prompt() === 'SW-T2(config-if)#', 'une faute dans un sous-mode y reste'); }
