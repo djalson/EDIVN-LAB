@@ -57,6 +57,8 @@ UI.app('browser', {
         if (win.closed) return;
         const r = WEB.fetch(W, desk.devId, url, { noCache: !!o.fresh, ignoreTls: !!o.ignoreTls }); desk.env.advance(1);
         const okObs = !!r.ok && !r.blocked && !(r.tls && r.tls.ok === false); desk.env.obs('http:' + desk.devId + ':' + url, okObs, { status: r.status, err: r.err });
+        /* page affichée après une alerte de certificat ignorée : cela ne prouve pas un site sain, mais bien que l'adresse et le port répondent */
+        if (r.ok && !okObs && !r.viaProxy) { const u = WEB.parseUrl(url); if (u && U.isIP(u.host)) desk.env.obs('connect:' + desk.devId + ':' + u.host + ':' + u.port, true); }
         desk.act('Navigateur : ' + url + (r.err ? ' — échec (' + SIM.codes.text(r.errCode || r.err, 'trace') + ')' : ' — HTTP ' + r.status), { kind: 'ui' });
         const finalUrl = r.finalUrl || r.url || url;
         if (!o.noPush) { hist.splice(pos + 1); hist.push({ url: finalUrl }); pos = hist.length - 1; } else if (o.noPush && hist[pos]) hist[pos].url = finalUrl;
