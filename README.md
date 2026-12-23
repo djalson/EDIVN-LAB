@@ -101,6 +101,7 @@ node tests/personas.js        # série d'essais par « apprenants » simulés �
 node tests/all.js             # BATTERIE COMPLÈTE (build + moteur + émulateurs + interface + singe) → docs/RAPPORT-TESTS.md
 node tests/all.js --quick     # idem sans le test « singe »
 node tests/ui/entry.js        # écran d'entrée 3D (Playwright ; lit dist/, donc reconstruire avant)
+node tools/vitrine.js         # refait les images de docs/img et le GIF de démonstration depuis dist/ (images, demo ; ffmpeg requis pour le GIF)
 ```
 Identifiants de jeu : `docs/` ne les liste pas ; ils sont dans « **Mots de passe de l'infra** » (accueil, ou bouton Identifiants en jeu ; chaque valeur se copie d'un clic) ; l'adressage attendu de chaque machine et le tableau de brassage (prise murale → port de commutateur, VLAN) sont dans la fiche de l'infra, onglets « **Plan d'adressage** » et « **Brassage** » (accueil, ou bouton Adressage en jeu) (comptes génériques `tssr`, `Administrateur`, `tech`).
 Architecture : `src/engine` (moteur sans DOM) · `src/content` (monde + pannes + compétences) · `src/emu` (terminaux)

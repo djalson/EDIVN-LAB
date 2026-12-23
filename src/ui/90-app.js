@@ -185,7 +185,7 @@ P.begin = function (opts) {
   const hintsBox = h('div'); const guide = h('div'); const log = h('div.actlog');
   const guideCard = m.mode.steps ? h('div.card', h('h3', 'Assistant pas à pas'), guide) : null;
   const hintsCard = h('div.card.hintscard', h('h3', 'Indices'), hintsBox);
-  const side = h('div.side', ticket, guideCard, hintsCard, h('div.card', h('h3', 'Journal de vos actions'), log));
+  const side = h('div.side', ticket, guideCard, hintsCard, h('div.card', h('h3', 'Journal de tes actions'), log));
   const tabs = h('div.tabs', { role: 'tablist', 'aria-label': 'Sites et équipements ouverts' }); const view = h('div.view');
   /* beaucoup d'onglets ouverts : la rangée défile, à la molette aussi */
   tabs.addEventListener('wheel', ev => { if (!ev.deltaX && tabs.scrollWidth > tabs.clientWidth) { tabs.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
