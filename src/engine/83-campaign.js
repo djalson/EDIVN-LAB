@@ -39,7 +39,7 @@ C.extraDevs = n => { const out = []; C.ext().forEach(c => { if (n === undefined 
 /* équipements nommés par une panne instanciée (injection, corrections, sondes, ticket) */
 let devIds = null;
 C.devsOf = function (inst) {
-  if (!devIds) { devIds = Object.keys(SIM.buildHealthyWorld().dev); C.extraDevs().forEach(d => { if (devIds.indexOf(d) < 0) devIds.push(d); }); }
+  if (!devIds) { devIds = Object.keys(SIM.buildHealthyWorld({ devicesOnly: true }).dev); C.extraDevs().forEach(d => { if (devIds.indexOf(d) < 0) devIds.push(d); }); }
   const js = JSON.stringify([inst.inject, inst.fix, inst.fixes, inst.probes, inst.roots, inst.ticket && inst.ticket.from, inst.verify]);
   const words = new Set(js.match(/[A-Za-z0-9-]+/g));   /* mots entiers : « PC-01 » n'est pas trouvé dans « PC-010 » */
   return devIds.filter(id => words.has(id));
