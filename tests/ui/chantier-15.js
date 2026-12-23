@@ -55,20 +55,25 @@ const SECU = 'computer|Stratégies/Paramètres Windows/Paramètres de sécurité
   chk('option de priorité : ni Activé ni Désactivé choisi → la boîte le demande', /Choisissez Activé ou Désactivé/.test(await win().innerText())); await box('Activé').first().check(); await btn('OK');
   await entry(SECU + 'Journal des événements', 'Taille maximale du journal de sécurité'); await box('Définir ce paramètre').check(); await win().locator('input[type=text]').fill('9999999'); await btn('OK');
   chk('taille du journal : une valeur hors bornes est refusée', /entre 64 et 4194240/.test(await win().innerText())); await win().locator('input[type=text]').fill('4 194 240'); await btn('OK');
+  /* le champ reste grisé tant que « Définir » n'est pas coché ; les dossiers intermédiaires se parcourent sans erreur */
+  await entry(SECU + 'Journal des événements', 'Taille maximale du journal de sécurité'); await box('Définir ce paramètre').uncheck(); chk('« Définir » décoché : la valeur est grisée', await win().locator('input[type=text]').isDisabled()); await p.keyboard.press('Escape'); await wait(150);
+  chk('Échap annule la boîte sans rien changer', await p.evaluate(() => topMmc('SRV-DC1').children.length === 0) && /4194240 kilo-octets/.test(await win().innerText()));
+  for (const k of ['computer', 'computer|Stratégies', 'computer|Stratégies/Paramètres Windows']) await tree('SRV-DC1', k); chk('éditeur de GPO : un dossier intermédiaire liste ses sous-dossiers', /Paramètres de sécurité/.test(await win().innerText())); await tree('SRV-DC1', SECU + 'Journal des événements');
   chk('taille du journal affichée en kilo-octets', /4194240 kilo-octets/.test(await win().innerText())); await shot('taille-journal');
   await p.evaluate(() => topMmc('SRV-DC1').close(true)); await wait(150);
   /* GPO-WEF-Sources : créée et liée depuis l'OU */
   await p.evaluate(() => { const w = topMmc('SRV-DC1'); w.mmc.tree.select('c:OU=Domain Controllers,DC=toulouse,DC=local', true); }); await win().locator('text=Créer un objet GPO dans ce domaine').first().click(); await wait(200);
   await win().locator('input[type=text]').fill('GPO-WEF-Sources'); await btn('OK'); await editGpo('GPO-WEF-Sources');
   await entry('computer|Stratégies/Modèles d’administration/Composants Windows/Transfert d’événements', 'Gestionnaire d’abonnements cible'); await box('Activé').check(); await btn('Afficher…');
-  await win().locator('input[type=text]').fill('Server=http://srv-fic.toulouse.local:5985/wsman/SubscriptionManager/WEC,Refresh=60'); await btn('OK'); await shot('gestionnaire-abonnements'); await btn('OK');
+  await wait(100); await p.keyboard.type('Server=http://srv-fic.toulouse.local:5985/wsman/SubscriptionManager/WEC,Refresh=60'); await p.keyboard.press('Enter'); await wait(200); await shot('gestionnaire-abonnements');
+  chk('saisie au clavier, Entrée valide, et le clavier revient à la boîte parente', /Afficher/.test(await p.evaluate(() => document.activeElement.textContent))); await btn('OK');
   chk('Gestionnaire d’abonnements cible : Activé', /Activé/.test(await win().locator('.lvr', { hasText: 'Gestionnaire d’abonnements' }).innerText()));
   await p.evaluate(() => topMmc('SRV-DC1').close(true)); await wait(150);
   await tree('SRV-DC1', 'g:GPO5'); await win().locator('.ttab', { hasText: 'Paramètres' }).click(); await wait(150);
   chk('rapport de la GPO : valeurs lisibles, pas de code interne', /Succès et échec/.test(await win().innerText()) && !/audit\.adv|\bSF\b/.test(await win().innerText())); await shot('rapport-gpo');
   /* groupe des lecteurs de journaux */
   await open('SRV-DC1', 'aduc'); await tree('SRV-DC1', 'CN=Builtin,' + ROOT); await win().locator('.lvr', { hasText: 'Lecteurs des journaux' }).dblclick(); await wait(200); await win().locator('.ttab', { hasText: 'Membres' }).click(); await btn('Ajouter…');
-  await win().locator('textarea').fill('SERVICE RÉSEAU'); await btn('OK'); chk('ADUC : SERVICE RÉSEAU affiché avec son autorité', /SERVICE RÉSEAU\s+—\s+AUTORITE NT/.test(await win().innerText())); await shot('lecteurs-journaux'); await btn('OK');
+  await win().locator('textarea').fill('service r'); await btn('OK'); await wait(150); chk('ADUC : SERVICE RÉSEAU affiché avec son autorité', /SERVICE RÉSEAU\s+—\s+AUTORITE NT/.test(await win().innerText())); await shot('lecteurs-journaux'); await btn('OK');
 
   /* ---- 3. collecteur */
   await logon('SRV-FIC'); await open('SRV-FIC', 'eventvwr'); await tree('SRV-FIC', 'subs');
@@ -77,7 +82,10 @@ const SECU = 'computer|Stratégies/Paramètres Windows/Paramètres de sécurité
   await p.evaluate(() => { const w = topMmc('SRV-FIC'); w.focus && w.focus(); }); await win().locator('text=Créer un abonnement…').first().click(); await wait(250);
   await btn('OK'); chk('abonnement sans nom refusé', /Entrez un nom/.test(await win().innerText()));
   await win().locator('input[type=text]').first().fill('WEF-DC-Securite'); await btn('OK'); chk('abonnement sans ordinateur source refusé', /au moins un groupe/.test(await win().innerText()));
-  await btn('Sélectionner des groupes d’ordinateurs…'); await btn('Ajouter des ordinateurs du domaine…'); await win().locator('textarea').fill('Contrôleurs de domaine'); await btn('OK'); await btn('OK');
+  await btn('Sélectionner des groupes d’ordinateurs…'); await btn('Ajouter des ordinateurs du domaine…'); 
+  await win().locator('textarea').fill('zzz'); await btn('OK'); chk('nom inconnu : refusé', /Aucun objet nommé/.test(await win().innerText())); await btn('OK'); await win().locator('textarea').fill('controleurs'); await btn('OK'); await wait(150);
+  chk('sélecteur d’objets : le début du nom suffit, sans accent', /Contrôleurs de domaine/.test(await win().innerText())); await btn('Ajouter des ordinateurs du domaine…'); await win().locator('textarea').fill('srv-'); await btn('OK'); await wait(150);
+  chk('plusieurs objets possibles : la liste est proposée', /Noms multiples trouvés/.test(await win().innerText()) && /SRV-DC1/.test(await win().innerText())); await btn('Annuler'); await btn('Annuler'); await btn('OK');
   await btn('Sélectionner des événements…'); await win().locator('input[type=text]').fill(IDS); await btn('OK'); await btn('Avancé…'); await box('Minimiser la latence').check(); await btn('OK');
   chk('résumé de l’abonnement : groupe, ID et latence', /TOULOUSE\\Contrôleurs de domaine/.test(await win().innerText()) && /4727, 4728, 4729, 4730/.test(await win().innerText()) && /Minimiser la latence/.test(await win().innerText())); await shot('abonnement'); await btn('OK');
   chk('abonnement listé, actif, sans source pour l’instant', /WEF-DC-Securite/.test(await win().innerText()) && await p.evaluate(() => SIM_APP.run.W.dev['SRV-FIC'].win.wec.subs[0].ids.length === 13));

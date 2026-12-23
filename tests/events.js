@@ -21,6 +21,7 @@ for (const type of ['call_extra', 'second', 'colleague']) for (const id of mains
   let st = m.status(); if (st.total !== 2 || st.status !== 'active') { bad.push(tag + ' : statut après déclenchement ' + st.status); continue; }
   F.runSteps(m.W, fixOf(m.parts[0]), { inst: m.parts[0] }); m.W.touch('t'); st = m.status(); if (st.solved !== 1) { bad.push(tag + ' : après réparation du ticket, résolues = ' + st.solved); continue; }
   const c = m.close(); if (c.ok) { bad.push(tag + ' : clôture acceptée sans la panne ajoutée'); continue; }
+  if (type === 'colleague' ? !/collègue a modifié/.test(c.message) : c.message.indexOf(m.extras[0].ticket.subject) < 0) { bad.push(tag + ' : le refus ne dit pas quelle demande reste ouverte'); continue; }
   F.runSteps(m.W, fixOf(m.extras[0]), { inst: m.extras[0] }); m.W.touch('t'); st = m.status(); if (st.solved !== 2) { bad.push(tag + ' : panne ajoutée non réparée par sa correction'); continue; }
   if (m.debrief().fault.parts.length !== 2) { bad.push(tag + ' : débrief'); continue; }
   good++;
