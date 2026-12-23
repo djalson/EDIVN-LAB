@@ -34,9 +34,10 @@ US.debrief = function (app, m, rec, d, r, B) {
       pg.levelUps.length ? h('div.dhup', '★ Niveau ' + pg.levelUps[pg.levelUps.length - 1] + ' atteint') : null);
   }
   /* actions : une principale, deux discrètes */
-  const main = m.camp ? B.next : B.replay;
+  /* réussi : on passe au ticket suivant ; raté : on propose d'abord de le rejouer */
+  const main = m.camp ? B.next : r.passed && B.fresh ? B.fresh : B.replay;
   if (main && main.classList) { main.classList.add('primary', 'dgo'); }
-  const second = [m.camp ? B.replay : null, B.home].filter(Boolean);
+  const second = [m.camp || main === B.fresh ? B.replay : B.fresh, B.home].filter(Boolean);
   second.forEach(b => { if (b.classList) b.classList.remove('primary'); });
   const hero = h('section.dhero.' + state,
     h('div.dhres',

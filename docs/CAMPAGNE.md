@@ -65,7 +65,7 @@ Une panne ratée, abandonnée, ou réparée sans avoir identifié la cause racin
 Après un ticket **résolu**, avant le débrief, le joueur remplit la fiche. Chrono arrêté.
 
 - Ticket à une panne : **cause racine** et **correction durable**. Ticket à plusieurs pannes : une question de cause par panne.
-- 4 propositions + « Je ne sais pas ». La bonne réponse est le champ `cause` (ou `solution`) de la panne jouée ; les autres sont ceux de pannes voisines (mêmes compétences, mêmes équipements, même chapitre), instanciées sur les mêmes machines.
+- 4 propositions + « Je ne sais pas ». La bonne réponse est le champ `cause` (ou `solution`) de la panne jouée ; les autres sont d'abord les fausses réponses écrites pour cette panne (`src/content/34-decoys.js`), puis, s'il en manque, celles de pannes voisines (mêmes compétences, mêmes équipements, même chapitre), instanciées sur les mêmes machines. Une fausse réponse explique le symptôme du ticket sans être défendable après enquête ; `tests/coherence.js` le contrôle. Le même fichier donne une version courte des bonnes réponses, pour qu'elles ne se repèrent pas à leur longueur.
 - Pas de fiche pour un abandon ou un temps écoulé : le débrief donne la cause.
 
 ### Barème
@@ -83,7 +83,9 @@ Le jeu notait déjà la **manière** (indices, actions dangereuses, coupures inu
 
 ## Critère de clôture
 
-Chaque ticket affiche maintenant « Pour clôturer : … » : le texte déclaré par la panne (`verifyText`) ou, à défaut, le critère par défaut du moteur dit en clair (un test réussi depuis le poste du demandeur après la correction). `SIM.report.closeText`.
+Chaque ticket affiche maintenant « Pour clôturer : … » : le texte déclaré par la panne (`verifyText`) ou, à défaut, le critère par défaut du moteur dit en clair (un test réussi depuis le poste du demandeur après la correction). `SIM.report.closeText`. L'essai doit ressembler à la plainte : un ping ne prouve ni un accès SSH, ni une GPO reçue ; un accès qui devait être fermé se prouve par son refus. `tests/closing.js` rejoue cet essai sur chaque situation.
+
+Fin d'un ticket hors campagne : « Ticket suivant » (même niveau, même mode) s'il est réussi, « Rejouer cet incident » sinon, et toujours « Retour à l'accueil ».
 
 ## Profils
 

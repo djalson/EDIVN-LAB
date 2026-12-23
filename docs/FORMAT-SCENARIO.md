@@ -27,7 +27,7 @@ Le catalogue complet à jour est exporté par « Exporter tout le catalogue ».
 | `traps` | recommandé | pièges listés au débrief |
 | `optimal` | recommandé | chemin optimal pour la comparaison du débrief |
 | `vary` | non | variantes tirées par la graine ; `{{x.champ}}` dans tout le scénario |
-| `verify` | non | observations requises pour valider la résolution (sinon dérivées des sondes) |
+| `verify` | non | observations requises pour valider la résolution (sinon dérivées des sondes : `F.VERIFY_BY_PROBE`). Un motif qui commence par « ! » attend un échec (accès refusé). Clés ajoutées : `write:<machine>:<compte>:<fichier>`, `run:<machine>:<script>`, `alert:<pare-feu>:<SID>`, `block:<pare-feu>:<adresse>` |
 
 ## Étapes (`inject`, `fix`, `workarounds`)
 `set` (chemin de modèle) · `del` · `push` · `wall` · `unplug` · `replug` · `renew` · `release` · `flushdns` · `svc` ·

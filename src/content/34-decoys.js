@@ -1057,7 +1057,7 @@ A('multi_intranet', '', null, 'Corriger la ligne fautive d’Apache, le redémar
 A('ospf_lan_network', '', 'Sur {{m.dev}}, l’instruction « network » du réseau local est absente ou fausse : ce réseau n’est plus annoncé aux autres routeurs.', 'Rétablir sur {{m.dev}} l’instruction network du réseau local, avec le bon masque et la bonne zone.');
 A('ospf_default_route', 'originate', 'La commande « default-information originate » a disparu de R-LB1 : il n’annonce plus la route par défaut.', 'Remettre default-information originate dans router ospf 1, sur R-LB1.');
 A('ospf_default_route', 'static', 'La route statique par défaut de R-LB1 a disparu : sans elle, OSPF n’a rien à annoncer.', 'Recréer la route par défaut de R-LB1 vers l’opérateur (192.0.2.5).');
-A('ospf_default_route', 'nexthop', 'La route par défaut de R-LB1 vise 192.0.2.9, hors du lien opérateur : elle n’est ni installée, ni annoncée.', 'Remplacer le prochain saut faux de la route par défaut de R-LB1 (192.0.2.5).');
+A('ospf_default_route', 'nexthop', 'La route par défaut de R-LB1 vise 192.0.2.9, hors du lien opérateur : elle n’est ni installée, ni annoncée.', 'Corriger la route par défaut de R-LB1 : son prochain saut doit être 192.0.2.5.');
 A('ospf_default_route', 'passive', 'Toutes les interfaces de R-LB1 sont passées en « passive » : il n’a plus aucun voisin OSPF.', 'Remettre no passive-interface sur les deux liens de R-LB1 vers l’anneau.');
 A('ospf_routerid_dup', '', '{{m.dev}} a reçu le router-id de {{m.other}} avec sa configuration : deux voisins ne peuvent pas avoir le même.', null);
 A('ospf_area_mismatch', '', null, 'Remettre le lien R-LB3 – R-LB6 en zone 1 des deux côtés, puis vérifier le voisinage.');
@@ -1127,6 +1127,8 @@ A('ec_member_mismatch', 'cb-gi2-access', 'Un port membre de SW-CB est passé en 
 A('ec_member_mismatch', 'cb-both-native', 'Le VLAN natif des ports membres de SW-CB n’est plus celui du Port-channel : les ports sont suspendus.', null);
 A('px_cascade', '', 'Trois causes cumulées : une entrée invalide dans la Blacklist, le réseau des postes absent des « Allowed subnets », et l’accès par défaut du filtre à « deny ».', 'Corriger la Blacklist, ajouter 10.10.0.0/16 aux Allowed subnets et remettre l’accès par défaut sur allow.');
 A('snort_cascade', '', 'Trois causes cumulées : l’instance WAN est arrêtée, HOME_NET a une mauvaise adresse, et Snort bloque la destination au lieu de la source.', null);
+A('ad_disabled', '', 'Le compte a été désactivé dans Active Directory.', null);
+A('ad_acct_expired', '', 'La date d’expiration du compte est dépassée.', 'Modifier « Le compte expire » : choisir une nouvelle date ou « Jamais ».');
 A('dc_journal', 'maint', 'La réinitialisation a été traitée par SRV-DC3 : l’événement 4724 n’existe que dans son journal, au nom de adm-maint.', 'Lire l’événement 4724 sur SRV-DC3, puis désactiver adm-maint.');
 A('dc_journal', 'stage', 'La réinitialisation a été traitée par SRV-DC3 : l’événement 4724 n’existe que dans son journal, au nom de adm-stage.', 'Lire l’événement 4724 sur SRV-DC3, puis désactiver adm-stage.');
 A('dc_journal', 'presta', 'La réinitialisation a été traitée par SRV-DC3 : l’événement 4724 n’existe que dans son journal, au nom de adm-presta.', 'Lire l’événement 4724 sur SRV-DC3, puis désactiver adm-presta.');
