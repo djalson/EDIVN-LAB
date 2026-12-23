@@ -92,19 +92,27 @@ const cRepl = fn => (ctx, P) => { const c = K.adCtx(ctx); if (c.err) return c; c
 const at = (ctx, age) => (age === null ? null : new Date(ctx.W.now().getTime() - age * 1000));
 K.def('Get-ADReplicationPartnerMetadata', { p: ['target', 'scope', 'partition', 'partnertype', 'server'], pos: ['target'], sw: [] }, cRepl((ctx, l, dn, A) => ({ __t: 'adrepl', LastReplicationResult: l.code, LastReplicationSuccess: at(ctx, l.age), Partition: 'DC=' + A.domain.split('.').join(',DC='), Partner: dn, PartnerType: 'Inbound', Server: R.fqdn(l.dst) })));
 K.def('Get-ADReplicationFailure', { p: ['target', 'scope', 'server'], pos: ['target'], sw: [] }, cRepl((ctx, l, dn) => (l.ok ? null : { __t: 'adreplf', FailureType: 'Link', LastError: l.code, Partner: dn, Server: R.fqdn(l.dst) })));
-K.def('Remove-ADUser', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, (ctx, P) => {
+const removeUser = (ctx, P) => {
+  /* plusieurs comptes reçus par le tube : tous traités, une erreur n'arrête pas les suivants */
+  if (P.identity === undefined && ctx.input.length > 1) {
+    const all = ctx.input.map(o => removeUser(Object.assign({}, ctx, { input: [o] }), P));
+    return { objs: [], mutated: all.some(r => r.mutated), errLines: [].concat(...all.map(r => r.err || [])) };
+  }
   const c = K.adCtx(ctx); if (c.err) return c; const id = String(K.idOf(P.identity !== undefined ? P.identity : ctx.input[0]) || ''); const inp = typeof (P.identity || ctx.input[0]) === 'object' ? (P.identity || ctx.input[0]).SamAccountName : id;
   if (!K.adAdmin(ctx, c.A)) return K.adDenied(ctx, id); const u = AD.userOf(c.A, inp || id); if (!u) return K.adNotFound(ctx, id, 'ADUser');
   if (lc(u.sam) === 'administrateur') return { err: K.psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + id + ':ADUser) [Remove-ADUser], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.RemoveADUser', ctx.text) };
   SIM.audit.dropUser(c.A, u); K.adAudit(ctx, c.dev, 4726, u.sam); ctx.s.env.touch('aduser'); return { objs: [], mutated: true };
-});
+};
+K.def('Remove-ADUser', { p: ['identity', 'confirm', 'server'], pos: ['identity'], sw: ['confirm'] }, removeUser);
 K.confirm('remove-aduser', { force: false, plan: (ctx, P) => {
-  const v = P.identity !== undefined ? P.identity : ctx.input[0]; const c = K.adCtx(ctx); if (c.err || !K.adAdmin(ctx, c.A)) return null; const u = AD.userOf(c.A, String((v && typeof v === 'object' ? v.SamAccountName : v) || '')); return u ? { steps: [{ target: 'CN=' + u.name + ',' + u.ou, P: { identity: u.sam } }] } : null;
+  const c = K.adCtx(ctx); if (c.err || !K.adAdmin(ctx, c.A)) return null; const ids = P.identity !== undefined ? [P.identity] : ctx.input;
+  const steps = ids.map(v => { const id = String((v && typeof v === 'object' ? v.SamAccountName : v) || ''); const u = AD.userOf(c.A, id); return u ? { target: 'CN=' + u.name + ',' + u.ou, P: { identity: u.sam } } : { target: id, silent: true, P: { identity: id } }; });
+  return steps.some(x => !x.silent) ? { steps } : null;
 } });
 
 /* ------------------------------------------------------------------ installation du rôle et promotion */
 U.av('ps-install-feature', 'Install-WindowsFeature : colonnes Success / Restart Needed / Exit Code / Feature Result d’après la documentation ; noms français des fonctionnalités installées reconstitués.');
-const featErr = (ctx, n) => ({ err: K.psError(ctx.name, U.av('ps-install-feature-unknown', 'Le simulateur n’installe que le rôle AD-Domain-Services (avec ses outils). Fonctionnalité demandée : ' + n + '.'), 'InvalidArgument: (' + n + ':Object) [Install-WindowsFeature], Exception', 'NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) });
+const featErr = (ctx, n) => ({ err: K.psError(ctx.name, U.av('ps-install-feature-unknown', 'Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : ' + n + '.'), 'InvalidArgument: (' + n + ':Object) [Install-WindowsFeature], Exception', 'NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) });
 K.def('Install-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw: ['includemanagementtools', 'includeallsubfeature', 'restart', 'confirm'] }, (ctx, P) => {
   const d = ctx.d; const names = K.listOf(P.name).map(String); if (!names.length) return K.badArg(ctx, 'le paramètre -Name est obligatoire');
   /* module ServerManager : absent d'un poste client sans les outils d'administration */
@@ -112,6 +120,7 @@ K.def('Install-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw
   if (!/server/i.test(d.os || '')) return { err: K.psError(ctx.name, U.av('ps-install-feature-client', 'Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client.'), 'DeviceError: (localhost:String) [Install-WindowsFeature], Exception', 'WindowsServer_NotSupported_ClientSKU,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) };
   if (P.computername && lc(P.computername) !== lc(d.name)) return K.badArg(ctx, 'le simulateur n’installe un rôle que sur la machine de la console (sans -ComputerName)');
   if (!ctx.s.elevated) return { err: K.psError(ctx.name, 'Accès refusé', 'PermissionDenied: (localhost:String) [Install-WindowsFeature], Exception', 'DISMAPI_Error__Failed_To_Enable_Updates', ctx.text) };
+  const other = names.length === 1 && W_.features && W_.features[lc(names[0])]; if (other) return other(ctx, P);   /* rôle ajouté par un autre chapitre (src/emu/16-wds-cmd.js) */
   const bad = names.find(n => lc(n) !== 'ad-domain-services'); if (bad) return featErr(ctx, bad);
   const had = !!(d.win.features && d.win.features['AD-Domain-Services']) || !!d.win.ad; const tools = !!P.includemanagementtools;
   if (!had) { d.win.features = Object.assign({}, d.win.features, { 'AD-Domain-Services': true }); ctx.s.env.advance(90); ctx.s.env.touch('feature'); }

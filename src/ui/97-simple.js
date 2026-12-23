@@ -57,7 +57,7 @@ US.debrief = function (app, m, rec, d, r, B) {
   /* ce qu'il fallait trouver : la panne, et ta fiche quand il y en a une */
   const report = B.report ? [].concat(B.report).filter(x => x && x.classList && x.classList.contains('dfiche'))[0] : null;
   const found = h('section.dfound' + (report ? '.two' : ''),
-    h('div.dfcol', h('h2', d.fault.parts.length > 1 ? 'Les pannes' : 'La panne'), B.causeCard),
+    h('div.dfcol', h('h2', d.fault.parts.length > 1 ? 'Les pannes' : m.parts[0].kind === 'setup' ? 'Le chantier' : 'La panne'), B.causeCard),
     report ? h('div.dfcol', h('h2', 'Ta fiche'), report) : null);
   const seed = h('div.muted.dseed', 'Graine de l’incident : ', h('code', m.seed), ' ', B.exp);
   const failed = !r.passed;

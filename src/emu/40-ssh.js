@@ -22,7 +22,7 @@ function keyTypeOf(dev) { return dev.kind === 'linux' ? 'ED25519' : 'RSA'; }
 function hostKey(W, fromId, ip, dev) { const m = SIM.sec ? SIM.sec.mitm(W, fromId, ip) : null; const type = keyTypeOf(dev); return { mitm: m, type, fpr: fingerprint(m ? m.id : dev.id, type) }; }
 const KH = (s, flavor) => (flavor === 'win' ? 'C:\\Users\\' + String(s.user || (s.d.user || 'tssr')).replace(/^.*\\/, '') + '\\.ssh\\known_hosts' : ((SIM.lx.user(s.d, s.euser()) || {}).home || '/root') + '/.ssh/known_hosts');
 
-const USAGE = ['usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]', '           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]', '           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]', '           [-J destination] [-L address] [-l login_name] [-m mac_spec]', '           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]', '           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]', '           destination [command [argument ...]]'];
+const USAGE = ['usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]', '           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]', '           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]', '           [-J destination] [-L address] [-l login_name] [-m mac_spec]', '           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]', '           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]', '           destination [command [argument ...]]', '       ssh [-Q query_option]'];
 
 function parseSsh(a) {
   const o = { port: 22, user: null, host: null, cmd: [], opts: {}, quiet: false, identity: null };
@@ -86,7 +86,7 @@ function openRemote(s, dev, user, host, cip, probe, cmd, flavor) {
 
 E.sshCommand = function (s, a, o, r, flavor) {
   const W = s.W; const opt = parseSsh(a);
-  if (opt.err) { o.l('ssh: ' + opt.err, 'e'); USAGE.forEach(t => o.l(t)); return 255; }
+  if (opt.err) { o.l(flavor === 'lx' ? opt.err.replace(/^O/, 'o') : 'ssh: ' + opt.err, 'e'); USAGE.forEach(t => o.l(t)); return 255; }
   if (!opt.host) { USAGE.forEach(t => o.l(t)); return 255; }
   const host = opt.host; const port = opt.port || 22;
   const user = opt.user || (flavor === 'win' ? String(s.user || 'user').replace(/^.*\\/, '') : s.user);
@@ -159,6 +159,7 @@ function hostChanged(o, s, flavor, ip, kt, fpr) {
 E.sshKeygen = function (s, a, o, r, flavor) {
   const known = (s.d._rt.knownHosts = s.d._rt.knownHosts || {}); const file = KH(s, flavor); const val = f => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; }; const ips = Object.keys(known);
   const key = h => (U.isIP(h) ? h : (() => { const q = N.resolve(s.W, s.devId, h || '', { noCache: true }); return q.ok ? q.ip : h; })()); const bits = t => (t === 'RSA' ? 2048 : 256); const typeAt = ip => { const w = N.findOwner(s.W, ip); return w ? keyTypeOf(w.dev) : 'ED25519'; };
+  const kt0 = val('-t'); if (kt0 !== undefined && !/^(rsa|ecdsa|ed25519|ecdsa-sk|ed25519-sk)$/.test(kt0)) { o.l('unknown key type ' + kt0, 'e'); return 255; }
   if (a.indexOf('-R') >= 0) { const h = val('-R'); if (!h) { o.l('ssh-keygen: option requires an argument -- R', 'e'); return 1; } const k = key(h); if (!known[k]) { o.l('Host ' + h + ' not found in ' + file); return 0; } o.l('# Host ' + h + ' found: line ' + (ips.indexOf(k) + 1)); delete known[k]; o.l(file + ' updated.'); o.l('Original contents retained as ' + file + '.old'); return 0; }
   if (a.indexOf('-F') >= 0) { const h = val('-F'); const k = key(h); if (!known[k]) return 1; o.l('# Host ' + h + ' found: line ' + (ips.indexOf(k) + 1)); o.l(k + ' ' + typeAt(k) + ' ' + known[k]); return 0; }
   const f = val('-f') || (a.find(x => /^-lf$|^-l.*f$/.test(x)) ? a[a.length - 1] : undefined);

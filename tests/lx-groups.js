@@ -11,7 +11,8 @@ ok(q('usermod -aG techs tech') === '' && grp().split(':')[3].split(',').filter(x
 ok(/does not exist/.test(q('usermod -aG techs fantome')) && /does not exist/.test(q('usermod -aG nogrp tech')), 'utilisateur ou groupe inconnu : erreur réelle');
 ok(/non gérée/.test(q('usermod -s /bin/sh tech')) && /non gérée/.test(q('usermod -G techs tech')), 'options non gérées : signalées, jamais ignorées en silence');
 ok(/Done\./.test(q('adduser tech techs')), 'adduser <user> <groupe>');
-const std = SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'tssr', tty: 'tty2' }); ok(/Permission denied/.test(std.exec('usermod -aG techs tech').out.map(x => x.t).join('')), 'sans sudo : Permission denied');
+const std = SIM.emu.openLxShell(env, 'SRV-LNX', { user: 'tssr', tty: 'tty2' }); const st_ = c => std.exec(c).out.map(x => x.t).join('');
+ok(/command not found/.test(st_('usermod -aG techs tech')) && /Permission denied/.test(st_('/usr/sbin/usermod -aG techs tech')), 'sans sudo : /usr/sbin n’est pas dans le PATH d’un compte ordinaire ; par son chemin complet, Permission denied');
 /* ACL : sans masque explicite le masque est recalculé ; avec m:: il est imposé ; -n l'empêche */
 const f = SIM.buildHealthyWorld({ seed: 1 }); const e2 = T.mk(f); const s2 = SIM.emu.openLxShell(e2, 'SRV-LNX', { user: 'root', tty: 'tty1' });
 s2.exec('mkdir /srv/t'); s2.exec('chmod 750 /srv/t'); s2.exec('setfacl -m u:tech:rwx /srv/t'); ok(/mask::rwx/.test(s2.exec('getfacl /srv/t').out.map(x => x.t).join('\n')), 'setfacl -m u:tech:rwx : masque recalculé à rwx');

@@ -13,8 +13,6 @@ add('ps', 'Fichiers', { 'Get-FileHash': ['Empreinte d’un fichier (SHA256 par d
 add('ps', 'Comptes et groupes locaux', { 'Remove-LocalUser': ['Supprime un compte local', 'Remove-LocalUser'] });
 add('bash', 'Utilisateurs et sessions', {
   'ssh-keygen': ['Empreinte d’une clé (-l -f fichier), oubli d’une clé d’hôte (-R hôte), recherche (-F hôte)', 'ssh-keygen -F 10.10.10.30'],
-  passwd: ['Change un mot de passe : le sien, ou celui d’un autre avec sudo', 'passwd'],
-  userdel: ['Supprime un compte (-r : avec son dossier personnel)', 'userdel'],
   deluser: ['Supprime un compte, version Debian (--remove-home : avec son dossier personnel)', 'deluser']
 });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

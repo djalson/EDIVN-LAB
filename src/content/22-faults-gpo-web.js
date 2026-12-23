@@ -181,7 +181,7 @@ add({ id: 'gpo_order', level: 3, title: 'Deux GPO en conflit : ordre de liaison'
   ticket: tk('{{u.name}} ({{u.svc}})', 'Le fond d’écran n’est pas celui de la charte', 'Bonjour, mon fond d’écran a changé : c’est une image de test, pas celle de la charte graphique. Hier c’était le bon. Mes lecteurs réseau fonctionnent normalement. Pouvez-vous voir ?'),
   cause: 'Une GPO de test « GPO_Test_Fond_Ecran » est liée à l’OU Utilisateurs avec l’ordre de liaison 1 : appliquée en dernier, elle l’emporte sur « GPO_Fond_Ecran » pour le même paramètre.',
   solution: 'Dans la GPMC : supprimer ou délier la GPO de test, ou la repasser derrière dans l’ordre de liaison (ordre 1 = appliqué en dernier = prioritaire).',
-  hints: ['Le paramètre est bien appliqué, mais c’est la mauvaise valeur : cherchez quelle GPO « gagne ». Résultat de stratégie / gpresult /h.', 'Deux GPO définissent le même fond d’écran. En cas de conflit, la dernière appliquée l’emporte : ordre de liaison 1 = dernier.', 'Supprimez/déliez la GPO de test ou changez l’ordre de liaison, puis gpupdate /force.'],
+  hints: ['Le paramètre est bien appliqué, mais c’est la mauvaise valeur : cherchez quelle GPO « gagne ». Résultat de stratégie / gpresult /r.', 'Deux GPO définissent le même fond d’écran. En cas de conflit, la dernière appliquée l’emporte : ordre de liaison 1 = dernier.', 'Supprimez/déliez la GPO de test ou changez l’ordre de liaison, puis gpupdate /force.'],
   inject: [{ do: 'set', path: gpo('GPO3') + '.links[0].order', value: 2 }, { do: 'set', path: gpo('GPO4') + '.links[0].order', value: 3 },
     { do: 'push', path: 'SRV-DC1.win.ad.gpos', item: { id: 'GPO5', name: 'GPO_Test_Fond_Ecran', enabled: true, userEnabled: true, compEnabled: false, links: [{ target: 'OU=Utilisateurs,DC=toulouse,DC=local', enforced: false, enabled: true, order: 1 }], secFilter: ['Utilisateurs authentifiés'], readers: ['Utilisateurs authentifiés'], settings: [{ scope: 'user', id: 'wallpaper', value: '\\\\SRV-FIC\\Commun\\test.png' }] } },
     { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }],
@@ -191,7 +191,7 @@ add({ id: 'gpo_order', level: 3, title: 'Deux GPO en conflit : ordre de liaison'
   fix: [{ do: 'del', path: gpo('GPO5') }, { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }],
   fixes: { ordre: [{ do: 'set', path: gpo('GPO5') + '.links[0].order', value: 4 }, { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }], 'lien-desactive': [{ do: 'set', path: gpo('GPO5') + '.links[0].enabled', value: false }, { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }] },
   traps: ['Modifier GPO_Fond_Ecran ne sert à rien : elle est correcte, c’est une autre GPO qui la masque.'],
-  optimal: ['gpresult /h : repérer la GPO gagnante', 'GPMC : OU Utilisateurs → ordre de liaison', 'Supprimer ou rétrograder la GPO de test', 'gpupdate /force + rouvrir la session'] });
+  optimal: ['gpresult /r : repérer l’intruse parmi les GPO appliquées', 'GPMC : OU Utilisateurs → ordre de liaison', 'Supprimer ou rétrograder la GPO de test', 'gpupdate /force + rouvrir la session'] });
 
 add({ id: 'gpo_enforced', level: 4, title: 'GPO « Appliqué » au niveau du domaine qui écrase la politique des postes', skills: ['gpo-heritage', 'diag-gpo', 'diag'],
   ticket: tk('Responsable sécurité', 'Audit : écran de verrouillage non conforme sur les postes', 'Bonjour, l’audit de conformité remonte que les postes ne verrouillent plus l’écran au bout de 15 minutes, alors que la GPO de sécurité des postes est configurée correctement (je viens de la vérifier). Ça touche tous les postes de l’OU Postes. Merci de trouver ce qui la contredit.'),
@@ -205,7 +205,7 @@ add({ id: 'gpo_enforced', level: 4, title: 'GPO « Appliqué » au niveau du dom
   fix: [{ do: 'del', path: gpo('GPO6') }, { do: 'relogon', dev: 'PC-01' }, { do: 'relogon', dev: 'PC-02' }],
   fixes: { 'desappliquer': [{ do: 'set', path: gpo('GPO6') + '.links[0].enforced', value: false }, { do: 'relogon', dev: 'PC-01' }, { do: 'relogon', dev: 'PC-02' }] },
   traps: ['Bloquer l’héritage sur l’OU Postes ne protège pas contre une GPO « Appliquée » du niveau supérieur.', 'Modifier GPO_Postes_Securite n’a aucun effet : elle est déjà correcte.'],
-  optimal: ['gpresult /h sur un poste : GPO gagnante', 'Repérer GPO_Poste_Parametres_Test (domaine, Appliqué)', 'Retirer l’option Appliqué ou supprimer la GPO', 'gpupdate /force sur les postes', 'Vérifier la valeur appliquée'] });
+  optimal: ['gpresult /r sur un poste : liste des GPO appliquées', 'Repérer GPO_Poste_Parametres_Test (domaine, Appliqué)', 'Retirer l’option Appliqué ou supprimer la GPO', 'gpupdate /force sur les postes', 'Vérifier la valeur appliquée'] });
 
 add({ id: 'gpo_sysvol', level: 3, title: 'SYSVOL inaccessible : les GPO ne se téléchargent plus', skills: ['gpo', 'diag-gpo', 'ad-install', 'diag'],
   vary: { m: [

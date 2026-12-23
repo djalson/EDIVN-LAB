@@ -43,6 +43,8 @@ X.mitm = function (W, srcId, ip) {
 };
 /* mots de passe lus par l'intrus : { ad, sam, pwd } ou { lx, user, pwd } ; need = compte que la mission demande de remettre en sûreté */
 X.steal = function (it, e) { it.loot = it.loot || []; const same = x => x.ad === e.ad && x.lx === e.lx && lc(x.sam || x.user) === lc(e.sam || e.user); const need = it.loot.some(x => x.need && same(x)); if (!it.loot.some(x => same(x) && x.pwd === e.pwd)) it.loot.push(Object.assign({ need }, e)); };
+/* mot de passe tapé dans une session SSH qui passe par l'intrus : il le lit aussi */
+X.typed = function (s, user, pwd) { const m = s.from && X.mitm(s.W, s.from.dev, s.from.ip); if (m) X.steal(m, { lx: s.d.id, user, pwd }); };
 const cur = (W, e) => { if (e.lx) return (W.d(e.lx).pwds || {})[e.user]; const A = AD.byDomain(W, e.ad); const u = A && AD.userOf(A.win.ad, e.sam); return u && u.enabled !== false ? u.pwd : undefined; };
 
 /* ------------------------------------------------------------------ LLMNR */

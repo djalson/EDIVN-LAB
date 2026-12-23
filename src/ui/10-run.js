@@ -68,6 +68,7 @@ P.surface = function (devId) {
   if (this.surfaces[devId]) return this.surfaces[devId];
   const d = this.W.d(devId); let s;
   if (d.kind === 'win' && UI.WinSurface) s = new UI.WinSurface(this, devId);
+  else if (d.kind === 'bare' && UI.BareSurface) s = new UI.BareSurface(this, devId);
   else if (UI.ConsoleSurface) s = new UI.ConsoleSurface(this, devId);
   else s = new UI.TextSurface(this, devId);
   this.surfaces[devId] = s; return s;

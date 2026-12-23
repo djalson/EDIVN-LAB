@@ -231,6 +231,8 @@ html[data-theme=paper].v3ui .main { background: var(--bg); }
 
 /* ---------- apparition des écrans : un seul mouvement, court ---------- */
 .v3ui .hcols > *, .v3ui .htuto, .v3ui .dsimple > * { animation: da-rise .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+/* la carte Carrière suit le défilement : sinon la colonne reste vide à côté du parcours ; outils dépliés, elle défile avec la page */
+@media (min-width: 1181px) and (min-height: 600px) { .v3ui .hcols > .hside:not(:has(.htools[open])) { position: sticky; top: 16px; } }
 .v3ui .hcols > :nth-child(2), .v3ui .dsimple > :nth-child(2) { animation-delay: .07s; }
 .v3ui .dsimple > :nth-child(n+3) { animation-delay: .13s; }
 .v3ui .modal { animation: da-rise .22s cubic-bezier(.2, .8, .2, 1); }
@@ -264,12 +266,12 @@ html[data-theme=paper].v3ui .main { background: var(--bg); }
 
 /* ordre de mission : le bouton reste visible même quand la fiche défile */
 .v3ui .modal .actions { position: sticky; bottom: -18px; z-index: 2; margin-bottom: -18px; padding: 16px 0 18px; background: linear-gradient(transparent, var(--panel) 34%); }
+.v3ui .fmodal .ffoot .actions { position: static; margin: 0; padding: 0; background: none; }
 
 /* ---------- mobile ---------- */
 @media (max-width: 760px) {
   .v3ui .dcamp.art { padding-left: 14px; } .dcart { position: static; display: block; margin: 0 auto; transform: none; }
   .pgladder { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 10px; }
-  .v3ui .cnav { flex-direction: column; }
   .v3ui .ccard.art { padding-top: 6px; } .cart { position: static; transform: none; width: min(100%, 320px); margin: 0 auto; animation: none; }
   .v3ui .ccard.art .cact, .v3ui .ccard.art .ctitle, .v3ui .ccard.art .ckick { max-width: none; }
   .v3ui .cpath { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -289,3 +291,21 @@ html.gfx-light.v3ui .cact .cgo::after, html.gfx-light.v3ui .hgo::after, html.gfx
 @media (max-width: 1240px) { .v3ui .gbar .gcx { display: none; } }
 @media (max-width: 1080px) { .v3ui .gbar { gap: 6px; } .v3ui .gbar .brand { font-size: 0; gap: 0; } .v3ui .side { flex-basis: 264px; } }
 @media (max-width: 900px) { .v3ui .gbar { flex-wrap: wrap; } .v3ui .gbar .gbug + .ggive { margin-left: 0; } }
+
+/* ---------- téléphone : le décor en tête, le titre par-dessus, des boutons entiers ---------- */
+@media (max-width: 760px) {
+  html.v3ui .screen.home { padding: 0 0 env(safe-area-inset-bottom); } .v3ui .hhero.h3d { padding-bottom: 0; } .v3ui .hhero.h3d .hband { inset: 0 0 auto 0; height: 232px; } .v3ui .hhero.h3d .hband.hb3 { -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%); mask-image: linear-gradient(180deg, #000 62%, transparent 100%); }
+  .v3ui .hhero.h3d .hheroin { position: relative; padding: 186px 16px 4px; gap: 12px; } .v3ui .hhero.h3d .htitle { padding-right: 84px; } .v3ui .hhero.h3d .htitle h1 { font-size: 32px; }
+  .v3ui .hhero.h3d .hmasc { position: absolute; right: 12px; top: 192px; width: 76px; } .v3ui .hhero.h3d .hmasc .hbubble { display: none; }
+  .v3ui .hhero.h3d .hwho { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .v3ui .hhero.h3d .hwho label { display: none; } .v3ui .hhero.h3d .hwho .hname { grid-column: 1 / -1; width: 100%; box-sizing: border-box; min-height: 42px; } .v3ui .hhero.h3d .hwho .btn { width: 100%; margin: 0; min-height: 38px; text-align: center; }
+  /* onglets sur une ligne ; cartes à bouton : le bouton passe dessous, en pleine largeur */
+  .v3ui .cnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .v3ui .cnav > * { min-width: 0; padding: 13px 2px; overflow-wrap: normal; } .v3ui .cnavb b { font-size: 12.5px; letter-spacing: 0; white-space: nowrap; }
+  .v3ui .htuto, .v3ui .pdaily, .v3ui .chcard.mys { flex-wrap: wrap; } .v3ui .htuto > .grow, .v3ui .pdaily > .grow, .v3ui .chcard.mys > .grow { flex: 1 1 60%; min-width: 0; } .v3ui .htuto > .btn, .v3ui .pdaily > .btn, .v3ui .chcard.mys > .btn { flex: 1 0 100%; min-height: 42px; }
+  /* carrière */
+  .v3ui .pgov { padding: 8px; } .v3ui .pghead { flex-wrap: wrap; padding: 12px; gap: 12px 16px; } .v3ui .pghead > .grow { flex: 1 1 60%; min-width: 0; } .v3ui .pghead .ptitle { font-size: 16px; } .v3ui .pgpts { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px; } .v3ui .pghead > .btn { flex: 1 1 0; min-height: 40px; }
+  .pgladder { display: flex; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; gap: 4px; } .pgladder li { flex: 0 0 60px; } .pgladder .cur { flex-basis: 96px; }
+  .v3ui .pgtabs { flex: 0 0 auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 10px 12px 0; } .v3ui .pgtab { flex: 0 0 auto; } .v3ui .pgbody { padding: 12px 12px 20px; }
+  .v3ui .rwrow { grid-template-columns: 40px 1fr auto; } .v3ui .rwrow .rwlv { display: none; } .v3ui .rwnew .rwrow { grid-template-columns: 40px 1fr; }
+  .v3ui .fmodal .ffoot { flex-direction: column; align-items: stretch; gap: 10px; text-align: center; } .v3ui .fmodal .ffoot .actions .btn { width: 100%; }
+  .v3ui details > summary { flex-wrap: wrap; }
+}

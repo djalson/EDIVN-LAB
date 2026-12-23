@@ -81,7 +81,6 @@ LX.emergencyMsg = U.av('boot-emergency', 'You are in emergency mode. After loggi
 /* ------------------------------------------------------------------ cron */
 SIM.AVREG['cron-insecure'] = 'Message de cron pour un fichier de /etc/cron.d modifiable par le groupe ou les autres : « INSECURE MODE (group/other writable) » — libellé à vérifier sur Debian 13.';
 SIM.AVREG['cron-nomta'] = 'Ligne syslog de cron quand la tâche produit une sortie et qu’aucun MTA n’est installé : « (CRON) info (No MTA installed, discarding output) » — à vérifier sur Debian 13.';
-SIM.AVREG['cron-shell-err'] = 'Messages d’erreur du shell lancé par cron (dash : « /bin/sh: 1: <cmd>: Permission denied » / « not found ») — à vérifier sur Debian 13.';
 LX.CRON_NAME_OK = /^[A-Za-z0-9_-]+$/;
 LX.cronJobs = function (d) {
   const jobs = []; const ignored = [];
@@ -114,7 +113,6 @@ const INTERP = ['/bin/bash', '/bin/sh', '/bin/dash', '/usr/bin/bash', '/usr/bin/
 /* ------------------------------------------------------------------ contrôle statique d'un script shell (bash -n + commandes inconnues)
    Pas d'interpréteur : détection des guillemets non fermés, des blocs if/for/while/case non fermés ou mal fermés
    et des commandes introuvables (premier mot d'une instruction). LX.knownCmd(nom) est fourni par l'émulateur bash. */
-SIM.AVREG['bash-script-errors'] = 'Messages de bash pour un script erroné (« script: line N: unexpected EOF while looking for matching `"\' », « syntax error: unexpected end of file », « DEST: command not found ») : formes reconnues de bash 5.2, numéros de ligne rapportés à confirmer par essai sur une vraie Debian 13.';
 const SH_KW = ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'in', 'function', 'select', 'time', '!', '{', '}'];
 const SH_OPEN = { if: 'fi', for: 'done', while: 'done', until: 'done', case: 'esac' };
 LX.shCheck = function (text, path) {
@@ -166,7 +164,7 @@ LX.cronEval = function (W, d, job) {
   }
   const tok = job.cmd.split(/\s+/)[0];
   if (tok[0] !== '/' || SYS_BIN.test(tok)) return Object.assign(base, { ok: true, system: true });
-  const sh = (m) => U.av('cron-shell-err', '/bin/sh: 1: ' + tok + ': ' + m);
+  const sh = (m) => '/bin/sh: 1: ' + tok + ': ' + m;
   const r = LX.resolve(d, LX.norm(tok)); const n = d.fs[r];
   if (!n || n.t !== 'f') return Object.assign(base, { ok: false, stage: 'exec', msg: sh('not found'), bash: 'bash: ' + tok + ': No such file or directory' });
   const acc = LX.access(d, job.user, r, 'x');

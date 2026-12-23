@@ -1,5 +1,39 @@
 # Historique des versions
 
+## Non publié — terminal Linux recalé sur un vrai Debian 13.8
+
+### Nouveau
+- **L'interpréteur bash exécute vraiment les scripts** : `if`, `for`, `while`, `case`, fonctions, `$(…)`, `$((…))`, redirections, `here-document`, tubes, `set -e` / `-u` / `-x` / `pipefail`. `./script.sh`, `bash script.sh`, `sh -c` et `source` suivent leurs règles propres (sous-shell, dash). Non gérés, et dits comme tels : tableaux, `select`, `trap`, coprocessus.
+- **Commandes ajoutées** : `tar`, `useradd`, `userdel`, `groupadd`, `groupdel`, `pgrep`, `pkill`, `pidof`, `timeout`, `nohup`, `nice`, `md5sum`, `sha256sum`, `base64`, `mktemp`, `seq`, `expr`, `paste`, `nl`, `rev`, `cmp`, `pushd` / `popd`, `umask`, `declare`, `apt-cache policy`…
+- `sudo` et `su` tiennent compte du PATH : un compte ordinaire ne trouve pas les commandes de `/usr/sbin`, comme sur une vraie machine.
+
+### Modifié
+- **Messages relevés sur une vraie machine** : 856 commandes ont été jouées sur un Debian 13.8 ; les sorties identiques sont rejouées par `tests/lx-debian13.js`. Le reste dépend de la machine ou répond « non gérée ».
+- **apt 3** : présentation, messages et codes de retour relevés, y compris quand le DNS ou le serveur ne répond pas. Un paquet qui existe mais que le simulateur ne connaît pas n'est plus dit introuvable.
+- `ll`, `last` et `file` ne répondent plus : ils ne sont pas dans une Debian 13 de base.
+
+### Tests
+- `tests/lx-debian13.js` et ses relevés (`tests/data/debian13.json`).
+
+## Non publié — chapitre 16, déployer les postes (WDS)
+
+### Nouveau
+- **Chapitre 16, « Déployer les postes »** (parcours Sécurisation) : une mise en place (rôle Services de déploiement Windows sur SRV-WDS, images, fichier de réponses, relais, puis PC-NEUF installé par le réseau et joint au domaine) et 11 pannes : `wds_catalogue`, `wds_unattend_lisible` (vécues), `wds_relais`, `wds_relais_remplace`, `wds_repond`, `wds_option60`, `wds_win11`, `wds_pilote`, `wds_droits`, `wds_jonction`, `wds_mains_libres` (classiques).
+- **Un poste nu, PC-NEUF** : démarrage PXE en UEFI (codes PXE-E12, E16 et E18 calculés depuis l'état du réseau), Windows PE, connexion, choix de l'image, installation, jonction, invite Maj+F10 (`ipconfig`, `type C:\Windows\debug\NetSetup.LOG`…).
+- **Console WDS** (configuration, images de démarrage et d'installation, groupes, pilotes, propriétés du serveur, export) et **Assistant Gestion d'installation** (WSIM, catalogue seulement). Le Gestionnaire de serveur sait ajouter le rôle.
+- Commandes émulées : `wdsutil`, une vingtaine d'applets WDS, `Get-WindowsImage`, `Get-WindowsFeature`, `Copy-Item`, `Remove-DhcpServerv4OptionValue`, `reg query/add/delete`. `dir`, `type` et `cd` acceptent un chemin réseau, avec les droits de partage et NTFS de la session ouverte.
+
+### Modifié
+- `icacls` affiche les droits hérités de toute la chaîne de dossiers parents.
+- `dism` et `bcdedit`, commandes réelles, répondent « non gérée par le simulateur » au lieu de « n'est pas reconnu ».
+- `tests/hints-commands.js` et `tests/cmdhelp.js` essaient aussi les commandes sur le serveur propre à un chapitre.
+
+### Inchangé
+- Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : SRV-WDS et PC-NEUF n'existent que dans les missions du chapitre 16.
+
+### Tests
+- `tests/chantier-16.js`, `tests/ui/chantier-16.js`.
+
 ## Non publié — chapitre 12, deux contrôleurs de domaine
 
 ### Nouveau
@@ -14,6 +48,17 @@
 - PowerShell : un « ; » dans `@{…}`, `(…)` ou entre apostrophes ne coupe plus la commande.
 - `ipconfig /all` indique si NetBIOS sur TCP/IP est désactivé ; un hôte Windows peut utiliser 127.0.0.1 comme serveur DNS.
 
+### Corrigé après une partie complète jouée à l'écran (mise en place, six pannes, examen)
+- **`dc_dns_public` était injouable à l'écran** : un contrôleur de domaine cherchait son domaine par le DNS pour ouvrir une session sur lui-même. Il s'authentifie maintenant sur sa propre base (vaut aussi pour `dns_svc`, `ad_srv_missing` et `multi_postes_rh`). Le nouveau mot de passe à tester est écrit dans le ticket.
+- **Terminaux** : les lignes d'erreur et d'avertissement avaient perdu leur mise en forme (couleur, colonnes) dans tous les terminaux. Les erreurs de PowerShell sont en rouge ; celles d'un programme externe (`repadmin`, `ping`) gardent la couleur du texte.
+- Clôture refusée d'une mise en place : la fenêtre liste les objectifs qui restent, ou rappelle la vérification demandée. Un test croisé déjà fait reste valable quand un autre objectif est terminé après lui.
+- « cette nuit », « hier soir », « ce matin » dans un ticket correspondent aux heures des journaux, quelle que soit l'heure de la mission.
+- Accueil, campagne terminée : la suite (chapitre de sécurisation ouvert) est annoncée et proposée ; le bilan d'un examen annonce le chapitre qu'il ouvre.
+- Menu Démarrer : Échap le ferme, la recherche accepte les noms de programme (`cmd`, `eventvwr.msc`, `dsa.msc`…), Entrée ouvre le premier résultat, l'icône de l'utilisateur propose Verrouiller et Se déconnecter.
+- Console DHCP : fenêtre « Options d'étendue » élargie, un double-clic ouvre l'option choisie. `Get-DhcpServerv4OptionValue` : type `String` pour l'option 015.
+- Revenir sur l'onglet d'une machine retrouve la position de défilement de ses consoles.
+- Gestionnaire de serveur : « Ajouter des rôles et des fonctionnalités » renvoie vers PowerShell au lieu d'affirmer que les rôles sont installés.
+
 ### Inchangé
 - Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : SRV-DC3 n'existe que dans les missions du chapitre 12.
 
@@ -21,6 +66,11 @@
 - `tests/chantier-12.js`, `tests/ui/chantier-12.js`. `tests/hints-commands.js` essaie les commandes citées par un chapitre dans le monde de ce chapitre.
 
 ## Non publié — chapitre 15, « Voir et prouver » (audit et centralisation des journaux)
+
+### Corrigé (PowerShell, tous les chapitres)
+- Un tube vide (« Get-ADUser -Filter … | Disable-ADAccount » sans résultat) affichait une erreur : il ne fait plus rien, comme sur une vraie machine. `Remove-ADUser` ne traitait que le premier compte reçu.
+- `"a","b"` est lu comme une liste. `Select-Object` sur un seul objet s'affiche en tableau (quatre propriétés au plus). Un tableau ne garde que la première ligne d'un message, sauf avec `-Wrap`.
+- Les paramètres réels de `Set-ADUser`, `New-ADUser` et `Get-ADUser` que le simulateur ne gère pas (`-Description`, `-Manager`…) sont annoncés comme tels, au lieu d'être dits introuvables.
 
 ### Nouveau
 - **Chapitre 15 du parcours Sécurisation** : une mise en place (audit avancé par GPO, option de priorité, taille du journal Sécurité, collecteur WEF, GPO des sources, droit de lecture de SERVICE RÉSEAU, abonnement) puis 9 pannes de niveau 1 à 4 : `audit_journal_ecrase`, `audit_sans_verrouillage`, `audit_wef_injoignable` (3 causes), `audit_filtre_etroit`, `audit_wef_muet`, `audit_wef_source`, `audit_gpo_ecrasee`, `audit_avance_ignore`, `audit_effacement`. Chaque mission dit son origine (`origin` : vécue, constat, classique).
@@ -34,6 +84,7 @@
 - Le jeton d'un contrôleur de domaine contient « Contrôleurs de domaine », plus « Ordinateurs du domaine ».
 - Supprimer un objet d'annuaire créé pendant la mission (compte de test) ne compte plus comme une action dangereuse.
 - Une adresse très longue dans un ticket ne déborde plus de sa carte.
+- `net accounts /lockoutthreshold:…` était ignoré en silence : l'option est annoncée « non gérée ». `Get-WinEvent -FilterHashtable` accepte les clés en minuscules et annonce celles qu'il ne gère pas. Ajouts : `Get-WinEvent -ListLog`, `Set-ADUser -Enabled`, `Set-NetFirewallRule -Enabled`.
 
 
 ## 3.1.0 — décembre 2026
@@ -44,6 +95,8 @@
 - **Cisco** : `service password-encryption` (type 7), `show interfaces [<if>] switchport`, `no switchport mode`, `no switchport access vlan`, `no name`, `no network` / `no lease` / `no domain-name` (DHCP), `no exec-timeout`, `no logging synchronous`, `no ip nat pool`. « switchport mode access » saisi sur le VLAN 1 apparaît dans la configuration.
 - **Windows** : `findstr`, `find`, `more` sur des fichiers ; `Search-ADAccount`, `Get-ADPrincipalGroupMembership`, `Import-Module`, `Select-String`, `Out-File`, `(commande).Propriété` ; redirections `>nul`, `2>nul`, `2>&1`, `>$null`, et `>` / `>>` en PowerShell.
 - **PowerShell, pièges corrigés** : un filtre entre accolades (`-Filter {Enabled -eq $false}`) était ignoré et renvoyait tous les comptes ; une action sur un tube (`… | Disable-ADAccount`) ne traitait que le premier objet ; `Select-Object -ExpandProperty` numérotait les valeurs.
+- **Commandes Windows réelles, deuxième passe** : plus de 500 commandes et applets qui existent sur Windows répondent « non gérée par le simulateur » au lieu de « n’est pas reconnu ». Dix-sept de plus agissent vraiment : `chcp`, `rem`, `pushd`, `popd`, `Push-Location`, `Pop-Location`, `Restart-NetAdapter`, `Set-NetConnectionProfile`, `Remove-NetFirewallRule`, `Add-DhcpServerv4Reservation`, `Remove-DhcpServerv4Reservation`, `Remove-DhcpServerv4Lease`, `Add-DnsServerForwarder`, `Remove-DnsServerForwarder`, `Add-DnsServerResourceRecordCName`, `Add-DnsServerResourceRecordPtr`, `Clear-EventLog`.
+- **`Get-DhcpServerv4Lease`** : la colonne IPAddress affichait l’adresse MAC ; adresse, nom, état (`ActiveReservation`) et expiration sont maintenant à leur place. `gpresult /h` dit qu’il n’écrit pas de rapport au lieu d’afficher celui de `/r`.
 - **`find` et `findstr`** : `find` réclame ses guillemets comme sous Windows (et `'"texte"'` depuis PowerShell) ; dans `findstr a b`, le second mot est un fichier.
 - **bash** : une boucle, une condition ou une commande interne (`read`, `test`, `alias`…) non modélisée est annoncée comme telle, plus comme « command not found » ; `type` et `which` distinguent commandes internes et programmes.
 - **Debian** : `diff`. **MariaDB** : `use base`, `status`, `help`, `\c` sans point-virgule ; les requêtes réelles non modélisées ne passent plus pour des erreurs de syntaxe.
@@ -72,6 +125,12 @@
 - **Entrée** : fenêtre sur la ville de nuit, ventilateurs et câbles sous le bureau, halos, pluie et poussières ; sur grand écran, la carte se pose sous l'écran principal.
 - **Accueil** : le bureau 3D sert de bandeau (titre sur l'écran, chat choisi en mascotte, chats cachés), le décor pixel-art disparaît.
 - **Reste du jeu** : mêmes panneaux, boutons et titres sur les fenêtres, la barre de partie, la colonne du ticket, les onglets et le débrief ; équipements de la carte en 3D.
+- **Écran de jeu** : barre du haut sur une ligne, « Clôturer le ticket » ramené à la taille des autres boutons et placé en dernier ; la carte occupe toute la place disponible, sans barre de défilement.
+- **Maquettes 3D** des sites, des chapitres, des niveaux et des modes de jeu.
+- **Carrière** : onze insignes de grade, échelle des grades, objets 3D pour l'arbre de compétences, les récompenses et les succès.
+- **Avatar** : le panneau se range à droite, l'avatar reste visible pendant les essais. **Débrief** : décor pleine largeur et maquette du chapitre.
+- **Téléphone** : décor en tête d'accueil, onglets sur une ligne, boutons pleine largeur.
+- Tests : `tests/ui/ecrans.js`.
 - **Réglage « Graphismes »** (Auto, Complets, Légers) pour les PC modestes, avec bascule automatique.
 
 #### Corrigé
