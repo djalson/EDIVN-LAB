@@ -57,6 +57,7 @@ const BUILD = [
 SIM.WORLDS.ch17 = { ch: 17, title: 'Incidents de sécurité : détecter, contenir, corriger, prouver', steps: START.concat(BUILD) };
 
 const P_SNOOP = { t: 'sec.snoop', dev: 'SW-T2', vlan: 20, dai: true, trust: [G1, G2] };
+const P_SNOOP1 = { t: 'sec.snoop', dev: 'SW-T2', vlan: 20, dai: true, trust: [G1], may: [G2] };   // Gi0/2 mène à des postes : le laisser non approuvé est plus strict, pas une faute
 const P_DHCP = { t: 'sec.dhcp', from: ['PC-01', 'PC-02'], server: '10.10.10.10' };
 const SITE = { t: 'connect', from: 'PCEXT', to: '198.51.100.2', port: 443 };
 const KEYSSH = { t: 'ssh', from: ADM, to: '10.10.50.10', user: 'tssr' };
@@ -172,11 +173,11 @@ add({ id: 'sec_snooping_casse', base: 'ch17', track: SEC, origin: 'classique', l
   hints: ['169.254 : le poste a demandé une adresse et personne n’a répondu. Le serveur DHCP va bien. Qui filtre entre les deux ?', 'Lis show ip dhcp snooping sur SW-T2, et compare avec ce que la protection exige : option 82 coupée à cause du relais, ports vers le serveur approuvés.', '{{v.hint}}'],
   steps: ['^ipconfig /re(new|lease)'],
   inject: '{{v.inject}}', probes: [{ t: 'lease', host: 'PC-01', net: '10.10.20.0/24' }, { t: 'lease', host: 'PC-02', net: '10.10.20.0/24' }, P_DHCP],
-  roots: [{ probe: P_SNOOP }, { probe: P_DHCP }],
+  roots: [{ probe: P_SNOOP1 }, { probe: P_DHCP }],
   fix: '{{v.fix}}',
   workarounds: { sans: [set('SW-T2.snoop.on', false), { do: 'del', path: 'SW-T2.dai' }, ...renew('PC-01', 'PC-02')] },
   verify: ['ipconfig:PC-01:renew', 'ipconfig:PC-02:renew', 'snoopbind:SW-T2'],
-  verifyText: 'Renouvelle l’adresse de PC-01 (ipconfig /renew), puis lis show ip dhcp snooping binding sur SW-T2.',
+  verifyText: 'Renouvelle l’adresse de PC-01 (ipconfig /renew dans une invite ouverte en administrateur), puis lis show ip dhcp snooping binding sur SW-T2.',
   traps: ['Désactiver DHCP snooping : les postes reviennent, et la porte est rouverte au premier serveur DHCP pirate.', 'Approuver tous les ports : la protection ne protège plus rien.', 'Mettre des adresses fixes sur les postes : l’inspection ARP les bloquera, elles ne sont pas dans la table.'],
   optimal: ['ipconfig /all sur PC-01 : 169.254', 'show ip dhcp snooping sur SW-T2', 'Corriger la ligne fautive', 'ipconfig /renew sur les postes', 'show ip dhcp snooping binding'] });
 
@@ -189,7 +190,7 @@ add({ id: 'sec_dhcp_pirate', base: 'ch17', track: SEC, origin: 'classique', leve
   inject: [set('SW-T2.snoop.on', false), { do: 'del', path: 'SW-T2.dai' }, set(port('SW-T2', F(3)) + '.adminDown', false), { do: 'sec.intrus', ip: '192.168.1.1', mac: 'B0-BE-76-3A-51-0C', port: 'SW-T2:' + F(3), rogue: { start: '192.168.1.20', mask: '255.255.255.0', gw: '192.168.1.1', dns: ['192.168.1.1'], suffix: 'home' }, listen: ['tcp/80', 'udp/53'] }, set('INTRUS.pingable', true), ...['PC-01', 'PC-02'].map(dev => ({ do: 'release', dev })), ...renew('PC-01', 'PC-02')],
   steps: ['^ip dhcp snoop', '^ipconfig /re(new|lease)'],
   probes: [ISOL, P_DHCP, { t: 'lease', host: 'PC-01', net: '10.10.20.0/24' }, { t: 'lease', host: 'PC-02', net: '10.10.20.0/24' }, { t: 'ping', from: 'PC-01', to: '10.10.10.10' }],
-  roots: [{ probe: P_SNOOP }],
+  roots: [{ probe: P_SNOOP1 }],
   fix: [set(port('SW-T2', F(3)) + '.adminDown', true), set('SW-T2.snoop.on', true), ...renew('PC-01', 'PC-02'), set('SW-T2.dai', { vlans: [20] })],
   workarounds: { port: [set(port('SW-T2', F(3)) + '.adminDown', true), ...renew('PC-01', 'PC-02')] },
   verify: ['snoopbind:SW-T2', 'ipconfig:PC-01:all', 'share:PC-01:*'],
