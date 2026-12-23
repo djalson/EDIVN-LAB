@@ -414,7 +414,7 @@ N.dhcpDiscover = function (W, hostId, ifn) {
     // relais (ip helper-address)
     const ic = sd.ifaces && sd.ifaces[e.iface];
     const helpers = (ic && ic.helpers) || (sd.svi && sd.svi[e.iface] && sd.svi[e.iface].helpers) || [];
-    if (helpers.length && rq && rq.opt82 && !sd.relayTrustAll) trace.push({ relay: sd.id, opt82: true });   // option 82 présente et giaddr nul : le relais jette la demande
+    if (helpers.length && rq && rq.opt82 && !sd.relayTrustAll && !((sd.svi && sd.svi[e.iface]) || ic || {}).relayTrusted) trace.push({ relay: sd.id, opt82: true });   // option 82 présente et giaddr nul : le relais jette la demande
     else if (helpers.length) {
       const l3 = N.l3(W, sd).find(x => x.name === e.iface);
       for (const h of helpers) {

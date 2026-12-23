@@ -262,8 +262,8 @@ Mission.prototype.act = function (e) {
     const before = this.prog; const after = this._progress();
     const gain = (after.probesOk - before.probesOk) + (after.rootsOk - before.rootsOk), loss = (before.probesOk - after.probesOk) + (before.rootsOk - after.rootsOk);
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
-    /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
-    if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
+    /* étape préparatoire déclarée par la panne (champ `steps` : motif, ou { re, when: sonde } s'il ne vaut qu'une fois la sonde satisfaite) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
+    if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r.re || r, 'i').test(e.text || '') && (!r.when || SIM.probes[r.when.t](this.W, r.when).ok)))) cls = 'progress';
     /* mission de mise en place : construire se fait en plusieurs gestes (créer le groupe, puis le remplir, puis s'en servir). Une modification qui ne défait rien
        et n'est pas dangereuse est une étape de construction, pas une fausse manipulation ; seul un recul compte. */
     if (cls === 'detour' && !dg.found.length && this.parts.every(p => p.kind === 'setup')) cls = 'step';

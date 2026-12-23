@@ -111,7 +111,7 @@ function statusText(s, u, o) {
 }
 function ctlStart(s, u, o, r, verb) {
   const d = s.d, W = s.W;
-  if (u.pseudo) { const x = LX.netApply(W, d); s.env.advance(3); if (!x.ok) { o.l('Job for networking.service failed because the control process exited with error code.', 'e'); o.l('See "systemctl status networking.service" and "journalctl -xeu networking.service" for details.', 'e'); return 1; } r.mutated = true; return 0; }
+  if (u.pseudo) { const x = LX.netUp(W, d); s.env.advance(3); if (!x.ok) { o.l('Job for networking.service failed because the control process exited with error code.', 'e'); o.l('See "systemctl status networking.service" and "journalctl -xeu networking.service" for details.', 'e'); return 1; } r.mutated = true; return 0; }
   const k = u.k;
   if (d.svc[k].masked) { o.l('Failed to ' + verb + ' ' + u.unit + ': Unit ' + u.unit + ' is masked.', 'e'); return 1; }
   if (verb === 'restart' && LX.svcRun(d, k)) LX.stopService(W, d, k);

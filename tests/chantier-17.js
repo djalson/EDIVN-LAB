@@ -48,6 +48,16 @@ const FA = x => 'FastEthernet0/' + x;
 /* fausses manipulations comptées par le jeu : seules celles que le test joue exprès (motif `dumb`) sont admises */
 const done = (p, id, dumb) => { ok(p.closed(), id + ' : close à 100', p.res()); const w = p.m.trace.filter(e => /detour|regress/.test(e.cls) && !(dumb && dumb.test(e.text))); ok(!w.length, id + ' : aucune étape utile comptée comme fausse manipulation', w.map(e => e.cls + ' ' + e.dev + ' ' + e.text).join(' ; ')); };
 
+/* réglages lus comme sur une vraie Debian : fichiers de sshd_config.d, démarrage du réseau */
+{
+  const W = world(), d = W.dev['SRV-WEB'], put = (f, t) => LX.write(W, d, f, t, { m: '0644', o: 'root', g: 'root' }), pwd = () => LX.parseSshd(d).passwordAuth; const main = LX.readFile(d, '/etc/ssh/sshd_config');
+  put('/etc/ssh/sshd_config.d/10-cle.conf', 'PasswordAuthentication yes\n'); ok(pwd(), 'sshd : un fichier de sshd_config.d, lu en premier, l’emporte sur sshd_config'); put('/etc/ssh/sshd_config.d/10-cle.txt', 'PasswordAuthentication no\n'); ok(pwd(), 'sshd : seuls les .conf sont lus');
+  put('/etc/ssh/sshd_config.d/10-cle.conf', 'Oups 1\n'); ok(/sshd_config\.d\/10-cle\.conf: line 1: Bad configuration option: Oups/.test(LX.parseSshd(d).errors[0].msg), 'sshd -t nomme le fichier fautif');
+  LX.rm(d, '/etc/ssh/sshd_config.d/10-cle.conf'); put('/etc/ssh/sshd_config', main + 'Match User tech\n  PasswordAuthentication yes\n'); ok(!pwd(), 'sshd : un bloc Match ne change pas la règle générale');
+  const V = world('sec_dmz_contournee'), w = V.dev['SRV-WEB']; V.clock.elapsed = 60; w.ifaces.eth1.adminDown = true; SIM.steps.reboot(V, { dev: 'SRV-WEB' }); ok(!w.ifaces.eth1.adminDown, 'redémarrage : une carte « auto » remonte');
+  LX.write(V, w, '/etc/network/interfaces', SIM.WEB_IFACES, { m: '0644', o: 'root', g: 'root' }); SIM.steps.reboot(V, { dev: 'SRV-WEB' }); ok(w.ifaces.eth1.adminDown && !w.ifaces.eth1.ip && w.ifaces.eth0.gw === '10.10.50.1', 'redémarrage : une carte retirée du fichier reste éteinte, sans adresse');
+}
+
 /* ------------------------------------------------------------------ A. isolation */
 console.log('== A. isolation du chapitre 17');
 {
@@ -160,8 +170,16 @@ const SHUT = i => ['interface ' + i, 'shutdown'];
   let p = play('sec_dmz_contournee'); ok(/default via 198\.51\.100\.129 dev eth1/.test(p.lx('SRV-WEB', 'ip route')) && /10\.0\.0\.0\/8 via 10\.10\.50\.1 dev eth0/.test(p.lx('SRV-WEB', 'ip route')), 'ip route : la passerelle par défaut est sur eth1');
   ok(/TcpTestSucceeded : False/.test(p.ps('PCEXT', 'Test-NetConnection 198.51.100.2 -Port 443')) && /TcpTestSucceeded : True/.test(p.ps('PCEXT', 'Test-NetConnection 198.51.100.130 -Port 443')), 'le site officiel est muet, l’entrée directe répond');
   const FIXGW = 'sed -i "s#up ip route add 10.0.0.0/8 via 10.10.50.1#gateway 10.10.50.1#" /etc/network/interfaces', CUT = 'sed -i "/acces direct/,\\$d" /etc/network/interfaces';
-  p.sudo('SRV-WEB', 'ifdown eth1'); p.sudo('SRV-WEB', FIXGW); p.sudo('SRV-WEB', 'systemctl restart networking'); ok(p.st() === 'workaround', 'eth1 coupée mais encore dans le fichier : contournement', p.res()); p.sudo('SRV-WEB', CUT); p.ps('PCEXT', 'Test-NetConnection 198.51.100.2 -Port 443'); done(p, 'sec_dmz_contournee');
+  p.sudo('SRV-WEB', 'ifdown eth1'); p.sudo('SRV-WEB', FIXGW); p.sudo('SRV-WEB', 'systemctl restart networking'); ok(!p.W.dev['SRV-WEB'].ifaces.eth1.adminDown && p.st() === 'active', 'eth1 coupée mais encore « auto » dans le fichier : elle remonte au redémarrage du réseau', p.res()); p.sudo('SRV-WEB', 'ifdown eth1'); ok(p.st() === 'workaround', 'coupée à la main : contournement', p.res()); p.sudo('SRV-WEB', CUT); p.ps('PCEXT', 'Test-NetConnection 198.51.100.2 -Port 443'); done(p, 'sec_dmz_contournee');
   p = play('sec_dmz_contournee'); p.sudo('SRV-WEB', FIXGW); p.sudo('SRV-WEB', CUT); ok(/unknown interface eth1/.test(p.sudo('SRV-WEB', 'ifdown eth1')), 'piège : retirée du fichier avant d’être coupée, ifdown ne la connaît plus'); p.sudo('SRV-WEB', 'ip link set eth1 down'); p.sudo('SRV-WEB', 'systemctl restart networking'); ok(p.st() === 'fixed', '« ip link set eth1 down » rattrape', p.res());
+}
+for (const c of [['ip dhcp relay information trust-all'], ['interface vlan 20', 'ip dhcp relay information trusted']]) {   // l'autre remède de Cisco : le relais accepte l'option 82
+  const p = play('sec_snooping_casse', { seed: 's3' }); ok(p.W.dev['SW-T2'].snoop.opt82 !== false, 'graine s3 : variante option 82'); p.conf('SW-T1', c); ['PC-01', 'PC-02'].forEach(d => p.cmd(d, 'ipconfig /renew')); p.ios('SW-T2', 'show ip dhcp snooping binding'); done(p, 'sec_snooping_casse');
+}
+{ /* deux portes fermées autrement : redirection désactivée, réglage sshd dans sshd_config.d ; compte supprimé par PowerShell */
+  let p = play('sec_ssh_expose'); p.gui(W => Object.values(W.dev).forEach(d => ((d.nat && d.nat.portfwd) || []).filter(x => /vendredi/.test(x.descr)).forEach(x => { x.disabled = true; }))); p.sudo('SRV-WEB', 'ufw delete allow 22/tcp');
+  p.lx('SRV-WEB', "echo 'PasswordAuthentication no' | sudo tee /etc/ssh/sshd_config.d/10-cle.conf"); p.sudo('SRV-WEB', 'systemctl restart ssh'); p.ssh('tssr@10.10.50.10'); done(p, 'sec_ssh_expose');
+  p = play('sec_utilman'); p.ps('PC-02', 'sfc /scannow'); p.ps('PC-02', 'Remove-LocalUser -Name Admin'); p.ps('PC-02', 'sfc /verifyonly'); done(p, 'sec_utilman');
 }
 { /* utilman */
   let p = play('sec_utilman'); ok(/Admin/.test(p.cmd('PC-02', 'net localgroup Administrateurs')), 'Admin est administrateur local'); const h = f => (/SHA256\s+(\S+)/.exec(p.ps('PC-02', 'Get-FileHash C:\\Windows\\System32\\' + f)) || [])[1]; ok(h('utilman.exe') === h('cmd.exe') && h('utilman.exe') !== h('utilman.bak'), 'utilman.exe est une copie de cmd.exe');
@@ -187,6 +205,10 @@ const SHUT = i => ['interface ' + i, 'shutdown'];
   const rest = () => ['Compta', 'Commun'].map(x => p.cmd('SRV-FIC', 'robocopy E:\\Sauvegardes\\' + day + '\\' + x + ' D:\\Partages\\' + x + ' /MIR')).join('\n');
   rest(); p.wait(300); ok(p.st() === 'active' && /chiffré/.test(p.ko()), 'restaurer avant de contenir : tout recommence', p.ko()); p.ps('SRV-DC1', 'Disable-ADAccount a.martin'); ok(/continue/.test(p.ko()), 'compte seul : la session ouverte continue', p.ko());
   p.conf('SW-T2', SHUT('fa0/2')); rest(); ok(p.st() === 'fixed', 'poste isolé, compte coupé, fichiers restaurés', p.res()); p.cmd('PC-02', 'net use \\\\SRV-FIC\\Commun'); done(p, 'sec_rancon', /robocopy/);
+  /* restauration sans /MIR : les fichiers chiffrés restent, à effacer ensuite ; dir sur le partage vaut preuve */
+  p = play('sec_rancon'); p.conf('SW-T2', SHUT('fa0/2')); p.ps('SRV-DC1', 'Disable-ADAccount a.martin'); ['Compta', 'Commun'].forEach(x => p.cmd('SRV-FIC', 'robocopy E:\\Sauvegardes\\' + day + '\\' + x + ' D:\\Partages\\' + x + ' /E'));
+  ok(/fichier chiffré/.test(p.ko()), 'robocopy /E : les originaux reviennent, les fichiers chiffrés restent', p.ko()); ok(/Fichier supprimé - D:\\Partages\\Compta\\Factures\\/.test(p.cmd('SRV-FIC', 'del /s D:\\Partages\\*.verrouille')), 'del /s parcourt les sous-dossiers');
+  ok(/message du rançongiciel/.test(p.ko()), 'le message du rançongiciel est nommé', p.ko()); p.ps('SRV-FIC', 'Get-ChildItem D:\\Partages -Recurse -Filter LISEZ-MOI* | Remove-Item'); p.cmd('PC-02', 'dir \\\\SRV-FIC\\Commun'); done(p, 'sec_rancon');
   p = play('sec_rancon'); p.ps('SRV-FIC', 'Close-SmbSession -ClientUserName *a.martin -Force'); p.wait(2); ok(/a\.martin/.test(p.ps('SRV-FIC', 'Get-SmbSession')), 'session fermée, compte actif : elle se rouvre'); p.conf('SW-T2', SHUT('fa0/2')); rest(); ok(p.st() === 'workaround', 'compte oublié : contournement', p.res());
 }
 { /* persistance */

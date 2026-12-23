@@ -40,16 +40,25 @@ WD.remove = function (W, d, path, o) {
   const mem = Object.keys(d._rt.userFiles || {}).some(x => lc(x) === lc(path)); if (!mem && (!d.win.wims || /^c:\\windows(\\|$)/i.test(path))) return null;
   WD.delFile(d, path); Object.keys(d.win.wims || {}).filter(x => lc(x) === lc(path)).forEach(x => delete d.win.wims[x]); d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; W.touch('file'); return true;
 };
+/* « *.log », « budget-?.xlsx » : les fichiers du dossier qui correspondent. « * » seul (tout le dossier, avec confirmation) reste hors du modèle. */
+const expand = (W, d, f) => { const i = f.lastIndexOf('\\'), mask = f.slice(i + 1); if (/^\\\\|[*?].*\\/.test(f) || !/[*?]/.test(mask) || /^\*(\.\*)?$/.test(mask)) return null; if (!W_.dirNode(W, d, f.slice(0, i + 1))) return null; const m = W_.dirMatch(W, d, f); return m ? [...m.files.keys()].map(n => f.slice(0, i + 1) + n) : []; };
 const needArg = n => U.av('ps-needarg', 'PowerShell demanderait ici, ligne par ligne, la valeur de ' + n + ' ; le simulateur attend la commande complète.');
 const notDel = f => U.av('del-unsupported', 'Suppression réelle, non gérée par le simulateur pour cet élément : ' + f + '. Un fichier précis, désigné par son chemin local, se supprime.');
 C.del = C.erase = (s, a, o, r) => {
   const fs = a.filter(x => !/^\/[a-z](:.*)?$/i.test(x)); if (!fs.length) { o.e('La syntaxe de la commande n’est pas correcte.'); r.ok = false; return; }
-  fs.map(x => W_.normPath(s.cwd, x)).forEach(f => { const x = WD.remove(s.W, s.d, f); if (x === true) { r.mutated = true; return; } r.ok = false; if (x === null) o.w(notDel(f)); else if (x === 'denied') { o.l(f); o.e('Accès refusé.'); } else o.e(x === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Impossible de trouver ' + f); });
+  if (a.some(x => /^\/s$/i.test(x))) {   // /s : le même motif dans le dossier et tous ses sous-dossiers
+    fs.map(x => W_.normPath(s.cwd, x)).forEach(f => {
+      const i = f.lastIndexOf('\\'), mask = f.slice(i + 1); if (/^\\\\/.test(f) || /^\*(\.\*)?$/.test(mask) || W_.dirNode(s.W, s.d, f)) { o.w(notDel(f)); r.ok = false; return; }
+      let n = 0; const walk = dir => { const nd = W_.dirNode(s.W, s.d, dir + (dir.length < 3 ? '\\' : '')); if (!nd) return; const m = W_.dirMatch(s.W, s.d, dir + '\\' + mask); (m ? [...m.files.keys()] : []).forEach(k => { const x = WD.remove(s.W, s.d, dir + '\\' + k); n++; if (x === true) { r.mutated = true; o.l(U.av('del-s-line', 'Fichier supprimé - ') + dir + '\\' + k); } else { r.ok = false; if (x === 'denied') { o.l(dir + '\\' + k); o.e('Accès refusé.'); } else o.w(notDel(dir + '\\' + k)); } }); [...nd.dirs].sort().forEach(k => walk(dir + '\\' + k)); };
+      walk(f.slice(0, i)); if (!n) { o.e('Impossible de trouver ' + f); r.ok = false; }
+    }); return;
+  }
+  fs.map(x => W_.normPath(s.cwd, x)).reduce((l, f) => { const x = expand(s.W, s.d, f); return l.concat(x && x.length ? x : [f].map(y => (x ? { none: y } : y))); }, []).forEach(f => { if (f.none) { o.e('Impossible de trouver ' + f.none); r.ok = false; return; } const x = WD.remove(s.W, s.d, f); if (x === true) { r.mutated = true; return; } r.ok = false; if (x === null) o.w(notDel(f)); else if (x === 'denied') { o.l(f); o.e('Accès refusé.'); } else o.e(x === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Impossible de trouver ' + f); });
 };
 K.def('Remove-Item', { p: ['path', 'literalpath'], pos: ['path'], sw: ['force', 'recurse', 'confirm', 'whatif'] }, (ctx, P) => {
-  const raw = P.path === undefined ? P.literalpath : P.path; if (raw === undefined) return { objs: [], raw: [needArg('-Path')] }; const errLines = []; let mutated = false;
+  const piped = (ctx.input || []).map(x => x && x.FullName).filter(Boolean); const raw = P.path !== undefined ? P.path : P.literalpath !== undefined ? P.literalpath : piped.length ? piped : undefined; if (raw === undefined) return { objs: [], raw: [needArg('-Path')] }; const errLines = []; let mutated = false;
   if (P.whatif) return { objs: [], raw: [notDel('-WhatIf')] };
-  [].concat(raw).map(String).forEach(q => { const f = /^[A-Za-z]{3,}:/.test(q) ? q : W_.normPath(ctx.s.cwd, q); const x = f === q && /^[A-Za-z]{3,}:/.test(q) ? null : WD.remove(ctx.W, ctx.d, f); if (x === true) { mutated = true; return; }
+  [].concat(raw).map(String).reduce((l, q) => { const x = /^[A-Za-z]{3,}:/.test(q) ? null : expand(ctx.W, ctx.d, W_.normPath(ctx.s.cwd, q)); return l.concat(x || [q]); }, []).forEach(q => { const f = /^[A-Za-z]{3,}:/.test(q) ? q : W_.normPath(ctx.s.cwd, q); const x = f === q && /^[A-Za-z]{3,}:/.test(q) ? null : WD.remove(ctx.W, ctx.d, f); if (x === true) { mutated = true; return; }
     if (x === null) errLines.push(L(notDel(f), 'w'), L('')); else if (x === 'denied') errLines.push(...K.psError(ctx.name, 'Impossible de supprimer l’élément ' + f + ' : L’accès au chemin d’accès « ' + f + ' » est refusé.', 'PermissionDenied: (' + f + ':FileInfo) [Remove-Item], UnauthorizedAccessException', 'RemoveFileSystemItemUnAuthorizedAccess,Microsoft.PowerShell.Commands.RemoveItemCommand', ctx.text));
     else errLines.push(...K.psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + f + ' », car il n’existe pas.', 'ObjectNotFound: (' + f + ':String) [Remove-Item], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand', ctx.text)); });
   return { objs: [], errLines, mutated };
@@ -215,7 +224,9 @@ K.unsupported('Select-String', 'le Bloc-notes (notepad suivi du nom du fichier)'
 /* cmd : dir dit pourquoi un partage n'est pas joignable ; cd refuse un chemin réseau (seul PowerShell sait s'y placer) */
 U.av('cmd-unc', 'cmd.exe et les chemins réseau : « Le chemin réseau n’a pas été trouvé. », « Le nom de réseau est introuvable. » et le refus de cd (« CMD ne prend pas en charge les chemins UNC comme répertoires en cours. ») reconstitués en français, à valider par capture.');
 const dir0 = C.dir, cd0 = C.cd; const target = a => a.find(x => !/^\//.test(x)) || '';
-C.dir = (s, a, o, r, text) => { const p = target(a); if (isUnc(p) && !W_.dirNode(s.W, s.d, p)) { const x = AD.shareAccess(s.W, s.devId, p, 'read'); const m = x.ok ? '' : { badnetpath: 'Le chemin réseau n’a pas été trouvé.', badnetname: 'Le nom de réseau est introuvable.', badpath: 'La syntaxe du nom de fichier, de répertoire ou de volume est incorrecte.' }[x.code]; if (m) { o.e(m); r.ok = false; return; } } return dir0(s, a, o, r, text); };
+C.dir = (s, a, o, r, text) => { const p = target(a); if (isUnc(p) && !W_.dirNode(s.W, s.d, p)) { const x = AD.shareAccess(s.W, s.devId, p, 'read'); const m = x.ok ? '' : { badnetpath: 'Le chemin réseau n’a pas été trouvé.', badnetname: 'Le nom de réseau est introuvable.', badpath: 'La syntaxe du nom de fichier, de répertoire ou de volume est incorrecte.' }[x.code]; if (m) { o.e(m); r.ok = false; return; } } dir0(s, a, o, r, text); if (isUnc(p) && r.ok !== false) W_.seenShare(s.env, s.devId, p); };
+/* contenu d'un partage affiché : même preuve que l'ouvrir dans l'explorateur ou par net use */
+W_.seenShare = (env, id, p) => { const m = /^\\\\[^\\]+\\[^\\]+/.exec(p); if (m) env.obs('share:' + id + ':' + m[0], true); };
 C.cd = C.chdir = (s, a, o, r, text) => { const p = target(a); if (isUnc(p)) { o.e("'" + p + "'"); o.e('CMD ne prend pas en charge les chemins UNC comme répertoires en cours.'); r.ok = false; return; } return cd0(s, a, o, r, text); };
 
 /* ------------------------------------------------------------------ DHCP : retirer une option */

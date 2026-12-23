@@ -71,7 +71,7 @@ def('Remove-LocalUser', { p: ['name'], pos: ['name'], sw: ['confirm'] }, (ctx, P
   const n = P.name && typeof P.name === 'object' ? P.name.Name : P.name || (ctx.input[0] && (ctx.input[0].Name || ctx.input[0])); const u = (ctx.d.win.localUsers || []).find(x => lc(x.name) === lc(n));
   if (!u) return { err: psError(ctx.name, 'L’utilisateur ' + (n || '') + ' est introuvable.', 'ObjectNotFound: (' + (n || '') + ':String) [Remove-LocalUser], UserNotFoundException', 'UserNotFound,Microsoft.PowerShell.Commands.RemoveLocalUserCommand', ctx.text) };
   if (lc(u.name) === 'administrateur') return { err: psError(ctx.name, 'Impossible de supprimer le compte ' + u.name + '.', 'PermissionDenied: (' + u.name + ':LocalUser) [Remove-LocalUser], InvalidOperationException', 'InvalidOperation,Microsoft.PowerShell.Commands.RemoveLocalUserCommand', ctx.text) };
-  const run = () => { W_.localUserDel(ctx.s, u); return { objs: [], mutated: true }; }; return P.confirm === false ? run() : { objs: [], confirm: { text: ctx.text, steps: [{ op: 'Supprimer l’utilisateur local', target: u.name, run }] } };
+  const run = () => { W_.localUserDel(ctx.s, u); return { objs: [], mutated: true }; }; return P.confirm !== true ? run() : { objs: [], confirm: { text: ctx.text, steps: [{ op: 'Supprimer l’utilisateur local', target: u.name, run }] } };
 });
 K.CMD_MODULE.unshift([/^(get|close)-smb(session|openfile)$/, 'SmbShare', '2.0.0.0'], [/^get-filehash$/, 'Microsoft.PowerShell.Utility', '3.1.0.0'], [/^remove-localuser$/, 'Microsoft.PowerShell.LocalAccounts', '1.0.0.0']);
 W_.psCmdlets = Object.keys(K.CMD);
