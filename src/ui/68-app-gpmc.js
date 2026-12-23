@@ -39,7 +39,7 @@ CAT.push(
 /* incidents de sécurité (chapitre 17) : LLMNR et type de démarrage d'un service */
 SIM.AVREG['gpo-editor-ch17'] = 'Éditeur de GPO : « Désactiver la résolution de noms multidiffusion » (Modèles d’administration > Réseau > Client DNS) relevé dans un article français ; « Services système > Spouleur d’impression » d’après le TP HARDEN PingCastle. Seul le Spouleur est proposé, la liste réelle montre tous les services ; le bouton « Modifier la sécurité » n’est pas modélisé.';
 CAT.push(
-  { id: 'dns.llmnrOff', scope: 'computer', path: ['Stratégies', 'Modèles d’administration', 'Réseau', 'Client DNS'], label: 'Désactiver la résolution de noms multidiffusion', kind: 'adm-bool' },
+  { id: 'dns.llmnrOff', scope: 'computer', path: ['Stratégies', 'Modèles d’administration', 'Réseau', 'Client DNS'], label: 'Désactiver la résolution de noms multidiffusion', kind: 'adm-bool', help: 'Activé : LLMNR est coupé sur les ordinateurs visés. Désactivé ou Non configuré : LLMNR reste actif.' },
   { id: 'svc.Spooler', scope: 'computer', path: ['Stratégies', 'Paramètres Windows', 'Paramètres de sécurité', 'Services système'], label: 'Spouleur d’impression', kind: 'sec-svc' }
 );
 const START_MODES = [['auto', 'Automatique'], ['manual', 'Manuel'], ['disabled', 'Désactivé']]; const startLabel = v => (START_MODES.find(x => x[0] === v) || [0, String(v)])[1];
@@ -73,9 +73,11 @@ function openEditor(desk, owner, t, gpo, changed, need) {
   const editEntry = (c) => {
     if (!need()) return; const s = find(c.id);
     if (c.audit) { UI.audit.edit({ desk, win, gpo, A, entry: c, setting: s, done: txt => { changed('GPO « ' + gpo.name + ' » : ' + txt); redraw(); } }); return; }
+    /* tant que « Définir ce paramètre » n'est pas coché, Windows grise les choix */
+    const gate = (box, opts) => { const on = box.querySelector('input').checked; opts.forEach(o => { o.querySelector('input').disabled = !on; o.style.opacity = on ? '' : '.5'; }); };
     if (c.kind === 'rule') { const chk = UI.w.check('Activé', s && s.value === 'enabled'); UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 230, body: h('div', h('div.muted', 'Règle de trafic entrant prédéfinie, gérée par la stratégie.'), h('div', { style: { margin: '10px 0' } }, chk), h('div', 'Action : Autoriser la connexion')), buttons: [{ label: 'OK', def: true, fn: () => { const on = chk.querySelector('input').checked; const nv = on ? 'enabled' : 'disabled'; if ((s && s.value) !== nv) { setVal(c, c.scope, c.id, nv); changed('GPO « ' + gpo.name + ' » : ' + c.id + ' = ' + nv); redraw(); } } }, { label: 'Annuler' }] }); return; }
     if (c.kind === 'sec-svc') {
-      const dfn = UI.w.check('Définir ce paramètre de stratégie', !!s); const rs = START_MODES.map(x => UI.w.radio('svcst', x[1], !!s && s.value === x[0], () => { })); const er = h('div', { style: { color: '#b00020', minHeight: '16px' } });
+      const dfn = UI.w.check('Définir ce paramètre de stratégie', !!s, () => gate(dfn, rs)); const rs = START_MODES.map(x => UI.w.radio('svcst', x[1], !!s && s.value === x[0], () => { })); gate(dfn, rs); const er = h('div', { style: { color: '#b00020', minHeight: '16px' } });
       UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 290, body: h('div', dfn, h('div', { style: { margin: '8px 0 4px' } }, 'Sélectionnez le mode de démarrage du service :'), h('div', { style: { margin: '0 0 6px 22px' } }, rs), er), buttons: [{ label: 'OK', def: true, fn: () => {
         if (!dfn.querySelector('input').checked) { if (s) { setVal(c, c.scope, c.id, null); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = non défini'); redraw(); } return; }
         const i = rs.findIndex(x => x.querySelector('input').checked); if (i < 0) { er.textContent = 'Choisissez un mode de démarrage.'; return false; }
@@ -84,8 +86,8 @@ function openEditor(desk, owner, t, gpo, changed, need) {
     /* activé / désactivé : option de sécurité (case « Définir ce paramètre ») ou modèle d'administration (trois états) */
     if (/bool$/.test(c.kind)) {
       const secB = c.kind === 'sec-bool'; const cur = !s ? null : onOff(s.value); const err0 = h('div', { style: { color: '#b00020', minHeight: '16px' } });
-      const dfn = UI.w.check('Définir ce paramètre de stratégie :', !!s); const nc = UI.w.radio('stb', 'Non configuré', !s, () => { }), on = UI.w.radio('stb', 'Activé', cur === true, () => { }), off = UI.w.radio('stb', 'Désactivé', cur === false, () => { }); const is = el => el.querySelector('input').checked;
-      UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 270, body: h('div', secB ? dfn : nc, h('div', secB ? { style: { margin: '6px 0 6px 22px' } } : {}, on, off), err0), buttons: [{ label: 'OK', def: true, fn: () => {
+      const dfn = UI.w.check('Définir ce paramètre de stratégie :', !!s, () => gate(dfn, [on, off])); const nc = UI.w.radio('stb', 'Non configuré', !s, () => { }), on = UI.w.radio('stb', 'Activé', cur === true, () => { }), off = UI.w.radio('stb', 'Désactivé', cur === false, () => { }); if (secB) gate(dfn, [on, off]); const is = el => el.querySelector('input').checked;
+      UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 270, body: h('div', secB ? dfn : nc, h('div', secB ? { style: { margin: '6px 0 6px 22px' } } : {}, on, off), c.help ? h('div', { style: { margin: '10px 0 0', borderTop: '1px solid #ddd', paddingTop: '8px' } }, h('div', 'Aide :'), h('div', c.help)) : null, err0), buttons: [{ label: 'OK', def: true, fn: () => {
         const none = secB ? !is(dfn) : is(nc); if (none) { if (s) { setVal(c, c.scope, c.id, null); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = non configuré'); redraw(); } return; }
         if (!is(on) && !is(off)) { err0.textContent = 'Choisissez « Activé » ou « Désactivé ».'; return false; }
         const v = is(on); if (cur !== v) { setVal(c, c.scope, c.id, secB ? (v ? 'enabled' : 'disabled') : (v ? 1 : 0)); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = ' + (v ? 'Activé' : 'Désactivé')); redraw(); } } }, { label: 'Annuler' }] }); return;
@@ -99,8 +101,8 @@ function openEditor(desk, owner, t, gpo, changed, need) {
         const diff = c.fields.filter((f, i) => { const x = find(f.id); return !x || x.value !== vals[i]; }); if (diff.length) { c.fields.forEach((f, i) => setVal(c, c.scope, f.id, vals[i])); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = ' + vals.join(', ')); redraw(); } } }, { label: 'Annuler' }] }); return;
     }
     const numeric = c.kind !== 'adm-text'; const sec = c.kind === 'sec-num';
-    const def = UI.w.check('Définir ce paramètre de stratégie', !!s); const rNC = UI.w.radio('st', 'Non configuré', !s, () => { }), rEn = UI.w.radio('st', 'Activé', !!s, () => { });
-    const v = UI.w.text(s ? s.value : '', { w: numeric ? 90 : 300 }); const err = h('div', { style: { color: '#b00020', minHeight: '16px' } });
+    const def = UI.w.check('Définir ce paramètre de stratégie', !!s, () => { v.disabled = !def.querySelector('input').checked; }); const rNC = UI.w.radio('st', 'Non configuré', !s, () => { }), rEn = UI.w.radio('st', 'Activé', !!s, () => { });
+    const v = UI.w.text(s ? s.value : '', { w: numeric ? 90 : 300 }); if (sec) v.disabled = !s; const err = h('div', { style: { color: '#b00020', minHeight: '16px' } });
     UI.dialog(desk, win, { title: 'Propriétés de ' + c.label, w: 520, h: 300, body: h('div', sec ? h('div', def, h('div', { style: { margin: '8px 0' } }, v, ' ' + c.unit)) : h('div', rNC, rEn, h('div', { style: { margin: '8px 0 4px' } }, c.kind === 'adm-num' ? 'Attente (en secondes) :' : 'Nom du papier peint :'), v), err),
       buttons: [{ label: 'OK', def: true, fn: () => {
         const on = sec ? def.querySelector('input').checked : rEn.querySelector('input').checked;

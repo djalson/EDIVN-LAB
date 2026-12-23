@@ -120,6 +120,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ios-switchport** — show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier. (32-ios-show.js)
 - **ios-type7-bad** — Invalid encrypted password: (31-ios-cmds.js)
 - **ios-unsupported** — Commandes IOS réelles non modélisées : le terminal répond « non gérée par le simulateur » au lieu de « Invalid input ». La liste (src/emu/36-ios-real.js) est volontairement limitée aux commandes sûres ; les abréviations acceptées sont approximatives.
+- **ios-user-both** — Please choose one or the other. (31-ios-cmds.js)
 - **ios-version-text** — Texte de « show version » (version d’IOS, dates de compilation, matériel, numéro de série) : valeurs plausibles pour l’image supposée du laboratoire, à vérifier.
 - **ip-format** — Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible).
 - **ipconfig-adapter-disabled** — ipconfig n’affiche pas les cartes désactivées (état « Désactivé ») : comportement attendu de Windows, à confirmer par capture.

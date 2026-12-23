@@ -101,7 +101,7 @@ X.smbSessions = function (W, srv) {
 };
 function ransomTick(W, d, now) {
   const m = d.malware; const srv = W.dev[m.srv]; const a = X.ransomAlive(W, d); m.session = a.live; if (!a.live) { m.next = now + m.every; m.busy = []; return; }
-  while (m.next <= now) { const p = [].concat(...m.dirs.map(x => X.filesIn(srv, x))).filter(plain)[0]; if (!p) break; X.encryptOne(W, srv, p); m.next += m.every; }
+  while (m.next <= now) { const p = [].concat(...m.dirs.map(x => X.filesIn(srv, x))).filter(plain)[0]; if (!p) break; X.encryptOne(W, srv, p); W._bgMoved = true; m.next += m.every; }
   if (m.next <= now) m.next = now + m.every; const left = [].concat(...m.dirs.map(x => X.filesIn(srv, x))).filter(plain); m.busy = left.length ? [left[0]] : [m.dirs[0]];
 }
 
@@ -110,7 +110,7 @@ const cronRun0 = LX.cronRun;
 LX.cronRun = function (W, d, job, atMs) { const r = cronRun0(W, d, job, atMs); if (d.implant && r.ok && d.fs[d.implant.script] && lc(job.cmd).split(/\s+/)[0] === lc(d.implant.script)) X.implantRun(W, d); return r; };
 const addMember = (d, grp, u) => LX.readFile(d, '/etc/group').split('\n').map(l => { const f = l.split(':'); if (f[0] !== grp) return l; const m = f[3] ? f[3].split(',') : []; if (m.indexOf(u) < 0) m.push(u); f[3] = m.join(','); return f.join(':'); }).join('\n');
 X.implantRun = function (W, d) {
-  const i = d.implant; const keep = p => { const n = d.fs[p]; return n ? { m: n.m, o: n.o, g: n.g } : {}; };
+  W._bgMoved = true; const i = d.implant; const keep = p => { const n = d.fs[p]; return n ? { m: n.m, o: n.o, g: n.g } : {}; };
   if (i.user && !LX.user(d, i.user)) {
     LX.write(W, d, '/etc/passwd', LX.readFile(d, '/etc/passwd').replace(/\n?$/, '\n') + i.user + ':x:' + i.uid + ':' + i.uid + ':,,,:/home/' + i.user + ':/bin/bash\n', keep('/etc/passwd')); LX.write(W, d, '/etc/group', LX.readFile(d, '/etc/group').replace(/\n?$/, '\n') + i.user + ':x:' + i.uid + ':\n', keep('/etc/group'));
     (d.pwds = d.pwds || {})[i.user] = i.pwd;

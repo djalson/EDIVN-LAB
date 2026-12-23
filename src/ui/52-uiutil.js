@@ -10,7 +10,16 @@ UI.dialog = function (desk, owner, o) {
   let win; const bar = h('div.mbbtns', (o.buttons || [{ label: 'OK', def: true }]).map(b => UI.w.btn(b.label, () => { if (b.fn && b.fn(win) === false) return; win.close(true); }, { def: !!b.def, disabled: !!b.disabled })));
   const body = typeof o.body === 'function' ? o.body(() => win) : o.body;
   win = desk.wm.open({ title: o.title || '', icon: o.icon, w: o.w || 420, h: o.h || 260, owner: owner || undefined, resizable: !!o.resizable, minimizable: false, maximizable: false, className: o.className || 'dlg2', body: () => h('div.pad.dlgbody', body, bar) });
-  win.bar = bar; return win;
+  win.bar = bar;
+  /* comme dans Windows : la première zone de saisie prend le clavier (sauf au doigt, où cela ouvrirait le clavier de l'écran), Entrée valide, Échap annule */
+  const touch = g.matchMedia && g.matchMedia('(hover: none)').matches;
+  setTimeout(() => { if (win.closed || touch || win.el.contains(document.activeElement)) return; const i = win.el.querySelector('.dlgbody input[type=text]:not([disabled]):not([readonly]), .dlgbody input[type=password]:not([disabled])'); if (i) { i.focus(); i.select(); } else { const d = bar.querySelector('.def'); if (d) d.focus(); } }, 20);
+  win.el.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.target.closest('.win') !== win.el) return; const by = re => Array.from(bar.children).find(x => re.test(x.textContent) && !x.disabled);
+    if (e.key === 'Enter' && /^(text|password)$/.test(e.target.type || '')) { const d = bar.querySelector('.def'); if (d && !d.disabled) { e.preventDefault(); d.click(); } }
+    else if (e.key === 'Escape') { const c = by(/^(Annuler|Fermer|Non)$/); if (c) { e.preventDefault(); e.stopPropagation(); c.click(); } }
+  });
+  return win;
 };
 /* Confirmation Oui / Non */
 UI.confirm = function (desk, owner, o) {

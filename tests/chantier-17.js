@@ -45,6 +45,9 @@ const probe = (W, t, o) => SIM.probes[t](W, Object.assign({ t }, o));
 const port = (W, sw, p) => W.dev[sw].ports[p];
 const FA = x => 'FastEthernet0/' + x;
 
+/* fausses manipulations comptées par le jeu : seules celles que le test joue exprès (motif `dumb`) sont admises */
+const done = (p, id, dumb) => { ok(p.closed(), id + ' : close à 100', p.res()); const w = p.m.trace.filter(e => /detour|regress/.test(e.cls) && !(dumb && dumb.test(e.text))); ok(!w.length, id + ' : aucune étape utile comptée comme fausse manipulation', w.map(e => e.cls + ' ' + e.dev + ' ' + e.text).join(' ; ')); };
+
 /* ------------------------------------------------------------------ A. isolation */
 console.log('== A. isolation du chapitre 17');
 {
@@ -113,21 +116,20 @@ console.log('== D. mise en place jouée avec de vraies commandes');
   p.conf('SW-T2', ['ip dhcp snooping', 'ip dhcp snooping vlan 20', 'no ip dhcp snooping information option', 'interface range g0/1 - 2', 'ip dhcp snooping trust', 'ip arp inspection trust', 'exit', 'ip arp inspection vlan 20']);
   ok(/Impossible de joindre/.test(p.cmd('PC-01', 'ping 10.10.10.10')), 'piège : inspection ARP avant le bail, PC-01 est coupé'); p.wait(65); ok(/DHCP_SNOOPING_DENY: 1 Invalid ARPs \(Req\) on Fa0\/2, vlan 20/.test(p.ios('SW-T2', 'show logging')), 'le commutateur l’écrit dans son journal');
   p.cmd('PC-01', 'ipconfig /renew'); ok(/TTL=127/.test(p.cmd('PC-01', 'ping 10.10.10.10')), 'ipconfig /renew : PC-01 revient'); ok(/FastEthernet0\/2/.test(p.ios('SW-T2', 'show ip dhcp snooping binding')), 'la table des liaisons contient PC-01');
-  p.conf('SW-T2', ['username admin privilege 15 secret Cisco#2026']); p.ios('SW-T2', 'write memory'); ok(/secret 5/.test(p.ios('SW-T2', 'show running-config | include username')), 'compte admin en « secret »');
+  ok(/Can not have both a user password and a user secret/.test(p.conf('SW-T2', ['username admin privilege 15 secret Cisco#2026'])), 'IOS refuse un « secret » tant que le « password » existe'); p.conf('SW-T2', ['no username admin', 'username admin privilege 15 secret Cisco#2026']); p.ios('SW-T2', 'write memory'); ok(/secret 5/.test(p.ios('SW-T2', 'show running-config | include username')), 'compte admin en « secret »');
   p.sudo('SRV-WEB', 'sed -i "s/^PasswordAuthentication yes/PasswordAuthentication no/" /etc/ssh/sshd_config'); p.sudo('SRV-WEB', 'systemctl restart ssh'); ok(p.st() === 'fixed', 'tout est fait, reste à prouver', p.res());
-  p.ios('SW-T2', 'show ip dhcp snooping binding'); p.cmd('SRV-DC1', 'sc query Spooler'); ok(p.m.state === 'running', 'deux preuves sur trois : pas encore clos'); p.ssh('tssr@10.10.50.10'); ok(p.closed(), 'troisième preuve : mission close à 100', p.res());
+  p.ios('SW-T2', 'show ip dhcp snooping binding'); p.cmd('SRV-DC1', 'sc query Spooler'); ok(p.m.state === 'running', 'deux preuves sur trois : pas encore clos'); p.ssh('tssr@10.10.50.10'); done(p, 'mise en place, troisième preuve', /arp inspection vlan 20/);
 }
 
 /* ------------------------------------------------------------------ E. incidents */
 console.log('== E. incidents joués au terminal');
 const SHUT = i => ['interface ' + i, 'shutdown'];
-const done = (p, id) => ok(p.closed(), id + ' : close à 100', p.res());
 { /* partage E */
   let p = play('sec_partage_e'); ok(/^E\s+E:\\/m.test(p.cmd('SRV-FIC', 'net share')), 'net share montre le partage E'); ok(p.st() === 'active', 'regarder ne répare rien'); p.ps('SRV-FIC', 'Remove-SmbShare -Name E -Force'); ok(p.st() === 'fixed', 'partage retiré'); p.ps('SRV-FIC', 'Get-SmbShare'); done(p, 'sec_partage_e');
 }
 { /* spouleur */
   let p = play('sec_spouleur'); ok(!/GPO_DC_Sans_Spouleur/.test(p.cmd('SRV-DC1', 'gpresult /r')), 'la GPO n’arrive pas sur le contrôleur'); p.cmd('SRV-DC1', 'gpupdate /force'); ok(p.st() === 'active', 'gpupdate seul ne change rien');
-  p.ps('SRV-DC1', 'New-GPLink -Name GPO_DC_Sans_Spouleur -Target "OU=Domain Controllers,DC=toulouse,DC=local"'); p.cmd('SRV-DC1', 'gpupdate /force'); p.ps('SRV-DC1', 'Get-Service Spooler'); done(p, 'sec_spouleur');
+  p.ps('SRV-DC1', 'New-GPLink -Name GPO_DC_Sans_Spouleur -Target "OU=Domain Controllers,DC=toulouse,DC=local"'); p.cmd('SRV-DC1', 'gpupdate /force'); p.ps('SRV-DC1', 'Get-Service Spooler'); done(p, 'sec_spouleur', /gpupdate/);
   p = play('sec_spouleur'); p.ps('SRV-DC1', 'Stop-Service Spooler'); p.ps('SRV-DC1', 'Set-Service Spooler -StartupType Disabled'); p.cmd('SRV-DC1', 'sc query Spooler'); ok(p.st() === 'workaround' && p.m.state === 'running', 'service arrêté à la main : contournement', p.res());
 }
 { /* type 7 */
@@ -143,7 +145,7 @@ const done = (p, id) => ok(p.closed(), id + ' : close à 100', p.res());
 }
 { /* snooping cassé, deux variantes */
   const seen = {}; for (const seed of ['s1', 's2', 's3', 's4', 's5', 's6']) {
-    const p = play('sec_snooping_casse', { seed }); const t = p.ios('SW-T2', 'show ip dhcp snooping'); const v = /option 82 is enabled/.test(t) ? 'option82' : 'approuvé'; if (seen[v]) continue; seen[v] = 1; ok(/contacter votre serveur DHCP/.test(p.cmd('PC-01', 'ipconfig /renew')), v + ' : aucune réponse DHCP');
+    const p = play('sec_snooping_casse', { seed }); const t = p.ios('SW-T2', 'show ip dhcp snooping'); const v = /option 82 is enabled/.test(t) ? 'option82' : 'approuvé'; if (seen[v]) continue; seen[v] = 1; ok(/169\.254\./.test(p.cmd('PC-01', 'ipconfig')) && /169\.254\./.test(p.cmd('PC-02', 'ipconfig')) === (v === 'approuvé') && /RH, sur PC-02, (n’a aucun souci|a la même chose)/.exec(p.m.fault.ticket.body)[1] === (v === 'approuvé' ? 'a la même chose' : 'n’a aucun souci'), v + ' : adresses au départ conformes au ticket'); ok(/contacter votre serveur DHCP/.test(p.cmd('PC-01', 'ipconfig /renew')), v + ' : aucune réponse DHCP');
     if (v === 'option82') p.conf('SW-T2', ['no ip dhcp snooping information option']); else p.conf('SW-T2', ['interface g0/1', 'ip dhcp snooping trust']); p.cmd('PC-02', 'ipconfig /renew'); p.cmd('PC-01', 'ipconfig /renew'); done(p, 'sec_snooping_casse (' + v + ')');
   }
   ok(Object.keys(seen).length === 2, 'les deux variantes ont été jouées');
@@ -176,13 +178,13 @@ const done = (p, id) => ok(p.closed(), id + ' : close à 100', p.res());
   const chg = pw => { p.sudo('SRV-LNX', 'passwd tech'); p.ans(pw); return p.ans(pw); };
   ok(/updated successfully/.test(chg('Pendant#26')), 'mot de passe changé sur la console'); ok(p.st() === 'active' && !/connu/.test(p.ko()), 'à la console, l’intrus ne l’a pas lu'); p.ssh('tech@10.10.10.30', 'Pendant#26'); ok(/mot de passe de tech connu/.test(p.ko()), 'mais s’en servir pendant l’écoute le donne', p.ko());
   p.conf('SW-T2', SHUT('fa0/11')); chg('Apres#Incident26'); ok(p.st() === 'fixed', 'isolé puis changé', p.res()); ok(/HOST IDENTIFICATION HAS CHANGED[\s\S]*Host key verification failed/.test(p.ssh('tech@10.10.10.30')) && p.m.state === 'running', 'la vraie clé déclenche l’alerte : c’est l’ancienne qui était fausse');
-  const fp = /SHA256:\S+/.exec(p.lx('SRV-LNX', 'ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub'))[0]; ok(/updated/.test(p.ps('PC-ADM', 'ssh-keygen -R 10.10.10.30')), 'ssh-keygen -R oublie la fausse'); const t = p.ssh('tech@10.10.10.30', 'Apres#Incident26'); ok(t.indexOf(fp) >= 0, 'empreinte présentée = empreinte lue sur la console', t); done(p, 'sec_arp');
+  const fp = /SHA256:\S+/.exec(p.lx('SRV-LNX', 'ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub'))[0]; ok(/updated/.test(p.ps('PC-ADM', 'ssh-keygen -R 10.10.10.30')), 'ssh-keygen -R oublie la fausse'); const t = p.ssh('tech@10.10.10.30', 'Apres#Incident26'); ok(t.indexOf(fp) >= 0, 'empreinte présentée = empreinte lue sur la console', t); done(p, 'sec_arp', /ssh tech/);
 }
 { /* rançongiciel */
   let p = play('sec_rancon'); const day = X.dayTag(p.W, 1); ok(/10\.10\.20\.50\s+TOULOUSE\\a\.martin/.test(p.ps('SRV-FIC', 'Get-SmbOpenFile')), 'Get-SmbOpenFile donne le poste et le compte');
   const rest = () => ['Compta', 'Commun'].map(x => p.cmd('SRV-FIC', 'robocopy E:\\Sauvegardes\\' + day + '\\' + x + ' D:\\Partages\\' + x + ' /MIR')).join('\n');
   rest(); p.wait(300); ok(p.st() === 'active' && /chiffré/.test(p.ko()), 'restaurer avant de contenir : tout recommence', p.ko()); p.ps('SRV-DC1', 'Disable-ADAccount a.martin'); ok(/continue/.test(p.ko()), 'compte seul : la session ouverte continue', p.ko());
-  p.conf('SW-T2', SHUT('fa0/2')); rest(); ok(p.st() === 'fixed', 'poste isolé, compte coupé, fichiers restaurés', p.res()); p.cmd('PC-02', 'net use \\\\SRV-FIC\\Commun'); done(p, 'sec_rancon');
+  p.conf('SW-T2', SHUT('fa0/2')); rest(); ok(p.st() === 'fixed', 'poste isolé, compte coupé, fichiers restaurés', p.res()); p.cmd('PC-02', 'net use \\\\SRV-FIC\\Commun'); done(p, 'sec_rancon', /robocopy/);
   p = play('sec_rancon'); p.ps('SRV-FIC', 'Close-SmbSession -ClientUserName *a.martin -Force'); p.wait(2); ok(/a\.martin/.test(p.ps('SRV-FIC', 'Get-SmbSession')), 'session fermée, compte actif : elle se rouvre'); p.conf('SW-T2', SHUT('fa0/2')); rest(); ok(p.st() === 'workaround', 'compte oublié : contournement', p.res());
 }
 { /* persistance */

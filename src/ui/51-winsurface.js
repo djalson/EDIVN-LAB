@@ -56,7 +56,7 @@ function WinSurface(run, devId) {
 }
 UI.WinSurface = WinSurface;
 const P = WinSurface.prototype;
-P.focus = function () { if (this.desk) this.desk.el.focus && this.desk.el.focus(); };
+P.focus = function () { if (!this.desk) return; const w = this.desk.wm.active; if (w && !w.closed && w.onFocus) w.onFocus(); else if (this.desk.el.focus) this.desk.el.focus(); };
 P.destroy = function () { this.dropKey(); this.killDesk(); if (this.bootTimer) clearTimeout(this.bootTimer); };
 P.killDesk = function () { if (this.desk) { this.desk.destroy(); this.desk = null; } };
 
