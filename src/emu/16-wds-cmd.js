@@ -71,16 +71,25 @@ K.def('Copy-Item', { p: ['path', 'destination'], pos: ['path', 'destination'], s
   return { err: K.psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + (x === 'path' ? P.destination : src) + ' », car il n’existe pas.', 'ObjectNotFound: (' + src + ':String) [Copy-Item], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.CopyItemCommand', ctx.text) };
 });
 
-/* ------------------------------------------------------------------ chemins réseau (\\\\serveur\\partage) dans dir, type et cd : mêmes contrôles que l'Explorateur (AD.shareAccess) */
+/* ------------------------------------------------------------------ chemins réseau (\\serveur\partage ou lecteur réseau S:) dans dir, type, cd et les redirections : mêmes contrôles que l'Explorateur (AD.shareAccess) */
 const unc = (W, d, p) => { const m = /^\\\\([^\\]+)\\([^\\]+)(?:\\(.*))?$/.exec(p); if (!m) return null; const a = AD.shareAccess(W, d.id, p, 'read'); if (!a.ok && a.code !== 'denied') return null;
   const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); const c = rs.ok ? N.connect(W, d.id, rs.ip, 'tcp', 445) : null; if (!c || c.state !== 'open') return null;
   const srv = W.d(c.dstDev); const sh = (srv.win.shares || []).find(x => lc(x.name) === lc(m[2])); return sh ? { srv, path: sh.path.replace(/\\$/, '') + (m[3] ? '\\' + m[3] : ''), rights: a.ok ? a.rights : 0 } : null; };
 const dirNode0 = W_.dirNode, rights0 = W_.localRights, read0 = E.WinShell.prototype.readFile; const isUnc = p => String(p).indexOf('\\\\') === 0;
-W_.dirNode = (W, d, p) => { if (!isUnc(p)) return dirNode0(W, d, p); const u = unc(W, d, p); const n = u && dirNode0(W, u.srv, u.path); return n ? Object.assign({}, n, { name: p }) : null; };
-W_.localRights = (W, d, p) => { if (!isUnc(p)) return rights0(W, d, p); const u = unc(W, d, p); return u ? u.rights : 0; };
+W_.dirNode = (W, d, p) => { const q = W_.netPath(d, p); if (!q) return dirNode0(W, d, p); const u = unc(W, d, q); const n = u && dirNode0(W, u.srv, u.path); return n ? Object.assign({}, n, { name: q === p ? p : p.replace(/\\$/, '') }) : null; };
+W_.localRights = (W, d, p) => { const q = W_.netPath(d, p); if (!q) return rights0(W, d, p); const u = unc(W, d, q); return u ? u.rights : 0; };
 E.WinShell.prototype.readFile = function (path) {
-  if (!isUnc(path)) return read0.call(this, path); const u = unc(this.W, this.d, path); if (!u) return { err: 'path' }; if (!(u.rights & 1)) return { err: 'denied' };
+  const q = W_.netPath(this.d, path); if (!q) return read0.call(this, path); const u = unc(this.W, this.d, q); if (!u) return { err: 'path' }; if (!(u.rights & 1)) return { err: 'denied' };
   const t = WD.text(u.srv, u.path); if (t !== null) return { text: t }; const i = u.path.lastIndexOf('\\'); const n = dirNode0(this.W, u.srv, u.path.slice(0, i)); const f = n && [...n.files.keys()].find(x => lc(x) === lc(u.path.slice(i + 1))); return f ? { text: '[contenu du fichier ' + f + ']' } : { err: 'file' };
+};
+/* « echo test > S:\essai.txt » écrit sur le serveur, avec les droits du partage et du dossier : la façon la plus courte de prouver un accès en écriture */
+const write0 = E.WinShell.prototype.writeFile;
+E.WinShell.prototype.writeFile = function (path, content, append, inner) {
+  const q = W_.netPath(this.d, path); if (!q) return write0.call(this, path, content, append, inner);
+  const res = { out: [], mutated: !!(inner && inner.mutated), ok: true }, fail = t => { res.out.push(L(t, 'e')); res.ok = false; return res; };
+  const dir = q.slice(0, q.lastIndexOf('\\')), u = unc(this.W, this.d, dir); if (!u || !dirNode0(this.W, u.srv, u.path)) return fail('Le chemin d’accès spécifié est introuvable.');
+  if (!(u.rights & 2)) return fail('Accès refusé.');
+  const to = u.path.replace(/\\$/, '') + q.slice(q.lastIndexOf('\\')); WD.write(u.srv, to, (append ? WD.text(u.srv, to) || '' : '') + content); W_.seenShare(this.env, this.devId, q); return res;
 };
 
 /* ------------------------------------------------------------------ rôle */
@@ -224,7 +233,7 @@ K.unsupported('Select-String', 'le Bloc-notes (notepad suivi du nom du fichier)'
 /* cmd : dir dit pourquoi un partage n'est pas joignable ; cd refuse un chemin réseau (seul PowerShell sait s'y placer) */
 U.av('cmd-unc', 'cmd.exe et les chemins réseau : « Le chemin réseau n’a pas été trouvé. », « Le nom de réseau est introuvable. » et le refus de cd (« CMD ne prend pas en charge les chemins UNC comme répertoires en cours. ») reconstitués en français, à valider par capture.');
 const dir0 = C.dir, cd0 = C.cd; const target = a => a.find(x => !/^\//.test(x)) || '';
-C.dir = (s, a, o, r, text) => { const p = target(a); if (isUnc(p) && !W_.dirNode(s.W, s.d, p)) { const x = AD.shareAccess(s.W, s.devId, p, 'read'); const m = x.ok ? '' : { badnetpath: 'Le chemin réseau n’a pas été trouvé.', badnetname: 'Le nom de réseau est introuvable.', badpath: 'La syntaxe du nom de fichier, de répertoire ou de volume est incorrecte.' }[x.code]; if (m) { o.e(m); r.ok = false; return; } } dir0(s, a, o, r, text); if (isUnc(p) && r.ok !== false) W_.seenShare(s.env, s.devId, p); };
+C.dir = (s, a, o, r, text) => { const f = W_.normPath(s.cwd, target(a) || '.'), p = W_.netPath(s.d, f); if (p && !W_.dirNode(s.W, s.d, f)) { const x = AD.shareAccess(s.W, s.devId, p, 'read'); const m = x.ok ? '' : { badnetpath: 'Le chemin réseau n’a pas été trouvé.', badnetname: 'Le nom de réseau est introuvable.', badpath: 'La syntaxe du nom de fichier, de répertoire ou de volume est incorrecte.' }[x.code]; if (m) { o.e(m); r.ok = false; return; } } dir0(s, a, o, r, text); if (p && r.ok !== false) W_.seenShare(s.env, s.devId, p); };
 /* contenu d'un partage affiché : même preuve que l'ouvrir dans l'explorateur ou par net use */
 W_.seenShare = (env, id, p) => { const m = /^\\\\[^\\]+\\[^\\]+/.exec(p); if (m) env.obs('share:' + id + ':' + m[0], true); };
 C.cd = C.chdir = (s, a, o, r, text) => { const p = target(a); if (isUnc(p)) { o.e("'" + p + "'"); o.e('CMD ne prend pas en charge les chemins UNC comme répertoires en cours.'); r.ok = false; return; } return cd0(s, a, o, r, text); };

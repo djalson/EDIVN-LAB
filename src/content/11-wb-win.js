@@ -227,7 +227,7 @@ WB.buildWin = function (W) {
   dc2.win.shares = [{ name: 'NETLOGON', path: 'C:\\Windows\\SYSVOL\\sysvol\\bordeaux.local\\SCRIPTS', comment: 'Partage du serveur d’accès', perms: [{ who: 'Utilisateurs authentifiés', access: 'Read' }] }, { name: 'SYSVOL', path: 'C:\\Windows\\SYSVOL\\sysvol', comment: 'Partage du serveur d’accès', perms: [{ who: 'Utilisateurs authentifiés', access: 'Read' }] }]; dc2.win.iis = null;
   dev['SRV-DC2'] = dc2;
   dc2.win.dns.zones.forEach(z => z.records.forEach(r => { r.id = r.name + '|' + r.type + (r.type === 'NS' ? '|' + r.data : ''); }));
-  const pct1 = WB.winClient('PC-B1', { domain: 'bordeaux.local', suffix: 'bordeaux.local' }); pct1.user = 'e.garcia'; pct1.win.cachedLogons = ['e.garcia']; dev['PC-B1'] = pct1;
+  const pct1 = WB.winClient('PC-B1', { domain: 'bordeaux.local', suffix: 'bordeaux.local' }); pct1.user = 'e.garcia'; pct1.win.cachedLogons = ['e.garcia']; pct1.win.links = [{ name: 'Commun Toulouse', path: '\\\\srv-fic.toulouse.local\\Commun' }]; dev['PC-B1'] = pct1;
 
   /* ===== Ramonville : postes en groupe de travail ===== */
   const pcp1 = WB.winClient('PC-RV1', { domain: null, dhcp: false, ip: '172.16.1.30', gw: '172.16.1.1', dns: ['172.16.3.10'], workgroup: 'RAMONVILLE', roles: [] }); pcp1.user = 'tech';

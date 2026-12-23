@@ -26,6 +26,12 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - OpenVPN GUI / PuTTY : pas de fichier `.ppk`, pas de Pageant.
 - Panneaux physiques (dos du poste, écran OSD, imprimante LCD) : menus **génériques** (pas ceux d'un modèle réel).
 
+## Lecteurs réseau (P:, S:, R:)
+- Les lecteurs montés par la GPO sont visibles dans l'Explorateur, l'invite de commandes et PowerShell de tous les postes du domaine. Une croix rouge indique que le serveur ne répond pas ; elle reste jusqu'à l'ouverture du lecteur, comme sous Windows 10.
+- **Console élevée** : sous un vrai Windows, une console « Exécuter en tant qu'administrateur » ne voit pas les lecteurs montés par la session ordinaire. Le simulateur ne fait pas la différence.
+- **Réseau** : la découverte réseau n'est pas simulée. « Réseau » liste seulement les serveurs déjà ouverts pendant la partie.
+- Libellé exact de la boîte « Restauration des connexions réseau » : à confirmer par une capture.
+
 ## Sites et identifiants
 - Toulouse = site principal (domaine toulouse.local, SRV-DC1/FIC/LNX/WEB, pfsense-tls, SW-T1..3, IMP-T1). Bordeaux = site distant
   (bordeaux.local, SRV-DC2, pfsense-bdx, R-B1, SW-B1, PC-B1) relié par IPsec. Ramonville = **labo Cisco** (R-RV1, ramonville.lan, 172.16.x.x) :

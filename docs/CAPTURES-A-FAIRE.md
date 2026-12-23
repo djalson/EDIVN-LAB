@@ -2,7 +2,7 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**407 entrées** — 90 Debian 13 · 28 Cisco IOS · 38 pfSense · 59 Windows Server · 76 Windows · 25 Windows Client · 14 Observateur d'événements · 77 Autre.
+**408 entrées** — 90 Debian 13 · 28 Cisco IOS · 38 pfSense · 60 Windows Server · 76 Windows · 25 Windows Client · 14 Observateur d'événements · 77 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
@@ -183,7 +183,7 @@ pfSense — captures de l'interface web (Firewall > Rules, NAT, VPN > IPsec, Sta
 | `pfsense-gui-vpn` | Interface web pfSense, VPN : intitulés des pages IPsec (Tunnels, Phase 1, Phase 2) et OpenVPN (Servers), listes d’algorithmes et de groupes DH, libellés de colonnes — à vérifier. Le tableau des serveurs OpenVPN omet la colonne « Crypto » (le modèle ne porte pa… |
 | `snort-block-legacy` | Snort sous pfSense, mode Legacy : toute alerte d’une interface avec « Block Offenders » inscrit l’adresse source (ou destination, ou les deux) dans la table snort2c, sauf adresse de la liste de passage ; libellé du journal de pare-feu pour ce blocage reconstit… |
 
-## Windows Server — consoles graphiques (SRV-DC1 / SRV-FIC) (59)
+## Windows Server — consoles graphiques (SRV-DC1 / SRV-FIC) (60)
 
 Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue citée (taille normale, thème par défaut).
 
@@ -212,6 +212,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `domtrust-gui` | Domaines et approbations Active Directory : onglet Approbations, propriétés d’une approbation (Valider), assistant « Nouvelle approbation » simplifié ; textes de validation et d’échec reconstitués ; à vérifier par capture. |
 | `dsac-gui` | Centre d’administration Active Directory : arborescence, formulaire « Créer Paramètres de mot de passe » et fenêtre des paramètres résultants reconstitués ; les autres objets y sont en lecture seule. À vérifier par capture. |
 | `evt-gui` | Observateur d’événements : arborescence, colonnes, volet Détail et libellés des actions reconstitués (version française) ; noms des journaux d’applications et de services (DHCP-Server, DNS Server, GroupPolicy) à vérifier par capture. |
+| `explorer-drives` | Lecteurs réseau dans l’Explorateur : nom « partage (\\\\serveur) (X:) » et croix rouge quand le serveur ne répond pas, conformes à Windows 10 ; le type « Lecteur réseau déconnecté » et le texte français de la boîte « Restauration des connexions réseau » sont r… |
 | `explorer-ui` | Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture. |
 | `filehash` | Get-FileHash : colonnes Algorithm, Hash, Path de la documentation Microsoft ; empreintes simulées (stables et égales pour deux fichiers identiques, mais pas de vraies valeurs). |
 | `fsprops-ui` | Propriétés de dossier (Partage / Sécurité / Paramètres de sécurité avancés / Accès effectif) : libellés français, noms des autorisations et textes des boîtes reconstitués de mémoire ; la liste détaillée des autorisations de l’onglet « Accès effectif » est une … |

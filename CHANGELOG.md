@@ -29,7 +29,13 @@ Ces chapitres s'ouvrent quand la campagne d'origine est terminée. Chacun commen
 - **PowerShell, erreurs corrigées** : un filtre entre accolades était ignoré et renvoyait tous les comptes ; une action après un tube ne traitait que le premier objet ; un « ; » dans `@{…}` coupait la commande ; un tube vide affichait une erreur ; `Get-DhcpServerv4Lease` montrait l'adresse MAC à la place de l'adresse IP.
 - **Quatre plantages de terminal** corrigés : `ip route add default via …` sans `dev`, applets Active Directory sans les outils, `Test-Connection` sans cible, `show interfaces description`. Un test vérifie désormais qu'aucune commande ne fait planter un terminal.
 
+### Tutoriel
+- Fenêtre agrandie, centrée et illustrée ; elle affiche elle-même l'écran dont elle parle, sur ordinateur et sur téléphone.
+- Le ticket parle de dossiers partagés : ils sont maintenant visibles dans « Ce PC », avec une croix rouge tant que le réseau est coupé. Une fois le câble rebranché, le jeu dit quel geste prouve la réparation.
+- À la fin, retour à l'accueil avec les trois modes présentés (Campagne, Astreinte, Bac à sable), un bouton pour chacun.
+
 ### Fenêtres Windows
+- **Lecteurs réseau** : P:, S: et R: apparaissent dans « Ce PC » et dans l'arborescence de tous les postes du domaine, avec leur vrai état. Ils répondent aussi dans l'invite de commandes et dans PowerShell (`dir S:`, `cd /d S:\`, `echo … > S:\note.txt`), avec les droits de partage et NTFS du serveur.
 - Boîtes de dialogue au clavier : premier champ prêt, `Entrée` valide, `Échap` annule, et le clavier revient à la fenêtre d'où tu viens.
 - Nouvelles fenêtres : Planificateur de tâches, onglet LAPS, abonnements et Événements transférés, audit dans l'éditeur de GPO. Les groupes locaux se modifient.
 - Observateur d'événements : colonne « Mots clés » et vraie catégorie pour le journal Sécurité.

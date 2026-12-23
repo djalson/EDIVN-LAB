@@ -109,6 +109,12 @@ W_.driveMaps = function (d) {
   Object.keys(m).forEach(l => out.push({ letter: l, unc: m[l].unc }));
   return out;
 };
+/* « S:\Factures » → « \\SRV-FIC\Compta\Factures » quand S: est un lecteur réseau de la session ; null pour un disque local ou une lettre libre */
+W_.mapped = function (d, p) {
+  const m = /^([A-Za-z]:)(\\.*)?$/.exec(String(p)); if (!m || !d.win || W_.volumes(d).indexOf(m[1].toUpperCase()) >= 0) return null;
+  const x = W_.driveMaps(d).find(k => k.letter === m[1].toUpperCase()); return x ? x.unc + (m[2] || '').replace(/\\+$/, '') : null;
+};
+W_.netPath = (d, p) => (String(p).indexOf('\\\\') === 0 ? String(p) : W_.mapped(d, p));   /* chemin réseau d'un emplacement, null s'il est local */
 function netAs(s, userArg, pwdArg, fn) {
   /* exécute fn avec les identifiants explicites (net use /user:) */
   const d = s.d, W = s.W; if (!userArg) return fn();
@@ -169,8 +175,8 @@ C.net = C.net1 = (s, a, o, r) => {
     if (!args.length) {
       const maps = W_.driveMaps(d);
       if (!maps.length) { o.l('Les nouvelles connexions seront mémorisées.'); o.blank(); o.l('La liste est vide.'); return; }
-      o.l('Les nouvelles connexions seront mémorisées.'); o.blank(); o.l('État       Local     Distant                   Réseau'); o.blank(); o.l('-------------------------------------------------------------------------------');
-      maps.forEach(m => { const ok = AD.shareAccess(W, d.id, m.unc, 'read'); o.l(E.padR(ok.ok ? 'OK' : 'Non disponible', 12) + E.padR(m.letter, 10) + E.padR(m.unc, 26) + 'Microsoft Windows Network'); });
+      o.l('Les nouvelles connexions seront mémorisées.'); o.blank(); o.l(E.padR('État', 15) + 'Local     Distant                   Réseau'); o.blank(); o.l('-------------------------------------------------------------------------------');
+      maps.forEach(m => { const ok = AD.shareAccess(W, d.id, m.unc, 'read'); o.l(E.padR(ok.ok ? 'OK' : 'Non disponible', 15) + E.padR(m.letter, 10) + E.padR(m.unc, 26) + 'Microsoft Windows Network'); });
       o.l('La commande s’est terminée correctement.'); return;
     }
     let letter = null, unc = null, pwd = null;

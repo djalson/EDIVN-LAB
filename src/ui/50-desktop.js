@@ -138,6 +138,7 @@ P.buildIcons = function () {
   this.icons.append(ic('Ce PC', 'monitor', () => this.open('explorer', 'thispc')), ic('Corbeille', 'trash', () => this.open('explorer', 'recycle')));
   /* raccourcis d'un poste d'entreprise : le navigateur et l'invite de commandes à portée de double-clic */
   if (UI.apps.browser) this.icons.append(ic('Navigateur', 'globe', () => this.open('browser')));
+  (this.d.win.links || []).forEach(l => this.icons.append(ic(l.name, 'folder', () => this.open('explorer', l.path))));   /* raccourci vers un dossier partagé */
   if (this.d.win.adk && UI.apps.wsim) this.icons.append(ic('WSIM', 'gear', () => this.open('wsim')));
   if (UI.apps.cmd) this.icons.append(ic('Invite de commandes', 'terminal', () => this.open('cmd')));
 };

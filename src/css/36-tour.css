@@ -7,3 +7,31 @@
 .twait { font-size: 12px; color: #ffd98f; background: #3a2f12; border: 1px solid #6a5420; border-radius: 8px; padding: 6px 9px; margin: 6px 0; }
 .tdots { display: flex; gap: 5px; margin: 10px 0 12px; } .tdots i { width: 18px; height: 4px; border-radius: 2px; background: #2a3b55; } .tdots i.past { background: #2a6fd6; } .tdots i.on { background: #8fc0ff; }
 .tbtns { display: flex; gap: 8px; align-items: center; }
+
+/* ---- V3 : carte du tutoriel à l'échelle de l'écran, aux couleurs du thème ---- */
+.v3ui .tcard { box-sizing: border-box; width: clamp(420px, 33vw, 580px); padding: 24px 28px 22px; border: 1px solid transparent; border-radius: 16px; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--da-rim) border-box; box-shadow: 0 30px 80px -20px #000, 0 0 60px -20px color-mix(in srgb, var(--hv) 60%, transparent); }
+.v3ui .tcard h3 { margin: 6px 0 12px; font: 800 22px/1.25 var(--mono); }
+.v3ui .tcard p { font-size: 16px; line-height: 1.55; margin: 0 0 12px; }
+.v3ui .tkick { font: 700 12.5px var(--mono); letter-spacing: .1em; color: var(--hc); }
+.v3ui .twait { font-size: 14.5px; padding: 9px 12px; margin: 4px 0 12px; }
+.v3ui .tdots { gap: 6px; margin: 16px 0 18px; } .v3ui .tdots i { flex: 1; width: auto; height: 5px; background: var(--line); } .v3ui .tdots i.past { background: color-mix(in srgb, var(--hv) 70%, var(--line)); } .v3ui .tdots i.on { background: var(--hc); }
+.v3ui .tbtns { gap: 10px; } .v3ui .tbtns .btn { min-height: 44px; padding: 9px 18px; font-size: 15px; } .v3ui .tbtns .btn.primary { font-weight: 700; padding: 9px 26px; }
+/* première et dernière étape : une grande carte illustrée, au centre */
+.v3ui .tcard.big { width: clamp(560px, 46vw, 800px); padding: 34px 38px 28px; }
+.v3ui .tcard.big h3 { font-size: 28px; } .v3ui .tcard.big p { font-size: 17.5px; }
+.tart { float: right; width: 42%; max-height: 300px; object-fit: contain; margin: -12px -14px 6px 18px; pointer-events: none; }
+.v3ui .tcard.big .tdots, .v3ui .tcard.big .tbtns { clear: both; }
+
+/* ---- fin du tutoriel : les modes de jeu ---- */
+.v3ui .modal.tendm { width: min(1080px, 94vw); max-width: none; padding: 26px 30px 20px; } .v3ui .modal.tendm h2 { font-size: 28px; }
+.tendh { display: flex; align-items: center; gap: 18px; } .tendcup { width: 92px; height: 92px; object-fit: contain; flex: 0 0 auto; } .tends { font-size: 16.5px; line-height: 1.5; margin: 0 0 10px; } .tendc { margin: 0 0 10px; line-height: 1.5; }
+.tend h3 { margin: 18px 0 12px; font-size: 18px; }
+.tmodes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tmode { display: flex; flex-direction: column; padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); } .tmode.on { border-color: var(--hc); }
+.tmart { align-self: center; width: 100%; height: 130px; object-fit: contain; } .tmode h4 { margin: 10px 0 6px; font: 800 18px var(--mono); display: flex; align-items: center; justify-content: space-between; gap: 8px; } .tmode h4 .tag { font: 600 11.5px var(--font); }
+.tmode p { flex: 1; margin: 0 0 14px; font-size: 14.5px; line-height: 1.5; } .v3ui .modal .tmode .btn { min-height: 46px; font-size: 15px; }
+.tendx { margin: 16px 0 0; line-height: 1.5; }
+@media (max-height: 820px) and (min-width: 621px) { .tmart { height: 96px; } .tendcup { width: 70px; height: 70px; } .tend h3 { margin: 10px 0 8px; } .v3ui .modal.tendm { padding: 14px 26px 18px; max-height: 94vh; } .tmode { padding: 10px 16px 14px; } .tends { font-size: 15.5px; } .tendx { margin-top: 10px; font-size: 13px; } }
+.phone .tcard, .phone .tcard.big { width: calc(100vw - 20px); padding: 16px 16px 14px; } .phone .tcard h3, .phone .tcard.big h3 { font-size: 19px; } .phone .tcard p, .phone .tcard.big p { font-size: 15px; margin-bottom: 8px; } .phone .tart { width: 34%; max-height: 120px; margin: -6px -6px 4px 10px; }
+.phone .tbtns { flex-wrap: wrap; } .phone .tbtns .grow { display: none; } .phone .tbtns .btn { flex: 1 1 auto; padding: 9px 12px; }
+.phone .modal.tendm { width: calc(100vw - 16px); padding: 16px 14px 18px; } .phone .tmodes { grid-template-columns: 1fr; } .phone .tmart { height: 96px; }

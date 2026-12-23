@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(lint-code|ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(lint-code|drives |tour-end |ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -37,6 +37,7 @@ t('Moteur', 'ios-noeffect (D-99/D-111 : avis « sans effet dans le simulateur »
 t('Moteur', 'ios-parcours (D-66/D-93 : pannes de redondance et OSPF, du ticket à la clôture par les terminaux ; clôture sur ping refusée avec motif ; neutralisation)', ['tests/ios-parcours.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'hsrp (passerelle redondante de Colomiers : élection, préemption, bascule, adresse et MAC virtuelles ; pannes hsrp_* réparées au terminal jusqu’à la clôture, contournements reconnus, mise en place tirée en premier)', ['tests/hsrp.js'], { expect: / 0 échec/ });
 t('Émulateurs', 'ufw-real (ufw comparé au vrai ufw 0.36.2 : plus de mille commandes, puis ce que chaque règle laisse passer)', ['tests/ufw-real.js'], { expect: / 0 échec/ });
+t('Émulateurs', 'drives (lecteurs réseau P:, S:, R: dans l’invite de commandes et PowerShell : dir, cd, lecture, écriture avec les droits du serveur, réseau coupé)', ['tests/drives.js'], { expect: / 0 échec/ });
 t('Émulateurs', 'diag-cmds (commandes de diagnostic en lecture seule : routes, voisins, statistiques DHCP, forêt, rôles FSMO, ports err-disabled)', ['tests/diag-cmds.js'], { expect: / 0 échec/ });
 t('Moteur', 'lx-impact (D-109 : le terminal Linux marque reboot / poweroff / arrêt de service ; needsReboot neutralisé)', ['tests/lx-impact.js'], { expect: /^OK/m });
 t('Moteur', 'impact-net (règle par le résultat : stop puis start du même service = 0 ; reboot jamais remboursé ; Linux, cmd, PowerShell, interface)', ['tests/impact-net.js'], { expect: /^OK/m });
@@ -114,6 +115,7 @@ t('Réparation graphique', 'gestion-app (D-103 : application de gestion de SRV-F
 t('Réparation graphique', 'gui-sweep-win (pannes Windows / AD / GPO / DHCP / DNS / IIS / partages × variantes réparées par clics dans les vraies consoles)', ['tests/ui/gui-sweep-win.js'], { timeout: 2400, expect: /, 0 à reprendre,/ });
 t('Interface', 'home-tour', ['tests/ui/home-tour.js']);
 t('Interface', 'ecrans (barre et carte de 1024 à 1920, menu d’équipement, illustrations, grades, panneau d’avatar, aspect d’origine)', ['tests/ui/ecrans.js'], { timeout: 300, expect: /^OK$/m });
+t('Interface', 'tour-end (tutoriel joué à la souris, ordinateur et téléphone : étapes lisibles, lecteurs réseau, preuve, retour à l’accueil avec les modes)', ['tests/ui/tour-end.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'phone (390×844, 844×390, 320×640, tactile : rien hors de l’écran, liste des équipements, clavier virtuel et barre de touches, nano et vi, double appui, appui long, rotation)', ['tests/ui/phone.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'keyboard (sans souris : fenêtres, onglets, carte, menus, câblage, sortie d’un terminal)', ['tests/ui/keyboard.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'entry (écran d’entrée 3D : absent en navigateur piloté / #legacy, calques, écrans matrix3d, carte plate, clavier, reduced-motion, coût de la boucle, bandeau d’accueil et chats cachés)', ['tests/ui/entry.js'], { timeout: 300, expect: /^OK$/m });
