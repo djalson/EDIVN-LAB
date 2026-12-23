@@ -157,7 +157,6 @@ S['sec.smbclose'] = (W, s) => { const d = W.d(s.dev); if (d.malware) { d.malware
 S['sec.implant'] = (W, s) => { const d = W.d(s.dev); d.implant = s.set; [s.set.script, s.set.cron].forEach(p => LX.mkdir(W, d, LX.dirname(p))); LX.write(W, d, s.set.script, s.text, { m: '0755', o: 'root', g: 'root' }); LX.write(W, d, s.set.cron, s.cronText, { m: '0644', o: 'root', g: 'root' }); X.implantRun(W, d); W.touch('implant'); };
 S['sec.unimplant'] = (W, s) => { const d = W.d(s.dev), i = d.implant; const w = (p, f) => { const n = d.fs[p]; LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; if (!s.keepCron) { LX.rm(d, i.cron); LX.rm(d, i.script); } w(i.akf, t => t.split('\n').filter(l => l.indexOf(i.key.split(/\s+/)[1]) < 0).join('\n')); X.userDel(W, d, i.user); W.touch('implant'); };
 X.userDel = function (W, d, name) { const w = (p, f) => { const n = d.fs[p]; if (n) LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; w('/etc/passwd', t => t.split('\n').filter(l => l.split(':')[0] !== name).join('\n')); w('/etc/shadow', t => t.split('\n').filter(l => l.split(':')[0] !== name).join('\n')); w('/etc/group', t => t.split('\n').filter(l => l.split(':')[0] !== name).map(l => { const f = l.split(':'); if (f.length === 4) { f[3] = f[3].split(',').filter(x => x && x !== name).join(','); return f.join(':'); } return l; }).join('\n')); if (d.pwds) delete d.pwds[name]; };
-/* câble direct entre deux machines ; fichiers système remis d'origine (ce que fait sfc /scannow) */
 /* journal SSH d'un serveur exposé depuis vendredi soir : essais de robots (adresses de documentation, RFC 5737), rares connexions légitimes par clé, aucun succès venu d'Internet */
 S['sec.sshlog'] = (W, s) => {
   const d = W.d(s.dev), now = W.now(), L = d._rt.logs = d._rt.logs || {}; const day = (now.getUTCDay() + 2) % 7 || 7; const fri = day * 86400 + (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60) - (19 * 3600 + 42 * 60);
@@ -167,6 +166,7 @@ S['sec.sshlog'] = (W, s) => {
   let t = fri - 2400, pid = 900; for (let i = 0; i < s.n && t > 40; i++) { const u = WHO[Math.floor(R() * WHO.length)], ip = IPS[Math.floor(R() * IPS.length)]; pid += 2 + Math.floor(R() * 9); put('sshd', 'Failed password for ' + (REAL.test(u) ? '' : 'invalid user ') + u + ' from ' + ip + ' port ' + (32768 + Math.floor(R() * 28000)) + ' ssh2', Math.round(t), pid); t -= (R() * 1.6 + .2) * (fri - 2400) / s.n; }
   [fri - 3600 * 62, 3600 * 22].filter(a => a > 0 && a < fri).forEach((a, i) => put('sshd', 'Accepted publickey for tssr from 10.10.30.10 port ' + (50112 + i * 2310) + ' ssh2', a, 1400 + i * 900));
 };
+/* câble direct entre deux machines ; fichiers système remis d'origine (ce que fait sfc /scannow) */
 S['sec.cable'] = (W, s) => { SIM.WB.link(W.dev, s.a, s.b); W.touch('cable'); };
 S['sec.sysfix'] = (W, s) => { const f = W.d(s.dev).sysfiles; Object.keys(f).forEach(k => { if (!/\.bak$/.test(k)) f[k] = k; }); W.touch('sfc'); };
 S['sec.lxpwd'] = (W, s) => { W.d(s.dev).pwds[s.user] = s.pwd; W.touch('pwd'); };

@@ -17,7 +17,6 @@ U.av('ss-format', 'Colonnes de « ss -tulpn » (largeurs, alignement de l’adre
 U.av('ip-format', 'Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible).');
 U.av('ping-linux-format', 'Sortie d’iputils-ping sur Debian 13 (ligne d’en-tête, temps avec décimales, statistiques) : approximation.');
 U.av('dig-format', 'Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé).');
-U.av('ufw-format', 'Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36.');
 U.av('mysql-banner', 'Bannière et numéro de version du client mariadb 11.8 : à vérifier.');
 U.av('mysql-errors', 'Libellés ERROR 2002 / 1045 / 1130 du client mariadb : repris de mémoire.');
 U.av('mysql-userops', 'Console SQL : RENAME / DROP / CREATE / ALTER USER et GRANT — libellé « ERROR 1396 (HY000): Operation … failed for \'u\'@\'h\' » et sortie « Query OK, 0 rows affected » repris de mémoire ; GRANT à un compte inexistant : comportement exact (création ou ERROR 1133) à vérifier.');
@@ -271,10 +270,11 @@ S.sshd = (s, a, o, r) => {
 
 /* ------------------------------------------------------------------ pare-feu ufw */
 const UFW_SVC = { ssh: '22/tcp', http: '80/tcp', https: '443/tcp', mysql: '3306/tcp', domain: '53', dns: '53', smtp: '25/tcp', 'www': '80/tcp', 'OpenSSH': '22/tcp' };
-function ufwText(r, verbose) { return null; }
-function ufwRuleRows(d, verbose, numbered) {
-  const rows = []; d.ufw.rules.forEach((rl, i) => { const to = rl.to; const from = rl.from || 'Anywhere'; rows.push({ n: i + 1, to, act: rl.action + (verbose || numbered ? ' IN' : ''), from }); if (!rl.from || rl.from === 'Anywhere') rows.push({ n: null, to: to + ' (v6)', act: rl.action + (verbose || numbered ? ' IN' : ''), from: 'Anywhere (v6)' }); });
-  return rows;
+/* Comme le vrai ufw (0.36.2, backend_iptables.get_status) : toutes les règles IPv4, puis toutes les règles IPv6, numérotées à la suite. rule.fam = 4 ou 6 quand une seule des deux familles reste. */
+const ufwAny = rl => !rl.from || rl.from === 'Anywhere';
+function ufwRuleRows(d) {
+  const row = (rl, v6) => ({ rl, v6, to: rl.to + (v6 ? ' (v6)' : ''), act: rl.action, from: (rl.from || 'Anywhere') + (v6 ? ' (v6)' : '') });
+  return d.ufw.rules.filter(x => x.fam !== 6).map(x => row(x, false)).concat(d.ufw.rules.filter(x => ufwAny(x) && x.fam !== 4).map(x => row(x, true)));
 }
 S.ufw = (s, a, o, r) => {
   const d = s.d; if (!d.ufw) { o.l('ufw: command not found', 'e'); return 127; }
@@ -292,11 +292,9 @@ S.ufw = (s, a, o, r) => {
   if (verb === 'status') {
     if (!d.ufw.enabled) { o.l('Status: inactive'); return; }
     const verbose = args[1] === 'verbose'; const numbered = args[1] === 'numbered'; o.l('Status: active'); if (verbose) { o.l('Logging: on (low)'); o.l('Default: ' + d.ufw.defaultIn + ' (incoming), ' + (d.ufw.defaultOut || 'allow') + ' (outgoing), disabled (routed)'); o.l('New profiles: skip'); }
-    o.blank(); const rows = ufwRuleRows(d, verbose, numbered);
-    const wt = Math.max(2, ...rows.map(x => x.to.length + (numbered && x.n ? 5 : 0)), 26 - 0); const wa = Math.max(6, ...rows.map(x => x.act.length)) + 0;
-    const pre = numbered ? '     ' : '';
-    o.l((numbered ? '     ' : '') + B.padR('To', wt) + ' ' + B.padR('Action', 12) + ' From'); o.l((numbered ? '     ' : '') + B.padR('--', wt) + ' ' + B.padR('------', 12) + ' ----');
-    rows.forEach(x => o.l((numbered ? B.padR(x.n ? '[' + B.padL(x.n, 2) + '] ' : '', 5) : '') + B.padR(x.to, wt) + ' ' + B.padR(x.act, 12) + ' ' + x.from)); return;
+    const rows = ufwRuleRows(d); if (!rows.length) return; const pre = numbered ? '     ' : '', line = (t, act, f) => (B.padR(t, 26) + ' ' + B.padR(act, 12) + f).trimEnd();
+    o.blank(); o.l(pre + line('To', 'Action', 'From')); o.l(pre + line('--', '------', '----'));
+    rows.forEach((x, i) => o.l((numbered ? '[' + B.padL(i + 1, 2) + '] ' : '') + line(x.to, x.act + (verbose || numbered ? ' IN' : ''), x.rl.comment ? B.padR(x.from, 26) + ' # ' + x.rl.comment : x.from))); o.blank(); return;
   }
   if (verb === 'enable') { const go = () => { d.ufw.enabled = true; r.mutated = true; s.env.touch('ufw'); return { out: [L('Firewall is active and enabled on system startup')] }; }; if (force) { o.lines.push(...go().out); return; } r.ask = { prompt: 'Command may disrupt existing ssh connections. Proceed with operation (y|n)? ', echo: true, cb: l => (/^y/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; return; }
   if (verb === 'disable') { d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); o.l('Firewall stopped and disabled on system startup'); return; }
@@ -308,19 +306,19 @@ S.ufw = (s, a, o, r) => {
     if (verb === 'insert') { idx = +rest[0]; act = rest[1]; rest = rest.slice(2); }
     const sp = toSpec(rest); if (!sp.to) { o.l('ERROR: Bad source address', 'e'); return 1; }
     const rule = { to: sp.to, from: sp.from, action: ({ allow: 'ALLOW', deny: 'DENY', reject: 'REJECT', limit: 'LIMIT' })[act] };
-    const dup = d.ufw.rules.find(x => x.to === rule.to && (x.from || 'Anywhere') === rule.from && x.action === rule.action);
-    if (dup) { o.l('Skipping adding existing rule'); if (rule.from === 'Anywhere') o.l('Skipping adding existing rule (v6)'); return; }
-    if (idx) d.ufw.rules.splice(Math.max(0, idx - 1), 0, rule); else d.ufw.rules.push(rule);
+    const dup = d.ufw.rules.find(x => x.to === rule.to && (x.from || 'Anywhere') === rule.from && x.action === rule.action), any = rule.from === 'Anywhere';
+    if (dup) { const f = dup.fam; if (f) { delete dup.fam; r.mutated = true; s.env.touch('ufw'); } o.l(f === 6 ? 'Rule added' : 'Skipping adding existing rule'); if (any) o.l(f === 4 ? 'Rule added (v6)' : 'Skipping adding existing rule (v6)'); return; }
+    if (idx) { const at = ufwRuleRows(d)[idx - 1]; d.ufw.rules.splice(at ? d.ufw.rules.indexOf(at.rl) : 0, 0, rule); } else d.ufw.rules.push(rule);
     r.mutated = true; s.env.touch('ufw'); o.l(d.ufw.enabled || true ? 'Rule ' + (idx ? 'inserted' : 'added') : ''); if (rule.from === 'Anywhere') o.l('Rule ' + (idx ? 'inserted' : 'added') + ' (v6)'); return;
   }
   if (verb === 'delete') {
     const doDel = (i) => { const rl = d.ufw.rules[i]; d.ufw.rules.splice(i, 1); r.mutated = true; s.env.touch('ufw'); return rl; };
-    if (/^\d+$/.test(args[1])) { const i = +args[1] - 1; const rl = d.ufw.rules[i]; if (!rl) { o.l('ERROR: Could not delete non-existent rule', 'e'); return 1; } const desc = (rl.action || '').toLowerCase() + (rl.from && rl.from !== 'Anywhere' ? ' from ' + rl.from + ' to any port ' + rl.to.replace(/\/.*/, '') + (rl.to.indexOf('/') > 0 ? ' proto ' + rl.to.split('/')[1] : '') : ' ' + rl.to);
-      const go = () => { doDel(i); return { out: [L('Rule deleted')] }; }; o.l('Deleting:'); o.l(' ' + desc);
+    if (/^\d+$/.test(args[1])) { const x = ufwRuleRows(d)[+args[1] - 1]; if (!x) { o.l('ERROR: Could not find rule \'' + args[1] + '\'', 'e'); return 1; } const rl = x.rl; const desc = (rl.action || '').toLowerCase() + (rl.from && rl.from !== 'Anywhere' ? ' from ' + rl.from + ' to any port ' + rl.to.replace(/\/.*/, '') + (rl.to.indexOf('/') > 0 ? ' proto ' + rl.to.split('/')[1] : '') : ' ' + rl.to) + (rl.comment ? ' comment \'' + rl.comment + '\'' : '');
+      const go = () => { if (ufwAny(rl) && !rl.fam) { rl.fam = x.v6 ? 4 : 6; r.mutated = true; s.env.touch('ufw'); } else doDel(d.ufw.rules.indexOf(rl)); return { out: [L('Rule deleted' + (x.v6 ? ' (v6)' : ''))] }; }; o.l('Deleting:'); o.l(' ' + desc);
       if (force) { o.lines.push(...go().out); return; } r.ask = { prompt: 'Proceed with operation (y|n)? ', echo: true, cb: l => (/^y/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; return; }
     const act = args[1]; const sp = toSpec(args.slice(2)); const i = d.ufw.rules.findIndex(x => x.to === sp.to && (x.from || 'Anywhere') === sp.from && x.action === ({ allow: 'ALLOW', deny: 'DENY', reject: 'REJECT' })[act]);
     if (i < 0) { o.l('Could not delete non-existent rule'); if (sp.from === 'Anywhere') o.l('Could not delete non-existent rule (v6)'); return; }
-    doDel(i); o.l('Rule deleted'); if (sp.from === 'Anywhere') o.l('Rule deleted (v6)'); return;
+    const fam = doDel(i).fam; o.l(fam === 6 ? 'Could not delete non-existent rule' : 'Rule deleted'); if (sp.from === 'Anywhere') o.l(fam === 4 ? 'Could not delete non-existent rule (v6)' : 'Rule deleted (v6)'); return;
   }
   if (verb === 'logging') { o.l('Logging enabled'); return; }
   o.l('ERROR: Invalid syntax', 'e'); o.l('Usage: ufw COMMAND', 'e'); return 1;

@@ -322,6 +322,7 @@ LX.parseMariadb = function (d) {
 LX.ufwAllows = function (d, proto, port, sip) {
   const u = d.ufw; if (!u || !u.enabled) return true;
   for (const r of u.rules) {
+    if (r.fam === 6) continue;
     if (r.to) { const m = r.to.match(/^(\d+)(?::(\d+))?(?:\/(tcp|udp))?$/); if (!m) continue; const lo = +m[1], hi = m[2] ? +m[2] : lo; if (!(port >= lo && port <= hi)) continue; if (m[3] && m[3] !== proto) continue; }
     if (r.from && r.from !== 'Anywhere' && !(r.from.indexOf('/') > 0 ? U.inCidr(sip, r.from) : r.from === sip)) continue;
     return r.action === 'ALLOW';
