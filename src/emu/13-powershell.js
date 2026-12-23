@@ -184,7 +184,7 @@ function formatDefault(objs) {
   if (t && TABLES[t] && TABLES[t].length) return formatTable(objs, TABLES[t]);
   if (t && LISTS.has(t)) return formatList(objs);
   const keys = Object.keys(objs[0]).filter(k => k[0] !== '_');
-  if (keys.length <= 4 && (objs.length > 1 || objs[0].__sel)) return formatTable(objs, keys); /* quatre propriétés choisies au plus : tableau, même pour un seul objet */
+  if (keys.length <= 4 && (objs.length > 1 || objs[0].__sel || !t)) return formatTable(objs, keys); /* quatre propriétés au plus : tableau, même pour un seul objet choisi par Select-Object */
   return formatList(objs);
 }
 
@@ -228,7 +228,7 @@ const REAL_PS_ROLE = { 'get-adforest': 'ad', 'get-adreplicationfailure': 'ad', '
 E.REAL_PS_ROLE = REAL_PS_ROLE;
 /* module ADDSDeployment : livré avec le rôle AD DS (installé ou déjà promu) */
 const hasAdds = d => !!(d.win && (d.win.ad || (d.win.features && d.win.features['AD-Domain-Services'])));
-const roleOk = (d, role) => role === 'server' ? W_.isServer(d) : role === 'adds' ? hasAdds(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
+const roleOk = (d, role) => role === 'laps' ? !!(SIM.laps && SIM.laps.hasClient(d)) : role === 'server' ? W_.isServer(d) : role === 'adds' ? hasAdds(d) : hasRole(d, role) || (role === 'ad' && d.id === 'PC-ADM');
 const psNotHandled = typed => [L(U.av('ps-unsupported', 'Applet de commande réelle non gérée par le simulateur : ' + typed + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'), L('')];
 /* nom canonique d'une applet réelle non modélisée sur CETTE machine (null sinon) ; les commandes de la table cmd (mkdir, copy, del…) restent prioritaires */
 W_.roleOk = (d, role) => roleOk(d, role); W_.realPsKnown = c => !!(REAL_PS_UNSUPPORTED[c] || REAL_PS_ROLE[c] || REAL_UNSUPPORTED[c]);   /* pour le catalogue (18-real-catalog.js) */
@@ -273,7 +273,7 @@ function listOf(v) { if (v === undefined || v === null) return []; return Array.
 const wild = (pat, v) => U.globToRe(lc(pat)).test(lc(v));
 
 /* le contexte ctx porte : s (shell), W, d, vars, cur, input, text */
-const hasRole = (d, role) => role === 'ad' ? !!(d.win && d.win.ad) : role === 'dhcp' ? !!(d.win && d.win.dhcp) : role === 'dns' ? !!(d.win && d.win.dns) : true;
+const hasRole = (d, role) => role === 'ad' ? !!(d.win && (d.win.ad || d.win.adModule)) : role === 'dhcp' ? !!(d.win && d.win.dhcp) : role === 'dns' ? !!(d.win && d.win.dns) : true;
 const notRecognized = (ctx, text) => psError(ctx.name, 'Le terme «' + ctx.name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'ObjectNotFound: (' + ctx.name + ':String) [], CommandNotFoundException', 'CommandNotFoundException', text || ctx.text);
 const needRole = (ctx, role, cmdName, text) => { if (hasRole(ctx.d, role) || (role === 'ad' && ctx.d.id === 'PC-ADM')) return null; return notRecognized(ctx, text); };
 const adDev = (ctx) => {
@@ -469,8 +469,9 @@ def('new-netfirewallrule', { p: ['displayname', 'direction', 'protocol', 'localp
   ctx.s.env.touch('fw'); return { objs: [], mutated: true };
 });
 /* --- journaux --- */
-function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
+function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: (W_.evtLogName || {})[chan] || chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
 const CHAN = { system: 'Système', application: 'Application', security: 'Sécurité', 'dhcp-server': 'DHCP-Server', 'dns-server': 'DNS-Server', 'microsoft-windows-dhcp-server/operational': 'DHCP-Server', 'microsoft-windows-dhcp-server/admin': 'DHCP-Server', 'dns server': 'DNS-Server', 'microsoft-windows-grouppolicy/operational': 'GroupPolicy', grouppolicy: 'GroupPolicy', forwardedevents: 'ForwardedEvents', 'microsoft-windows-forwarding/operational': 'Forwarding' };
+const EVT_LOGS = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy', 'ForwardedEvents'];
 def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computername', 'listlog', 'filterxpath', 'filterxml', 'providername', 'listprovider', 'path'], pos: ['logname'], sw: ['oldest', 'force'] }, (ctx, P) => {
   const other = ['filterxpath', 'filterxml', 'providername', 'listprovider', 'path'].find(k => P[k] !== undefined); if (other) return { raw: psNotHandled('Get-WinEvent -' + { filterxpath: 'FilterXPath', filterxml: 'FilterXml', providername: 'ProviderName', listprovider: 'ListProvider', path: 'Path' }[other]).map(x => x.t), objs: [] };
   if (P.listlog !== undefined) return SIM.audit.listLog(ctx, P, { CHAN, psError, psNotHandled, listOf });
@@ -478,11 +479,11 @@ def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computerna
   const raw = P.filterhashtable || {}, h = {}; const KEYS = { logname: 'LogName', id: 'Id', providername: 'ProviderName', level: 'Level' };   /* PowerShell ne distingue pas la casse des clés */
   for (const k of Object.keys(raw)) { if (!KEYS[lc(k)]) return { raw: psNotHandled('Get-WinEvent -FilterHashtable avec la clé ' + k).map(x => x.t), objs: [] }; h[KEYS[lc(k)]] = raw[k]; }
   const ln = (P.logname && typeof P.logname === 'object' && !Array.isArray(P.logname) ? 'System.Collections.Hashtable' : P.logname) || h.LogName; const keys = ln ? listOf(ln) : ['System'];
-  const allowed = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy', 'ForwardedEvents'];
+  const allowed = EVT_LOGS;
   let d = ctx.d; if (P.computername && lc(P.computername) !== lc(d.name)) { const t = W_.svcTarget(ctx.s, '\\\\' + P.computername); if (t.err) return { err: psError(ctx.name, 'Impossible de se connecter à l’ordinateur « ' + P.computername + ' » : le serveur RPC n’est pas disponible.', 'NotSpecified: (:) [Get-WinEvent], EventLogException', 'System.Diagnostics.Eventing.Reader.EventLogException,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) }; d = t.dev; }
   let out = []; SIM.audit.sync(ctx.W);
   for (const k of keys) {
-    const chan = CHAN[lc(k)] || (allowed.indexOf(k) >= 0 ? k : null);
+    const chan = CHAN[lc(k)] || (EVT_LOGS.indexOf(k) >= 0 ? k : null);
     if (!chan) return { err: psError(ctx.name, 'Aucun journal d’événements n’a été trouvé pour « ' + k + ' ».', 'ObjectNotFound: (' + k + ':String) [Get-WinEvent], Exception', 'NoMatchingLogsFound,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
     if (chan === 'Sécurité' && !ctx.s.elevated) return { err: psError(ctx.name, 'Tentative d’accès au journal « Security » non autorisée.', 'NotSpecified: (:) [Get-WinEvent], UnauthorizedAccessException', 'System.UnauthorizedAccessException,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
     ctx.W.logs(d.id, 'evt:' + chan).forEach(e => out.push(evObj(d, chan, e)));
@@ -638,7 +639,7 @@ def('get-adcomputer', { p: ['identity', 'filter', 'properties', 'server'], pos: 
 });
 def('move-adobject', { p: ['identity', 'targetpath', 'server'], pos: ['identity'], sw: [] }, (ctx, P) => {
   const rs = needRole(ctx, 'ad'); if (rs) return { err: rs }; const dd = adDev(ctx); if (!dd) return { err: adErrServer(ctx) }; const A = dd.dev.win.ad;
-  const id = typeof P.identity === 'object' ? P.identity.DistinguishedName : String(P.identity); const nm = (id.match(/^CN=([^,]+),/i) || [])[1]; const tgt = String(P.targetpath || '');
+  const idv = P.identity !== undefined ? P.identity : ctx.input && ctx.input[0]; const id = idv && typeof idv === 'object' ? idv.DistinguishedName : String(idv || ''); const nm = (id.match(/^CN=([^,]+),/i) || [])[1]; const tgt = String(P.targetpath || '');
   if (!A.ous.some(o => lc(o.dn) === lc(tgt)) && lc(tgt) !== lc('CN=Users,' + A.ous[0].dn.replace(/^.*?(DC=.*)$/, '$1'))) return { err: psError(ctx.name, 'Le chemin de destination est introuvable : « ' + tgt + ' ».', 'ObjectNotFound: (' + tgt + ':String) [Move-ADObject], ADIdentityNotFoundException', 'ActiveDirectoryServer:8240,Microsoft.ActiveDirectory.Management.Commands.MoveADObject', ctx.text) };
   const c = AD.compOf(A, nm); const u = A.users.find(x => lc(x.name) === lc(nm)); const o = c || u; if (!o) return { err: psError(ctx.name, 'Impossible de trouver un objet avec l’identité : « ' + id + ' ».', 'ObjectNotFound: (' + id + ':ADObject) [Move-ADObject], ADIdentityNotFoundException', 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException,Microsoft.ActiveDirectory.Management.Commands.MoveADObject', ctx.text) };
   o.ou = tgt; ctx.s.env.touch('adou'); return { objs: [], mutated: true };
@@ -763,7 +764,7 @@ def('disable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confir
 def('get-childitem', { p: ['path'], pos: ['path'], sw: ['recurse', 'force'] }, (ctx, P) => {
   const s = ctx.s; const p = W_.normPath(s.cwd, String(P.path || '.')); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   if (!(W_.localRights(ctx.W, ctx.d, node.name) & 1)) return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + p + ' » refusé.', 'PermissionDenied: (' + p + ':String) [Get-ChildItem], UnauthorizedAccessException', 'DirUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
-  const rows = [...node.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: ctx.W.now(), Length: '', Name: n })).concat([...node.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: node.files.get(n).date, Length: node.files.get(n).size, Name: n })));
+  const rows = [...node.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: W_.fileMeta(ctx.d, node.name.replace(/\\$/, '') + '\\' + n).date || ctx.W.now(), Length: '', Name: n })).concat([...node.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: node.files.get(n).date, Length: node.files.get(n).size, Name: n })));
   return { objs: rows, head: '    Répertoire : ' + node.name, table: ['Mode', 'LastWriteTime', 'Length', 'Name'], fmt: { LastWriteTime: v => E.frDate(v) + '   ' + E.frTime(v).slice(0, 5) } };
 });
 def('get-content', { p: ['path'], pos: ['path'], sw: [] }, (ctx, P) => { const path = W_.normPath(ctx.s.cwd, String(P.path || '')); const x = ctx.s.readFile(path); if (x.err === 'denied') return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + path + ' » refusé.', 'PermissionDenied: (' + path + ':String) [Get-Content], UnauthorizedAccessException', 'GetContentReaderUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetContentCommand', ctx.text) }; if (x.err) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + path + ' », car il n’existe pas.', 'ObjectNotFound: (' + path + ':String) [Get-Content], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand', ctx.text) }; return { objs: x.text.replace(/\r\n$/, '').split(/\r?\n/) }; });
@@ -782,7 +783,7 @@ def('get-help', { p: [], sw: [] }, ctx => ({ objs: [], raw: ['', 'NOM', '    ' +
 U.av('ps-adpriv-output', 'Get-ADObject (racine du domaine, ms-DS-MachineAccountQuota), Get-/New-/Set-ADFineGrainedPasswordPolicy, Add-ADFineGrainedPasswordPolicySubject, Get-ADUserResultantPasswordPolicy et New-ADComputer : propriétés et ordre reconstitués de mémoire (liste alphabétique, TimeSpan « 90.00:00:00 »), à comparer avec un Windows Server 2022 réel. Valeurs par défaut d’une PSO créée sans paramètre : celles de la stratégie du domaine dans le simulateur, non vérifiées.');
 const PR = SIM.adPriv;
 const idSam = ctx => (ctx.s.runas ? ctx.s.runas.user : W_.sessionUser(ctx.d));
-const idTok = (ctx, A) => (ctx.s.runas ? AD.token(ctx.W, ctx.s.runas.domain || A.domain, ctx.s.runas.user, { A }) : W_.token(ctx.W, ctx.d));
+const idTok = (ctx, A) => (ctx.s.runas ? W_.runasToken(ctx.W, ctx.s.runas, A) : W_.token(ctx.W, ctx.d));
 /* administrateur du domaine (jeton de la console) ; sur le contrôleur, une console sans runas est celle de l'administrateur */
 const adAdmin = (ctx, A) => (!ctx.s.runas && ctx.d.win.ad) || PR.isAdmin(A, idTok(ctx, A));
 const adDenied = (ctx, obj) => ({ err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (' + (obj || '') + ':ADObject) [' + ctx.name + '], UnauthorizedAccessException', 'ActiveDirectoryServer:5,Microsoft.ActiveDirectory.Management.Commands.' + ctx.name.replace(/-/g, ''), ctx.text) });
@@ -954,6 +955,7 @@ const FILTERS = {
   'select-object': (ctx, objs, toks) => {
     const names = []; let first = null, last = null, exp = null, uniq = false;
     for (let i = 0; i < toks.length; i++) { const t = toks[i]; if (/^-first$/i.test(t)) first = +toks[++i]; else if (/^-last$/i.test(t)) last = +toks[++i]; else if (/^-expandproperty$/i.test(t)) exp = String(evalValue(toks[++i], ctx)); else if (/^-unique$/i.test(t)) uniq = true; else if (/^-property$/i.test(t)) { listOf(evalValue(toks[++i], ctx)).forEach(x => names.push(String(x))); } else if (!/^-/.test(t)) listOf(evalValue(t, ctx)).forEach(x => names.push(String(x))); }
+    for (let i = names.length; i--;) if (!names[i]) names.splice(i, 1);                     // « Select Name, Enabled » : l'espace après la virgule ne crée pas une propriété vide
     let out = objs; if (first !== null) out = out.slice(0, first); if (last !== null) out = out.slice(-last);
     if (exp) return out.reduce((a, o) => { const v = propOf(o, exp); return v === undefined || v === null ? a : a.concat(v); }, []);
     if (names.length) { const keys = names; out = out.map(o => { const n = { __t: undefined, __sel: true }; keys.forEach(k => { if (k.indexOf('*') >= 0 && typeof o === 'object') Object.keys(o).filter(x => wild(k, x) && x[0] !== '_').forEach(x => { n[x] = o[x]; }); else n[k] = propOf(o, k); }); return n; }); }
@@ -967,6 +969,20 @@ const FILTERS = {
 };
 const ALIASF = { where: 'where-object', '?': 'where-object', foreach: 'foreach-object', '%': 'foreach-object', select: 'select-object', sort: 'sort-object', measure: 'measure-object', group: 'group-object' };
 
+/* « (Get-Date).AddHours(-10) », « (Get-ScheduledTask X).Actions » : propriétés, et méthodes Add* d'une date. null = autre forme */
+function memberExpr(text, ctx) {
+  const m = text.match(/^(\$\w+|\(.+\))((?:\.\w+(?:\([^()]*\))?)+)$/s); if (!m) return null;
+  if (m[1][0] === '(') { let depth = 0; for (let i = 0; i < m[1].length; i++) { if (m[1][i] === '(') depth++; else if (m[1][i] === ')' && --depth === 0 && i < m[1].length - 1) return null; } }
+  let v = evalValue(m[1], ctx);
+  for (const part of m[2].match(/\.\w+(?:\([^()]*\))?/g)) {
+    const c = part.match(/^\.(\w+)(?:\(([^()]*)\))?$/);
+    if (c[2] === undefined) { v = Array.isArray(v) ? v.map(x => propOf(x, c[1])).filter(x => x !== undefined) : propOf(v, c[1]); continue; }
+    const unit = { adddays: 86400000, addhours: 3600000, addminutes: 60000, addseconds: 1000 }[lc(c[1])]; const k = arith(c[2]);
+    if (!unit || !(v instanceof Date) || k === null) return { err: [L(U.av('ps-method', 'Méthode réelle non gérée par le simulateur : .' + c[1] + '(). Seules AddDays, AddHours, AddMinutes et AddSeconds d’une date sont comprises.'), 'w'), L('')] };
+    v = new Date(v.getTime() + k * unit);
+  }
+  return { objs: v === undefined || v === null ? [] : Array.isArray(v) ? v : [v] };
+}
 /* ------------------------------------------------------------------ exécution d'une instruction */
 /* « (Get-ADUser x).Enabled », « (Get-ADGroupMember g).Name », « (… ).Count » */
 function parenProperty(inner, prop, ctx) {
@@ -1024,6 +1040,7 @@ function runStatement(text, ctx, input) {
   const paren = text.match(/^\((.+)\)\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$/s);
   if (paren) { const r = parenProperty(paren[1], paren[2], ctx); if (r) return r; }
   if (/^-?\d/.test(text) && /^[\d.+\-*\/ ]+$/.test(text)) { const v = arith(text); if (v === null) return { objs: [text] }; if (!isFinite(v)) return { err: [L('Tentative de division par zéro.', 'e')] }; return { objs: [v] }; }
+  const mem = memberExpr(text, ctx); if (mem) return mem;
   const toks = psTokens(text); const name = lc(toks[0] || ''); const args = toks.slice(1);
   const cn = ALIAS[name] !== undefined ? ALIAS[name] : name;
   const cmd = cn ? CMD[cn] : null;
@@ -1196,6 +1213,7 @@ W_.psPipeline = function (s, text) {
   }
   const final = render({ objs, raw: rawAcc, errLines: errAcc, warn: warnAcc, table: head.table, head: head.head, fmt: head.fmt }, fmt);
   if (head.flow) return head.flow;   /* applet interactive (Install-ADDSDomainController) : ses propres invites */
+  if (head.ask) return { out: outLines.concat(final), ok: true, mutated, ask: head.ask };
   if (head.confirm) { const cf = confirmFlow(ctx, head.confirm, outLines.concat(final)); cf.mutated = mutated; return cf; }
   return { out: outLines.concat(final), ok: true, mutated, impact, danger, clear: clear || undefined };
 };
@@ -1203,7 +1221,9 @@ W_.psPipeline = function (s, text) {
 /* point d'entrée pour une commande native en mode PowerShell (renvoie null → table cmd) */
 W_.runPs = function (s, text, args) { return null; };
 W_.psCmdlets = Object.keys(CMD);
-/* point d'entrée d'un fichier de commandes de chapitre : ajouter des applets sans toucher à celui-ci (src/emu/15-ad-repl-cmd.js) */
-W_.psKit = { run: (cn, ctx, P) => CMD[cn].fn(ctx, P), psError, notRecognized, adCtx, adDev, adAdmin, adDenied, adNotFound, adAudit, adErrServer, badArg, idOf, listOf, confirm: regConfirm,
+/* point d'entrée d'un fichier de commandes de chapitre : ajouter des applets sans toucher à celui-ci (src/emu/15-*.js).
+   enlist / unlist : table des applets réelles « non gérées » (par rôle, ou partout) */
+W_.psKit = { run: (cn, ctx, P) => CMD[cn].fn(ctx, P), CMD, TABLES, LISTS, CHAN, EVT_LOGS, CMD_MODULE, idSam, idTok, fmtVal, psError, notRecognized, adCtx, adDev, adAdmin, adDenied, adNotFound, adAudit, adErrServer, badArg, idOf, listOf, confirm: regConfirm,
+  unlist: c => { delete REAL_UNSUPPORTED[c]; delete REAL_PS_UNSUPPORTED[c]; delete REAL_PS_ROLE[c]; }, enlist: (list, role) => list.forEach(c => { if (role) REAL_PS_ROLE[c] = role; else REAL_PS_UNSUPPORTED[c] = 1; }),
   def: (name, spec, fn) => { const cn = lc(name); EXTRA_NAMES[cn] = name; def(cn, spec, fn); if (W_.psCmdlets.indexOf(cn) < 0) W_.psCmdlets.push(cn); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -219,6 +219,8 @@ K.printer = {
 SIM.semProjectors.win = function (d, id) {
   const out = {};
   const c = { ifaces: {}, win: d.win, phys: d.phys, hostsFile: d.hostsFile, proxy: d.proxy, clockSkewMin: d.clockSkewMin };
+  /* dossiers créés par un script exécuté (sauvegarde du jour) : un résultat, pas une modification du joueur */
+  if (d._rt && d._rt.madeDirs && d.win.files) { const f = {}; Object.keys(d.win.files).forEach(p => { if (!d._rt.madeDirs[p]) f[p] = d.win.files[p]; }); c.win = Object.assign({}, d.win, { files: f }); }
   for (const n of Object.keys(d.ifaces)) { const i = d.ifaces[n]; c.ifaces[n] = { ip: i.ip, mask: i.mask, gw: i.gw, dns: i.dns, dhcp: i.dhcp, dnsManual: i.dnsManual, fwProfile: i.fwProfile, adminDown: i.adminDown, cable: i.cable ? { plugged: i.cable.plugged, to: i.cable.to } : null }; }
   U.flat(c, id, out);
   return out;

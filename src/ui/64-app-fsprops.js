@@ -27,12 +27,13 @@ UI.whoLabel = whoLabel;
 /* résolution d'un nom saisi vers l'identifiant utilisé dans les ACL */
 UI.resolvePrincipal = function (W, srv, name) {
   name = String(name || '').trim(); if (!name) return null;
-  const fixed = { 'tout le monde': 'Tout le monde', everyone: 'Tout le monde', 'utilisateurs authentifiés': 'Utilisateurs authentifiés', 'système': 'NT AUTHORITY\\Système', 'system': 'NT AUTHORITY\\Système', 'administrateurs': 'BUILTIN\\Administrateurs', 'utilisateurs': 'BUILTIN\\Utilisateurs', 'iis_iusrs': 'BUILTIN\\IIS_IUSRS' };
+  const fixed = { 'tout le monde': 'Tout le monde', everyone: 'Tout le monde', 'utilisateurs authentifiés': 'Utilisateurs authentifiés', 'système': 'NT AUTHORITY\\Système', 'system': 'NT AUTHORITY\\Système', 'administrateurs': 'BUILTIN\\Administrateurs', 'utilisateurs': 'BUILTIN\\Utilisateurs', 'iis_iusrs': 'BUILTIN\\IIS_IUSRS', 'opérateurs de sauvegarde': 'BUILTIN\\Opérateurs de sauvegarde' };
   if (fixed[lc(name)]) return fixed[lc(name)];
   const m = name.match(/^([^\\]+)\\(.+)$/);
   if (m && /^(builtin|nt authority)$/i.test(m[1]) && fixed[lc(m[2])]) return fixed[lc(m[2])];   /* « BUILTIN\\Administrateurs », « NT AUTHORITY\\Système » saisis avec leur préfixe */ const sam = m ? m[2] : name;
   const doms = AD.domains(W);
-  for (const dv of doms) { const A = dv.win.ad; if (m && lc(m[1]) !== lc(A.netbios)) continue; const gp = A.groups.find(x => lc(x.name) === lc(sam)); if (gp && !gp.builtin) return A.netbios + '\\' + gp.name; const u = AD.userOf(A, sam); if (u) return A.netbios + '\\' + u.sam; }
+  for (const dv of doms) { const A = dv.win.ad; if (m && lc(m[1]) !== lc(A.netbios)) continue; const gp = A.groups.find(x => lc(x.name) === lc(sam)); if (gp && !gp.builtin) return A.netbios + '\\' + gp.name; const u = AD.userOf(A, sam); if (u) return A.netbios + '\\' + u.sam;
+    const x = SIM.gmsa && (SIM.gmsa.principalOf(A, sam) || SIM.gmsa.principalOf(A, sam + '$')); if (x) return A.netbios + '\\' + x.name; /* compte de service géré ou ordinateur */ }
   const lu = (srv.win.localUsers || []).find(x => lc(x.name) === lc(sam)); if (lu) return srv.name.toUpperCase() + '\\' + lu.name;
   return null;
 };
@@ -173,7 +174,7 @@ UI.folderProps = function (desk, owner, o) {
       const t = UI.w.text('', { w: 220 }); const out = h('div'); const go = () => {
         UI.clear(out); const who = UI.resolvePrincipal(W, srv, t.value); if (!who) { out.append(h('div.muted', 'Aucun objet nommé « ' + t.value.trim() + ' » n’a été trouvé.')); return; }
         let tokSet = new Set([lc(who), 'tout le monde', 'utilisateurs authentifiés']);
-        const m = who.split('\\'); if (m.length === 2) { for (const dv of AD.domains(W)) { if (lc(dv.win.ad.netbios) !== lc(m[0])) continue; const A = dv.win.ad; if (AD.userOf(A, m[1])) tokSet = AD.token(W, dv.win.ad.domain, m[1]); } }
+        const m = who.split('\\'); if (m.length === 2) { for (const dv of AD.domains(W)) { if (lc(dv.win.ad.netbios) !== lc(m[0])) continue; const A = dv.win.ad; if (AD.userOf(A, m[1])) tokSet = AD.token(W, dv.win.ad.domain, m[1]); else if (/\$$/.test(m[1]) && SIM.gmsa) { const x = SIM.gmsa.principalOf(A, m[1]); if (x && x.kind === 'gmsa') tokSet = SIM.wtask.accountToken(W, srv, who) || tokSet; } } }
         if (srv.win.shares) { /* le résultat ne tient pas compte des autorisations de partage (comme dans l'onglet réel) */ }
         const r = AD.ntfsEffective(srv, path, tokSet); const b = r.rights || 0;
         GRANULAR.forEach(k => out.append(h('div', { style: { display: 'flex', gap: '8px' } }, h('span', { style: { width: '20px' } }, (b & k[1]) === k[1] && b ? '✔' : '✖'), h('span', k[0]))));

@@ -75,12 +75,14 @@ UI.app('explorer', {
     const W = desk.W, d = desk.d; let win, lv, addr, status, tree; let hist = [], hi = -1; let loc = null; let selected = null;
     const user = () => desk.user() || 'Public';
     const home = 'C:\\Users\\' + user();
+    /* volumes locaux : C: toujours, les autres d'après les dossiers déclarés sur le serveur */
+    const volumes = () => { const has = l => Object.keys(d.win.ntfs || {}).concat(Object.keys(d.win.files || {})).some(k => k.slice(0, 2).toUpperCase() === l); return [{ l: 'C:', name: 'Disque local (C:)' }].concat([{ l: 'D:', name: 'Données (D:)' }, { l: 'E:', name: 'Sauvegardes (E:)' }].filter(v => has(v.l))); };
     const nodes = () => {
       const kids = (p) => W_.userDirs.map(n => ({ key: p + '\\' + n, label: n, icon: 'folder', path: p + '\\' + n }));
       const maps = W_.driveMaps ? W_.driveMaps(d) : [];
       return [
         { key: 'quick', label: 'Accès rapide', icon: 'home', expanded: true, children: ['Bureau', 'Téléchargements', 'Documents', 'Images'].map(n => ({ key: 'q:' + n, label: n, icon: 'folder', path: home + '\\' + n })) },
-        { key: 'thispc', label: 'Ce PC', icon: 'monitor', expanded: true, path: 'thispc', children: kids(home).map(k => Object.assign(k, { key: 'pc:' + k.key })).concat([{ key: 'C:', label: 'Disque local (C:)', icon: 'folder', path: 'C:\\' }]).concat((d.win.ntfs && Object.keys(d.win.ntfs).some(k => /^D:/i.test(k))) ? [{ key: 'D:', label: 'Données (D:)', icon: 'folder', path: 'D:\\' }] : []) },
+        { key: 'thispc', label: 'Ce PC', icon: 'monitor', expanded: true, path: 'thispc', children: kids(home).map(k => Object.assign(k, { key: 'pc:' + k.key })).concat(volumes().map(v => ({ key: v.l, label: v.name, icon: 'folder', path: v.l + '\\' }))) },
         { key: 'net', label: 'Réseau', icon: 'network', path: 'network' }
       ].concat(maps.length ? [] : []);
     };
@@ -89,8 +91,7 @@ UI.app('explorer', {
       if (!L) return [];
       if (L.special === 'thispc') {
         const out = W_.userDirs.map(n => ({ name: n, kind: 'dir', path: home + '\\' + n, type: 'Dossier système', size: '' }));
-        out.push({ name: 'Disque local (C:)', kind: 'dir', path: 'C:\\', type: 'Disque local', size: '' });
-        if (d.win.ntfs && Object.keys(d.win.ntfs).some(k => /^D:/i.test(k))) out.push({ name: 'Données (D:)', kind: 'dir', path: 'D:\\', type: 'Disque local', size: '' });
+        volumes().forEach(v => out.push({ name: v.name, kind: 'dir', path: v.l + '\\', type: 'Disque local', size: '' }));
         const maps = W_.driveMaps ? W_.driveMaps(d) : []; maps.forEach(m => out.push({ name: m.letter + ' → ' + m.unc, kind: 'dir', path: m.unc, type: 'Lecteur réseau', size: '' }));
         return out;
       }
