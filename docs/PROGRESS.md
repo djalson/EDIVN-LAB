@@ -1,6 +1,14 @@
-# EDIVN-LAB — journal de construction (état final de la livraison V2)
+# EDIVN-LAB — journal de construction
 
-## Livré
+> Ce journal garde l'histoire du projet : les nombres d'une section sont ceux du jour où elle a été écrite.
+> **L'état actuel** se lit dans `docs/ETAT-DU-BUILD.md` (nombres recalculés à chaque construction), `CHANGELOG.md` (version par version), `docs/LIMITES.md` et `docs/RAPPORT-TESTS.md`.
+
+## Version 3.1.0 (décembre 2026)
+- 191 pannes de base (29 / 68 / 72 / 22 par niveau 1–4) et parcours Sécurisation, chapitres 12 à 17 : 6 mises en place et 55 pannes, hors des tirages d'origine (`docs/CHANTIERS.md`).
+- Accueil et habillage en 3D (`docs/ASSETS-ENTREE.md`), jeu utilisable au téléphone et au clavier seul, HSRP à Colomiers, commandes contrôlées contre Debian 13, IOS 15 et ufw 0.36.2.
+- Détail complet : `CHANGELOG.md`.
+
+## Livraison V2 : ce qui était livré
 - Moteur sans DOM : graphe de dépendances, propagation causale, horloge simulée, graine reproductible, détection
   de résolution / contournement / fausse résolution, assemblage multi-causes (niveau Chaos).
 - Monde : Toulouse (pfSense, cœur L3, 2 commutateurs d'accès, DMZ, DC, fichiers/IIS, Debian, postes, imprimante),

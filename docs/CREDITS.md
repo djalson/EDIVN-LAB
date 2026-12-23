@@ -29,4 +29,4 @@ Auteur des packs : Quaternius, https://quaternius.com (soutien : https://www.pat
 
 ## Reste du jeu
 
-Le jeu lui-même (moteur, contenu, interface, pixel-art du décor de l'accueil) est écrit pour ce projet, sous la licence du dépôt (`LICENSE`).
+Le jeu lui-même (moteur, contenu, interface, décor pixel-art de secours de l'accueil) est écrit pour ce projet, sous la licence du dépôt (`LICENSE`).
