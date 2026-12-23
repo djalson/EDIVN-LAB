@@ -255,9 +255,10 @@ N.walk = function (W, srcId, dstIp, pkt, opts) {
   let cur = src, inIf = null;
   let rt = null;
   const srcRoute = N.route(W, src, st.dip);
-  const own = N.ownsIp(W, src, st.dip);
-  if (own) {                                           // boucle locale
-    res.ok = true; res.dstDev = src.id; res.dstIf = own.name; res.sipAtDst = st.dip; res.deliver = deliverTo(W, src, own.name, pkt, st, opts); res.dportAtDst = pkt.dport; res.sip = st.dip; res.xlat = st.xlat;
+  const lo = /^127\./.test(st.dip) && LOOP[src.kind];
+  const own = lo ? { name: 'lo' } : N.ownsIp(W, src, st.dip);
+  if (own) {                                           // boucle locale : jamais filtrée par le pare-feu de la machine
+    res.ok = true; res.dstDev = src.id; res.dstIf = own.name; res.sipAtDst = st.dip; res.deliver = deliverTo(W, src, own.name, pkt, st, opts); if (LOOP[src.kind]) res.deliver.fw = 'allow'; res.dportAtDst = pkt.dport; res.sip = st.dip; res.xlat = st.xlat;
     res.hops.push({ dev: src.id, inIp: st.dip });
     /* le trafic vers une adresse de la machine elle-même passe par la boucle locale : il n'est pas filtré par le pare-feu de l'hôte (Windows : règles entrantes sans effet ; Linux : « -i lo -j ACCEPT ») */
     if (res.deliver.fw !== 'allow') res.deliver = Object.assign({}, res.deliver, { fw: 'allow' });
@@ -347,6 +348,7 @@ N.walk = function (W, srcId, dstIp, pkt, opts) {
   return res;
 };
 
+const LOOP = { win: 1, linux: 1 };   // systèmes dont l'interface lo est modélisée
 /* Livraison à l'appareil de destination : pare-feu local puis écoute */
 function deliverTo(W, d, ifn, pkt, st, opts) {
   const h = K[d.kind] || {};

@@ -103,7 +103,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **hsrp-runcfg** — Place des lignes « standby » dans « show running-config » (après l’adresse IP de l’interface) et absence de « standby version 1 » : à comparer à une capture.
 - **hsrp-show-brief** — Mise en page de « show standby brief » (ligne « P indicates configured to preempt. », colonnes Interface / Grp / Pri / P / State / Active / Standby / Virtual IP, mots local et unknown) : reconstituée de mémoire pour IOS 15.x (2911), à comparer à la capture D1.
 - **hsrp-syslog** — Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire (niveau 5 : celui des IOS récents d’après le guide Cisco, Packet Tracer affiche le niveau 6) ; les états intermédiaires Init → Listen → Speak → Standby → Active sont écrits à la suite, au même instant, sans les 10 s de chaque étape. À comparer à une capture d’IOS réel.
-- **http-server-banner** — Apache/2.4 (Debian) ou nginx/1.x : numéros de version exacts non vérifiés (11-wincmd-net.js)
+- **http-server-banner** — Apache/2.4 (Debian) : numéro de version exact non vérifié (17-curl.js)
 - **icacls-fr** — icacls : format des ACE ((OI)(CI)(F)…) exact ; « fichier traité : … » et « n fichiers correctement traités ; échec du traitement de 0 fichiers » relevés sur capture (TP1). Messages d’erreur (nom de compte inconnu, paramètre non valide) reconstitués.
 - **iis-400-host** — Nom d’hôte non valide.
 - **iis-401-3** — Vous n’avez pas l’autorisation d’afficher ce répertoire ou cette page avec les informations d’identification que vous avez fournies (accès refusé en raison de listes de contrôle d’accès).

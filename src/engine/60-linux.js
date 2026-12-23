@@ -358,7 +358,7 @@ LX.SERVICES = {
 };
 LX.svcKey = (d, name) => { name = name.replace(/\.service$/, ''); if (d.svc[name]) return name; return Object.keys(d.svc).find(k => (LX.SERVICES[k] || {}).alias === name) || null; };
 LX.svcRun = (d, k) => { d._rt.svcRun = d._rt.svcRun || {}; return d._rt.svcRun[k] || null; };
-LX.jlog = (W, d, unit, proc, msg, prio, ageSec) => W.log(d.id, 'journal', { unit, proc, msg, prio: prio || 6, pid: (LX.svcRun(d, LX.svcKey(d, unit) || unit) || {}).pid }, ageSec || 0);
+LX.jlog = (W, d, unit, proc, msg, prio, ageSec) => W.log(d.id, 'journal', { unit, proc, msg, prio: prio || 6, pid: proc === 'CRON' ? LX.nextPid(d) : (LX.svcRun(d, LX.svcKey(d, unit) || unit) || {}).pid }, ageSec || 0);
 LX.nextPid = d => { d._rt.pidc = (d._rt.pidc || 800) + 1 + Math.floor((d._rt.pidc || 0) % 7); return d._rt.pidc; };
 
 LX.startService = function (W, d, k, opts) {

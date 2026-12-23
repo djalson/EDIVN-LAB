@@ -184,7 +184,7 @@ LX.cronEval = function (W, d, job) {
   return Object.assign(base, { ok: true });
 };
 LX.cronRun = function (W, d, job, atMs) {
-  const r = LX.cronEval(W, d, job); const pid = LX.nextPid(d);
+  const r = LX.cronEval(W, d, job);
   const lg = (msg, prio) => LX.jlog(W, d, 'cron.service', 'CRON', msg, prio || 6);
   if (r.stage === 'service') return r;
   if (r.stage === 'insecure') { LX.jlog(W, d, 'cron.service', 'cron', r.msg, 4); return r; }
