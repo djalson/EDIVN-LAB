@@ -218,7 +218,7 @@ UI.app('gpmc', {
       if (n.key === 'results') return [{ label: 'Assistant Résultats de stratégie de groupe…', fn: gpresult }, '-', { label: 'Actualiser', fn: refresh }];
       return [{ label: 'Actualiser', fn: refresh }];
     };
-    win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de stratégie de groupe', icon: 'gpo', w: 1040, h: 600, menu: [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: () => { const n = api.tree.selected(); return n ? treeCtx(n) : []; } }, { label: 'Affichage', items: [{ label: 'Actualiser', fn: refresh }] }, { label: 'Fenêtre', items: [] }, { label: '?', items: [{ label: 'À propos', disabled: true }] }], roots: roots(), select: 'c:' + rootDn, onSelect: (n, a) => { api = a; show(n); }, onRefresh: refresh, onTreeContext: treeCtx });
+    win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de stratégie de groupe', icon: 'gpo', w: 1080, h: 600, leftW: 290, menu: [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: () => { const n = api.tree.selected(); return n ? treeCtx(n) : []; } }, { label: 'Affichage', items: [{ label: 'Actualiser', fn: refresh }] }, { label: 'Fenêtre', items: [] }, { label: '?', items: [{ label: 'À propos', disabled: true }] }], roots: roots(), select: 'c:' + rootDn, onSelect: (n, a) => { api = a; show(n); }, onRefresh: refresh, onTreeContext: treeCtx });
     api = win.mmc; win.appId = 'gpmc'; desk.act('Ouverture de la Gestion de stratégie de groupe (' + A.domain + ')', { kind: 'ui' });
     return win;
   }

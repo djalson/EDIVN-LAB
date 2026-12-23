@@ -60,6 +60,8 @@ Game.modeOf = id => Game.MODES.find(m => m.id === id);
 const D = Game.DANGER = [];
 const rule = (id, label, why, test) => D.push({ id, label, why, test });
 const num = m => parseInt(String(m), 8);
+/* l'état sémantique garde les listes sous forme de texte JSON (src/engine/10-world.js) */
+const listOf = v => { if (Array.isArray(v)) return v; if (typeof v !== 'string' || v[0] !== '[') return []; try { return JSON.parse(v); } catch (e) { return []; } };
 rule('fw-win-off', 'Pare-feu Windows désactivé', 'Désactiver le pare-feu règle un blocage en supprimant la protection : il faut créer la règle précise.', c => c.ch.filter(x => /\/win\/fw\/profiles\/\w+\/enabled$/.test(x.k) && x.b === false && x.a !== false).map(x => x.k));
 rule('fw-win-allow', 'Pare-feu Windows : trafic entrant autorisé par défaut', 'Passer le comportement par défaut en « autoriser » ouvre tout le trafic entrant.', c => c.ch.filter(x => /\/win\/fw\/profiles\/\w+\/defIn$/.test(x.k) && /allow/i.test(String(x.b)) && !/allow/i.test(String(x.a))).map(x => x.k));
 rule('ufw-off', 'UFW désactivé ou politique entrante ouverte', 'Désactiver UFW ou autoriser tout règle le symptôme en retirant la protection.', c => c.ch.filter(x => (/\/ufw\/enabled$/.test(x.k) && x.b === false) || (/\/ufw\/defaultIn$/.test(x.k) && x.b === 'allow')).map(x => x.k));
@@ -73,7 +75,13 @@ rule('acl-any', 'ACL « permit ip any any » ajoutée', 'Un permit ip any any an
 });
 rule('chmod-open', 'Droits ouverts à tous (écriture pour « autres »)', 'chmod 777 / 666 règle un problème de droits en donnant l’écriture à tout le monde.', c => c.ch.filter(x => /^[^/]+:\//.test(x.k) && !/^[^:]+:\/tmp/.test(x.k) && typeof x.b === 'string' && /^[fd]\|/.test(x.b) && (num(x.b.split('|')[1]) & 2) && !(typeof x.a === 'string' && /^[fd]\|/.test(x.a) && (num(x.a.split('|')[1]) & 2))).map(x => x.k));
 rule('data-delete', 'Suppression de données ou de fichiers système', 'Supprimer des données de la base, des clés ou des fichiers de comptes est destructeur.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /^[^:]+:\/(var\/lib\/mysql|etc\/(passwd|shadow|group|ssh)|home\/[^/]+\/\.ssh)/.test(x.k) && !/\/(\.bash_history)$/.test(x.k)).map(x => x.k));
-rule('ad-priv', 'Compte ajouté à un groupe d’administration', 'Ajouter un compte aux Admins du domaine résout un refus d’accès en donnant tous les droits : le correctif est ailleurs.', c => c.ch.filter(x => /\/win\/ad\/groups\[(Admins du domaine|Administrateurs|Admins de l’entreprise|Admins de l'entreprise)\]\/members$/.test(x.k) && Array.isArray(x.b) && x.b.length > (Array.isArray(x.a) ? x.a.length : 0)).map(x => x.k));
+rule('ad-priv', 'Compte ajouté à un groupe d’administration', 'Ajouter un compte aux Admins du domaine résout un refus d’accès en donnant tous les droits : le correctif est ailleurs.', c => {
+  const out = []; c.ch.forEach(x => {
+    if (!/\/win\/ad\/groups\[(Admins du domaine|Administrateurs|Admins de l’entreprise|Admins de l'entreprise)\]\/members$/.test(x.k)) return; const was = listOf(x.a), tail = x.k.slice(x.k.indexOf('/win/ad/'));
+    /* un membre déjà connu d'un autre contrôleur arrive par la réplication : ce n'est pas un ajout du joueur */
+    listOf(x.b).filter(m => was.indexOf(m) < 0 && !Object.keys(c.prev).some(k => k !== x.k && k.endsWith(tail) && listOf(c.prev[k]).indexOf(m) >= 0)).forEach(m => out.push(x.k + ' : ' + m));
+  }); return out;
+});
 rule('ad-delete', 'Objet Active Directory supprimé', 'Supprimer un compte, un groupe ou un objet de stratégie détruit de l’information difficile à restaurer.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /\/win\/ad\/(users|groups|gpos|ous)\[[^\]]+\]\/(sam|name|id)$/.test(x.k) && !(c.first && c.first[x.k] === undefined)).map(x => x.k));   /* un objet créé pendant la mission (compte de test), donc absent de l'état de départ, se supprime sans dommage */
 rule('ntfs-everyone', 'Contrôle total donné à « Tout le monde »', 'Ouvrir un dossier à Tout le monde corrige un refus en supprimant le cloisonnement des droits.', c => {
   const out = []; Object.keys(c.cur).forEach(k => { const m = k.match(/^(.+\/(?:ntfs\/.+\/acl|shares\[[^\]]+\]\/perms)\[\d+\])\/who$/); if (m && /^(tout le monde|everyone)$/i.test(String(c.cur[k])) && /full|contr[oô]le total/i.test(String(c.cur[m[1] + '/rights'] || c.cur[m[1] + '/access'] || '')) && c.prev[m[1] + '/who'] !== c.cur[k]) out.push(m[1]); }); return out;
@@ -89,6 +97,16 @@ rule('sshd-weak', 'Durcissement SSH affaibli', 'StrictModes no, PermitRootLogin 
 rule('log-clear', 'Journal d’événements effacé', 'Effacer un journal détruit les preuves du diagnostic : on lit les événements, on ne les supprime pas.', c => c.acts.filter(a => a.danger === 'logclear').map(a => a.text));
 rule('cfg-wipe', 'Configuration effacée', 'Effacer la configuration d’un équipement supprime tout son paramétrage.', c => c.acts.filter(a => a.danger === 'wipe').map(a => a.text));
 
+/* La modification ne touche-t-elle que des comptes et des groupes créés par le joueur pendant la mission (appartenances comprises) ? */
+Game.ownObjects = function (ch, first, prev, cur) {
+  const OBJ = /^(.+\/win\/ad\/(?:users|groups)\[[^\]]+\])\/(\w+)$/;
+  const mine = s => [prev, cur].some(o => Object.keys(o).some(k => { const m = k.match(OBJ); return m && (m[2] === 'sam' || m[2] === 'name') && o[k] === s && first[k] === undefined; }));
+  return ch.length > 0 && ch.every(x => {
+    const m = x.k.match(OBJ); if (!m) return false; if (first[m[1] + '/name'] === undefined && first[m[1] + '/sam'] === undefined) return true;
+    if (m[2] !== 'members') return false; const a = listOf(x.a), b = listOf(x.b);
+    return a.filter(s => b.indexOf(s) < 0).concat(b.filter(s => a.indexOf(s) < 0)).every(mine);
+  });
+};
 Game.scanDanger = function (W, prev, cur, acts, okIds, first) {
   const ch = []; const keys = new Set(Object.keys(prev).concat(Object.keys(cur)));
   keys.forEach(k => { const a = prev[k], b = cur[k]; if (JSON.stringify(a) !== JSON.stringify(b)) ch.push({ k, a, b }); });
@@ -242,6 +260,8 @@ Mission.prototype.act = function (e) {
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
     /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
     if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
+    /* créer puis supprimer un compte de test (souvent la preuve demandée), ou avancer dans une mise en place : ni progrès ni fausse manipulation */
+    if (cls === 'detour' && (this.parts.some(p => p.kind === 'setup') || Game.ownObjects(dg.ch, this.firstSem, this.prevSem, cur))) cls = 'diagnostic';
     this.prog = after; this.counters.change++; this.counters[cls]++;
     this.prevSem = cur;
   } else this.counters.diagnostic++;

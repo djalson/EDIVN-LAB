@@ -224,5 +224,25 @@ console.log('== F. terminaux : erreurs, droits, options non gérées');
   const t = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Select-Object Id,Message'), w = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Format-Table Id,Message -Wrap'); ok(/supprimé\.\.\.\./.test(t) && !/Sujet/.test(t) && /Sujet/.test(w), 'tableau : première ligne du message, message entier avec -Wrap');
 }
 
+/* ------------------------------------------------------------------ G. note : le bon chemin ne coûte rien (relevé en jouant à l'écran) */
+console.log('== G. note : compte de test et étapes de GPO');
+{
+  const OU = 'OU=Utilisateurs,DC=toulouse,DC=local', ui = (p, txt) => { p.m.W.touch('ui'); now += 4000; p.m.act({ kind: 'ui', dev: DC, text: txt }); p.m.check(); return p.m.trace[p.m.trace.length - 1].cls; };
+  const mk = (p, sam, name) => { p.A.users.push({ sam, name, ou: OU, enabled: true, pwd: 'Test-Audit#2026', pwdSetDays: 0 }); return ui(p, 'AD : utilisateur ' + sam + ' créé dans ' + OU); };
+  const rm = (p, sam) => { p.A.users = p.A.users.filter(u => u.sam !== sam); return ui(p, 'AD : objet ' + sam + ' supprimé'); };
+  let p = play('audit_wef_source');
+  ok(mk(p, 't.audit', 'Test Audit') === 'diagnostic' && rm(p, 't.audit') === 'diagnostic' && !p.m.dangers.length && p.m.counters.detour === 0, 'compte de test créé puis supprimé, nom complet différent de l’identifiant : ni danger, ni fausse manipulation');
+  rm(p, 'j.lambert'); ok(p.m.dangers.some(d => d.id === 'ad-delete') && p.m.counters.detour === 1, 'supprimer un vrai compte reste une action dangereuse');
+  p = play('audit_wef_source'); mk(p, 't.audit', 'Test Audit'); const gr = p.A.groups.find(x => x.name === 'GG_Compta'); gr.members = gr.members.concat('t.audit');
+  ok(ui(p, 'AD : t.audit ajouté') === 'diagnostic', 'compte de test ajouté à un groupe existant : pas une fausse manipulation'); gr.members = gr.members.concat('tssr'); ok(ui(p, 'AD : tssr ajouté') === 'detour', 'vrai compte ajouté à un groupe sans rapport : sans effet');
+  /* une GPO corrigée n'agit qu'après gpupdate : l'étape compte comme un progrès, pas comme une impasse */
+  [['audit_journal_ecrase', DDCP, 'evtlog.security.maxKB', AU.MAX_KB, 'Taille maximale du journal de sécurité = 4194240 kilo-octets'], ['audit_gpo_ecrasee', 'GPO_Audit_Echecs', 'audit.adv.cptuser', 'SF', 'Auditer la gestion des comptes d’utilisateur = Succès et échec'], ['audit_avance_ignore', DDCP, 'audit.basic.comptes', null, 'Auditer la gestion des comptes = non configuré']].forEach(([id, name, k, v, t]) => {
+    const q = play(id); AU.gpoSet(q.A, name, k, v); ok(ui(q, 'GPO « ' + name + ' » : ' + t) === 'progress' && q.m.counters.detour === 0, id + ' : corriger la GPO avant gpupdate n’est pas « sans effet »');
+  });
+  p = play('audit_wef_source'); p.A.groups.find(x => x.name === 'Admins du domaine').members.push('j.lambert'); ui(p, 'AD : j.lambert ajouté'); ok(p.m.dangers.some(d => d.id === 'ad-priv' && /j\.lambert/.test(d.detail[0])), 'un compte ajouté aux Admins du domaine est signalé comme action dangereuse');
+  p = play('priv_mise_en_place'); p.A.groups.find(x => x.name === 'Admins du domaine').members.push('adm-tssr'); ui(p, 'AD : adm-tssr ajouté'); ok(!p.m.dangers.length, 'sauf quand le cahier des charges le demande (chapitre 13, adm-tssr)');
+  p = play(SETUP); AU.gpoSet(p.A, DDCP, 'audit.adv.cptuser', 'SF'); ok(ui(p, 'GPO : audit') === 'diagnostic' && p.m.counters.detour === 0, 'mise en place : un réglage fait avant gpupdate n’est pas une fausse manipulation');
+}
+
 console.log('\n' + n + ' contrôles, ' + bad + ' échec' + (bad > 1 ? 's' : ''));
 process.exit(bad ? 1 : 0);
