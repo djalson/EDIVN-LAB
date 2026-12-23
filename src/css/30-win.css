@@ -98,7 +98,7 @@
 .taskbar .tbtn { display: flex; align-items: center; justify-content: center; min-width: 46px; padding: 0 8px; gap: 6px; cursor: default; position: relative; font-size: 12px; max-width: 170px; }
 .taskbar .tbtn:hover { background: #ffffff1f; } .taskbar .tbtn.on { background: #ffffff2b; } .taskbar .tbtn.open::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: #76b9ed; } .taskbar .tbtn.on::after { background: #4cc2ff; }
 .taskbar .tbtn .tl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.taskbar .startb { width: 48px; } .taskbar .search { margin: 5px 6px; background: #f3f3f3; color: #555; display: flex; align-items: center; padding: 0 8px; width: 210px; font-size: 12px; cursor: text; }
+.taskbar .startb { width: 48px; } .taskbar .search { margin: 5px 6px; background: #f3f3f3; color: #555; display: flex; align-items: center; padding: 0 8px; width: 210px; font-size: 12px; cursor: text; white-space: nowrap; overflow: hidden; }
 .taskbar .grow { flex: 1; } .tray { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
 .tray .ti { padding: 0 7px; height: 100%; display: flex; align-items: center; cursor: default; } .tray .ti:hover { background: #ffffff1f; } .tray .clock { flex-direction: column; justify-content: center; line-height: 1.15; font-size: 11.5px; text-align: center; padding: 0 9px; }
 .tray .netic { position: relative; width: 18px; height: 16px; } .tray .netic svg { width: 18px; height: 16px; }

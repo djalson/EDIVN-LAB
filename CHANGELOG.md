@@ -1,5 +1,19 @@
 # Historique des versions
 
+## Non publié — chapitre 14 joué en entier à l'écran
+
+### Corrigé
+- **Mise en place du chapitre 14** : construire dans l'ordre ne compte plus de fausses manipulations. Une clôture refusée cite les tests qui manquent encore.
+- **Terminaux Windows** : le texte se sélectionne à la souris et `Ctrl + C` le copie (le mot de passe LAPS se recopie sans le retaper).
+- **Boîtes de dialogue au clavier** : premier champ prêt à la saisie, `Entrée` valide, `Échap` annule. Le contrôle de compte d'utilisateur nomme ses champs et affiche le domaine. Le menu Démarrer cherche dès la première frappe.
+- **Éditeur de stratégie de groupe** : options grisées tant que le paramètre n'est pas défini, état « Désactivé » annoncé comme non géré quand il l'est, commande « Renommer », date de modification réelle, arbres plus larges.
+- **Active Directory** : `Remove-ADGroupMember`, `Remove-ADComputer` et `Remove-ADFineGrainedPasswordPolicy` demandent confirmation. L'onglet « Membres » donne le chemin complet du dossier.
+- **Journal LAPS et mots de passe** : dates cohérentes avec le ticket, plus de succès affiché quand le schéma n'a jamais été étendu, événement 10066 à la place d'un numéro masqué.
+- Dates des fichiers et dossiers fixes, `net user Administrateur`, invite de `runas`, soulignement des erreurs PowerShell, colonne « Résultat » du Planificateur visible.
+
+### Tests
+- `tests/chantier-14.js` (212 contrôles) et `tests/ui/chantier-14.js` : un contrôle par défaut trouvé, quand il s'y prête.
+
 ## Non publié — commandes Cisco contrôlées une par une
 
 ### Modifié
