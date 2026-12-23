@@ -62,7 +62,7 @@ function clientIpTo(s, ip) { const c = N.connect(s.W, s.devId, ip, 'tcp', 22); r
 /* ouvre la session distante une fois authentifié */
 function openRemote(s, dev, user, host, cip, probe, cmd, flavor) {
   const env = s.env;
-  env.obs('ssh:' + s.devId + ':' + probe.ip, true);
+  env.obs('ssh:' + s.devId + ':' + probe.ip, true); if (s.d && s.d.win) E.win.noteArp(s, probe.ip);
   env.act({ kind: 'cmd', dev: s.devId, text: 'ssh ' + user + '@' + host, mutates: false, shell: s.kind });
   let sh = null;
   if (dev.kind === 'linux') sh = E.openLxShell(env, dev.id, { user, remote: { ip: cip, target: host } });

@@ -39,6 +39,7 @@ const noteArp = (s, ip) => {
   const mac = W_.macOfIp(W, nh, d); if (!mac) return;
   d._rt.arp = d._rt.arp || {}; d._rt.arp[nh] = { mac, t: W.clock.elapsed };
 };
+W_.noteArp = noteArp;
 
 /* ------------------------------------------------------------------ ipconfig */
 const dots = (label, width) => { let f = ''; for (let i = 0; i < width - label.length; i++) f += (i % 2 === 0 ? '.' : ' '); return label + f; };

@@ -115,7 +115,9 @@ W_.tree = function (W, d) {
 /* date et taille connues d'un fichier ou d'un dossier écrit en cours de partie (tâche de sauvegarde, New-Item) */
 W_.fileMeta = (d, p) => { const m = (d._rt.fileMeta || {})[lc(p)]; const o = {}; if (m && m.t) o.date = new Date(m.t); if (m && m.size !== undefined) o.size = m.size; return o; };
 /* un dossier garde sa date : celle de sa création en cours de partie, sinon une date fixe d'avant l'incident */
-W_.dirDate = (W, d, p) => W_.fileMeta(d, p).date || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600));
+/* un dossier nommé par sa date (sauvegarde 20261026) porte cette date */
+const dayName = p => { const m = /\\(20\d\d)(\d\d)(\d\d)$/.exec(p); return m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], 22, 0)) : null; };
+W_.dirDate = (W, d, p) => W_.fileMeta(d, p).date || dayName(p) || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600));
 /* fichier écrit en cours de partie : la date de sa dernière écriture, qui ne bouge plus tant que le contenu ne change pas */
 const memDate = (W, d, p, text) => { const s = d._rt.fileSeen = d._rt.fileSeen || {}; const k = lc(p); if (!s[k] || s[k].text !== text) s[k] = { text, t: W.now().getTime() }; return new Date(s[k].t); };
 W_.stampNew = (W, d, p) => { d._rt.fileMeta = d._rt.fileMeta || {}; d._rt.fileMeta[lc(p)] = { t: W.now().getTime() }; };
@@ -549,7 +551,7 @@ C.systeminfo = (s, a, o) => {
   inf.forEach(([k, v]) => o.l(E.padR(k + ':', 38) + v));
   U.av('systeminfo-format', 'Sortie systeminfo : sous-ensemble de champs avec libellés reconstitués, à valider par capture.');
 };
-C.tasklist = (s, a, o) => { o.blank(); E.table([{ n: 'System Idle Process', p: 0 }, { n: 'System', p: 4 }, { n: 'svchost.exe', p: 880 }, { n: 'explorer.exe', p: 4120 }, { n: 'cmd.exe', p: 5132 }], [{ h: 'Nom de l’image', key: 'n', w: 25 }, { h: 'PID', key: 'p', right: true }]).forEach(x => o.l(x)); };
+C.tasklist = (s, a, o) => { o.blank(); E.table([{ n: 'System Idle Process', p: 0 }, { n: 'System', p: 4 }, { n: 'svchost.exe', p: 880 }, { n: 'explorer.exe', p: 4120 }, { n: 'cmd.exe', p: 5132 }].concat(s.d.malware && s.d.malware.image ? [{ n: s.d.malware.image, p: 6644 }] : []), [{ h: 'Nom de l’image', key: 'n', w: 25 }, { h: 'PID', key: 'p', right: true }]).forEach(x => o.l(x)); };
 C.timeout = (s, a, o) => { const n = +(a.find(x => /^\d+$/.test(x)) || 0); s.env.advance(n); o.l('Attente de ' + n + ' secondes, appuyez sur une touche pour continuer ...'); };
 C.cmd = (s, a, o, r) => { if (a.some(x => /^\/c$/i.test(x))) { const rest = a.slice(a.findIndex(x => /^\/c$/i.test(x)) + 1).join(' '); const q = s.runPipeline(rest); r.mutated = q.mutated; Object.assign(r, q); return; } o.add(s.banner()); };
 C.powershell = (s, a, o, r) => {

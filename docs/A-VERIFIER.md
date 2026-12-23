@@ -78,6 +78,8 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **evt-sec-accounts** — Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français.
 - **explorer-ui** — Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture.
 - **filehash** — Get-FileHash : colonnes Algorithm, Hash, Path de la documentation Microsoft ; empreintes simulées (stables et égales pour deux fichiers identiques, mais pas de vraies valeurs).
+- **fsmgmt-close** — Voulez-vous vraiment fermer cette session ? (78-app-servermgr.js)
+- **fsmgmt-sess** — Gestion de l’ordinateur › Sessions et Fichiers ouverts : titres de colonnes et textes à vérifier par capture (durées non affichées). (78-app-servermgr.js)
 - **fsmgmt-stop** — Voulez-vous vraiment arrêter le partage de … (78-app-servermgr.js)
 - **fsmgmt-sys** — (texte composé dans 78-app-servermgr.js)
 - **fsprops-ui** — Propriétés de dossier (Partage / Sécurité / Paramètres de sécurité avancés / Accès effectif) : libellés français, noms des autorisations et textes des boîtes reconstitués de mémoire ; la liste détaillée des autorisations de l’onglet « Accès effectif » est une transcription de mémoire à vérifier.

@@ -48,6 +48,7 @@ def('Get-SmbSession', SP, (ctx, P) => elev(ctx) || { objs: pick(ses(ctx), P).map
 const rel = (d, p) => { const s = (d.win.shares || []).filter(q => lc(p).indexOf(lc(q.path).replace(/\\$/, '')) === 0).sort((x, y) => y.path.length - x.path.length)[0]; return s ? p.slice(s.path.length).replace(/^\\/, '') : p; };
 def('Get-SmbOpenFile', SP, (ctx, P) => elev(ctx) || { objs: [].concat(...pick(ses(ctx), P).map(x => x.files.map((f, i) => ({ __t: 'smbopen', FileId: x.id + 21 + i, SessionId: x.id, Path: f, ShareRelativePath: rel(ctx.d, f), ClientComputerName: x.ip, ClientUserName: x.user })))) });
 const closeSes = (s, l) => { l.forEach(x => { const m = s.W.dev[x.host].malware; if (m) { m.session = false; m.busy = []; } }); s.env.touch('smb'); };
+W_.closeSmb = closeSes;
 def('Close-SmbSession', SP, (ctx, P) => {
   const e = elev(ctx); if (e) return e; const fromPipe = ctx.input.filter(x => x && x.SessionId).map(x => String(x.SessionId)); const l = fromPipe.length ? ses(ctx).filter(x => fromPipe.indexOf(String(x.id)) >= 0) : pick(ses(ctx), P);
   if (!l.length) return { err: psError(ctx.name, 'Aucun objet MSFT_SmbSession correspondant n’a été trouvé.', 'ObjectNotFound: (:) [Close-SmbSession], CimJobException', 'CmdletizationQuery_NotFound,Close-SmbSession', ctx.text) };
