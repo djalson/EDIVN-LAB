@@ -110,7 +110,7 @@ add({ id: 'laps_mise_en_place', kind: 'setup', track: SEC, level: 3, par: 4200, 
   inject: START,
   probes: [
     { t: 'lapsschema', label: 'Schéma Active Directory étendu pour Windows LAPS' },
-    { t: 'groupempty', group: 'Administrateurs du schéma', label: 'Groupe Administrateurs du schéma vide' },
+    { t: 'groupempty', group: 'Administrateurs du schéma', keep: true, label: 'Groupe Administrateurs du schéma vide' },
     { t: 'lapsself', dn: OU_PC, label: 'Les postes de l’OU Postes peuvent écrire leur mot de passe' },
     { t: 'lapspolicy', host: 'PC-01', minLen: 16, maxAge: 30, label: 'GPO LAPS : sauvegarde dans AD, 16 caractères, 30 jours' },
     { t: 'lapspolicy', host: 'PC-02', decryptor: LECT, label: 'Mots de passe chiffrés pour ' + LECT + ' seulement' },
