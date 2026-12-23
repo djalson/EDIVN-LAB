@@ -273,6 +273,20 @@ console.log('== F. terminaux');
   const q = o.on(DC, 'Remove-ADGroupMember -Identity GG_LAPS_Lecteurs -Members GG_IT_Support_2'); const mem = () => o.A().groups.find(x => x.name === 'GG_LAPS_Lecteurs').members.length;
   ok(/Opération « Set » en cours sur la cible « CN=GG_LAPS_Lecteurs,/.test(q) && mem() === 1, 'Remove-ADGroupMember demande confirmation'); o.on(DC, 'N'); ok(mem() === 1, 'réponse N : rien n’est retiré');
   ok(/Non géré par le simulateur/.test(o.on('PC-01', 'Get-ScheduledTask')), 'Get-ScheduledTask sans tâche : la limite est dite');
+  const day = t => { const x = /(\d\d)\/(\d\d)\/(\d{4})/.exec(t); return x ? Date.UTC(+x[3], x[2] - 1, +x[1]) : NaN; };
+  const age = (o.W.now().getTime() - day((/PasswordUpdateTime\s*: (.*)/.exec(o.on(DC, 'Get-LapsADPassword -Identity PC-01')) || [])[1] || '')) / 86400000;
+  ok(age > 5, 'le mot de passe LAPS d’avant la panne date de plusieurs jours (' + age.toFixed(1) + ')');
+  { const env = o.env, a = SIM.emu.openWinShell(env, 'PC-01', { user: 'a.martin' }); const t = (a.exec('runas /user:.\\Administrateur cmd').ask || {}).prompt || ''; ok(/mot de passe de \.\\Administrateur/.test(t), 'runas : l’invite garde le compte tel qu’il est saisi (' + t.trim() + ')'); }
+}
+{
+  /* schéma oublié : le journal du poste ne contient aucun succès, et répondre à l'invite de confirmation ne compte pas comme une fausse manipulation */
+  const o = start('laps_schema', 't2'); const lg = o.on('PC-01', LAPSLOG);
+  ok(/10066|schema/i.test(lg) && !/successfully updated/i.test(lg), 'schéma absent : le journal LAPS ne montre aucun succès antérieur');
+  o.on(DC, 'Add-ADGroupMember -Identity "Administrateurs du schéma" -Members Administrateur');
+  const s = SIM.emu.openWinShell(o.env, DC, { user: 'Administrateur', elevated: true }); s.exec('runas /user:TOULOUSE\\Administrateur powershell'); const l = s.exec('Adm!n2026').launch[0];
+  const n2 = SIM.emu.openWinShell(o.env, DC, { mode: 'ps', user: l.as, runas: l.runas, elevated: true }); const q = (n2.exec('Update-LapsADSchema').ask || {}).prompt || ''; o.m.check(); text(n2.exec('T')); o.m.check();
+  ok(/\[O\]/.test(q) && !!o.A().lapsSchema && o.m.counters.detour === 0 && o.m.counters.regress === 0, 'invite du schéma, réponse T : ni détour ni recul (' + JSON.stringify(o.m.counters) + ')');
+  const c = o.m.close(); ok(!c.ok, 'clôture refusée tant que le compte est encore dans le groupe');
 }
 console.log((bad ? '✗ ' : '✓ ') + (n - bad) + '/' + n + ' contrôles du chapitre 14');
 process.exit(bad ? 1 : 0);
