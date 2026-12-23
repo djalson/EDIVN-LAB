@@ -1,5 +1,18 @@
 # Historique des versions
 
+## Non publié — commandes Cisco contrôlées une par une
+
+### Modifié
+- **3 179 commandes d'IOS 15 essayées sur un 2960, un 3560 et un 2911** : 1 044 agissent, les autres répondent « non gérée par le simulateur ». Plus aucune n'est traitée de faute de frappe. Une vraie erreur de saisie, ou une commande absente de la plateforme, reste refusée.
+- **Modes non modélisés** (`router rip`, `spanning-tree mst configuration`, `class-map`…) : les lignes tapées ensuite ne sont plus déclarées invalides, la réponse nomme le mode et `exit` en sort.
+- Listes de contrôle d'accès : protocoles et options réels (`ospf`, `gre`, `esp`, `syn`, `fragments`, `eq 80 443`…) annoncés comme non gérés.
+
+### Nouveau
+- `show ip interface` sans argument, `show cdp`, `no ip domain lookup` (sans tiret), `network A.B.C.D /24` dans un pool DHCP, `no ip address A.B.C.D masque`. Sur un 3560, `ip address` sur un port de commutation cite les liaisons L2.
+
+### Tests
+- `tests/ios-real.js` et sa liste (`tests/data/ios15-commands.json`).
+
 ## Non publié — terminal Linux recalé sur un vrai Debian 13.8
 
 ### Nouveau
