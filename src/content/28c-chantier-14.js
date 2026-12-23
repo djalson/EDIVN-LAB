@@ -16,7 +16,7 @@ const LECT = 'GG_LAPS_Lecteurs', SVC = 'gMSA-BACKUP', SVC_FULL = 'TOULOUSE\\gMSA
 const tk = (from, subject, body) => ({ from, subject, body, site: 'toulouse' });
 const SEC = 'securisation';
 /* mots de passe des techniciens : dans la fiche Identifiants (SIM.vaultFor), une seule source */
-const PWD2 = 'Son mot de passe est dans Identifiants, onglet Utilisateurs.';
+const PWD2 = 'Le mot de passe de y.mercier est dans Identifiants, onglet Utilisateurs.';
 const PWD = 'Leurs mots de passe sont dans Identifiants, onglet Utilisateurs.';
 const set = (path, value) => ({ do: 'set', path, value }), push = (path, item) => ({ do: 'push', path, item });
 const gpo = p => AD + '.gpos[name=GPO_LAPS]' + (p || '');
