@@ -74,10 +74,10 @@ add({ id: 'px_cache_unsaved', level: 2, title: 'Squid ne démarre pas : cache lo
 
 add({ id: 'px_pkg_broken', level: 2, title: 'Paquet Squid ou squidGuard « configured but not (fully) installed »', skills: ['proxy', 'pfsense', 'diag'],
   vary: { m: [
-    { key: 'squid', pkg: 'squid', label: 'Squid' },
-    { key: 'guard', pkg: 'squidGuard', label: 'squidGuard' }
+    { key: 'squid', sym: 'plus aucun site ne s’ouvre sur le poste RH : le navigateur ne trouve plus le proxy', pkg: 'squid', label: 'Squid' },
+    { key: 'guard', sym: 'le poste RH navigue, mais Instagram s’ouvre alors que le filtre devrait le bloquer', pkg: 'squidGuard', label: 'squidGuard' }
   ] },
-  ticket: tk('Admin TSSR (informatique)', 'Un des paquets du proxy est signalé en erreur sur pfSense', 'Bonjour, après la coupure électrique de la nuit, le filtrage web se comporte bizarrement depuis le poste RH. Dans l’interface du pare-feu, le menu System → Package Manager montre un avertissement sur un des paquets.'),
+  ticket: tk('Admin TSSR (informatique)', 'Un des paquets du proxy est signalé en erreur sur pfSense', 'Bonjour, depuis la coupure électrique de la nuit, {{m.sym}}. Dans l’interface du pare-feu, le menu System → Package Manager montre un avertissement sur un des paquets.'),
   cause: 'Le paquet {{m.label}} est marqué « Package is configured but not (fully) installed or deprecated » : son installation a été interrompue par la coupure et le service concerné ne peut pas démarrer.',
   solution: 'System → Package Manager → Installed Packages : réinstaller le paquet concerné (icône Reinstall Package), attendre « Success », puis vérifier le service.',
   hints: ['Regarde ce qui est filtré et ce qui ne l’est plus depuis le poste RH, puis ouvre Status → Services : lequel des deux services du proxy n’est pas démarré ?', 'System → Package Manager → Installed Packages : un des paquets porte un avertissement rouge.', 'Clique sur l’icône « Reinstall Package » du paquet en défaut et attends la fin du journal d’installation.'],
@@ -93,7 +93,7 @@ add({ id: 'px_iface', level: 2, title: 'Squid écoute sur la mauvaise interface'
     { key: 'wan', label: 'WAN', ifaces: ['wan'] },
     { key: 'dmz', label: 'DMZ', ifaces: ['dmz'] }
   ] },
-  ticket: tk(RH, 'Après la modification du proxy, plus personne ne navigue', 'Bonjour, hier on a « resserré la sécurité » sur le proxy du pare-feu. Aujourd’hui le service est démarré d’après l’écran du pare-feu, mais mon navigateur dit qu’il ne peut pas joindre le proxy.'),
+  ticket: tk(RH, 'Je ne navigue plus depuis la modification du proxy', 'Bonjour, hier on a « resserré la sécurité » sur le proxy du pare-feu. Aujourd’hui le service est démarré d’après l’écran du pare-feu, mais mon navigateur dit qu’il ne peut pas joindre le proxy.'),
   cause: 'Dans Services → Squid Proxy Server → General, « Proxy Interface(s) » ne contient plus que {{m.label}} : Squid n’écoute plus sur LAN et refuse les connexions des postes.',
   solution: 'Sélectionner l’interface LAN dans « Proxy Interface(s) », enregistrer (Save) et vérifier que la navigation fonctionne.',
   hints: ['Le service est démarré mais le port 3128 refuse la connexion depuis le poste. Qu’est-ce qui peut faire qu’un service démarré ne réponde pas sur une adresse donnée ?', 'Squid n’écoute que sur les interfaces cochées dans l’onglet General. Compare avec l’interface par laquelle le poste atteint le pare-feu (10.10.0.1 = LAN).', 'Services → Squid Proxy Server → General → « Proxy Interface(s) » : sélectionne LAN, puis Save.'],
@@ -128,7 +128,7 @@ add({ id: 'px_client_bypass', level: 2, title: 'Poste : exceptions du proxy trop
     { key: 'com', label: 'l’exception « *.com » a été ajoutée', ex: ['10.10.*', '*.toulouse.local', '*.com'] },
     { key: 'star', label: 'l’exception « * » a été ajoutée', ex: ['10.10.*', '*.toulouse.local', '*'] }
   ] },
-  ticket: tk('Direction RH', 'Des salariés ouvrent YouTube et Facebook alors que c’est interdit', 'Bonjour, la charte interdit les réseaux sociaux et les vidéos, et le proxy est censé les bloquer. Or depuis le poste d’accueil RH, tout s’ouvre sans problème. Les autres postes sont bien bloqués.'),
+  ticket: tk('Direction RH', 'Des salariés ouvrent YouTube et Facebook alors que c’est interdit', 'Bonjour, la charte interdit les réseaux sociaux et les vidéos au service RH, et le proxy est censé les bloquer. Or depuis le poste RH (PC-02), tout s’ouvre sans problème. La semaine dernière encore, ces sites étaient bien refusés sur ce poste.'),
   cause: 'Dans Options Internet → Paramètres du proxy → Avancé du poste PC-02, {{m.label}} dans les exceptions : ces adresses ne passent plus par le proxy et échappent donc à la liste noire.',
   solution: 'Retirer l’exception excessive : seules les adresses 10.10.* et *.toulouse.local doivent contourner le proxy.',
   hints: ['Un site interdit s’ouvre, donc la requête ne passe pas par le filtrage. Regarde Status/Real Time côté Squid : voit-on passer les requêtes de ce poste ?', 'Les exceptions de Options Internet → Connexions → Paramètres réseau → Avancé dictent quelles adresses sont jointes en direct.', 'Supprime l’exception ajoutée (ne garde que 10.10.* et *.toulouse.local) puis valide.'],
@@ -216,7 +216,7 @@ add({ id: 'px_sg_off', level: 1, title: 'squidGuard arrêté : le filtrage par c
     { key: 'stop', label: 'le service squidGuard est arrêté (Status → Services)', enabled: true, stopped: true },
     { key: 'off', label: 'la case d’activation de squidGuard (General settings) est décochée', enabled: false, stopped: false }
   ] },
-  ticket: tk('Direction RH', 'Un réseau social s’ouvre alors qu’il devrait être filtré', 'Bonjour, Instagram et un site pour adultes s’ouvrent depuis le poste RH. Pourtant le filtrage par catégories avait été mis en place il y a un mois, et Facebook et YouTube sont toujours bloqués.'),
+  ticket: tk('Direction RH', 'Un réseau social s’ouvre alors qu’il devrait être filtré', 'Bonjour, Instagram et un site pour adultes (site-adulte.example) s’ouvrent depuis le poste RH. Pourtant le filtrage par catégories avait été mis en place il y a un mois, et Facebook et YouTube sont toujours bloqués.'),
   cause: 'Sur pfSense, {{m.label}} : Squid fonctionne (sa Blacklist bloque encore Facebook et YouTube) mais plus aucune catégorie n’est filtrée.',
   solution: 'Réactiver squidGuard (General settings : Enable, puis Apply) ou le redémarrer depuis Status → Services, et vérifier « SquidGuard service state: STARTED ».',
   hints: ['Seuls les sites filtrés par catégories s’ouvrent : la Blacklist de Squid, elle, fonctionne. Quel composant s’occupe des catégories ?', 'Services → SquidGuard Proxy Filter → General settings : lis « SquidGuard service state ». Contrôle aussi Status → Services.', 'Coche Enable (si besoin), Save puis Apply, ou redémarre squidGuard dans Status → Services ; vérifie STARTED.'],
@@ -241,10 +241,10 @@ add({ id: 'px_sg_default_deny', level: 2, title: 'squidGuard : accès par défau
 
 add({ id: 'px_sg_category', level: 2, title: 'squidGuard : une catégorie n’est plus refusée', skills: ['proxy', 'pfsense', 'diag'],
   vary: { m: [
-    { key: 'social', label: 'social_networks (réseaux sociaux)', social: 'allow', adult: 'deny' },
-    { key: 'adult', label: 'adult (sites pour adultes)', social: 'deny', adult: 'allow' }
+    { key: 'social', sym: 'Instagram s’ouvre de nouveau depuis le poste RH. Les sites pour adultes, Facebook et YouTube restent bloqués.', label: 'social_networks (réseaux sociaux)', social: 'allow', adult: 'deny' },
+    { key: 'adult', sym: 'un site pour adultes (site-adulte.example) s’ouvre de nouveau depuis le poste RH. Les réseaux sociaux restent bloqués.', label: 'adult (sites pour adultes)', social: 'deny', adult: 'allow' }
   ] },
-  ticket: tk('Direction RH', 'Un site interdit par la charte s’ouvre à nouveau', 'Bonjour, depuis la dernière intervention sur le filtre web, un site qui était bloqué (réseau social ou contenu adulte) est de nouveau accessible depuis le poste RH. Le reste du filtrage semble en place.'),
+  ticket: tk('Direction RH', 'Un site interdit par la charte s’ouvre à nouveau', 'Bonjour, depuis la dernière intervention sur le filtre web, {{m.sym}} Ce site est interdit par la charte.'),
   cause: 'Dans squidGuard → Common ACL, la catégorie {{m.label}} est passée en « allow » : les sites de cette catégorie ne sont plus redirigés.',
   solution: 'Remettre la catégorie concernée en deny dans Common ACL (Target Rules List), Save, puis Apply.',
   hints: ['Un seul type de site s’ouvre : le filtrage fonctionne globalement. Quelle catégorie squidGuard a-t-il donnée à ce site ?', 'Common ACL → Target Rules List (+) : parcours les catégories blk_blacklists_… concernées.', 'Passe la catégorie en deny, Save, Apply (General settings), puis reteste depuis le poste.'],
@@ -274,12 +274,12 @@ add({ id: 'px_sg_nolist', level: 3, title: 'squidGuard sans base de catégories 
 /* ======================= DNS, SAFESEARCH, JOURNAUX ======================= */
 add({ id: 'px_safesearch', level: 3, title: 'SafeSearch n’est plus forcé (surcharge DNS www.google.com)', skills: ['proxy', 'pfsense', 'dns', 'diag'],
   vary: { m: [
-    { key: 'absente', label: 'la surcharge d’hôte www.google.com a été supprimée', unbound: true, ho: [] },
-    { key: 'ip', label: 'la surcharge d’hôte www.google.com pointe vers l’adresse réelle du moteur (198.51.100.61) au lieu de forcesafesearch.google.com (216.239.38.120)', unbound: true, ho: [{ host: 'www', domain: 'google.com', ip: '198.51.100.61', descr: 'SafeSearch forcé', aliases: [{ host: 'www', domain: 'google.fr', descr: '' }] }] },
-    { key: 'alias', label: 'l’alias www.google.fr de la surcharge d’hôte a été supprimé', unbound: true, ho: [{ host: 'www', domain: 'google.com', ip: '216.239.38.120', descr: 'SafeSearch forcé', aliases: [] }] },
-    { key: 'resolveur', label: 'le Résolveur DNS est désactivé (les surcharges d’hôte ne sont plus servies)', unbound: false, ho: HO_GOOD }
+    { key: 'absente', page: 'la page www.google.com/safesearch affiche', label: 'la surcharge d’hôte www.google.com a été supprimée', unbound: true, ho: [] },
+    { key: 'ip', page: 'la page www.google.com/safesearch affiche', label: 'la surcharge d’hôte www.google.com pointe vers l’adresse réelle du moteur (198.51.100.61) au lieu de forcesafesearch.google.com (216.239.38.120)', unbound: true, ho: [{ host: 'www', domain: 'google.com', ip: '198.51.100.61', descr: 'SafeSearch forcé', aliases: [{ host: 'www', domain: 'google.fr', descr: '' }] }] },
+    { key: 'alias', page: 'la page www.google.fr/safesearch affiche (pas celle de google.com)', label: 'l’alias www.google.fr de la surcharge d’hôte a été supprimé', unbound: true, ho: [{ host: 'www', domain: 'google.com', ip: '216.239.38.120', descr: 'SafeSearch forcé', aliases: [] }] },
+    { key: 'resolveur', page: 'la page www.google.com/safesearch affiche', label: 'le Résolveur DNS est désactivé (les surcharges d’hôte ne sont plus servies)', unbound: false, ho: HO_GOOD }
   ] },
-  ticket: tk('Direction RH', 'La recherche sécurisée n’est plus verrouillée sur les postes', 'Bonjour, la page google.com/safesearch affiche de nouveau « Filtering Off » sur le poste RH, alors qu’elle était verrouillée par l’administrateur. Une modification du DNS du pare-feu a eu lieu cette semaine.'),
+  ticket: tk('Direction RH', 'La recherche sécurisée n’est plus verrouillée sur les postes', 'Bonjour, {{m.page}} de nouveau « Filtering Off » sur le poste RH, alors que la recherche sécurisée était verrouillée par l’administrateur. Une modification du DNS du pare-feu a eu lieu cette semaine.'),
   cause: 'Sur pfSense, {{m.label}} : le proxy résout www.google.com vers le vrai moteur et non vers le serveur qui force SafeSearch.',
   solution: 'Rétablir la surcharge d’hôte www.google.com → 216.239.38.120 (avec l’alias www.google.fr) dans Services → DNS Resolver, résolveur activé, et vérifier avec Diagnostics → DNS Lookup puis sur la page /safesearch.',
   hints: ['SafeSearch se verrouille en forçant la résolution DNS de www.google.com vers forcesafesearch.google.com. Que répond pfSense à Diagnostics → DNS Lookup pour www.google.com ?', 'Services → DNS Resolver : le résolveur est-il actif ? Existe-t-il une surcharge d’hôte pour www.google.com, avec son adresse et son alias www.google.fr ?', 'Surcharge d’hôte : host www, domaine google.com, IP 216.239.38.120, alias www.google.fr ; Save et Apply Changes, puis teste /safesearch (« Filtering On »).'],
@@ -379,7 +379,7 @@ add({ id: 'px_trans_multi', level: 4, title: 'Filtrage HTTPS transparent inopér
 
 /* ======================= CASCADE (plusieurs causes) ======================= */
 add({ id: 'px_cascade', level: 4, title: 'Panne en cascade : Squid ne démarre pas, puis refuse les postes, puis bloque tout', skills: ['proxy', 'pfsense', 'diag'],
-  ticket: tk(RH, 'Après la grosse modification du proxy, rien ne marche, même après un redémarrage', 'Bonjour, hier plusieurs réglages ont été modifiés d’un coup sur le proxy et le filtre. Ce matin le technicien dit avoir « tout redémarré » : au début mon navigateur ne trouvait plus le proxy, ensuite j’ai eu des pages d’accès refusé. Je n’ai toujours aucun site.'),
+  ticket: tk(RH, 'Après la grosse modification du proxy, rien ne marche, même après un redémarrage', 'Bonjour, plusieurs réglages ont été modifiés d’un coup hier sur le proxy et le filtre. Dans la soirée j’avais des pages d’accès refusé, et ce matin mon navigateur ne trouve même plus le proxy, alors que le technicien dit avoir « tout redémarré ». Je n’ai toujours aucun site.'),
   cause: 'Trois défauts cumulés, révélés l’un après l’autre : la Blacklist de Squid contient l’entrée invalide « *.facebook.com » (Squid ne démarre pas) ; les « Allowed subnets » ne contiennent pas le réseau des postes (TCP_DENIED/403) ; et le filtre squidGuard est en « Default access [all] = deny » (tout est redirigé).',
   solution: 'Corriger la Blacklist (facebook.com), ajouter 10.10.0.0/16 aux Allowed subnets, repasser le Default access de squidGuard sur allow (Save puis Apply), puis retester Wikipédia, HTTP/HTTPS et le blocage des sites interdits.',
   hints: ['Chaque correction fait apparaître un nouveau symptôme : proxy injoignable, puis refus, puis blocage de tout. Traite-les dans l’ordre où ils apparaissent et reteste à chaque étape.', 'Dans l’ordre : Status → Services (Squid arrêté, cause dans Cache Logs), Real Time (TCP_DENIED/403 pour l’IP du poste), squidGuard → Log → Blocked (règle default).', 'Blacklist : facebook.com ; ACLs : Allowed subnets 10.10.0.0/16 ; squidGuard Common ACL : Default access allow, puis Apply.'],

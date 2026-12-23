@@ -308,11 +308,13 @@ AD.trustAllows = function (W, sdom, udom) {
   if (!dirOk(tr2, 'inbound')) return { ok: false, why: 'direction : côté ' + udom + ' l’approbation n’est pas entrante' };
   return { ok: true, why: 'ok' };
 };
-/* Accès à \\serveur\partage[\sous-dossier] depuis hostId pour la session ouverte. want: 'read'|'write' */
-AD.shareAccess = function (W, hostId, unc, want) {
+/* Accès à \\serveur\partage[\sous-dossier] depuis hostId pour la session ouverte. want: 'read'|'write'.
+   Le nom du serveur passe par le cache DNS du poste, comme pour \\serveur seul et pour le navigateur : une entrée périmée rend donc
+   le partage inaccessible à l'écran. opts.noCache : sondes d'évaluation (état réel du réseau, sans toucher au cache). */
+AD.shareAccess = function (W, hostId, unc, want, opts) {
   const host = W.d(hostId); const sess = host._rt.session;
   const m = unc.match(/^\\\\([^\\]+)\\([^\\]+)(?:\\(.*))?$/); if (!m) return { ok: false, code: 'badpath' };
-  const r = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, hostId, m[1], { noCache: !host._rt.useCache });
+  const r = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, hostId, m[1], { noCache: !!(opts && opts.noCache) });
   if (!r.ok) return { ok: false, code: 'badnetpath', detail: 'résolution : ' + r.err };
   const c = N.connect(W, hostId, r.ip, 'tcp', 445);
   if (c.state !== 'open') return { ok: false, code: 'badnetpath', detail: c.state };

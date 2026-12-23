@@ -52,19 +52,7 @@ function parse(a) {
 }
 
 /* ------------------------------------------------------------------ réponses */
-const REASON = { 200: 'OK', 301: 'Moved Permanently', 302: 'Found', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 502: 'Bad Gateway', 503: 'Service Unavailable' };
-const NGT = { 302: '302 Found', 503: '503 Service Temporarily Unavailable' };
-function bodyOf(res) {
-  if (res.page) return res.page.html || '';
-  if (res.error) return '<html><head><title>' + res.error.code + ' - ' + res.error.title + '</title></head><body>' + res.error.detail + '</body></html>';
-  const t = res.status + ' ' + (REASON[res.status] || '');
-  if (res.serverKind === 'nginx') { const n = NGT[res.status] || t; return '<html>\n<head><title>' + n + '</title></head>\n<body>\n<center><h1>' + n + '</h1></center>\n<hr><center>nginx</center>\n</body>\n</html>\n'; }
-  if (res.serverKind === 'apache') {
-    const p = { 301: 'The document has moved <a href="' + res.location + '">here</a>.', 302: 'The document has moved <a href="' + res.location + '">here</a>.', 403: 'You don\'t have permission to access this resource.', 404: 'The requested URL was not found on this server.' }[res.status];
-    if (p) return '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n<html><head>\n<title>' + t + '</title>\n</head><body>\n<h1>' + REASON[res.status] + '</h1>\n<p>' + p + '</p>\n</body></html>\n';
-  }
-  return '';
-}
+const REASON = WEB.REASON, bodyOf = WEB.bodyOf;
 const bytes = t => unescape(encodeURIComponent(t)).length;
 function headers(s, res, body) {
   const srv = { iis: 'Microsoft-IIS/10.0', pfsense: 'nginx', nginx: 'nginx' }[res.serverKind] || U.av('http-server-banner', 'Apache/2.4 (Debian) : numéro de version exact non vérifié');

@@ -37,7 +37,7 @@ add({ id: 'c_vlan_port', level: 2, title: 'Port d’accès affecté au mauvais V
   optimal: ['ipconfig : 169.254.x.x', 'SSH sur SW-T2', 'show vlan brief : Fa0/2 dans le mauvais VLAN', 'switchport access vlan 20', 'ipconfig /renew et test'] });
 
 add({ id: 'c_vlan_missing', level: 3, title: 'VLAN supprimé de la base du commutateur', skills: ['vlan', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Les postes de ma rangée n’ont plus de réseau', 'Bonjour, depuis ce matin les trois postes de ma rangée (dont le mien) n’ont plus de réseau. Les autres étages fonctionnent. Hier un technicien a « fait du ménage » dans la configuration du commutateur du couloir.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Plusieurs postes n’ont plus de réseau', 'Bonjour, depuis ce matin mon poste n’a plus de réseau, et celui des RH ne va nulle part non plus. L’informatique, elle, travaille normalement. Hier un technicien a « fait du ménage » dans la configuration du commutateur du couloir.'),
   cause: 'Le VLAN 20 a été supprimé de la base de VLAN de SW-T2 : tous les ports d’accès appartenant au VLAN 20 passent « inactifs » (le port reste dans le VLAN supprimé tant qu’on ne le recrée pas).',
   solution: 'Recréer le VLAN 20 (name POSTES) sur SW-T2 : les ports redeviennent actifs. Penser à vérifier la base de VLAN des autres commutateurs.',
   hints: ['Le port est branché, le poste a une liaison, mais plus de réseau : regarde l’état du port côté commutateur.', 'show interfaces status : le port est « inactive » ? show vlan brief : le VLAN 20 est-il listé ?', 'Recrée le VLAN 20 (vlan 20 / name POSTES) puis renouvelle l’adresse du poste.'],
@@ -130,10 +130,10 @@ add({ id: 'c_roas', level: 3, title: 'ROAS Bordeaux : sous-interface, trunk ou p
 
 add({ id: 'c_route_default', level: 2, title: 'Route par défaut absente ou erronée sur un équipement L3', skills: ['routage', 'diag'],
   vary: { c: [
-    { dev: 'SW-T1', host: 'PC-01', label: 'SW-T1 (Toulouse)', site: 'toulouse', nh: '10.10.0.1', bad: '10.10.0.9', name: 'Alice Martin (la comptabilité)' },
-    { dev: 'R-B1', host: 'PC-B1', label: 'R-B1 (Bordeaux)', site: 'bordeaux', nh: '10.20.0.1', bad: '10.20.0.9', name: 'Elena Garcia (Bordeaux)' }
+    { dev: 'SW-T1', host: 'PC-01', label: 'SW-T1 (Toulouse)', site: 'toulouse', nh: '10.10.0.1', bad: '10.10.0.9', name: 'Alice Martin (la comptabilité)', local: 'les serveurs de l’entreprise' },
+    { dev: 'R-B1', host: 'PC-B1', label: 'R-B1 (Bordeaux)', site: 'bordeaux', nh: '10.20.0.1', bad: '10.20.0.9', name: 'Elena Garcia (Bordeaux)', local: 'le serveur de l’agence. Les dossiers de Toulouse ne répondent plus non plus' }
   ], m: [{ key: 'missing', routes: [] }, { key: 'wrong', routes: [{ net: '0.0.0.0', mask: '0.0.0.0', nh: '{{c.bad}}', ad: 1 }] }] },
-  ticket: tk('{{c.name}}', 'Internet inaccessible mais les serveurs locaux marchent', 'Bonjour, depuis la mise à jour du matériel réseau je n’ai plus accès à Internet, mais je vois encore les serveurs de l’entreprise. Pouvez-vous voir ?', '{{c.site}}'),
+  ticket: tk('{{c.name}}', 'Internet inaccessible mais les serveurs locaux marchent', 'Bonjour, depuis la mise à jour du matériel réseau je n’ai plus accès à Internet, mais je vois encore {{c.local}}. Pouvez-vous voir ?', '{{c.site}}'),
   cause: 'Sur {{c.label}}, la route par défaut est absente ou pointe vers une passerelle inexistante : les paquets vers Internet (et vers l’autre site) ne sont pas routés vers le pare-feu.',
   solution: 'Rétablir la route par défaut : ip route 0.0.0.0 0.0.0.0 {{c.nh}} sur {{c.dev}}.',
   hints: ['Le local fonctionne, pas l’extérieur : cherche la route vers l’extérieur sur l’équipement L3 du site.', 'show ip route sur {{c.dev}} : y a-t-il une « Gateway of last resort » ? Est-elle joignable ?', 'Rétablis ip route 0.0.0.0 0.0.0.0 vers le pare-feu du site ({{c.nh}}).'],
@@ -150,7 +150,7 @@ add({ id: 'c_nat_side', level: 3, title: 'NAT : interface inside/outside manquan
     { key: 'lana', iface: 'GigabitEthernet0/1', side: 'inside', host: 'PC-RV1', label: 'ip nat inside manquant sur Gi0/1 (LAN A)' },
     { key: 'wan', iface: 'GigabitEthernet0/0', side: 'outside', host: 'PC-RV1', label: 'ip nat outside manquant sur Gi0/0 (WAN)' }
   ] },
-  ticket: tk('Sophie Lambert (Ramonville)', 'Plus d’Internet à Ramonville, mais l’intranet local marche', 'Bonjour, depuis la modification du routeur hier soir plus aucun site Internet ne s’ouvre à Ramonville depuis le réseau des bureaux. Le site interne et les dossiers marchent toujours.', 'ramonville'),
+  ticket: tk('Sophie Lambert (Ramonville)', 'Plus d’Internet à Ramonville, mais le site interne marche', 'Bonjour, depuis la modification du routeur hier soir plus aucun site Internet ne s’ouvre à Ramonville depuis le réseau des bureaux. Le site interne (http://www.ramonville.lan) marche toujours.', 'ramonville'),
   cause: 'Sur R-RV1, {{m.label}} : la traduction d’adresses (PAT) ne s’applique plus au trafic concerné, les adresses privées sortent telles quelles vers l’opérateur.',
   solution: 'Rétablir les rôles NAT des interfaces : ip nat inside sur les LAN, ip nat outside sur le WAN.',
   hints: ['Le trafic local fonctionne, pas l’extérieur : une adresse privée n’est pas routable sur Internet.', 'show ip nat translations est vide ; show ip nat statistics indique les interfaces inside/outside.', 'Remets ip nat inside / ip nat outside sur la ou les interfaces concernées.'],
@@ -162,17 +162,17 @@ add({ id: 'c_nat_side', level: 3, title: 'NAT : interface inside/outside manquan
   optimal: ['Ping local OK, ping Internet KO', 'show ip nat translations / statistics', 'show running-config interface', 'Remettre ip nat inside/outside', 'Retester'] });
 
 add({ id: 'c_nat_acl', level: 3, title: 'NAT : ACL de traduction qui ne désigne plus le bon réseau', skills: ['nat-pat', 'acl', 'subnetting', 'diag'],
-  ticket: tk('Sophie Lambert (Ramonville)', 'Plus d’Internet pour les bureaux de Ramonville', 'Bonjour, depuis qu’on a « resserré » la configuration du routeur de Ramonville, les postes des bureaux n’ouvrent plus aucun site Internet. L’intranet et les dossiers fonctionnent. (Le poste d’accueil, lui, n’a de toute façon accès qu’au site interne.)', 'ramonville'),
+  ticket: tk('Sophie Lambert (Ramonville)', 'Plus d’Internet pour les bureaux de Ramonville', 'Bonjour, depuis qu’on a « resserré » la configuration du routeur de Ramonville, les postes des bureaux n’ouvrent plus aucun site Internet. Le site interne (http://www.ramonville.lan) fonctionne. (Le poste d’accueil, lui, n’a de toute façon accès qu’au site interne.)', 'ramonville'),
   cause: 'L’ACL 1, utilisée par le NAT pour désigner les adresses à traduire, ne contient plus que 172.16.2.0/24 : le réseau des bureaux (172.16.1.0/24) n’est plus traduit et sort avec une adresse privée.',
   solution: 'Corriger l’ACL 1 pour couvrir les réseaux internes à traduire (172.16.0.0 0.0.255.255, ou un permit par réseau).',
-  hints: ['L’intranet fonctionne, pas l’extérieur : une adresse privée n’est pas routable sur Internet. Le NAT traduit-il encore ce réseau ?', 'show ip nat translations (vide pour le réseau des bureaux) et show access-lists 1.', 'Rétablis dans l’ACL 1 le réseau 172.16.1.0 (ou 172.16.0.0 0.0.255.255).'],
+  hints: ['Le site interne fonctionne, pas l’extérieur : une adresse privée n’est pas routable sur Internet. Le NAT traduit-il encore ce réseau ?', 'show ip nat translations (vide pour le réseau des bureaux) et show access-lists 1.', 'Rétablis dans l’ACL 1 le réseau 172.16.1.0 (ou 172.16.0.0 0.0.255.255).'],
   inject: [{ do: 'set', path: 'R-RV1.acls.1.entries', value: [{ a: 'permit', s: { t: 'net', ip: '172.16.2.0', wild: '0.0.0.255' } }] }],
   probes: [{ t: 'ping', from: 'PC-RV1', to: '8.8.8.8' }],
   roots: [{ probe: { t: 'ping', from: 'PC-RV1', to: '8.8.8.8' } }],
   fix: [{ do: 'set', path: 'R-RV1.acls.1.entries', value: [{ a: 'permit', s: { t: 'net', ip: '172.16.0.0', wild: '0.0.255.255' } }] }],
   fixes: { 'reseau-a': [{ do: 'push', path: 'R-RV1.acls.1.entries', item: { a: 'permit', s: { t: 'net', ip: '172.16.1.0', wild: '0.0.0.255' } } }] },
   traps: ['Ajouter un NAT statique pour un seul poste ne règle pas le problème des autres.'],
-  optimal: ['Constater intranet OK / Internet KO', 'show ip nat translations', 'show access-lists 1', 'Corriger l’ACL 1', 'Retester'] });
+  optimal: ['Constater site interne OK / Internet KO', 'show ip nat translations', 'show access-lists 1', 'Corriger l’ACL 1', 'Retester'] });
 
 add({ id: 'c_nat_static', level: 3, title: 'NAT statique (publication du site) vers une mauvaise adresse', skills: ['nat-pat', 'portfwd', 'diag'],
   ticket: tk('Sophie Lambert (Ramonville)', 'Le site web de Ramonville n’est plus visible depuis l’extérieur', 'Bonjour, des clients nous disent que notre site (http://192.0.2.2) ne répond plus depuis l’extérieur. En interne, le serveur répond normalement. Une réorganisation d’adresses a eu lieu dans la DMZ la semaine dernière.', 'ramonville'),
@@ -239,16 +239,16 @@ add({ id: 'c_ssh', level: 2, title: 'SSH impossible sur un équipement Cisco (se
 
 add({ id: 'c_ssh_auth', level: 3, title: 'SSH Cisco : connexion fermée (access-class) ou compte local supprimé', skills: ['ssh-cisco', 'acl', 'diag'],
   vary: { m: [
-    { key: 'acl', label: 'les lignes vty sont restreintes par « access-class 10 in », dont l’ACL n’autorise qu’un autre poste que PC-ADM',
+    { key: 'acl', subj: 'connexion fermée tout de suite', body: 'la connexion se ferme tout de suite, avant même de demander le mot de passe', sol: 'Depuis la console de SW-T2 : corriger l’ACL 10 de l’access-class des lignes vty pour qu’elle autorise PC-ADM (permit host 10.10.30.10).', label: 'les lignes vty sont restreintes par « access-class 10 in », dont l’ACL n’autorise qu’un autre poste que PC-ADM',
       inject: [{ do: 'set', path: 'SW-T2.acls', value: { '10': { type: 'standard', entries: [{ a: 'permit', s: { t: 'host', ip: '10.10.30.99' } }] } } }, { do: 'set', path: 'SW-T2.lines.vty.accessClass', value: '10' }],
       fix: [{ do: 'set', path: 'SW-T2.acls.10.entries', value: [{ a: 'permit', s: { t: 'host', ip: '10.10.30.10' } }] }], root: { path: 'SW-T2.acls.10.entries[0].s.ip', in: ['10.10.30.10'] } },
-    { key: 'user', label: 'le compte local « admin » a été supprimé alors que les lignes vty utilisent « login local »',
+    { key: 'user', subj: 'mot de passe toujours refusé', body: 'mon mot de passe est refusé à chaque essai alors que je suis sûr de l’avoir', sol: 'Depuis la console de SW-T2 : recréer le compte local utilisé par « login local » (username admin privilege 15 secret …).', label: 'le compte local « admin » a été supprimé alors que les lignes vty utilisent « login local »',
       inject: [{ do: 'set', path: 'SW-T2.users', value: [] }],
       fix: [{ do: 'set', path: 'SW-T2.users', value: [{ name: 'admin', priv: 15, pwd: 'Cisco#2026' }] }], root: { path: 'SW-T2.users[name=admin].priv', eq: 15 } }
   ] },
-  ticket: tk('Admin TSSR (informatique)', 'SSH vers SW-T2 : connexion fermée ou mot de passe toujours refusé', 'Bonjour, je n’arrive plus à ouvrir une session SSH sur SW-T2 depuis PC-ADM : soit la connexion se ferme tout de suite, soit mon mot de passe est refusé alors que je suis sûr de l’avoir. SW-T3 est normal.'),
+  ticket: tk('Admin TSSR (informatique)', 'SSH vers SW-T2 : {{m.subj}}', 'Bonjour, je n’arrive plus à ouvrir une session SSH sur SW-T2 depuis PC-ADM : {{m.body}}. SW-T3 est normal.'),
   cause: 'Sur SW-T2, {{m.label}}.',
-  solution: 'Depuis la console : corriger l’ACL de l’access-class (autoriser 10.10.30.10) ou recréer le compte local (username admin privilege 15 secret …).',
+  solution: '{{m.sol}}',
   hints: ['Le port 22 est ouvert : le service tourne. Le refus survient après la connexion.', 'show running-config | section line vty : access-class ? login local ? Puis show access-lists et show running-config | include username.', 'Autorise le poste d’administration dans l’ACL de l’access-class, ou recrée le compte local.'],
   inject: '{{m.inject}}',
   probes: [{ t: 'ssh', from: 'PC-ADM', to: '10.10.30.2', user: 'admin', method: 'password' }],
@@ -271,13 +271,13 @@ add({ id: 'c_sw_gw', level: 2, title: 'Commutateur sans passerelle par défaut :
 
 add({ id: 'c_dhcp_router', level: 3, title: 'DHCP du routeur de Ramonville : exclusion, passerelle ou service', skills: ['dhcp', 'subnetting', 'diag'],
   vary: { m: [
-    { key: 'exclu', label: 'la plage exclue couvre tout le réseau B (172.16.2.1 – 172.16.2.254) : aucune adresse n’est attribuable', path: 'R-RV1.dhcp.excluded[1].end', bad: '172.16.2.254', good: '172.16.2.20' },
-    { key: 'gw', label: 'la passerelle du pool LAN-B est 172.16.2.254 au lieu de 172.16.2.1', path: 'R-RV1.dhcp.pools[name=LAN-B].gw', bad: '172.16.2.254', good: '172.16.2.1' },
-    { key: 'service', label: 'le service DHCP du routeur a été désactivé (no service dhcp)', path: 'R-RV1.dhcp.service', bad: false, good: true }
+    { key: 'exclu', body: 'il affiche « Réseau non identifié »', sol: 'Corriger la plage exclue sur le routeur (ip dhcp excluded-address 172.16.2.1 172.16.2.20), puis renouveler le bail du poste.', label: 'la plage exclue couvre tout le réseau B (172.16.2.1 – 172.16.2.254) : aucune adresse n’est attribuable', path: 'R-RV1.dhcp.excluded[1].end', bad: '172.16.2.254', good: '172.16.2.20' },
+    { key: 'gw', body: 'il a bien une adresse, mais il ne va nulle part, même pas sur le site interne', sol: 'Corriger la passerelle distribuée par le pool LAN-B (default-router 172.16.2.1), puis renouveler le bail du poste.', label: 'la passerelle du pool LAN-B est 172.16.2.254 au lieu de 172.16.2.1', path: 'R-RV1.dhcp.pools[name=LAN-B].gw', bad: '172.16.2.254', good: '172.16.2.1' },
+    { key: 'service', body: 'il affiche « Réseau non identifié »', sol: 'Réactiver le service DHCP du routeur (service dhcp en configuration globale), puis renouveler le bail du poste.', label: 'le service DHCP du routeur a été désactivé (no service dhcp)', path: 'R-RV1.dhcp.service', bad: false, good: true }
   ] },
-  ticket: tk('Sophie Lambert (Ramonville)', 'Le poste d’accueil de Ramonville n’a plus de réseau correct', 'Bonjour, le poste d’accueil de Ramonville (réseau B) n’obtient plus de réseau correct depuis la modification du routeur. Soit il affiche un réseau non identifié, soit il a une adresse mais ne va nulle part.', 'ramonville'),
+  ticket: tk('Sophie Lambert (Ramonville)', 'Le poste d’accueil de Ramonville n’a plus de réseau', 'Bonjour, le poste d’accueil de Ramonville (réseau B) n’a plus de réseau depuis la modification du routeur : {{m.body}}. Les bureaux, eux, travaillent normalement.', 'ramonville'),
   cause: 'Sur R-RV1, {{m.label}}.',
-  solution: 'Corriger la configuration DHCP du routeur (ip dhcp excluded-address, default-router du pool, service dhcp), puis renouveler le bail du poste.',
+  solution: '{{m.sol}}',
   hints: ['Regarde d’abord l’adresse obtenue par le poste : 169.254.x.x ou une adresse du bon réseau ?', 'show ip dhcp pool, show ip dhcp binding, show running-config | section dhcp.', 'Corrige le paramètre fautif puis ipconfig /renew.'],
   inject: [{ do: 'set', path: '{{m.path}}', value: '{{m.bad}}' }, ...reDhcp('PC-RV2')],
   probes: [{ t: 'ip', host: 'PC-RV2', net: '172.16.2.0/24' }, { t: 'ping', from: 'PC-RV2', to: '172.16.3.10' }],

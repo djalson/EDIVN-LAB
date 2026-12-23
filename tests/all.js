@@ -97,7 +97,7 @@ t('Interface', 'smoke-all', ['tests/ui/smoke-all.js'], { timeout: 600 });
 t('Interface', 'regress-ui (modale au-dessus du bureau)', ['tests/ui/regress.js']);
 t('Interface', 'hosts-edit (fichier hosts depuis une session standard : notepad <chemin> en console admin, explorateur, Exécuter en tant qu’administrateur)', ['tests/ui/hosts-edit.js'], { expect: /tout passe/ });
 t('Interface', 'mmc-nav (double-clic sur un dossier du volet central d’une console MMC ; pool DHCP et propriétés de l’étendue)', ['tests/ui/mmc-nav.js'], { expect: /tout passe/ });
-t('Interface', 'verify-strict (clôture prouvée par le test qui échouait : écran affiché ≠ preuve ; favoris Intranet / Google du navigateur)', ['tests/ui/verify-strict.js'], { expect: /tout passe/ });
+t('Interface', 'verify-strict (clôture prouvée par le test qui échouait : écran affiché ≠ preuve ; favoris du navigateur)', ['tests/ui/verify-strict.js'], { expect: /tout passe/ });
 t('Interface', 'resume (ticket interrompu par un rechargement : reprise proposée, chronomètre conservé)', ['tests/ui/resume.js'], { expect: /tout passe/ });
 t('Interface', 'events-ui (panneau Messages, téléphone et QCM, deuxième ticket, collègue, responsable)', ['tests/ui/events.js'], { expect: /tout passe/ });
 t('Interface', 'challenge (défi entre élèves : même code = même incident ; panne mystère : un essai par jour)', ['tests/ui/challenge.js'], { expect: /tout passe/ });

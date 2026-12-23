@@ -30,10 +30,10 @@ add({ id: 'sh_svc', v1: 'sh_svc', level: 2, title: 'Service « Serveur » arrêt
 
 add({ id: 'sh_perm_share', level: 2, title: 'Autorisations de partage trop restrictives', skills: ['ntfs-partage', 'diag'],
   vary: { u: USERS, m: [
-    { key: 'lecture', label: 'lecture seule', perms: [{ who: 'Utilisateurs authentifiés', access: 'Read' }] },
-    { key: 'vide', label: 'aucune autorisation', perms: [] }
+    { key: 'lecture', subj: 'Impossible d’enregistrer dans le dossier', body: 'je peux toujours ouvrir mes fichiers mais je n’arrive plus à rien enregistrer dans le dossier', label: 'lecture seule', perms: [{ who: 'Utilisateurs authentifiés', access: 'Read' }] },
+    { key: 'vide', subj: 'Accès refusé au dossier', body: 'je n’arrive plus du tout à ouvrir le dossier', label: 'aucune autorisation', perms: [] }
   ] },
-  ticket: tk('{{u.name}} ({{u.svc}})', 'Impossible d’enregistrer dans le dossier {{u.share}}', 'Bonjour, depuis hier soir je peux parfois ouvrir mes fichiers mais je n’arrive plus à enregistrer dans le dossier {{u.share}} (ou même à l’ouvrir). L’ordinateur dit que l’accès est refusé. Je suis pourtant dans le bon groupe, un collègue de mon service a le même souci.'),
+  ticket: tk('{{u.name}} ({{u.svc}})', '{{m.subj}} {{u.share}}', 'Bonjour, depuis hier soir {{m.body}} {{u.share}}. L’ordinateur dit que l’accès est refusé. Je suis pourtant dans le bon groupe, un collègue de mon service a le même souci.'),
   cause: 'Les autorisations du partage \\\\SRV-FIC\\{{u.share}} ont été modifiées ({{m.label}}) : la combinaison partage ∩ NTFS ne laisse plus l’écriture, quels que soient les droits NTFS.',
   solution: 'Rétablir les autorisations du partage (Utilisateurs authentifiés : Modifier) et laisser NTFS affiner par groupe.',
   hints: ['Plusieurs collègues du même service sont touchés : regarde le partage plutôt que le compte.', 'Les droits effectifs sont l’intersection des autorisations du partage ET de la sécurité NTFS : vérifie les deux couches.', 'Dans les propriétés du partage → Autorisations : rétablis « Modifier » pour les utilisateurs authentifiés.'],
@@ -63,7 +63,7 @@ add({ id: 'sh_missing', v1: 'sh_missing', level: 2, title: 'Partage supprimé al
 
 add({ id: 'fw_smb', level: 2, title: 'Règle SMB entrante désactivée sur le serveur de fichiers', skills: ['pare-feu-win', 'ntfs-partage', 'diag'],
   vary: { u: USERS },
-  ticket: tk('{{u.name}} ({{u.svc}})', 'Plus aucun dossier du serveur ne s’ouvre', 'Bonjour, depuis ce matin tous les dossiers partagés du serveur de fichiers refusent de s’ouvrir (« chemin réseau introuvable »). Le serveur répond quand on le pingue. Personne de mon service n’y arrive.'),
+  ticket: tk('{{u.name}} ({{u.svc}})', 'Plus aucun dossier du serveur ne s’ouvre', 'Bonjour, depuis ce matin tous les dossiers partagés du serveur de fichiers refusent de s’ouvrir (« Le chemin réseau est introuvable »). Le serveur répond quand on le pingue. Personne de mon service n’y arrive.'),
   cause: 'La règle entrante « Partage de fichiers et d’imprimantes (SMB - Trafic entrant) » est désactivée sur SRV-FIC : le service Serveur tourne, mais le port TCP 445 est filtré.',
   solution: 'Réactiver la règle entrante SMB du pare-feu de SRV-FIC (wf.msc ou Enable-NetFirewallRule) sans désactiver le pare-feu.',
   hints: ['Le serveur répond au ping mais aucun partage ne s’ouvre : teste le port 445 (Test-NetConnection srv-fic -Port 445).', 'Port 445 en délai d’attente = filtrage. Le service « Serveur » est-il démarré sur SRV-FIC ? Que dit le pare-feu Windows de SRV-FIC ?', 'wf.msc sur SRV-FIC → Règles de trafic entrant → réactive la règle SMB (trafic entrant).'],
@@ -251,11 +251,11 @@ add({ id: 'ad_ou_move', level: 3, title: 'Poste déplacé hors de son OU : GPO p
 
 /* ======================= IIS : contenu, droits, certificats ======================= */
 add({ id: 'web_default_doc', level: 2, title: 'IIS : document par défaut introuvable (403.14)', skills: ['iis', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Le site de l’intranet affiche « interdit »', 'Bonjour, quand j’ouvre http://srv-fic.toulouse.local j’obtiens une erreur 403 « interdit » alors que ça marchait avant. Le webmaster a mis en ligne une nouvelle page d’accueil hier.'),
+  ticket: tk('Bruno Durand (les RH)', 'Le site de SRV-FIC affiche « Forbidden »', 'Bonjour, quand j’ouvre http://srv-fic.toulouse.local j’obtiens une erreur 403 « Forbidden » alors que ça marchait avant. Le webmaster a mis en ligne une nouvelle page d’accueil hier.'),
   cause: 'La page d’accueil a été remplacée par « accueil.html », absente de la liste des documents par défaut du site : IIS ne trouve aucun document par défaut et l’exploration de répertoire est désactivée (HTTP 403.14).',
   solution: 'Ajouter « accueil.html » aux documents par défaut du site (ou nommer le fichier Default.htm / index.html). Ne pas activer l’exploration de répertoire.',
   hints: ['Le code précis est 403.14 : IIS dit qu’il n’y a pas de document par défaut configuré.', 'Dans le Gestionnaire IIS → site → « Document par défaut » : la liste contient-elle le nom du fichier publié ?', 'Ajoute accueil.html à la liste, ou renomme le fichier selon un nom de la liste.'],
-  inject: [{ do: 'set', path: 'SRV-FIC.win.iis.sites[id=1].files', value: ['accueil.html'] }, { do: 'set', path: 'SRV-FIC.win.iis.sites[id=1].content', value: { 'accueil.html': { title: 'SRV-FIC — Accueil', html: '<h1>Intranet FormaTech</h1><p>Nouvelle page d’accueil.</p>' } } }],
+  inject: [{ do: 'set', path: 'SRV-FIC.win.iis.sites[id=1].files', value: ['accueil.html'] }, { do: 'set', path: 'SRV-FIC.win.iis.sites[id=1].content', value: { 'accueil.html': { title: 'SRV-FIC — Accueil', html: '<h1>SRV-FIC</h1><p>Nouvelle page d’accueil.</p>' } } }],
   probes: [{ t: 'http', from: 'PC-02', url: 'http://srv-fic.toulouse.local/' }],
   roots: [{ any: [{ path: 'SRV-FIC.win.iis.sites[id=1].defaultDocs', has: 'accueil.html' }, { path: 'SRV-FIC.win.iis.sites[id=1].files', eq: ['iisstart.htm'] }] }],
   fix: [{ do: 'push', path: 'SRV-FIC.win.iis.sites[id=1].defaultDocs', item: 'accueil.html' }],
@@ -264,7 +264,7 @@ add({ id: 'web_default_doc', level: 2, title: 'IIS : document par défaut introu
   optimal: ['Reproduire l’erreur dans le navigateur (403.14)', 'IIS → site → Document par défaut', 'Ajouter le nom du fichier publié', 'Retester l’URL'] });
 
 add({ id: 'web_pool', level: 2, title: 'IIS : pool d’applications arrêté (503)', skills: ['iis', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Le site intranet affiche « Service indisponible »', 'Bonjour, quand j’ouvre l’intranet j’ai « Service Unavailable ». Le serveur est allumé et je peux atteindre les dossiers partagés. Le problème a commencé après le passage du technicien hier soir.'),
+  ticket: tk('Bruno Durand (les RH)', 'Les sites de SRV-FIC affichent « Service Unavailable »', 'Bonjour, http://srv-fic.toulouse.local et le portail (http://portail.toulouse.local:8080) affichent tous les deux « Service Unavailable ». Le serveur est allumé et je peux atteindre les dossiers partagés. Le problème a commencé après le passage du technicien hier soir.'),
   cause: 'Le pool d’applications « DefaultAppPool » est arrêté (arrêt manuel ou protection contre les défaillances rapides) : IIS répond HTTP 503 pour les sites qui l’utilisent.',
   solution: 'Démarrer le pool d’applications dans le Gestionnaire IIS, puis rechercher la cause de l’arrêt dans l’Observateur d’événements.',
   hints: ['HTTP 503 = le serveur web répond mais l’application derrière est indisponible.', 'Gestionnaire IIS → Pools d’applications : l’état de DefaultAppPool ?', 'Démarre le pool puis reteste ; consulte le journal Système/Application pour la cause.'],
@@ -276,7 +276,7 @@ add({ id: 'web_pool', level: 2, title: 'IIS : pool d’applications arrêté (50
   optimal: ['Reproduire l’erreur 503', 'IIS → Pools d’applications', 'Démarrer DefaultAppPool', 'Retester les deux sites'] });
 
 add({ id: 'web_ntfs', level: 3, title: 'IIS : droits NTFS insuffisants sur le dossier du site (401.3)', skills: ['iis', 'ntfs-partage', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Le portail interne demande un mot de passe puis refuse l’accès', 'Bonjour, le portail interne http://portail.toulouse.local:8080 me répond « non autorisé » (401). Le site fonctionnait jusqu’à ce que quelqu’un « nettoie les droits » du dossier du portail. L’autre site du serveur marche normalement.'),
+  ticket: tk('Bruno Durand (les RH)', 'Le portail interne refuse l’accès (erreur 401)', 'Bonjour, le portail interne http://portail.toulouse.local:8080 me répond « Unauthorized » (401). Il fonctionnait jusqu’à ce que quelqu’un « nettoie les droits » du dossier du portail. L’autre site du serveur, http://srv-fic, marche normalement.'),
   cause: 'L’héritage a été coupé sur C:\\inetpub\\portail et les entrées IIS_IUSRS / IUSR ont été supprimées : l’identité anonyme d’IIS n’a plus de droit de lecture (HTTP 401.3).',
   solution: 'Rétablir pour IIS_IUSRS (lecture et exécution) sur le dossier du site (ou réactiver l’héritage), sans donner Tout le monde / Contrôle total.',
   hints: ['401.3 : IIS est joignable, mais l’identité d’accès au contenu n’a pas la permission NTFS.', 'Propriétés du dossier du site → Sécurité : les comptes IIS_IUSRS / IUSR sont-ils présents ?', 'Ajoute IIS_IUSRS en lecture/exécution (ou réactive l’héritage) puis reteste.'],
@@ -289,7 +289,7 @@ add({ id: 'web_ntfs', level: 3, title: 'IIS : droits NTFS insuffisants sur le do
   optimal: ['Reproduire l’erreur (401.3)', 'Sécurité NTFS du dossier du site', 'Ajouter IIS_IUSRS en lecture/exécution', 'Retester'] });
 
 add({ id: 'web_cert_expired', level: 3, title: 'IIS : certificat HTTPS expiré', skills: ['iis', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Avertissement de sécurité sur le site intranet en HTTPS', 'Bonjour, quand j’ouvre https://srv-fic.toulouse.local mon navigateur affiche une grosse page rouge « Votre connexion n’est pas privée ». Mon collègue a cliqué sur « Continuer quand même » mais le service sécurité dit qu’on ne doit pas faire ça.'),
+  ticket: tk('Bruno Durand (les RH)', 'Avertissement de sécurité sur https://srv-fic.toulouse.local', 'Bonjour, quand j’ouvre https://srv-fic.toulouse.local mon navigateur affiche « Votre connexion n’est pas privée ». Mon collègue a cliqué sur le lien pour continuer malgré tout, mais le service sécurité dit qu’on ne doit pas faire ça.'),
   cause: 'Le certificat associé à la liaison HTTPS du site a expiré : les navigateurs affichent ERR_CERT_DATE_INVALID.',
   solution: 'Renouveler le certificat de SRV-FIC (demande à l’autorité de certification interne) et le réassocier à la liaison HTTPS du site.',
   hints: ['L’erreur du navigateur donne le code précis : regarde les détails du certificat (dates).', 'Sur le serveur : certificats de l’ordinateur local → date d’expiration du certificat lié à la liaison HTTPS.', 'Renouvelle le certificat auprès de l’autorité interne puis associe-le à la liaison HTTPS du site.'],
@@ -301,7 +301,7 @@ add({ id: 'web_cert_expired', level: 3, title: 'IIS : certificat HTTPS expiré',
   optimal: ['Reproduire l’alerte dans le navigateur', 'Ouvrir les détails du certificat (dates)', 'Renouveler le certificat sur le serveur', 'Associer le nouveau certificat à la liaison HTTPS', 'Retester sans alerte'] });
 
 add({ id: 'web_cert_cn', level: 3, title: 'IIS : certificat HTTPS ne correspondant pas au nom du site', skills: ['iis', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Alerte « nom du certificat non valide » sur le portail', 'Bonjour, depuis la mise en place du HTTPS sur le portail, https://portail.toulouse.local affiche une erreur « le certificat ne correspond pas au nom du site ». L’intranet principal en HTTPS n’a pas ce problème.'),
+  ticket: tk('Bruno Durand (les RH)', 'Alerte de certificat sur le portail en HTTPS', 'Bonjour, depuis la mise en place du HTTPS sur le portail, https://portail.toulouse.local affiche une alerte : « Le nom du serveur ne correspond pas au certificat ». Le site https://srv-fic.toulouse.local n’a pas ce problème.'),
   cause: 'La liaison HTTPS du site « Portail » utilise le certificat de srv-fic.toulouse.local au lieu du certificat dont le nom est portail.toulouse.local : le nom demandé ne figure pas dans le certificat (ERR_CERT_COMMON_NAME_INVALID).',
   solution: 'Modifier la liaison HTTPS du site Portail pour lui associer le certificat portail.toulouse.local.',
   hints: ['L’alerte parle de nom : compare l’URL tapée et le CN/SAN du certificat présenté.', 'IIS → site Portail → Liaisons → https : quel certificat est sélectionné ?', 'Choisis le certificat portail.toulouse.local pour cette liaison.'],

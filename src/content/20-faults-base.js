@@ -109,8 +109,8 @@ add({ id: 'phys_source', v1: 'phys_source', level: 1, title: 'Écran sur la mauv
 /* ======================= ADRESSAGE IPv4 ======================= */
 add({ id: 'nic_disabled', level: 1, title: 'Carte réseau désactivée dans Windows', skills: ['phys', 'subnetting', 'diag'],
   vary: { c: CL },
-  ticket: tk('{{c.user}} ({{c.svc}})', 'Plus de réseau alors que le câble est bien branché', 'Bonjour, mon ordinateur n’a plus du tout de réseau : ni dossiers partagés ni Internet. Le câble est bien enfoncé et le voyant de la prise clignote encore. Un collègue a « fait du ménage » dans les paramètres hier.'),
-  cause: 'La carte réseau Ethernet0 de {{c.host}} a été désactivée dans « Connexions réseau » (état Désactivé) : le câble est branché et le port du commutateur est actif, mais le système n’utilise plus la carte.',
+  ticket: tk('{{c.user}} ({{c.svc}})', 'Plus de réseau alors que le câble est bien branché', 'Bonjour, mon ordinateur n’a plus du tout de réseau : ni dossiers partagés ni Internet. Le câble est pourtant bien enfoncé des deux côtés, j’ai vérifié. Un collègue a « fait du ménage » dans les paramètres hier.'),
+  cause: 'La carte réseau Ethernet0 de {{c.host}} a été désactivée dans « Connexions réseau » (état Désactivé) : le câble est bien branché, mais le système n’utilise plus la carte.',
   solution: 'Réactiver la carte (ncpa.cpl → clic droit sur Ethernet0 → Activer, ou Enable-NetAdapter) puis vérifier l’adressage et le ping vers le serveur.',
   hints: ['Le câble est branché : regarde l’état de la carte dans Connexions réseau (ncpa.cpl) avant de chercher plus loin.', 'Une carte « Désactivé » (icône grisée) est différente d’une carte « Câble réseau non connecté » : la cause est dans Windows, pas sur le câble.', 'Clic droit sur la carte → Activer (droits d’administrateur requis), puis vérifie l’adresse avec ipconfig et teste un ping vers le serveur.'],
   inject: [{ do: 'set', path: '{{c.host}}.ifaces.Ethernet0.adminDown', value: true }],
@@ -156,7 +156,7 @@ add({ id: 'ipv4_mask', level: 1, title: 'Masque de sous-réseau erroné', skills
   traps: [], optimal: ['ipconfig /all', 'Calculer la plage du /30', 'Corriger le masque'] });
 
 add({ id: 'ipv4_dns', v1: 'ipv4_dns', level: 1, title: 'Serveur DNS du client erroné', skills: ['subnetting', 'dns', 'diag'],
-  ticket: tk('Marc (technicien — équipe infra)', 'PC-ADM : « le serveur est introuvable »', 'Salut, depuis PC-ADM j’arrive à pinguer les serveurs par IP mais pas par leur nom (\\\\srv-fic par exemple). Les noms ne passent plus.'),
+  ticket: tk('Marc (technicien — équipe infra)', 'PC-ADM : les serveurs ne répondent plus par leur nom', 'Salut, depuis PC-ADM j’arrive à pinguer les serveurs par IP mais pas par leur nom (\\\\srv-fic par exemple). Les noms ne passent plus.'),
   cause: 'Le serveur DNS configuré sur PC-ADM (10.10.10.99) n’existe pas : seule la résolution de noms est cassée.',
   solution: 'Configurer le serveur DNS 10.10.10.10 (SRV-DC1).',
   hints: ['Ping par IP : oui ; ping par nom : non. Quel service traduit les noms ?', 'ipconfig /all : quel serveur DNS est configuré ? Répond-il ?', 'Le DNS interne est SRV-DC1 : 10.10.10.10.'],
@@ -174,7 +174,7 @@ const staticWA = h => [{ do: 'set', path: h + '.ifaces.Ethernet0.dhcp', value: f
 
 add({ id: 'dhcp_svc', v1: 'dhcp_svc', level: 1, title: 'Service Serveur DHCP arrêté', skills: ['dhcp', 'diag'],
   vary: { c: CL },
-  ticket: tk('{{c.user}} ({{c.svc}})', 'Pas de réseau depuis ce matin', 'Bonjour, mon poste dit « Réseau non identifié / Accès limité » depuis ce matin. Collègues pareil dans le bureau d’à côté, je crois. Je n’ai plus accès aux dossiers.'),
+  ticket: tk('{{c.user}} ({{c.svc}})', 'Pas de réseau depuis ce matin', 'Bonjour, mon poste affiche « Réseau non identifié » depuis que je l’ai allumé ce matin et je n’ai plus accès aux dossiers. Un collègue qui n’avait pas éteint le sien hier soir a encore du réseau.'),
   cause: 'Le service « Serveur DHCP » est arrêté sur SRV-DC1 : les postes ne peuvent plus obtenir ni renouveler leur bail et passent en adressage APIPA (169.254.x.x).',
   solution: 'Démarrer le service Serveur DHCP sur SRV-DC1 (services.msc / console DHCP) puis renouveler le bail du poste.',
   hints: ['ipconfig sur le poste : l’adresse commence par 169.254. Qui distribue normalement les adresses ?', 'Le serveur DHCP est SRV-DC1 : ouvre la console DHCP ou services.msc sur ce serveur.', 'Le service « Serveur DHCP » est arrêté : démarre-le, puis ipconfig /renew sur le poste.'],
@@ -187,7 +187,7 @@ add({ id: 'dhcp_svc', v1: 'dhcp_svc', level: 1, title: 'Service Serveur DHCP arr
   optimal: ['ipconfig : 169.254.x.x', 'Aller sur SRV-DC1 : console DHCP / services.msc', 'Démarrer « Serveur DHCP »', 'ipconfig /renew sur le poste'] });
 
 add({ id: 'dhcp_svc_disabled', level: 2, title: 'Service DHCP désactivé (type de démarrage)', skills: ['dhcp', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Plus de réseau après le redémarrage du serveur', 'Bonjour, depuis le redémarrage du serveur cette nuit, plusieurs postes n’ont plus de réseau. On a pourtant essayé de redémarrer le poste.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Plus de réseau après le redémarrage du serveur', 'Bonjour, depuis le redémarrage du serveur cette nuit, mon poste n’a plus de réseau. Je l’ai redémarré, sans résultat. Un collègue resté connecté depuis hier travaille encore normalement.'),
   cause: 'Le service Serveur DHCP est configuré en démarrage « Désactivé » sur SRV-DC1 : il ne démarre plus au redémarrage et ne peut pas être lancé tant que le type de démarrage n’est pas modifié.',
   solution: 'Passer le type de démarrage à Automatique, démarrer le service, puis renouveler le bail.',
   hints: ['Le serveur a redémarré cette nuit : un service ne s’est peut-être pas relancé.', 'Dans services.msc de SRV-DC1, regarde le « Type de démarrage » du Serveur DHCP.', 'Le type est Désactivé : passe-le à Automatique avant de démarrer le service.'],
@@ -200,7 +200,7 @@ add({ id: 'dhcp_svc_disabled', level: 2, title: 'Service DHCP désactivé (type 
   optimal: ['Constater l’APIPA', 'services.msc sur SRV-DC1', 'Type de démarrage → Automatique', 'Démarrer le service', 'ipconfig /renew'] });
 
 add({ id: 'dhcp_unauth', level: 3, title: 'Serveur DHCP non autorisé dans Active Directory', skills: ['dhcp-auth', 'dhcp', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Plus d’adresses depuis la migration de ce week-end', 'Bonjour, depuis la reprise de lundi les postes n’obtiennent plus d’adresse réseau. Le service informatique m’a dit que le serveur avait été remis à jour pendant le week-end et que « tout tournait ».'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Plus d’adresse depuis la migration de ce week-end', 'Bonjour, depuis la reprise de lundi mon poste n’obtient plus d’adresse réseau quand je l’allume. Le service informatique m’a dit que le serveur avait été remis à jour pendant le week-end et que « tout tournait ».'),
   cause: 'Après la restauration du serveur, SRV-DC1 n’est plus autorisé comme serveur DHCP dans Active Directory : le service est démarré mais il cesse de répondre aux clients (une erreur du journal DHCP-Server le dit).',
   solution: 'Dans la console DHCP, clic droit sur le serveur → Autoriser, puis renouveler le bail du poste.',
   hints: ['Le service DHCP est démarré et l’étendue est active, pourtant les postes sont en APIPA : cherche ce qui empêche le serveur de répondre.', 'Consulte les journaux de SRV-DC1 dans l’Observateur d’événements (journaux des applications et des services, DHCP-Server) autour du démarrage du service.', 'Un serveur DHCP membre d’un domaine doit être autorisé dans Active Directory : regarde la flèche à côté du nom du serveur dans la console DHCP.'],
@@ -226,7 +226,7 @@ add({ id: 'dhcp_pool', v1: 'dhcp_pool', level: 2, title: 'Étendue DHCP sans adr
   optimal: ['ipconfig : 169.254.x.x', 'Console DHCP : pool d’adresses', 'Corriger l’exclusion', 'ipconfig /renew'] });
 
 add({ id: 'dhcp_scope_off', level: 2, title: 'Étendue DHCP désactivée', skills: ['dhcp', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Réseau coupé pour tout l’étage', 'Bonjour, depuis ce matin on n’a plus de réseau dans le bureau de la comptabilité. Le service informatique a peut-être touché quelque chose hier.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Plus de réseau en comptabilité', 'Bonjour, j’ai allumé mon poste ce matin et il n’a pas de réseau, alors que tout marchait hier soir. Le poste des RH, resté allumé cette nuit, travaille encore. Le service informatique a peut-être touché quelque chose hier.'),
   cause: 'L’étendue 10.10.20.0 de SRV-DC1 est désactivée : le serveur DHCP ne distribue plus rien pour le VLAN 20.',
   solution: 'Activer l’étendue dans la console DHCP puis renouveler le bail.',
   hints: ['Le service DHCP est démarré mais les postes sont en APIPA : cherche au niveau de l’étendue.', 'Dans la console DHCP, la flèche à côté de l’étendue indique son état.', 'Fais un clic droit sur l’étendue et choisis Activer.'],
@@ -238,7 +238,7 @@ add({ id: 'dhcp_scope_off', level: 2, title: 'Étendue DHCP désactivée', skill
   traps: [], optimal: ['Constater l’APIPA', 'Console DHCP', 'Activer l’étendue', 'ipconfig /renew'] });
 
 add({ id: 'dhcp_relay_missing', level: 2, title: 'Relais DHCP (ip helper-address) absent', skills: ['dhcp-relay', 'roas', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Tout le service compta est sans réseau', 'Bonjour, tous les postes du service compta se retrouvent sans réseau depuis la maintenance de la nuit. Les serveurs ont l’air de fonctionner.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Plus de réseau en comptabilité depuis la maintenance', 'Bonjour, depuis la maintenance de la nuit, les postes éteints hier soir n’ont plus de réseau : c’est le cas du mien, à la compta. Ceux qui sont restés allumés marchent encore. Les serveurs ont l’air de fonctionner.'),
   cause: 'L’interface Vlan20 de SW-T1 n’a plus de commande ip helper-address : les requêtes DHCP des postes (diffusion) ne sont pas relayées vers SRV-DC1 qui est dans un autre VLAN.',
   solution: 'Rétablir ip helper-address 10.10.10.10 sur l’interface Vlan20 de SW-T1.',
   hints: ['Le serveur DHCP fonctionne et son étendue est active : le problème est entre le poste et le serveur.', 'Le serveur et les postes sont dans deux VLAN différents : une diffusion DHCP ne traverse pas un routeur toute seule.', 'Sur SW-T1, interface Vlan20 : ip helper-address 10.10.10.10.'],
@@ -251,7 +251,7 @@ add({ id: 'dhcp_relay_missing', level: 2, title: 'Relais DHCP (ip helper-address
   optimal: ['APIPA sur le poste', 'Vérifier le serveur DHCP (OK)', 'show running-config sur SW-T1, interface Vlan20', 'ip helper-address 10.10.10.10', 'ipconfig /renew'] });
 
 add({ id: 'dhcp_relay_wrong', level: 2, title: 'Relais DHCP pointant vers une mauvaise adresse', skills: ['dhcp-relay', 'roas', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Réseau en panne après la migration', 'Bonjour, depuis la migration du serveur de ce week-end les postes de la compta n’ont plus d’adresse. Le serveur répond pourtant.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Pas d’adresse réseau après la migration', 'Bonjour, depuis la migration du serveur de ce week-end, mon poste de la compta n’obtient plus d’adresse réseau quand je l’allume. Le serveur répond pourtant.'),
   cause: 'ip helper-address de Vlan20 désigne 10.10.10.11, une adresse qui n’est plus celle du serveur DHCP (10.10.10.10).',
   solution: 'Remplacer l’adresse du relais par 10.10.10.10.',
   hints: ['Les postes sont en APIPA : la demande DHCP n’arrive pas au serveur.', 'Regarde la configuration de l’interface Vlan20 de SW-T1 : où le relais envoie-t-il les requêtes ?', 'L’adresse du helper est incorrecte : supprime-la et configure 10.10.10.10.'],
@@ -305,7 +305,7 @@ add({ id: 'dhcp_dns_opt', level: 2, title: 'Option DNS (006) distribuée erroné
   optimal: ['ipconfig /all : DNS 8.8.8.8', 'Console DHCP : option 006', 'Corriger 006', 'ipconfig /renew'] });
 
 add({ id: 'dhcp_conflict', v1: 'dhcp_conflict', level: 2, title: 'Conflit d’adresse IP avec l’imprimante', skills: ['dhcp', 'subnetting', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', '« Conflit d’adresse IP » sur mon poste', 'Bonjour, un message parle d’un conflit d’adresse IP sur mon poste et je n’ai plus de réseau. On a réinstallé l’imprimante du couloir hier soir.'),
+  ticket: tk('Alice Martin (la comptabilité)', '« Conflit d’adresse IP » sur mon poste', 'Bonjour, un message a parlé d’un conflit d’adresse IP quand j’ai allumé mon poste, et depuis je n’ai plus de réseau. On a réinstallé l’imprimante du couloir hier soir.'),
   cause: 'L’imprimante IMP-T1 a été reconfigurée avec l’adresse fixe 10.10.20.50, qui appartient à la plage distribuée par le DHCP : le poste reçoit la même adresse et détecte le conflit.',
   solution: 'Remettre l’imprimante hors de la plage dynamique (10.10.20.250 ou réservation DHCP), puis renouveler le bail du poste.',
   hints: ['Windows signale un conflit : un autre équipement utilise déjà l’adresse proposée.', 'Cherche qui répond à 10.10.20.50 (ping, arp -a, adresse MAC) : l’imprimante ?', 'Replace l’imprimante en dehors de la plage DHCP (10.10.20.250) ou réserve-lui son adresse dans la console DHCP, puis ipconfig /renew.'],
@@ -319,7 +319,7 @@ add({ id: 'dhcp_conflict', v1: 'dhcp_conflict', level: 2, title: 'Conflit d’ad
   optimal: ['Lire le message de conflit', 'arp -a / ping pour identifier le propriétaire de l’adresse', 'Rendre l’imprimante à son adresse hors plage', 'ipconfig /renew'] });
 
 add({ id: 'dhcp_resa', v1: 'dhcp_resa', level: 2, title: 'Réservation DHCP avec une mauvaise adresse MAC', skills: ['dhcp', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'L’application RH ne se connecte plus à la base', 'Bonjour, l’application RH n’arrive plus à se connecter à sa base depuis que mon poste a été remplacé la semaine dernière (même nom, nouvelle carte réseau).'),
+  ticket: tk('Bruno Durand (les RH)', 'L’application RH ne se connecte plus à la base', 'Bonjour, le logiciel RH de mon poste n’arrive plus à se connecter à sa base, sur le serveur Linux (10.10.10.30, port 3306), depuis que mon poste a été remplacé la semaine dernière (même nom, nouvelle carte réseau). Tout le reste fonctionne.'),
   cause: 'La réservation DHCP de PC-02 (10.10.20.60) référence l’ancienne adresse MAC : le poste reçoit une adresse du pool et le pare-feu de SRV-LNX, qui n’autorise MariaDB que depuis 10.10.20.60, refuse la connexion.',
   solution: 'Corriger l’adresse MAC de la réservation pour PC-02 puis renouveler le bail.',
   hints: ['Le poste a bien du réseau mais pas l’adresse habituelle : compare-la avec celle attendue (10.10.20.60).', 'Console DHCP → Réservations : compare l’adresse MAC avec celle du poste (ipconfig /all).', 'Mets à jour la MAC de la réservation et renouvelle le bail.'],
@@ -334,7 +334,7 @@ add({ id: 'dhcp_resa', v1: 'dhcp_resa', level: 2, title: 'Réservation DHCP avec
 const ZB = 'SRV-DC1.win.dns.zones[name=toulouse.local]';
 const ZB_K = 'SRV-DC1/win/dns/zones[toulouse.local]';
 add({ id: 'dns_rec_missing', v1: 'dns_rec_missing', level: 2, title: 'Enregistrement A du serveur de fichiers manquant', skills: ['dns', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', '\\\\srv-fic introuvable', 'Bonjour, quand je tape \\\\srv-fic dans l’explorateur j’ai « Le chemin d’accès réseau est introuvable ». Pourtant mon collègue y accède avec l’adresse IP.'),
+  ticket: tk('Alice Martin (la comptabilité)', '\\\\srv-fic introuvable', 'Bonjour, quand je tape \\\\srv-fic dans l’explorateur j’ai « Le chemin réseau est introuvable ». Pourtant mon collègue y accède avec l’adresse IP.'),
   cause: 'L’enregistrement A de srv-fic a disparu de la zone toulouse.local : le nom n’est plus résolu.',
   solution: 'Recréer l’enregistrement A srv-fic → 10.10.10.20 dans la zone (et vider le cache DNS du client).',
   hints: ['Par IP ça marche, par nom non : c’est de la résolution de noms.', 'nslookup srv-fic : quelle réponse ? Quel serveur répond ?', 'Dans le gestionnaire DNS de SRV-DC1, la zone toulouse.local ne contient plus l’hôte srv-fic : recrée-le.'],
@@ -347,7 +347,7 @@ add({ id: 'dns_rec_missing', v1: 'dns_rec_missing', level: 2, title: 'Enregistre
   optimal: ['ping par IP OK, par nom KO', 'nslookup srv-fic', 'Gestionnaire DNS : recréer l’enregistrement A', 'ipconfig /flushdns'] });
 
 add({ id: 'dns_rec_wrong', v1: 'dns_rec_wrong', level: 2, title: 'Enregistrement A pointant vers une mauvaise adresse', skills: ['dns', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Le partage « Compta » ne s’ouvre plus', 'Bonjour, mon lecteur réseau Compta affiche une erreur de délai d’attente alors qu’il marchait hier. Les autres collègues ont le même souci.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Le partage « Compta » ne s’ouvre plus', 'Bonjour, le dossier Compta du serveur (mon lecteur S:) ne s’ouvre plus : « Le chemin réseau est introuvable ». Il marchait hier. Les autres collègues ont le même souci avec leurs dossiers.'),
   cause: 'L’enregistrement A de srv-fic pointe vers 10.10.10.21 (ancienne adresse) au lieu de 10.10.10.20.',
   solution: 'Corriger l’enregistrement A (10.10.10.20) et vider le cache DNS des clients.',
   hints: ['Le nom se résout mais la connexion expire : vérifie que l’adresse obtenue est la bonne.', 'nslookup srv-fic donne une adresse : est-ce l’adresse réelle du serveur (ipconfig sur srv-fic) ?', 'Modifie l’enregistrement dans la zone DNS puis ipconfig /flushdns sur le client.'],
@@ -361,7 +361,7 @@ add({ id: 'dns_rec_wrong', v1: 'dns_rec_wrong', level: 2, title: 'Enregistrement
 
 add({ id: 'dns_hosts', level: 2, title: 'Fichier hosts du poste : entrée obsolète qui masque le DNS', skills: ['dns', 'diag'],
   vary: { c: CL },
-  ticket: tk('{{c.user}} ({{c.svc}})', '\\\\srv-fic ne répond que sur mon poste… enfin plus du tout', 'Bonjour, depuis qu’un technicien est passé tester mon poste, \\\\srv-fic ne s’ouvre plus (message d’erreur réseau). Mes collègues du même service y accèdent sans problème. J’ai déjà vidé le cache de mon navigateur.'),
+  ticket: tk('{{c.user}} ({{c.svc}})', '\\\\srv-fic ne s’ouvre plus, seulement sur mon poste', 'Bonjour, depuis qu’un technicien est passé tester mon poste, \\\\srv-fic ne s’ouvre plus (message d’erreur réseau). Mes collègues du même service y accèdent sans problème. J’ai déjà vidé le cache de mon navigateur.'),
   cause: 'Le fichier hosts de {{c.host}} contient une ligne de test « 10.10.10.99 srv-fic » : le poste résout srv-fic vers une adresse qui n’existe pas, sans interroger le DNS (qui, lui, est correct).',
   solution: 'Supprimer la ligne obsolète du fichier hosts (C:\\Windows\\System32\\drivers\\etc\\hosts, éditeur lancé en administrateur), puis ipconfig /flushdns.',
   hints: ['Les collègues accèdent au serveur : le DNS est sain. Qu’est-ce qui diffère sur ce poste ?', 'Compare nslookup srv-fic (interroge directement le serveur DNS) et ping srv-fic (suit la résolution propre au poste) : les adresses sont-elles les mêmes ?', 'Ouvre le fichier C:\\Windows\\System32\\drivers\\etc\\hosts en administrateur, supprime la ligne obsolète, enregistre, puis ipconfig /flushdns.'],
@@ -385,7 +385,7 @@ add({ id: 'dns_svc', v1: 'dns_svc', level: 2, title: 'Service Serveur DNS arrêt
   optimal: ['nslookup : délai d’attente', 'Ping de 10.10.10.10 : OK', 'services.msc sur SRV-DC1', 'Démarrer Serveur DNS'] });
 
 add({ id: 'dns_fwd', v1: 'dns_fwd', level: 2, title: 'Redirecteur DNS erroné : pas d’Internet par nom', skills: ['dns', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Les sites Internet ne s’ouvrent plus', 'Bonjour, tout ce qui est interne fonctionne mais plus aucun site web ne s’ouvre. Dans le navigateur : « Impossible de trouver l’adresse du serveur ».'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Les sites Internet ne s’ouvrent plus', 'Bonjour, tout ce qui est interne fonctionne mais plus aucun site Internet ne s’ouvre. Dans le navigateur : « Impossible de trouver l’adresse IP du serveur ».'),
   cause: 'Le redirecteur DNS de SRV-DC1 pointe vers 10.10.10.250, qui n’existe pas : les noms externes ne sont plus résolus.',
   solution: 'Remplacer le redirecteur par 8.8.8.8 (ou le DNS de la box/pare-feu).',
   hints: ['Les noms internes passent, les noms externes non : qui relaie les requêtes externes ?', 'Propriétés du serveur DNS → onglet Redirecteurs.', 'Le redirecteur 10.10.10.250 ne répond pas : mets 8.8.8.8.'],
@@ -435,7 +435,7 @@ add({ id: 'fw_icmp', v1: 'fw_icmp', level: 2, title: 'Règle ICMP (ping) désact
   optimal: ['Constater ping KO / SMB OK', 'wf.msc sur SRV-FIC', 'Activer la règle ICMPv4 d’écho entrante'] });
 
 add({ id: 'fw_80', v1: 'fw_80', level: 2, title: 'Règle HTTP entrante désactivée sur le serveur web', skills: ['pare-feu-win', 'iis', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Le portail interne ne s’ouvre plus', 'Bonjour, le site http://srv-fic ne s’ouvre plus (le navigateur tourne puis abandonne). Je ne sais pas si c’est mon poste, mais mes collègues ont le même problème.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Le site http://srv-fic ne s’ouvre plus', 'Bonjour, le site http://srv-fic ne s’ouvre plus : le navigateur cherche un moment puis dit que le délai de réponse est trop long. Je ne sais pas si c’est mon poste, mais mes collègues ont le même problème.'),
   cause: 'La règle entrante « Service World Wide Web (trafic HTTP entrant) » est désactivée sur SRV-FIC : le port 80 est filtré alors qu’IIS écoute.',
   solution: 'Réactiver la règle HTTP entrante du pare-feu de SRV-FIC.',
   hints: ['Le serveur répond au ping : le site IIS est-il démarré ? Teste-t-on le bon port ?', 'Test-NetConnection srv-fic -Port 80 : délai d’attente ou refus ? Un délai évoque un filtrage.', 'Réactive la règle HTTP entrante dans wf.msc de SRV-FIC.'],
@@ -448,7 +448,7 @@ add({ id: 'fw_80', v1: 'fw_80', level: 2, title: 'Règle HTTP entrante désactiv
   optimal: ['Test-NetConnection port 80 : timeout', 'Vérifier IIS (démarré)', 'wf.msc : règle HTTP', 'Activer'] });
 
 add({ id: 'fw_443', v1: 'fw_443', level: 2, title: 'Règle HTTPS entrante désactivée', skills: ['pare-feu-win', 'iis', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'https://srv-fic ne répond pas', 'Bonjour, j’ai un message d’erreur de connexion sur https://srv-fic alors que http://srv-fic marche. Mon collègue a testé aussi.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'https://srv-fic ne répond pas', 'Bonjour, sur https://srv-fic le navigateur dit que le délai de réponse est trop long, alors que http://srv-fic marche. Mon collègue a testé aussi.'),
   cause: 'La règle HTTPS entrante (443) est désactivée sur SRV-FIC alors que le site IIS a une liaison https.',
   solution: 'Réactiver la règle « Service World Wide Web (trafic HTTPS entrant) ».',
   hints: ['HTTP marche, HTTPS non : compare les deux ports.', 'Test-NetConnection srv-fic -Port 443.', 'Réactive la règle HTTPS entrante dans le pare-feu de SRV-FIC.'],
@@ -486,7 +486,7 @@ add({ id: 'fw_profile', v1: 'fw_profile', level: 3, title: 'Réseau classé « P
 
 /* ======================= IIS (service) ======================= */
 add({ id: 'iis_stopped', v1: 'iis_stopped', level: 1, title: 'Service IIS (W3SVC) arrêté', skills: ['iis', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Le portail interne ne s’ouvre plus', 'Bonjour, http://srv-fic affiche « Impossible de se connecter » depuis ce matin. Les dossiers partagés sur le même serveur fonctionnent.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Le site http://srv-fic ne s’ouvre plus', 'Bonjour, sur http://srv-fic le navigateur affiche « srv-fic a refusé la connexion » depuis ce matin. Les dossiers partagés sur le même serveur fonctionnent.'),
   cause: 'Le service de publication World Wide Web (W3SVC) est arrêté sur SRV-FIC.',
   solution: 'Démarrer le service W3SVC (ou le site depuis le Gestionnaire IIS).',
   hints: ['Les partages marchent : le serveur est joignable, seul le web ne répond pas.', 'Test-NetConnection srv-fic -Port 80 : la connexion est refusée → rien n’écoute.', 'Démarre le service de publication World Wide Web sur SRV-FIC.'],
@@ -498,7 +498,7 @@ add({ id: 'iis_stopped', v1: 'iis_stopped', level: 1, title: 'Service IIS (W3SVC
   optimal: ['Tester le port 80 : refusé', 'services.msc ou Gestionnaire IIS', 'Démarrer le service'] });
 
 add({ id: 'iis_binding', v1: 'iis_binding', level: 2, title: 'Liaison du site IIS sur un mauvais port', skills: ['iis', 'diag'],
-  ticket: tk('Alice Martin (la comptabilité)', 'Le portail interne affiche une page d’erreur au lieu de la page d’accueil', 'Bonjour, http://srv-fic ne s’ouvre plus : le navigateur affiche une page d’erreur au lieu de la page d’accueil. Le pare-feu est bon d’après l’infra et le service tourne.'),
+  ticket: tk('Alice Martin (la comptabilité)', 'Le site http://srv-fic affiche une erreur au lieu de sa page d’accueil', 'Bonjour, http://srv-fic affiche « Bad Request - Invalid Hostname » au lieu de sa page d’accueil. Le pare-feu est bon d’après l’infra et le service tourne.'),
   cause: 'La liaison HTTP du site « Default Web Site » a été changée de 80 à 8081 : plus aucun site ne répond sur le port 80 pour le nom srv-fic (le port 80 reste ouvert, car le site « Gestion » y est lié pour son propre nom d’hôte : IIS répond « nom d’hôte non valide »).',
   solution: 'Rétablir la liaison http sur le port 80 dans le Gestionnaire IIS.',
   hints: ['Le service tourne, le pare-feu est ouvert, le port 80 répond : mais quel site répond pour le nom srv-fic ?', 'Gestionnaire IIS → chaque site → Liaisons : sur quel port et pour quel nom d’hôte chacun est-il lié ?', 'Le site « Default Web Site » est lié au port 8081 : remets 80.'],
@@ -510,7 +510,7 @@ add({ id: 'iis_binding', v1: 'iis_binding', level: 2, title: 'Liaison du site II
   optimal: ['Ouvrir http://srv-fic : page d’erreur (le port 80 répond)', 'Gestionnaire IIS : liaisons de chaque site', 'Corriger la liaison du site par défaut (80)', 'Rouvrir l’URL'] });
 
 add({ id: 'web_site_stopped', level: 2, title: 'IIS : site web arrêté alors que le service W3SVC tourne', skills: ['iis', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'L’intranet ne répond plus alors que le serveur tourne', 'Bonjour, http://srv-fic.toulouse.local affiche une page d’erreur depuis ce matin. Je peux ouvrir mes dossiers partagés sur le même serveur. L’informatique m’a dit que le service web est bien démarré.'),
+  ticket: tk('Bruno Durand (les RH)', 'Le site de SRV-FIC ne répond plus alors que le serveur tourne', 'Bonjour, http://srv-fic.toulouse.local affiche une page d’erreur depuis ce matin. Je peux ouvrir mes dossiers partagés sur le même serveur. L’informatique m’a dit que le service web est bien démarré.'),
   cause: 'Le site « Default Web Site » est à l’état arrêté dans IIS (arrêt manuel lors d’une maintenance) : le service W3SVC tourne mais ce site ne répond plus (le port 80 reste ouvert, car le site « Gestion » y est lié pour son propre nom d’hôte : IIS répond « nom d’hôte non valide » pour le nom srv-fic).',
   solution: 'Démarrer le site « Default Web Site » dans le Gestionnaire IIS (volet Actions → Démarrer).',
   hints: ['Le serveur est joignable et le service web tourne : ouvre l’URL et lis la page d’erreur (Test-NetConnection srv-fic -Port 80 répond).', 'Le service W3SVC n’est pas en cause : ouvre le Gestionnaire IIS et regarde l’état de chaque site.', 'Sélectionne « Default Web Site » et clique sur Démarrer dans le volet Actions.'],
@@ -522,7 +522,7 @@ add({ id: 'web_site_stopped', level: 2, title: 'IIS : site web arrêté alors qu
   optimal: ['Ouvrir l’URL : page d’erreur (le port 80 répond)', 'Vérifier W3SVC (démarré)', 'Gestionnaire IIS : site arrêté', 'Démarrer le site', 'Retester l’URL'] });
 
 add({ id: 'web_hostheader', level: 2, title: 'IIS : nom d’hôte de la liaison ne correspondant pas à l’URL utilisée (400)', skills: ['iis', 'dns', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'L’intranet affiche une erreur 400', 'Bonjour, quand j’ouvre http://srv-fic.toulouse.local j’obtiens une page d’erreur 400 au lieu du site. Le nom du serveur est bien reconnu et il répond. Le webmaster a modifié les liaisons du site hier.'),
+  ticket: tk('Bruno Durand (les RH)', 'Le site de SRV-FIC affiche une erreur 400', 'Bonjour, quand j’ouvre http://srv-fic.toulouse.local j’obtiens une page d’erreur 400 au lieu du site. Le nom du serveur est bien reconnu et il répond. Le webmaster a modifié les liaisons du site hier.'),
   cause: 'La liaison http du site « Default Web Site » a reçu le nom d’hôte « intranet.toulouse.local » : une requête adressée à srv-fic.toulouse.local ne correspond à aucune liaison, IIS répond HTTP 400 (Invalid Hostname).',
   solution: 'Vider le nom d’hôte de la liaison http du site (ou y mettre srv-fic.toulouse.local) dans le Gestionnaire IIS → Liaisons.',
   hints: ['Le serveur répond (code 400, pas de délai) : la résolution de noms et le pare-feu sont bons, c’est la requête HTTP qui n’est pas acceptée.', 'Gestionnaire IIS → Default Web Site → Liaisons : compare le nom d’hôte de la liaison avec l’URL que tapent les utilisateurs.', 'Modifie la liaison http : vide le nom d’hôte (ou saisis srv-fic.toulouse.local) puis reteste.'],
@@ -531,6 +531,6 @@ add({ id: 'web_hostheader', level: 2, title: 'IIS : nom d’hôte de la liaison 
   roots: [{ any: [{ path: 'SRV-FIC.win.iis.sites[id=1].bindings[0].host', eq: '' }, { path: 'SRV-FIC.win.iis.sites[id=1].bindings[0].host', eq: 'srv-fic.toulouse.local' }] }],
   fix: [{ do: 'set', path: 'SRV-FIC.win.iis.sites[id=1].bindings[0].host', value: '' }],
   fixes: { fqdn: [{ do: 'set', path: 'SRV-FIC.win.iis.sites[id=1].bindings[0].host', value: 'srv-fic.toulouse.local' }] },
-  traps: ['Créer un enregistrement DNS « intranet » ne règle rien : les utilisateurs continuent à viser srv-fic.', 'Redémarrer IIS ou ouvrir un port est sans effet : le serveur répond déjà.'],
+  traps: ['Envoyer les utilisateurs sur http://intranet.toulouse.local ne règle rien : ce nom désigne SRV-LNX, un autre serveur et un autre site.', 'Redémarrer IIS ou ouvrir un port est sans effet : le serveur répond déjà.'],
   optimal: ['Reproduire l’erreur 400 dans le navigateur', 'IIS → site → Liaisons', 'Comparer le nom d’hôte à l’URL', 'Corriger la liaison', 'Retester l’URL'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
