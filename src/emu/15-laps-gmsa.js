@@ -11,6 +11,7 @@
 'use strict';
 const SIM = g.SIM, U = SIM.U, AD = SIM.ad, PR = SIM.adPriv, LP = SIM.laps, GM = SIM.gmsa, TK = SIM.wtask, E = SIM.emu;
 const L = E.L, W_ = E.win, C = W_.cmds, K = W_.psKit;
+const wild = (pat, v) => U.globToRe(String(pat).toLowerCase()).test(String(v).toLowerCase());
 const { CMD, psError, adCtx, adAdmin, adDenied, adNotFound, badArg, idOf, idTok, listOf } = K;
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const def = (name, spec, fn) => { K.unlist(lc(name)); K.def(name, spec, fn); };
