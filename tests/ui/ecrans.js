@@ -42,6 +42,11 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     chk(w + 'x' + h + ' : panneau d’avatar entier, tête du personnage découverte', await p.evaluate(() => { const c = document.querySelector('.en-card').getBoundingClientRect(), t = document.querySelector('.en-head').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight && (t.right <= c.left || t.top >= c.bottom || (Math.min(t.right, c.right) - Math.max(t.left, c.left)) < t.width * 0.12); }));
     await ctx.close();
   }
+  /* mises en place : cahier des charges point par point, texte inchangé ; ticket ordinaire non touché ; fiche de chantier entière sur un écran bas */
+  ({ ctx, p } = await open(1366, 768)); const list = await p.evaluate(() => { const S = SIM.faults.filter(f => f.kind === 'setup' && (f.ticket.body.match(/^\d+\. /gm) || []).length >= 3).slice(0, 4), sq = t => t.replace(/\s+/g, ''); return S.length > 0 && S.every(f => { SIM_APP.begin({ level: 'confirme', mode: 'free', seed: '7', faultId: f.id }); const b = document.querySelector('.ticket .body'); return b.querySelectorAll('.tkpt').length === f.ticket.body.match(/^\d+\. /gm).length && sq(b.textContent) === sq(SIM.ui.typo(f.ticket.body)); }); });
+  chk('mises en place : un point du cahier des charges par ligne, aucun mot changé', list);
+  chk('ticket ordinaire : pas de liste', await p.evaluate(() => { SIM_APP.begin({ level: 1, mode: 'free', seed: '7', faultId: 'dhcp_scope_off' }); return !document.querySelector('.ticket .tkpt') && document.querySelector('.ticket .body').textContent.length > 20; }));
+  await ctx.close();
   /* aspect d'origine : aucune illustration, bouton de clôture d'origine, carte jamais agrandie */
   ({ ctx, p } = await open(1440, 900, '#legacy')); await p.evaluate(() => SIM_APP.begin({ level: 1, mode: 'free', seed: '7', faultId: 'dhcp_scope_off' })); await p.waitForSelector('.map .node'); await p.waitForTimeout(300);
   chk('#legacy : icônes dessinées, aucune image 3D, carte jamais agrandie', await p.evaluate(() => { const n = document.querySelector('.map .node'); return !document.querySelector('.ic3d, .siteart, .lvchip.rk') && !!n.querySelector('.ic svg') && document.querySelector('.gclose').classList.contains('primary') && n.getBoundingClientRect().width <= n.offsetWidth + 0.5; }));

@@ -35,7 +35,7 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 ## Périmètre pédagogique
 - Squid / proxy web : 21 pannes livrées (`docs/PANNES-PROXY.md`), à partir du TP déjà donné en formation. Limites : voir « Proxy » ci-dessous.
 - Hors fiche : OSPF, EtherChannel et HSRP sont **livrés** (D-86, D-87, HSRP en décembre 2026) ; restent non traités : OPNsense (les TP utilisent pfSense). Compétence « limite » : `switch-secu` (dérogation de D-86).
-- Non modélisés : WINS, stratégie d'audit, Zabbix, AWS, Docker, Veeam, WDS (reportés au périmètre suivant).
+- Non modélisés : WINS, Zabbix, AWS, Docker, Veeam. La stratégie d'audit et WDS n'existent que dans les chapitres 15 et 16.
 - Pas de panne sur des notions absentes de la fiche v21 (voir docs/FICHE-V21-ECART.md pour les notions de la fiche encore sans panne). Aucune extension du périmètre n'a été faite sans signalement.
 
 ## Pannes ajoutées lors de la dernière itération (5)

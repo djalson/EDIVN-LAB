@@ -475,7 +475,11 @@ def('new-netfirewallrule', { p: ['displayname', 'direction', 'protocol', 'localp
 });
 /* --- journaux --- */
 const EVT_LIST = ['TimeCreated', 'ProviderName', 'Id', 'Message'];   /* vue « liste » par défaut d'un événement ; Format-List * donne tout */
-function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: (W_.evtLogName || {})[chan] || chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
+/* journal Sécurité : succès ou échec est un mot clé, pas un niveau (LevelDisplayName vaut « Information ») ; un événement transféré garde le nom de son journal d'origine */
+const AUDITED = /(Succès|Échec) de l’audit/;
+W_.evtLevel = e => (AUDITED.test(e.level || '') ? 'Information' : e.level || 'Information');
+W_.evtFrom = (chan, e) => (chan === 'ForwardedEvents' && AUDITED.test(e.level || '') ? 'Sécurité' : chan);
+function evObj(d, chan, e) { chan = W_.evtFrom(chan, e); return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: W_.evtLevel(e), Message: e.msg, LogName: (W_.evtLogName || {})[chan] || chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
 const CHAN = { system: 'Système', application: 'Application', security: 'Sécurité', 'dhcp-server': 'DHCP-Server', 'dns-server': 'DNS-Server', 'microsoft-windows-dhcp-server/operational': 'DHCP-Server', 'microsoft-windows-dhcp-server/admin': 'DHCP-Server', 'dns server': 'DNS-Server', 'microsoft-windows-grouppolicy/operational': 'GroupPolicy', grouppolicy: 'GroupPolicy', forwardedevents: 'ForwardedEvents', 'microsoft-windows-forwarding/operational': 'Forwarding' };
 const EVT_LOGS = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy', 'ForwardedEvents'];
 def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computername', 'listlog', 'filterxpath', 'filterxml', 'providername', 'listprovider', 'path'], pos: ['logname'], sw: ['oldest', 'force'] }, (ctx, P) => {
@@ -507,7 +511,7 @@ def('get-winevent', { p: ['logname', 'maxevents', 'filterhashtable', 'computerna
 def('get-eventlog', { p: ['logname', 'newest', 'entrytype', 'source', 'instanceid'], pos: ['logname'], sw: ['list'] }, (ctx, P) => {
   if (P.list) return { raw: psNotHandled('Get-EventLog -List').map(x => x.t), objs: [] };
   const chan = CHAN[lc(P.logname || '')]; if (!chan) return { err: psError(ctx.name, 'Impossible de trouver un journal d’événements avec le nom « ' + P.logname + ' ».', 'ObjectNotFound: (:) [Get-EventLog], InvalidOperationException', 'System.InvalidOperationException,Microsoft.PowerShell.Commands.GetEventLogCommand', ctx.text) };
-  let out = ctx.W.logs(ctx.d.id, 'evt:' + chan).map(e => ({ __t: 'evlog', Index: 0, Time: e.t, EntryType: ({ Erreur: 'Error', Avertissement: 'Warning', Information: 'Information' })[e.level] || 'Information', Source: e.source, InstanceID: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, Message: e.msg }));
+  let out = ctx.W.logs(ctx.d.id, 'evt:' + chan).map(e => ({ __t: 'evlog', Index: 0, Time: e.t, EntryType: ({ Erreur: 'Error', Avertissement: 'Warning', Information: 'Information', 'Succès de l’audit': 'SuccessAudit', 'Échec de l’audit': 'FailureAudit' })[e.level] || 'Information', Source: e.source, InstanceID: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, Message: e.msg }));
   if (P.entrytype) out = out.filter(e => lc(e.EntryType) === lc(P.entrytype)); if (P.source) out = out.filter(e => wild(P.source, e.Source)); if (P.instanceid !== undefined) out = out.filter(e => e.__rid === +P.instanceid);
   out.sort((a, b) => b.Time - a.Time); if (P.newest) out = out.slice(0, +P.newest); if (chan === 'Sécurité') U.uniq(out.map(e => e.__rid)).forEach(id => { if (id >= 4720 && id <= 4740) ctx.s.env.obs('evt:' + ctx.d.id + ':' + id, true); }); out.forEach((e, i) => { e.Index = 1000 - i; });
   return { objs: out, table: ['Index', 'Time', 'EntryType', 'Source', 'InstanceID', 'Message'], fmt: { Time: v => E.EN_MONTHS[new Date(v).getUTCMonth()] + ' ' + String(new Date(v).getUTCDate()).padStart(2, '0') + ' ' + E.frTime(new Date(v)).slice(0, 5) } };

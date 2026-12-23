@@ -7,6 +7,11 @@
 const SIM = g.SIM, U = SIM.U, UI = SIM.ui, Game = SIM.game, h = UI.h;
 
 /* #legacy dans l'adresse : jeu d'origine (accueil ouvert sur le bac à sable, pas de fiche d'intervention). Sert aux tests d'interface antérieurs à la campagne. */
+/* cahier des charges (trois points numérotés ou plus) : une ligne par point, en retrait, au lieu d'un pavé ; le texte ne change pas. Les autres tickets restent tels quels. */
+function ticketLines(txt) {
+  const L = String(txt).split('\n'); if (L.filter(l => /^\d+\. /.test(l)).length < 3) return txt;
+  return L.map(l => { const n = l.match(/^(\d+\.) (.*)$/), s = !n && /^[A-Z]\. /.test(l); return n ? h('div.tkpt', h('b', n[1] + ' '), h('span', n[2])) : h('div' + (s ? '.tksec' : '.tkl'), l); });
+}
 function App(root) { this.root = root; this.run = null; this.legacy = /legacy/.test(String(g.location && g.location.hash)); if (g.document) g.document.documentElement.classList.toggle('v3ui', !this.legacy); if (UI.entry && UI.entry.shouldShow()) UI.entry.show(this); else this.home(); }
 UI.App = App;
 const P = App.prototype;
@@ -181,11 +186,11 @@ P.begin = function (opts) {
   const moreMenu = v => { bar.classList.toggle('open', v); btnMore.setAttribute('aria-expanded', String(v)); };
   const bar = h('div.gbar', h('div.brand', UI.svg(UI.iconSvg('network'), 22), 'EDIVN Lab'), h('span.pill', h('b', run.id)), m.camp ? h('span.pill.campill', 'Chapitre ', h('b', String(m.camp.ch)), m.camp.exam ? ' · examen' : m.camp.review ? ' · révision' : '') : h('span.pill', 'Niveau ', h('b', m.lv.label)), h('span.pill', h('b', m.mode.label)), UI.rewards.contractPills(m), h('div.grow'), timer, btnHint, h('div.gtools', UI.prog.notesAvailable(run) ? h('button.btn.small', { title: 'Carnet de bord de ce ticket', on: { click: () => UI.prog.notesModal(run) } }, UI.icon('note', 14), ' Carnet') : null, h('button.btn.small', { on: { click: () => self.vaultModal() } }, 'Identifiants'), h('button.btn.small', { title: 'Plan d’adressage attendu (IP, masques, passerelles, DNS)', on: { click: () => self.planModal() } }, 'Adressage'), UI.bugreport ? UI.bugreport.button(run) : null, btnGive), btnClose, btnMore);
   const t = m.fault.ticket;
-  const ticket = h('div.card.ticket', h('h3', 'Ticket ' + run.id + (m.daily ? ' · ticket du jour' : '')), h('div.from', 'De : ' + t.from), h('div.subject', UI.typo(t.subject)), h('div.body', UI.typo(UI.rewards.ticketBody(m, t.body))), UI.camp.verifBox(m), this.legacy ? UI.prog.goalsBox(run) : UI.simple.goalsFold(run));
+  const ticket = h('div.card.ticket', h('h3', 'Ticket ' + run.id + (m.daily ? ' · ticket du jour' : '')), h('div.from', 'De : ' + t.from), h('div.subject', UI.typo(t.subject)), h('div.body', ticketLines(UI.typo(UI.rewards.ticketBody(m, t.body)))), UI.camp.verifBox(m), this.legacy ? UI.prog.goalsBox(run) : UI.simple.goalsFold(run));
   const hintsBox = h('div'); const guide = h('div'); const log = h('div.actlog');
   const guideCard = m.mode.steps ? h('div.card', h('h3', 'Assistant pas à pas'), guide) : null;
   const hintsCard = h('div.card.hintscard', h('h3', 'Indices'), hintsBox);
-  const side = h('div.side', ticket, guideCard, hintsCard, h('div.card', h('h3', 'Journal de vos actions'), log));
+  const side = h('div.side', ticket, guideCard, hintsCard, h('div.card', h('h3', 'Journal de tes actions'), log));
   const tabs = h('div.tabs', { role: 'tablist', 'aria-label': 'Sites et équipements ouverts' }); const view = h('div.view');
   /* beaucoup d'onglets ouverts : la rangée défile, à la molette aussi */
   tabs.addEventListener('wheel', ev => { if (!ev.deltaX && tabs.scrollWidth > tabs.clientWidth) { tabs.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });

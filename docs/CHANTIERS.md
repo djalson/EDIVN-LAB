@@ -1,6 +1,6 @@
 # Chantiers : construire un service, puis le dépanner (chapitres de sécurisation)
 
-Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Écrits : chapitre 12 (deux contrôleurs de domaine), chapitre 13 (le moindre privilège, pilote), chapitre 14 (secrets et comptes de service), chapitre 15 (voir et prouver) et chapitre 16 (déployer les postes, WDS).** Les chapitres suivants réutilisent ce qui est décrit ici.
+Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Écrits : chapitre 12 (deux contrôleurs de domaine), chapitre 13 (le moindre privilège), chapitre 14 (secrets et comptes de service), chapitre 15 (voir et prouver), chapitre 16 (déployer les postes, WDS) et chapitre 17 (incidents de sécurité).** Un chapitre de plus réutiliserait ce qui est décrit ici.
 
 ## Principe
 
@@ -8,7 +8,7 @@ Le jeu d'origine dépanne un monde déjà sain. Un chantier ajoute une étape av
 
 - La **mission de mise en place** est une mission comme les autres, avec `kind: 'setup'`. Rien n'est cassé : son point de départ est le monde sain plus un petit état initial (`inject`), ses **sondes sont les objectifs du cahier des charges** (tous en échec au départ), sa `fix` est la construction de référence, et sa clôture exige la preuve par un cahier de tests (voir plus bas). Pas de fiche d'intervention, temps cible déclaré (`par`).
 - Les **pannes du chapitre** déclarent `base: '<monde>'`. `F.instantiate` fait précéder leur `inject` des étapes du **monde de référence** (`SIM.WORLDS.<monde>.steps`) : elles sont donc injectées dans un monde déjà construit, jamais dans celui du joueur. Le tirage reste reproductible (même graine, même incident).
-- Le monde sain n'est **jamais modifié** : le monde de référence est une suite d'étapes appliquée au moment de l'injection. Les 187 pannes d'origine, leurs tests et le bac à sable restent valables tels quels.
+- Le monde sain n'est **jamais modifié** : le monde de référence est une suite d'étapes appliquée au moment de l'injection. Les 191 pannes d'origine, leurs tests et le bac à sable restent valables tels quels.
 
 ## Les trois fichiers d'un chapitre
 
@@ -31,7 +31,7 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
    - `BUILD` : ce que la mise en place doit construire. C'est aussi la `fix` de la mise en place.
    - Les étapes sont celles des pannes (`set`, `push`, `del`, `svc`…, liste : `Object.keys(SIM.steps)`).
 2. **Mission de mise en place** : `add({ id: 'xxx_mise_en_place', kind: 'setup', track: 'securisation', par: <secondes>, … })`.
-   - `inject: START` ; `fix: BUILD` ; `probes` : un objectif par ligne du cahier des charges, avec `label` (affiché au débrief). Un objectif = une sonde qui échoue au départ et passe à la fin.
+   - `inject: START` ; `fix: BUILD` ; `probes` : un objectif par ligne du cahier des charges, avec `label` (affiché au débrief). Un objectif = une sonde qui échoue au départ et passe à la fin. Exception : `keep: true` marque une condition vraie au départ et exigée à la fin (chapitre 14 : le groupe Administrateurs du schéma, vide avant et après).
    - `roots` : ce qui distingue une vraie construction d'un raccourci (ex. délégation réelle plutôt que quota relevé).
    - `verify: [...]` + `verifyAll: true` : **toutes** les observations sont exigées (cahier de tests). Sans `verifyAll`, une seule suffit (comportement d'origine).
    - `verifyText` : décrit le cahier de tests **sans donner les commandes de construction**.

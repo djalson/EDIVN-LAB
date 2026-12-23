@@ -41,11 +41,11 @@ UI.resolvePrincipal = function (W, srv, name) {
 /* début de nom : principaux possibles (un seul = résolu, plusieurs = liste à choisir) */
 UI.principalsLike = function (W, srv, name) {
   const one = UI.resolvePrincipal(W, srv, name); if (one) return [one];
-  const t = lc(String(name || '').trim()); if (!t || /[\\@]/.test(t)) return [];
+  const t = U.plain(name || ''); if (!t || /[\\@]/.test(t)) return [];
   const out = []; const A = (AD.domains(W).find(x => srv.win.domain && lc(x.win.ad.domain) === lc(srv.win.domain)) || { win: {} }).win.ad;
   const names = ['Tout le monde', 'Utilisateurs authentifiés', 'Système', 'Administrateurs', 'Utilisateurs', 'Opérateurs de sauvegarde'].concat(A ? A.groups.map(x => x.name) : [], (srv.win.localUsers || []).map(x => x.name));
-  names.forEach(n => { if (lc(n).indexOf(t) === 0) out.push(UI.resolvePrincipal(W, srv, n)); });
-  if (A) A.users.forEach(u => { if (lc(u.sam).indexOf(t) === 0 || lc(u.name || '').indexOf(t) === 0) out.push(A.netbios + '\\' + u.sam); });
+  names.forEach(n => { if (U.plain(n).indexOf(t) === 0) out.push(UI.resolvePrincipal(W, srv, n)); });
+  if (A) A.users.forEach(u => { if (U.plain(u.sam).indexOf(t) === 0 || U.plain(u.name || '').indexOf(t) === 0) out.push(A.netbios + '\\' + u.sam); });
   return out.filter((x, i) => x && out.indexOf(x) === i);
 };
 

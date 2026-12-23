@@ -74,6 +74,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **evt-gp-1129** — Échec du traitement de la stratégie de groupe en raison de l’absence de connectivité réseau vers un contrôleur de domaine. (35-ad.js)
 - **evt-gp-1502** — Le traitement de la stratégie de groupe de l’ordinateur / de l’utilisateur a réussi. (35-ad.js)
 - **evt-gui** — Observateur d’événements : arborescence, colonnes, volet Détail et libellés des actions reconstitués (version française) ; noms des journaux d’applications et de services (DHCP-Server, DNS Server, GroupPolicy) à vérifier par capture.
+- **evt-mot-cle-audit** — Journal Sécurité : colonne « Mots clés » et valeurs « Succès de l’audit » / « Échec de l’audit » ; le libellé français de l’échec est reconstitué. Dans Événements transférés, la vraie console affiche « Information » en Niveau : le simulateur y montre succès ou échec, plus utile. (60-app-svc-evt.js)
 - **evt-sec-4724** — 4724 : première phrase relevée sur un Windows Server 2022 français (compte rendu de TP) ; disposition des champs réduite à l’essentiel.
 - **evt-sec-accounts** — Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français.
 - **explorer-ui** — Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture.

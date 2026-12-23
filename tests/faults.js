@@ -26,12 +26,12 @@ for (const def of defs) {
     const tag = def.id + JSON.stringify(combo);
     try {
       // 1. monde sain (ou monde de référence du chapitre, def.base) : sondes toutes OK.
-      //    Mission de mise en place (kind « setup ») : au point de départ, aucun objectif n'est atteint (docs/CHANTIERS.md).
+      //    Mission de mise en place (kind « setup ») : au point de départ, aucun objectif n'est atteint, sauf une condition à garder (`keep`, docs/CHANTIERS.md).
       let { W, base, inst } = fresh(def, combo);
       if (inst.baseSteps) F.runSteps(W, inst.baseSteps);
       if (def.kind === 'setup') F.runSteps(W, inst.inject);
       let rt = F.evaluate(W, inst, base);
-      if (def.kind === 'setup') { const met = rt.probes.filter(p => p.ok); if (met.length) fail(tag, 'objectifs déjà atteints au point de départ : ' + met.map(p => p.id).join(', ')); }
+      if (def.kind === 'setup') { const keep = p => !!(inst.probes.find(x => x.id === p.id) || {}).keep; const met = rt.probes.filter(p => p.ok !== keep(p)); if (met.length) fail(tag, 'objectifs déjà atteints (ou conditions à garder déjà perdues) au point de départ : ' + met.map(p => p.id).join(', ')); }
       else if (!rt.allOk) fail(tag, 'sondes KO dans le monde ' + (inst.baseSteps ? 'de référence « ' + def.base + ' »' : 'SAIN') + ' : ' + rt.probes.filter(p => !p.ok).map(p => p.id + ':' + p.why).join(' | '));
       // 2. injection : au moins une sonde KO, racine non réparée
       ({ W, base, inst } = fresh(def, combo));

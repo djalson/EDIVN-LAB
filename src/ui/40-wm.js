@@ -49,7 +49,10 @@ P.open = function (spec) {
     if (win.owner) { const j = win.owner.children.indexOf(win); if (j >= 0) win.owner.children.splice(j, 1); if (!win.owner.children.length) win.owner.el.classList.remove('blocked'); self.focus(win.owner); }
     else if (self.active === win) { self.active = null; const nx = self.top(); if (nx) self.focus(nx); }
     if (win.onClosed) win.onClosed(); self.emit('change');
+    /* le clavier revient là où il était dans la fenêtre propriétaire, sinon Entrée et Échap ne répondent plus */
+    if (win.owner) setTimeout(() => { const ow = win.owner, cur = document.activeElement; if (ow.closed || ow.children.length || (cur && cur !== document.body) || UI.device.touch()) return; if (back && back.isConnected && !back.disabled && back.offsetParent) back.focus({ preventScroll: true }); else if (ow.first) ow.first(); }, 20);
   };
+  const back = win.owner && win.owner.el.contains(document.activeElement) ? document.activeElement : null;
   win.center = () => { const s = self.size(); el.style.left = Math.max(0, Math.round((s.w - el.offsetWidth) / 2)) + 'px'; el.style.top = Math.max(0, Math.round((s.h - el.offsetHeight) / 2)) + 'px'; };
   win.shake = () => { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); };
   if (win.owner) { win.owner.children.push(win); win.owner.el.classList.add('blocked'); const ow = win.owner; const ox = parseInt(ow.el.style.left, 10) || 0, oy = parseInt(ow.el.style.top, 10) || 0; if (spec.x === undefined && !ow.maxed) { el.style.left = Math.max(0, ox + Math.round((ow.el.offsetWidth - W) / 2)) + 'px'; el.style.top = Math.max(0, oy + 30 + Math.round((ow.el.offsetHeight - H) / 4)) + 'px'; } }

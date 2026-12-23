@@ -135,14 +135,14 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
   /* décalage horaire Kerberos */
   const skew = Math.abs(W.nowOf(hostId).getTime() - W.nowOf(dcId).getTime());
   if (skew > (pol.kerberosSkewMin || 5) * 60000) {
-    AD.evSec(W, dcId, 4771, 'Audit des échecs', 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + sam + '\nCode d’échec : 0x25');
+    AD.evSec(W, dcId, 4771, 'Échec de l’audit', 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + sam + '\nCode d’échec : 0x25');
     return { ok: false, code: 'time', msg: MSG.time };
   }
   /* utilisateur (domaine de la machine ou domaine approuvé non géré ici) */
   const u = AD.userOf(A, sam);
   /* stratégie effective de CE compte : celle du domaine, ou sa PSO résultante (src/engine/36-ad-priv.js) */
   const upol = u && AD.userPolicy ? AD.userPolicy(W, A, u.sam) : pol;
-  const fail = (code, status, text) => { AD.evSec(W, dcId, 4625, 'Audit des échecs', 'Échec d’ouverture de session d’un compte.\n\nCompte : ' + sam + '\nStation de travail : ' + host.name + '\nÉtat : 0xC000006D\nSous-état : ' + status + (text ? '\n' + text : '')); return { ok: false, code, msg: MSG[code] }; };
+  const fail = (code, status, text) => { AD.evSec(W, dcId, 4625, 'Échec de l’audit', 'Échec d’ouverture de session d’un compte.\n\nCompte : ' + sam + '\nStation de travail : ' + host.name + '\nÉtat : 0xC000006D\nSous-état : ' + status + (text ? '\n' + text : '')); return { ok: false, code, msg: MSG[code] }; };
   if (!u) return fail('badpwd', '0xC0000064');
   if (u.locked && u.lockedAt != null && upol.lockoutDurationMin > 0 && (W.clock.elapsed - u.lockedAt) >= upol.lockoutDurationMin * 60) { u.locked = false; u._bad = 0; }
   if (u.locked) return fail('locked', '0xC0000234');
@@ -151,7 +151,7 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
   const viaPdc = u.pwd !== pwd && AD.askPdc ? AD.askPdc(W, dcdev, u.sam, pwd) : null;
   if (u.pwd !== pwd && !(viaPdc && viaPdc.ok)) {
     if (!AD._dry) u._bad = (u._bad || 0) + 1;
-    AD.evSec(W, dcId, 4771, 'Audit des échecs', 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + sam + '\nCode d’échec : 0x18');
+    AD.evSec(W, dcId, 4771, 'Échec de l’audit', 'Échec de la pré-authentification Kerberos.\n\nCompte : ' + sam + '\nCode d’échec : 0x18');
     const f = fail('badpwd', '0xC000006A');
     if (!AD._dry && upol.lockoutThreshold > 0 && u._bad >= upol.lockoutThreshold) { u.locked = true; u.lockedAt = W.clock.elapsed; W.touch('lockout'); AD.evSec(W, dcId, 4740, 'Succès de l’audit', 'Un compte d’utilisateur a été verrouillé.\n\nCompte verrouillé : ' + sam + '\nNom de l’ordinateur appelant : ' + host.name); if (AD.lockOnPdc) AD.lockOnPdc(W, dcdev, u, host.name); }
     return f;
