@@ -74,6 +74,8 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **evt-sec-accounts** — Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français.
 - **explorer-ui** — Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture.
 - **filehash** — Get-FileHash : colonnes Algorithm, Hash, Path de la documentation Microsoft ; empreintes simulées (stables et égales pour deux fichiers identiques, mais pas de vraies valeurs).
+- **fsmgmt-stop** — Voulez-vous vraiment arrêter le partage de … (78-app-servermgr.js)
+- **fsmgmt-sys** — (texte composé dans 78-app-servermgr.js)
 - **fsprops-ui** — Propriétés de dossier (Partage / Sécurité / Paramètres de sécurité avancés / Accès effectif) : libellés français, noms des autorisations et textes des boîtes reconstitués de mémoire ; la liste détaillée des autorisations de l’onglet « Accès effectif » est une transcription de mémoire à vérifier.
 - **getmac-format** — Sortie getmac : en-têtes « Adresse physique / Nom de transport » et GUID de transport, mise en forme à valider. (10-winshell.js)
 - **gmsa-klist** — klist -li 0x3e7 purge : textes « ID de connexion ciblé », « Suppression de tous les tickets : », « Ticket(s) purgé(s) ! » reconstitués de l’anglais (« Targeted LogonId is 0:0x3e7 », « Deleting all tickets: », « Ticket(s) purged! »). Effet : le serveur redemande un ticket et voit ses nouveaux groupes.

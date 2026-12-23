@@ -151,6 +151,9 @@ W_.shareCreate = function (s, name, path, opts) {
   const sh = { name, path: p.length === 2 ? p + '\\' : p, comment: opts.remark || '', perms: opts.perms && opts.perms.length ? opts.perms : [{ who: 'Tout le monde', access: 'Read' }] };
   d.win.shares.push(sh); s.env.touch('acl'); return { ok: true, share: sh };
 };
+/* volumes locaux (C: toujours, les autres d'après les dossiers du serveur) et leurs partages administratifs : ADMIN$, C$, D$… ; Windows en crée un par volume fixe */
+W_.volumes = d => ['C:'].concat(['D:', 'E:'].filter(l => Object.keys(d.win.ntfs || {}).concat(Object.keys(d.win.files || {})).some(k => k.slice(0, 2).toUpperCase() === l)));
+W_.adminShares = d => [{ name: 'ADMIN$', path: 'C:\\Windows', desc: 'Administration à distance' }].concat(W_.volumes(d).map(l => ({ name: l[0] + '$', path: l + '\\', desc: 'Partage par défaut' })), [{ name: 'IPC$', path: '', desc: 'IPC distant' }]);
 W_.shareRemove = function (s, name) {
   const sh = s.d.win.shares || []; const i = sh.findIndex(x => lc(x.name) === lc(name));
   if (i < 0) return false; sh.splice(i, 1); s.env.touch('acl'); return true;
@@ -199,7 +202,7 @@ C.net = C.net1 = (s, a, o, r) => {
     const sh = d.win.shares || [];
     if (!rest.length) {
       o.blank(); o.l('Nom de partage  Ressource                        Remarque'); o.blank(); o.l('-------------------------------------------------------------------------------');
-      const sys = [['IPC$', '', 'IPC distant'], ['ADMIN$', 'C:\\Windows', 'Administration à distance'], ['C$', 'C:\\', 'Partage par défaut']];
+      const sys = W_.adminShares(d).map(x => [x.name, x.path, x.desc]);
       sys.concat(sh.map(x => [x.name, x.path, x.comment || ''])).forEach(x => o.l(E.padR(x[0], 16) + E.padR(x[1], 32) + x[2]));
       o.l('La commande s’est terminée correctement.'); s.env.obs('shares:' + d.id, true); return;
     }
