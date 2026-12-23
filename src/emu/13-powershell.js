@@ -377,10 +377,12 @@ def('test-netconnection', { p: ['computername', 'port', 'informationlevel', 'com
   if (port) {
     const c = N.connect(W, d.id, ip, 'tcp', port); const okc = c.state === 'open'; ctx.s.env.advance(okc ? 0 : 21);
     if (!okc) warn.push('AVERTISSEMENT : TCP connect to (' + ip + ' : ' + port + ') failed');
-    if (!okc) { const pg = N.ping(W, d.id, ip); if (!pg.ok) warn.push('AVERTISSEMENT : Ping to ' + ip + ' failed with status: ' + (pg.kind === 'timeout' ? 'TimedOut' : 'DestinationHostUnreachable')); }
+    const pg = okc ? null : N.ping(W, d.id, ip); if (pg && !pg.ok) warn.push('AVERTISSEMENT : Ping to ' + ip + ' failed with status: ' + (pg.kind === 'timeout' ? 'TimedOut' : 'DestinationHostUnreachable'));
     ctx.s.env.obs('connect:' + d.id + ':' + ip + ':' + port, okc);
     if (quiet) return { objs: [okc], warn };
-    const o = { __t: 'tnc', ComputerName: target, RemoteAddress: ip, RemotePort: port, InterfaceAlias: ifc ? ifc.name : '', SourceAddress: ifc ? ifc.ip : '', TcpTestSucceeded: okc };
+    const o = { __t: 'tnc', ComputerName: target, RemoteAddress: ip, RemotePort: port, InterfaceAlias: ifc ? ifc.name : '', SourceAddress: ifc ? ifc.ip : '' };
+    /* port fermé : l'applet tente aussi un ping et l'affiche (machine joignable, port filtré ou service absent) */
+    if (pg) { o.PingSucceeded = pg.ok; if (pg.ok) o['PingReplyDetails (RTT)'] = E.rttMs(pg.trace, 0) + ' ms'; } o.TcpTestSucceeded = okc;
     return { objs: [o], warn };
   }
   const pg = N.ping(W, d.id, ip); ctx.s.env.obs('ping:' + d.id + ':' + target, pg.ok); ctx.s.env.advance(pg.ok ? 1 : 4);
@@ -469,6 +471,7 @@ def('new-netfirewallrule', { p: ['displayname', 'direction', 'protocol', 'localp
   ctx.s.env.touch('fw'); return { objs: [], mutated: true };
 });
 /* --- journaux --- */
+const EVT_LIST = ['TimeCreated', 'ProviderName', 'Id', 'Message'];   /* vue « liste » par défaut d'un événement ; Format-List * donne tout */
 function evObj(d, chan, e) { return { __t: 'event', ProviderName: e.source || '', TimeCreated: new Date(e.t), Id: SIM.codes.ev(e.source || '', e.id, 'journal'), __rid: e.id, LevelDisplayName: e.level || 'Information', Message: e.msg, LogName: (W_.evtLogName || {})[chan] || chan, MachineName: e.host || W_.fqdn(d), __live: e.live }; }
 const CHAN = { system: 'Système', application: 'Application', security: 'Sécurité', 'dhcp-server': 'DHCP-Server', 'dns-server': 'DNS-Server', 'microsoft-windows-dhcp-server/operational': 'DHCP-Server', 'microsoft-windows-dhcp-server/admin': 'DHCP-Server', 'dns server': 'DNS-Server', 'microsoft-windows-grouppolicy/operational': 'GroupPolicy', grouppolicy: 'GroupPolicy', forwardedevents: 'ForwardedEvents', 'microsoft-windows-forwarding/operational': 'Forwarding' };
 const EVT_LOGS = ['Système', 'Application', 'Sécurité', 'DHCP-Server', 'DNS-Server', 'GroupPolicy', 'ForwardedEvents'];
@@ -1184,7 +1187,7 @@ W_.psPipeline = function (s, text) {
     const toks = psTokens(segs[i]); const nm = lc(toks[0] || ''); const fn = ALIASF[nm] || ALIAS[nm] || nm;
     if (fn === 'format-table' || fn === 'format-list') {
       const names = toks.slice(1).filter(t => !/^-/.test(t)).flatMap(t => listOf(evalValue(t, ctx))).map(String).filter(x => x !== 'true'); const wrap = toks.some(t => /^-wrap$/i.test(t));
-      fmt = (os) => { const cols = names.length ? names : (os[0] && os[0].__t && TABLES[os[0].__t] && TABLES[os[0].__t].length ? TABLES[os[0].__t] : Object.keys(os[0] || {}).filter(k => k[0] !== '_')); const expanded = cols.indexOf('*') >= 0 ? Object.keys(os[0]).filter(k => k[0] !== '_') : cols; return fn === 'format-table' ? formatTable(os, expanded, wrap) : formatList(os, names.length ? expanded : null); };
+      fmt = (os) => { const cols = names.length ? names : (os[0] && os[0].__t && TABLES[os[0].__t] && TABLES[os[0].__t].length ? TABLES[os[0].__t] : Object.keys(os[0] || {}).filter(k => k[0] !== '_')); const expanded = cols.indexOf('*') >= 0 ? Object.keys(os[0]).filter(k => k[0] !== '_') : cols; return fn === 'format-table' ? formatTable(os, expanded, wrap) : formatList(os, names.length ? expanded : os[0] && os[0].__t === 'event' ? EVT_LIST : null); };
       continue;
     }
     if (FILTERS[fn]) { objs = FILTERS[fn](ctx, objs, toks.slice(1)); head = { objs }; continue; }

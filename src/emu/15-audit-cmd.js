@@ -50,6 +50,8 @@ C.auditpol = (s, a, o, r) => {
   o.l('La commande s’est correctement exécutée.'); o.blank(); s.changed(null, 'auditpol'); return { ok: true, mutated: true };
 };
 
+/* nom du canal affiché par Get-WinEvent (LogName) : jamais traduit, même sur un Windows français */
+W_.evtLogName = Object.assign({ 'Système': 'System', 'Sécurité': 'Security', 'DNS-Server': 'DNS Server', GroupPolicy: 'Microsoft-Windows-GroupPolicy/Operational', Forwarding: 'Microsoft-Windows-Forwarding/Operational' }, W_.evtLogName);
 /* ------------------------------------------------------------------ wevtutil */
 const LOGS = { security: ['Security', 'Sécurité', 'Security.evtx', 'Admin'], system: ['System', 'Système', 'System.evtx', 'Admin'], application: ['Application', 'Application', 'Application.evtx', 'Admin'], forwardedevents: ['ForwardedEvents', 'ForwardedEvents', 'ForwardedEvents.evtx', 'Operational'], 'microsoft-windows-forwarding/operational': ['Microsoft-Windows-Forwarding/Operational', 'Forwarding', 'Microsoft-Windows-Forwarding%4Operational.evtx', 'Operational'] };
 const SEC_SDDL = 'O:BAG:SYD:(A;;0xf0005;;;SY)(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)';

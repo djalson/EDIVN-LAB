@@ -171,6 +171,12 @@ const probe = p => { p.dc('net user essai' + (++now % 997) + ' Test-Audit#2026 /
   ok(/1909/.test(essai()), 'sixième essai : compte verrouillé (1909)'); ok(/BadLogonCount\s*:\s*5[\s\S]*LockedOut\s*:\s*True/.test(p.dc('Get-ADUser j.lambert -Properties LockedOut,BadLogonCount')), 'le compte est verrouillé et ses échecs comptés'); p.wait(31);
   ok(!p.closed(), 'pas de clôture avant d’avoir lu la preuve'); ok(has(p.fwd('-MaxEvents 9'), 4740), 'le 4740 arrive sur le collecteur'); ok(p.closed() && p.m.counters.detour === 0, 'sans_verrouillage : clos par le verrouillage provoqué, sans fausse manipulation (' + p.res() + ')');
 }
+{ /* sorties lues par le joueur pendant le diagnostic du transfert */
+  const p = play('audit_wef_injoignable'), FW = 'Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 1 | Format-List';
+  ok(/^LogName\s*: Microsoft-Windows-Forwarding\/Operational$/m.test(p.dc(FW + ' *')) && /^LogName\s*: Security$/m.test(p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Format-List *')), 'LogName : nom réel du canal');
+  ok(/TimeCreated\s*:[\s\S]*ProviderName\s*:[\s\S]*Id\s*: 105[\s\S]*Message\s*:/.test(p.dc(FW)) && !/MachineName/.test(p.dc(FW)), 'Format-List : vue par défaut d’un événement');
+  const t = p.dc('Test-NetConnection SRV-FIC -Port 5999'); ok(/PingSucceeded\s*: True[\s\S]*TcpTestSucceeded\s*: False/.test(t), 'Test-NetConnection : port fermé, le ping est affiché avant le résultat TCP');
+}
 { let p = play('audit_sans_verrouillage'); ok(has(p.fwd(), 4625) && !has(p.fwd(), 4740), 'sans_verrouillage : des 4625, aucun 4740'); ok(/Jamais|Aucun/i.test(p.dc('net accounts /domain').split('\n').find(l => /verrouillage/i.test(l)) || ''), 'sans_verrouillage : le seuil du domaine vaut « Jamais »');
   p.gpo(DDP, 'acct.lockoutThreshold', 5); p.dc('gpupdate /force'); p.dc('net accounts /domain'); shut(p, 'sans_verrouillage'); }
 { /* les trois causes */
