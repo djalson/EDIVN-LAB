@@ -121,7 +121,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   w = await tree(S + '/Options de sécurité', ['computer|Stratégies', 'computer|Stratégies/Paramètres Windows', 'computer|Stratégies/Paramètres Windows/Paramètres de sécurité', S]); await w.locator('.lvr', { hasText: 'statut du compte Administrateur' }).dblclick(); await wait(250);
   const grey = () => top().evaluate(e => [...e.querySelectorAll('input[type=radio]')].every(x => x.disabled)); chk('option non définie : Activé et Désactivé grisés', await grey());
   await top().locator('input[type=checkbox]').first().click(); await wait(100); chk('« Définir ce paramètre » les rend', !(await grey())); await p.keyboard.press('Escape'); await wait(200);
-  w = await tree(L + '/LAPS', ['computer|Stratégies', 'computer|Stratégies/Modèles d’administration', L]); await w.locator('.lvr', { hasText: 'répertoire de sauvegarde' }).dblclick(); await wait(250);
+  w = await tree(L + '/LAPS', ['computer|Stratégies/Modèles d’administration', L]); await w.locator('.lvr', { hasText: 'répertoire de sauvegarde' }).dblclick(); await wait(250);
   chk('modèle non configuré : options grisées', await top().locator('select').last().isDisabled()); await top().locator('label', { hasText: /^Activé$/ }).click(); await wait(100); chk('Activé : options disponibles', !(await top().locator('select').last().isDisabled())); await p.keyboard.press('Escape');
 
   /* menu Démarrer : on tape sans cliquer ; contrôle de compte : champs nommés, saisie immédiate, domaine affiché */
