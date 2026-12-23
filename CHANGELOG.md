@@ -15,6 +15,7 @@
 - **nano** : Ctrl + O puis Entrée enregistre même tapé très vite.
 - **`sudo`** : l'effet d'une commande qui demande un mot de passe est attribué à cette commande dans le journal des actions, plus à la suivante.
 - Journal SSH : processus `sshd-session`, numéros de processus et ports sources variés, empreinte de la clé, comme sur Debian 13. `ifdown` et `ifup` refusent une carte absente de `/etc/network/interfaces`.
+- `ufw enable` ne pose sa question qu'à travers SSH, `ufw reset` demande confirmation et cite les six fichiers sauvegardés, comme ufw 0.36.2.
 - Une machine se joint elle-même par 127.0.0.1. `sed` comprend `\t`. `Get-ChildItem` accepte le chemin d'un seul fichier.
 - Navigateur : un site ouvert par son adresse IP après l'alerte de certificat compte comme une preuve. pfSense : les tableaux tiennent dans leur panneau.
 - PCEXT a un compte local pour ouvrir une session (dans Identifiants).

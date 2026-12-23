@@ -276,6 +276,8 @@ function ufwRuleRows(d) {
   const row = (rl, v6) => ({ rl, v6, to: rl.to + (v6 ? ' (v6)' : ''), act: rl.action, from: (rl.from || 'Anywhere') + (v6 ? ' (v6)' : '') });
   return d.ufw.rules.filter(x => x.fam !== 6).map(x => row(x, false)).concat(d.ufw.rules.filter(x => ufwAny(x) && x.fam !== 4).map(x => row(x, true)));
 }
+const UFW_FILES = ['user.rules', 'before.rules', 'after.rules', 'user6.rules', 'before6.rules', 'after6.rules'];
+const ufwStamp = s => s.W.now().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');   // extension des sauvegardes : AAAAMMJJ_HHMMSS
 S.ufw = (s, a, o, r) => {
   const d = s.d; if (!d.ufw) { o.l('ufw: command not found', 'e'); return 127; }
   if (!isRoot(s)) { o.l('ERROR: You need to be root to run this script', 'e'); return 1; }
@@ -296,10 +298,16 @@ S.ufw = (s, a, o, r) => {
     o.blank(); o.l(pre + line('To', 'Action', 'From')); o.l(pre + line('--', '------', '----'));
     rows.forEach((x, i) => o.l((numbered ? '[' + B.padL(i + 1, 2) + '] ' : '') + line(x.to, x.act + (verbose || numbered ? ' IN' : ''), x.rl.comment ? B.padR(x.from, 26) + ' # ' + x.rl.comment : x.from))); o.blank(); return;
   }
-  if (verb === 'enable') { const go = () => { d.ufw.enabled = true; r.mutated = true; s.env.touch('ufw'); return { out: [L('Firewall is active and enabled on system startup')] }; }; if (force) { o.lines.push(...go().out); return; } r.ask = { prompt: 'Command may disrupt existing ssh connections. Proceed with operation (y|n)? ', echo: true, cb: l => (/^y/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; return; }
+  /* comme en vrai : la question sur les connexions SSH n'est posée qu'à travers SSH ; seuls « y » et « yes » valent oui (ufw 0.36.2, frontend.py) */
+  const sure = (q, go) => { r.ask = { prompt: q + ' (y|n)? ', echo: true, cb: l => (/^\s*(y|yes)\s*$/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; };
+  if (verb === 'enable') { const go = () => { d.ufw.enabled = true; r.mutated = true; s.env.touch('ufw'); return { out: [L('Firewall is active and enabled on system startup')] }; }; if (force || !s.remote) { o.lines.push(...go().out); return; } sure('Command may disrupt existing ssh connections. Proceed with operation', go); return; }
   if (verb === 'disable') { d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); o.l('Firewall stopped and disabled on system startup'); return; }
   if (verb === 'reload') { r.mutated = true; s.env.touch('ufw'); o.l('Firewall reloaded'); return; }
-  if (verb === 'reset') { d.ufw.rules = []; d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); o.l('Resetting all rules to installed defaults. This may disrupt existing ssh connections. Proceed with operation (y|n)? y'); o.l('Backing up \'user.rules\' to \'/etc/ufw/user.rules.' + U.hash8(d.id) + '\''); return; }
+  if (verb === 'reset') {
+    const go = () => { const x = ufwStamp(s); d.ufw.rules = []; d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); return { out: UFW_FILES.map(f => L('Backing up \'' + f + '\' to \'/etc/ufw/' + f + '.' + x + '\'')) }; };
+    if (force) { o.lines.push(...go().out); return; }
+    if (s.remote) { o.l('Resetting all rules to installed defaults. This may disrupt existing ssh'); sure('connections. Proceed with operation', go); } else sure('Resetting all rules to installed defaults. Proceed with operation', go); return;
+  }
   if (verb === 'default') { const pol = args[1], dir = args[2]; if (['allow', 'deny', 'reject'].indexOf(pol) < 0) { o.l('ERROR: Invalid policy \'' + pol + '\'', 'e'); return 1; } if (dir === 'incoming') d.ufw.defaultIn = pol; else d.ufw.defaultOut = pol; r.mutated = true; s.env.touch('ufw'); o.l('Default ' + dir + ' policy changed to \'' + pol + '\''); o.l('(be sure to update your rules accordingly)'); return; }
   if (verb === 'allow' || verb === 'deny' || verb === 'reject' || verb === 'limit' || verb === 'insert') {
     let rest = args.slice(1); let idx = null; let act = verb;
