@@ -16,7 +16,7 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | PowerShell | 64 | 37 | 25 | 2 | 0 |
 | Linux (bash) | 86 | 58 | 18 | 10 | 0 |
 | SQL (mysql) | 27 | 16 | 11 | 0 | 0 |
-| Cisco IOS (SW-CA) | 66 | 32 | 27 | 7 | 0 |
+| Cisco IOS (SW-CA) | 66 | 32 | 33 | 1 | 0 |
 | Cisco IOS (R-LB3) | 66 | 34 | 17 | 15 | 0 |
 | Cisco IOS config (SW-CA) | 38 | 25 | 10 | 0 | 3 |
 | Cisco IOS config (R-LB3) | 32 | 19 | 10 | 0 | 3 |
@@ -38,13 +38,7 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Linux (bash) | `systemd-resolve --status` | INTROUVABLE | -bash: systemd-resolve: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Linux (bash) | `last` | INTROUVABLE | -bash: last: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Linux (bash) | `certbot certificates` | INTROUVABLE | -bash: certbot: command not found | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `show ip ospf` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `show ip ospf neighbor` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `show ip ospf database` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `show ip ospf interface brief` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (SW-CA) | `show ip nat translations` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `show ip bgp summary` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
-| Cisco IOS (SW-CA) | `clear ip ospf process` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show interfaces status` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show interfaces trunk` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
 | Cisco IOS (R-LB3) | `show vlan brief` | INTROUVABLE | % Invalid input detected at '^' marker. | **à vérifier sur machine de référence (R-77) — comportement inchangé** |
@@ -151,6 +145,10 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - Cisco IOS (SW-CA) : `show etherchannel`
 - Cisco IOS (SW-CA) : `show etherchannel port-channel`
 - Cisco IOS (SW-CA) : `show ip protocols`
+- Cisco IOS (SW-CA) : `show ip ospf`
+- Cisco IOS (SW-CA) : `show ip ospf neighbor`
+- Cisco IOS (SW-CA) : `show ip ospf database`
+- Cisco IOS (SW-CA) : `show ip ospf interface brief`
 - Cisco IOS (SW-CA) : `show lldp neighbors`
 - Cisco IOS (SW-CA) : `show standby brief`
 - Cisco IOS (SW-CA) : `show vtp status`
@@ -167,12 +165,14 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - Cisco IOS (SW-CA) : `show errdisable recovery`
 - Cisco IOS (SW-CA) : `show errdisable detection`
 - Cisco IOS (SW-CA) : `show ip eigrp neighbors`
+- Cisco IOS (SW-CA) : `show ip bgp summary`
 - Cisco IOS (SW-CA) : `show ip cef`
 - Cisco IOS (SW-CA) : `show ipv6 interface brief`
 - Cisco IOS (SW-CA) : `show monitor`
 - Cisco IOS (SW-CA) : `show ip interface GigabitEthernet0/1`
 - Cisco IOS (SW-CA) : `show controllers`
 - Cisco IOS (SW-CA) : `show tech-support`
+- Cisco IOS (SW-CA) : `clear ip ospf process`
 - Cisco IOS (SW-CA) : `reload cancel`
 - Cisco IOS (R-LB3) : `show mac address-table`
 - Cisco IOS (R-LB3) : `show ip ospf database`
