@@ -36,12 +36,17 @@ const OVERRIDE = {
   'c_ssh#0': () => ({ 'SW-T2': ['configure terminal', 'crypto key generate rsa modulus 2048', 'end'] }),
   'c_ssh_auth#0': () => ({ 'SW-T2': ['configure terminal', 'no access-list 10', 'access-list 10 permit host 10.10.30.10', 'end'] }),
   'c_portsec_imp#0': W => psecFix(W, 'SW-T3', 'FastEthernet0/5'),
+  'sec_dhcp_pirate#0': () => ({ 'SW-T2': ['configure terminal', 'interface FastEthernet0/3', 'shutdown', 'exit', 'ip dhcp snooping', 'ip arp inspection vlan 20', 'end'] }),   /* la prise de la box était ouverte avant l'incident : la fermer ne se lit pas dans la différence */
 };
 const SKIP = process.env.SWEEP_SKIP || '', BREAK = process.env.SWEEP_BREAK || '';   /* crochets de neutralisation (tests/sweep-coverage.js) */
 /* Variantes dont la correction touche l'IOS mais qui ne sont pas réparables au terminal seul : exemptées, avec la raison (dette déclarée, jamais silencieuse). */
 const EXEMPT = { 'phys_patch#0': 'geste physique (câble de brassage dans la baie) : réparé depuis le dos du poste, pas au terminal',
   'hsrp_setup#0': 'correction mixte : HSRP sur les deux routeurs ET passerelle .254 sur les quatre postes (netsh) ; réparée au terminal, IOS puis Windows, dans tests/hsrp.js',
-  'wds_mise_en_place#0': 'mission mixte : relais sur SW-T1 ET service WDS sur SRV-WDS ; jouée en entier au terminal dans tests/chantier-16.js' };
+  'wds_mise_en_place#0': 'mission mixte : relais sur SW-T1 ET service WDS sur SRV-WDS ; jouée en entier au terminal dans tests/chantier-16.js',
+  'sec_mise_en_place#0': 'mission mixte : GPO, commutateur et sshd_config ; jouée en entier au terminal dans tests/chantier-17.js',
+  'sec_llmnr#0': 'incident mixte : GPO, prise fermée et mot de passe changé ; joué au terminal dans tests/chantier-17.js',
+  'sec_arp#0': 'incident mixte : prise fermée sur SW-T2, puis mot de passe de SRV-LNX ; joué au terminal dans tests/chantier-17.js',
+  'sec_rancon#0': 'incident mixte : poste isolé, compte désactivé, fichiers restaurés ; joué au terminal dans tests/chantier-17.js' };
 const res = []; const invisible = []; const touched = [];
 for (const def of SIM.faults) {
   if (only && def.id.indexOf(only) < 0) continue;
