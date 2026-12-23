@@ -13,6 +13,7 @@ SIM.buildHealthyWorld = function (opts) {
   WB.buildWin(W);
   W.dev['SRV-LNX'] = WB.srvLnx(); W.dev['SRV-WEB'] = WB.srvWeb(); W.dev['SRV-RV'] = WB.srvP();
   for (const id of Object.keys(W.dev)) { W.dev[id].id = id; if (!W.dev[id]._rt) W.dev[id]._rt = {}; }
+  if (opts.devicesOnly) return W;   /* liste des machines, sans les démarrer (classement des pannes, à l'ouverture de l'accueil) */
   WB.cableHosts(W);
   /* port-security (adresses « sticky » apprises) sur les ports des postes de Toulouse */
   [['SW-T2', 'FastEthernet0/2', 'PC-01'], ['SW-T3', 'FastEthernet0/2', 'PC-02']].forEach(([sw, port, pc]) => {

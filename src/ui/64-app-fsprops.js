@@ -41,11 +41,11 @@ UI.resolvePrincipal = function (W, srv, name) {
 /* début de nom : principaux possibles (un seul = résolu, plusieurs = liste à choisir) */
 UI.principalsLike = function (W, srv, name) {
   const one = UI.resolvePrincipal(W, srv, name); if (one) return [one];
-  const t = lc(String(name || '').trim()); if (!t || /[\\@]/.test(t)) return [];
+  const t = U.plain(name || ''); if (!t || /[\\@]/.test(t)) return [];
   const out = []; const A = (AD.domains(W).find(x => srv.win.domain && lc(x.win.ad.domain) === lc(srv.win.domain)) || { win: {} }).win.ad;
   const names = ['Tout le monde', 'Utilisateurs authentifiés', 'Système', 'Administrateurs', 'Utilisateurs', 'Opérateurs de sauvegarde'].concat(A ? A.groups.map(x => x.name) : [], (srv.win.localUsers || []).map(x => x.name));
-  names.forEach(n => { if (lc(n).indexOf(t) === 0) out.push(UI.resolvePrincipal(W, srv, n)); });
-  if (A) A.users.forEach(u => { if (lc(u.sam).indexOf(t) === 0 || lc(u.name || '').indexOf(t) === 0) out.push(A.netbios + '\\' + u.sam); });
+  names.forEach(n => { if (U.plain(n).indexOf(t) === 0) out.push(UI.resolvePrincipal(W, srv, n)); });
+  if (A) A.users.forEach(u => { if (U.plain(u.sam).indexOf(t) === 0 || U.plain(u.name || '').indexOf(t) === 0) out.push(A.netbios + '\\' + u.sam); });
   return out.filter((x, i) => x && out.indexOf(x) === i);
 };
 
@@ -203,7 +203,7 @@ UI.folderProps = function (desk, owner, o) {
   const items = [{ label: 'Général', content: general }];
   if (srv.win.shares || srv.win.svc) items.push({ label: 'Partage', content: sharing });
   items.push({ label: 'Sécurité', content: () => { secDraw(); return secHost; } });
-  UI.w.propertySheet({ wm: desk.wm, owner, title: 'Propriétés de ' + (o.display || nm), icon: 'folder', w: 440, h: 560, tabs: items, okOnly: false, onOk: () => true });
+  UI.w.propertySheet({ wm: desk.wm, owner, title: 'Propriétés de ' + (o.display || nm), icon: 'folder', w: 440, h: 560, tabs: items, start: o.tab === 'security' ? items.length - 1 : 0, okOnly: false, onOk: () => true });
   desk.run.act(desk.devId, 'Affichage des propriétés de ' + (res.unc || path), { kind: 'ui' });
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

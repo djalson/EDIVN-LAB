@@ -3,11 +3,12 @@
    2. mise en place jouée à la souris : rôle, configuration, images, fichier de réponses, relais, puis déploiement complet à l'écran de PC-NEUF ;
    3. pannes : message de Windows 11, pilote absent (Maj+F10), poste hors du domaine (NetSetup.LOG), option 060 dans la console DHCP, WSIM ;
    4. poste nu : coupure de courant, câble, mauvais mot de passe ;
-   5. téléphone : la panne wds_relais jouée au doigt sur PC-NEUF. */
+   5. téléphone : la panne wds_relais jouée au doigt sur PC-NEUF ;
+   6. gestes d'un vrai joueur : tout au clavier sur PC-NEUF, menu Démarrer, Explorateur et Bloc-notes par le réseau, suppression, sélecteur de fichier, recherche AD. */
 const { chromium } = require('playwright');
 const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href; const SHOT = process.env.SHOT;
 /* node tests/ui/chantier-16.js 3 4 : ne joue que ces parties (elles sont indépendantes) */
-const ONLY = process.argv.slice(2).filter(a => /^[1-5]$/.test(a)); const part = n => !ONLY.length || ONLY.indexOf(String(n)) >= 0;
+const ONLY = process.argv.slice(2).filter(a => /^[1-6]$/.test(a)); const part = n => !ONLY.length || ONLY.indexOf(String(n)) >= 0;
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); p.setDefaultTimeout(6000); const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
@@ -83,6 +84,31 @@ const ONLY = process.argv.slice(2).filter(a => /^[1-5]$/.test(a)); const part = 
 
   }
   /* ---- 5. téléphone : le poste neuf se déploie au doigt */
+  /* ---- 6. gestes d'un vrai joueur */
+  if (part(6)) {
+  const wait = ms => p.waitForTimeout(ms || 250); const row = t => act().locator('.lvr', { hasText: t }).first(); const goTo = async path => { const a = act().locator('input').first(); await a.fill(path); await a.press('Enter'); await wait(); };
+  /* plan d'adressage pendant la mise en place : l'état de départ, pas la solution */
+  const plan = async id => { await start(id); await p.locator('button', { hasText: /^Adressage$/ }).first().click(); await wait(400); return p.innerText('body'); };
+  chk('plan d’adressage : un seul relais pendant la mise en place, les deux dans une panne', /helper-address 10\.10\.10\.10(?!, )/.test(await plan('wds_mise_en_place')) && /helper-address 10\.10\.10\.10, 10\.10\.10\.40/.test(await plan('wds_droits')));
+  /* lecture par le réseau depuis PC-01, écriture refusée */
+  await start('wds_unattend_lisible'); await p.evaluate(() => SIM_APP.openDev('PC-01', 'main')); await wait(600); await p.evaluate(() => SIM_APP.run.surfaces['PC-01'].desk.open('explorer')); await wait(400); await goTo('\\\\SRV-WDS\\REMINST');
+  for (const f of ['Images', 'Postes', 'install', 'Unattend', 'ImageUnattend']) { await row(new RegExp('^' + f)).dblclick(); await wait(); } const ta = act().locator('textarea'); chk('PC-01 : le fichier de réponses se lit par \\\\SRV-WDS\\REMINST', /<Username>adm-deploy</.test(await ta.inputValue())); await shot('lisible');
+  await ta.click(); await p.keyboard.type('x'); await p.keyboard.press('Control+s'); await wait(); chk('PC-01 : l’enregistrer est refusé', /pas l’autorisation/.test(await tx())); await clk('OK');
+  /* recherche AD au clavier, clic droit sur le résultat */
+  await open('SRV-DC1', 'aduc'); await act().getByText('Rechercher…').last().click(); await wait(); await p.keyboard.type('adm-deploy'); await p.keyboard.press('Enter'); await wait(); chk('recherche AD : Entrée lance la recherche', await row('adm-deploy').count() === 1);
+  await row('adm-deploy').click({ button: 'right' }); await wait(); chk('recherche AD : clic droit, réinitialiser le mot de passe', await p.getByText(/Réinitialiser le mot de passe/).count() > 0); await p.keyboard.press('Escape');
+  /* suppression dans l'Explorateur, volume D: visible, menu Démarrer au clavier */
+  await start('wds_mains_libres'); await open('SRV-WDS'); await p.locator('.search:visible').last().click(); await wait(); await p.keyboard.type('explorateur'); await wait(); await p.keyboard.press('Enter'); await wait(400); chk('menu Démarrer : Entrée ouvre le premier résultat, D: est visible', /Données \(D:\)/.test(await tx()));
+  await goTo('D:\\RemoteInstall\\WdsClientUnattend'); await row('WDSClientUnattend').click({ button: 'right' }); await wait(); await p.getByText('Supprimer', { exact: true }).last().click(); await wait(); await p.getByRole('button', { name: 'Oui' }).click(); await wait(400); chk('Explorateur : fichier supprimé', await row('WDSClientUnattend').count() === 0 && await p.evaluate(() => !SIM.wds.hasFile(SIM_APP.run.W.dev['SRV-WDS'], 'D:\\RemoteInstall\\WdsClientUnattend\\WDSClientUnattend.xml')));
+  /* console WDS : sécurité du groupe, sélecteur de fichier */
+  await start('wds_droits'); await open('SRV-WDS', 'wds'); await tree('Postes'); await doAct('Sécurité…'); chk('« Sécurité… » ouvre l’onglet Sécurité', /Noms de groupes ou d’utilisateurs/.test(await tx())); await clk('Annuler');
+  await tree('Images de démarrage'); await doAct('Ajouter une image de démarrage'); chk('sélecteur : le curseur est dans « Nom du fichier »', await p.evaluate(() => { const i = document.activeElement; return i.tagName === 'INPUT' && i.value === ''; }));
+  await row('Win10_22H2').click(); await clk('Ouvrir'); chk('sélecteur : « Ouvrir » entre dans le dossier sélectionné', await row('sources').count() === 1); await row('sources').dblclick(); await wait(); chk('sélecteur : taille des images', /boot\.wim[\s\S]*\d Ko/.test(await tx())); await clk('Annuler');
+  /* PC-NEUF tout au clavier : F12, Entrée, identifiants, image, disque */
+  await start('wds_droits'); await p.evaluate(() => { const w = SIM_APP.run.W; SIM.steps['wds.grant'](w, { dev: 'SRV-WDS', group: 'Postes', who: 'TOULOUSE\\GG_Deploiement' }); SIM_APP.openDev('PC-NEUF', 'main'); }); await wait(400); await p.locator('.barescr').click(); await p.keyboard.press('F12'); chk('clavier : F12 démarre sur le réseau', await has('Press ENTER', 9000)); await p.keyboard.press('Enter'); await has('Paramètres régionaux', 9000); await p.keyboard.press('Enter'); await wait();
+  await p.keyboard.type('TOULOUSE\\dep-mercier'); await p.keyboard.press('Tab'); await p.keyboard.type('Depl0y#Poste'); await p.keyboard.press('Enter'); chk('clavier : identifiants, puis la liste d’images', await has('Windows 10 Professionnel', 4000)); await wait(); for (let i = 0; i < 4; i++) { await p.keyboard.press('Enter'); await wait(); } chk('clavier : jusqu’au poste installé', await has('Ctrl\\+Alt\\+Suppr|DEP-MERCIER1', 16000)); await shot('clavier');
+  }
+
   if (part(5)) {
   const mc = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await mc.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   const shown = re => q.waitForFunction(s => new RegExp(s, 'i').test((document.querySelector('.barescr') || {}).innerText || ''), re, { timeout: 14000 }).then(() => true, () => false);

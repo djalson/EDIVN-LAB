@@ -40,7 +40,7 @@ L2.poNum = n => { const m = PO_RE.exec(String(n)); return m ? +m[1] : null; };
 const isIosSw = d => !!d && d.kind === 'ios-sw';
 const physPorts = d => Object.keys(d.ports || {}).filter(n => !d.ports[n].logical);
 const typeRank = n => /^Fast/.test(n) ? 0 : /^Gigabit/.test(n) ? 1 : 2;
-const numKey = n => String(n).replace(/^[A-Za-z-]+/, '').split(/[\/.]/).map(Number);
+const numKeys = {}; const numKey = n => numKeys[n] || (numKeys[n] = String(n).replace(/^[A-Za-z-]+/, '').split(/[\/.]/).map(Number));   /* noms de port : peu nombreux, relus à chaque calcul du Spanning Tree */
 const portCmp = (a, b) => { const ra = typeRank(a), rb = typeRank(b); if (ra !== rb) return ra - rb; const x = numKey(a), y = numKey(b); for (let k = 0; k < Math.max(x.length, y.length); k++) if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) - (y[k] || 0); return 0; };
 L2.portCmp = portCmp;
 

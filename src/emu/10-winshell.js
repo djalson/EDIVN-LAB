@@ -108,7 +108,7 @@ W_.tree = function (W, d) {
   dir('C:\\Windows\\System32\\drivers\\etc').files.set('hosts', { size: W_.hostsText(d).length, date: new Date(W.clock.base - 86400000 * 30) });
   if (d.sysfiles) Object.keys(d.sysfiles).forEach(f => { const real = d.sysfiles[f] || f; if (W_.SYSFILES[real]) dir('C:\\Windows\\System32').files.set(f, { size: W_.SYSFILES[real], date: new Date(W.clock.base - 86400000 * 200) }); });   /* exécutables suivis par un incident (chapitre 17) */
   const nt = d.win.ntfs || {}; Object.keys(nt).forEach(ensure);
-  const files = d.win.files || {}; Object.keys(files).forEach(p => { ensure(p); files[p].forEach(f => dir(p).files.set(f, { size: 12288 + U.hash8(p + f).charCodeAt(0) * 211, date: new Date(W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40)) })); });
+  const files = d.win.files || {}; Object.keys(files).forEach(p => { ensure(p); files[p].forEach(f => dir(p).files.set(f, { size: SIM.wds && SIM.wds.sizeOf(d, p + '\\' + f) || 12288 + U.hash8(p + f).charCodeAt(0) * 211, date: new Date(W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40)) })); });
   const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), Object.assign({ size: mem[fp].length, date: memDate(W, d, fp, mem[fp]) }, W_.fileMeta(d, fp))); });
   return T;
 };
@@ -512,11 +512,7 @@ C.mkdir = C.md = (s, a, o, r) => {
   if (!(W_.localRights(s.W, s.d, dp) & 2)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   s.d._rt.userDirs = s.d._rt.userDirs || []; s.d._rt.userDirs.push(p); W_.stampNew(s.W, s.d, p); s.d._rt.userFiles = s.d._rt.userFiles || {}; s.d._rt.userFiles[p + '\\.keep'] = ''; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
 };
-C.del = C.erase = (s, a, o, r) => {
-  const f = W_.normPath(s.cwd, a.filter(x => !/^\//.test(x))[0] || ''); const mem = s.d._rt.userFiles || {}; const k = Object.keys(mem).find(x => lc(x) === lc(f));
-  if (!k) { o.l('Fichier introuvable - ' + f, 'e'); r.ok = false; return; }
-  delete mem[k]; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
-};
+/* del, erase : 16-wds-cmd.js */
 C.copy = (s, a, o, r) => {
   const f = a.filter(x => !/^\//.test(x)).map(x => W_.normPath(s.cwd, x.replace(/^"(.*)"$/, '$1'))); if (!f.length) { o.l('La syntaxe de la commande est incorrecte.', 'e'); r.ok = false; return; }
   const x = s.readFile(f[0]); if (x.err) { o.l(x.err === 'denied' ? 'Accès refusé.' : x.err === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Le fichier spécifié est introuvable.', 'e'); if (x.err === 'denied') o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }

@@ -60,6 +60,9 @@
 .pill.campill { border-color: var(--hc); }
 
 /* fiche d'intervention */
+/* la fiche laisse voir 0,9 s le résultat de la dernière commande (nouvelle adresse, page qui s’ouvre…) avant de le couvrir */
+.overlay.frep { animation: frepin .25s .9s both; }
+@keyframes frepin { from { opacity: 0; } }
 .modal.fmodal { max-width: 760px; width: min(760px, 94vw); }
 .fhead { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
 .fq { margin-top: 16px; }
@@ -82,7 +85,7 @@
 .dcbig { font-weight: 700; font-size: 16px; color: var(--hc); }
 .dcamp.up .dcbig { color: var(--ok); }
 .dfiche.ok { border-color: var(--ok); }
-.dfrow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dfrow { display: grid; grid-template-columns: 96px minmax(0, 1fr); overflow-wrap: anywhere; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .dfko { color: var(--bad); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .dfsum { margin-top: 8px; }
 /* clôture refusée d'un chantier : les objectifs qui restent */

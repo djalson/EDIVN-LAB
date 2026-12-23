@@ -329,7 +329,7 @@ Mission.prototype.close = function () {
   /* cahier de tests à plusieurs preuves : on nomme celles qui manquent encore (champ verifyLabels, même ordre que verify) */
   const miss = [].concat.apply([], todo.map(p => (p.verifyLabels && p.rt.missing || []).map(i => p.verifyLabels[i]).filter(Boolean)));
   if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left: left.length ? left : miss, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : miss.length ? 'Tous les objectifs sont atteints. Il manque encore, dans le cahier de tests :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
-  const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
+  const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : teste avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
 };
 Mission.prototype.giveUp = function () { if (this.state === 'running') this._finish('abandoned', this.status()); return this.result; };

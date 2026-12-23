@@ -60,7 +60,7 @@ ad.resolve = function (W, A, text, kinds, o) {
 ad.candidates = function (W, A, text, kinds, o) {
   const one = ad.resolve(W, A, text, kinds, o); if (one) return [one];
   const t = lc(text.trim()).replace(/^[^\\]+\\/, m => lc(m) === lc(A.netbios) + '\\' ? '' : m); if (!t || /[\\@]/.test(t)) return [];
-  const ks = kinds || ['user', 'group', 'computer']; const names = []; const hit = (...n) => n.some(x => lc(x || '').indexOf(t) === 0);
+  const ks = kinds || ['user', 'group', 'computer']; const names = []; const hit = (...n) => n.some(x => U.plain(x || '').indexOf(U.plain(t)) === 0);   /* l'annuaire ignore la casse et les accents */
   if (ks.indexOf('user') >= 0) A.users.forEach(u => { if (hit(u.name, u.sam)) names.push(u.sam); });
   if (ks.indexOf('group') >= 0) A.groups.forEach(x => { if (hit(x.name)) names.push(x.name); });
   if (ks.indexOf('computer') >= 0) A.computers.forEach(x => { if (hit(x.name)) names.push(x.name); });
@@ -267,8 +267,8 @@ UI.app('aduc', {
       UI.dialog(desk, win, { title: 'Nouvel objet - Unité d’organisation', w: 460, h: 250, body: h('div', h('div', { style: { margin: '2px 0 8px' } }, whereOf(cdn)), UI.w.field('Nom :', nm, { lw: 100 }), UI.w.check('Protéger le conteneur contre une suppression accidentelle', true), err), buttons: [{ label: 'OK', def: true, fn: () => { const n = nm.value.trim(); if (!n) { err.textContent = 'Entrez un nom.'; return false; } const dn = 'OU=' + n + ',' + cdn; if ((A.ous || []).some(x => lc(x.dn) === lc(dn))) { err.textContent = 'Le nom spécifié existe déjà.'; return false; } A.ous.push({ dn, block: false }); changed('AD : unité d’organisation ' + dn + ' créée'); } }, { label: 'Annuler' }] });
     };
     const findDlg = () => {
-      const q = UI.w.text('', { w: 240 }); const res = UI.w.listView({ columns: [{ key: 'name', label: 'Nom', w: 200 }, { key: 'type', label: 'Type', w: 180 }, { key: 'loc', label: 'Dossier', w: 180 }], rows: [], onOpen: r => props(r) }); res.el.style.height = '200px';
-      UI.dialog(desk, win, { title: 'Rechercher des utilisateurs, des contacts et des groupes', w: 640, h: 440, body: h('div', UI.w.field('Nom :', q, { lw: 80 }), UI.w.btn('Rechercher', () => { const s = lc(q.value); const rows = []; [['user', A.users], ['group', A.groups], ['computer', A.computers]].forEach(([k, arr]) => arr.forEach(o => { if (!s || lc(o.name).indexOf(s) >= 0 || (o.sam && lc(o.sam).indexOf(s) >= 0)) rows.push({ kind: k, name: o.name, obj: o, type: typeOf({ kind: k, obj: o }), loc: A.domain + '/' + ad.rdnLabel(o.ou || rootDn) }); })); res.setRows(rows); }), res.el), buttons: [{ label: 'Fermer' }] });
+      const q = UI.w.text('', { w: 240 }); const res = UI.w.listView({ columns: [{ key: 'name', label: 'Nom', w: 200 }, { key: 'type', label: 'Type', w: 180 }, { key: 'loc', label: 'Dossier', w: 180 }], rows: [], onOpen: r => props(r), onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, ctxOf(r)) }); res.el.style.height = '200px';
+      UI.dialog(desk, win, { title: 'Rechercher des utilisateurs, des contacts et des groupes', w: 640, h: 440, body: h('div', UI.w.field('Nom :', q, { lw: 80 }), UI.w.btn('Rechercher', () => { const s = lc(q.value); const rows = []; [['user', A.users], ['group', A.groups], ['computer', A.computers]].forEach(([k, arr]) => arr.forEach(o => { if (!s || lc(o.name).indexOf(s) >= 0 || (o.sam && lc(o.sam).indexOf(s) >= 0)) rows.push({ kind: k, name: o.name, obj: o, type: typeOf({ kind: k, obj: o }), loc: A.domain + '/' + ad.rdnLabel(o.ou || rootDn) }); })); res.setRows(rows); }, { def: true }), res.el), buttons: [{ label: 'Fermer' }] });   /* Entrée lance la recherche ; clic droit sur un résultat : mêmes actions que dans la liste */
     };
 
     /* --- menus --- */

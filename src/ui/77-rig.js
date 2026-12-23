@@ -219,7 +219,7 @@ function netFace(run, d, hook) {
   return h('div.rface', h('div.rfhead', h('b', d.id), h('span.muted', ' ' + (d.model || (d.kind === 'ios-sw' ? 'Commutateur' : d.kind === 'ios-rt' ? 'Routeur' : 'Commutateur non administrable')))), h('div.rfbody', sys, grid, pw));
 }
 function buildNet(run, d) {
-  const info = h('div.rinfo', h('b', d.id), ' — ', N.powered(d) ? h('span.ok', 'sous tension') : h('span.bad', 'hors tension'), ' · cliquez sur un port pour agir sur son câble. Voyant vert : liaison ; orange : port désactivé ou en erreur ; éteint : pas de liaison.');
+  const info = h('div.rinfo', h('b', d.id), ' — ', N.powered(d) ? h('span.ok', 'sous tension') : h('span.bad', 'hors tension'), ' · clique sur un port pour agir sur son câble. Voyant vert : liaison ; orange : port désactivé ou en erreur ; éteint : pas de liaison.');
   return h('div.rig', info, netFace(run, d, null));
 }
 function buildPrinter(run, d) {
@@ -300,7 +300,7 @@ Rig.patchPanel = function (run) {
   const W = run.W; const wrap = h('div.rigwrap.rack'); const st = { pick: null };
   const make = () => {
     UI.clear(wrap);
-    const info = h('div.rinfo', h('b', 'Baie de brassage — Toulouse'), ' · panneau de brassage (prises murales) au-dessus des commutateurs. Cliquez sur une prise puis sur un port libre pour la re-brasser ; clic sur un port occupé pour débrancher / rebrancher son câble.');
+    const info = h('div.rinfo', h('b', 'Baie de brassage — Toulouse'), ' · panneau de brassage (prises murales) au-dessus des commutateurs. Clique sur une prise puis sur un port libre pour la re-brasser ; clic sur un port occupé pour débrancher / rebrancher son câble.');
     const panel = h('div.rpanel', h('div.rcap.big', 'Panneau de brassage'));
     const jacks = h('div.rjacks');
     Object.keys(W.walls).sort().forEach(id => {
@@ -315,7 +315,7 @@ Rig.patchPanel = function (run) {
     panel.append(jacks);
     const sws = Object.keys(W.dev).filter(k => /^SW-T\d/.test(k)).sort().map(k => W.dev[k]);
     const racks = sws.map(sw => h('div.rrackitem', netFace(run, sw, { pick: st.pick, done: () => { st.pick = null; } })));
-    const hint = st.pick ? h('div.rhint', 'Re-brassage de la prise ' + st.pick + ' : cliquez sur un port libre (cadre en pointillés) d’un commutateur.') : null;
+    const hint = st.pick ? h('div.rhint', 'Re-brassage de la prise ' + st.pick + ' : clique sur un port libre (cadre en pointillés) d’un commutateur.') : null;
     wrap.append(h('div.rig', info, panel, hint, h('div.rrack', racks))); keyRig(wrap);
   };
   wrap._make = make; make();
@@ -379,7 +379,7 @@ UI.printerPanel = function (run, devId) {
     const back = () => { if (st.page) { st.page = null; return; } if (st.edit) { st.edit = null; return; } st.msg = ''; st.path.pop(); st.idx = 0; };
     const btn = (t, fn) => h('button.prnb', { on: { click: () => { fn(); draw(); } } }, t);
     const keys = h('div.prnkeys', btn('▲', () => { if (!st.edit && !st.page) st.idx = (st.idx + items.length - 1) % Math.max(1, items.length); }), btn('▼', () => { if (!st.edit && !st.page) st.idx = (st.idx + 1) % Math.max(1, items.length); }), btn('OK', open), btn('Retour', back));
-    root.append(h('div.prnbody', h('div.prnhead', h('b', d.model || 'Imprimante'), h('span.muted', ' ' + d.id)), lcd, keys, h('div.muted', { style: { marginTop: '8px' } }, 'Panneau de commande : navigation avec ▲ ▼, validation avec OK. Pour agir sur le câble ou l’alimentation, utilisez « Poste physique » en haut.')));
+    root.append(h('div.prnbody', h('div.prnhead', h('b', d.model || 'Imprimante'), h('span.muted', ' ' + d.id)), lcd, keys, h('div.muted', { style: { marginTop: '8px' } }, 'Panneau de commande : navigation avec ▲ ▼, validation avec OK. Pour agir sur le câble ou l’alimentation, utilise « Poste physique » en haut.')));
   };
   draw(); run.on('world', () => { if (root.isConnected) draw(); });
   return root;

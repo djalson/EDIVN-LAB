@@ -74,6 +74,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **evt-gp-1129** — Échec du traitement de la stratégie de groupe en raison de l’absence de connectivité réseau vers un contrôleur de domaine. (35-ad.js)
 - **evt-gp-1502** — Le traitement de la stratégie de groupe de l’ordinateur / de l’utilisateur a réussi. (35-ad.js)
 - **evt-gui** — Observateur d’événements : arborescence, colonnes, volet Détail et libellés des actions reconstitués (version française) ; noms des journaux d’applications et de services (DHCP-Server, DNS Server, GroupPolicy) à vérifier par capture.
+- **evt-mot-cle-audit** — Journal Sécurité : colonne « Mots clés » et valeurs « Succès de l’audit » / « Échec de l’audit » ; le libellé français de l’échec est reconstitué. Dans Événements transférés, la vraie console affiche « Information » en Niveau : le simulateur y montre succès ou échec, plus utile. (60-app-svc-evt.js)
 - **evt-sec-4724** — 4724 : première phrase relevée sur un Windows Server 2022 français (compte rendu de TP) ; disposition des champs réduite à l’essentiel.
 - **evt-sec-accounts** — Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français.
 - **explorer-ui** — Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture.
@@ -296,6 +297,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ps-install-feature-client** — Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client. (15-ad-repl-cmd.js)
 - **ps-install-feature-unknown** — Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : … (15-ad-repl-cmd.js)
 - **ps-missing-param** — Paramètre attendu et absent : - … (13-powershell.js)
+- **ps-needarg** — PowerShell demanderait ici, ligne par ligne, la valeur de … (16-wds-cmd.js)
 - **ps-netadapter-admin** — Enable-NetAdapter / Disable-NetAdapter : Enable s’exécute sans invite, Disable demande confirmation sans -Confirm:$false (voir ps-confirm) ; Get-NetAdapter affiche « Disabled » pour une carte désactivée (LinkSpeed 0 bps) — à confirmer par capture.
 - **ps-netconnectionprofile** — Get-NetConnectionProfile : nom du réseau affiché quand le domaine n’est pas détecté (« Réseau ») et valeurs IPv4Connectivity / IPv6Connectivity reconstitués ; à vérifier par capture.
 - **ps-newadcomputer-exists** — Le compte spécifié existe déjà (13-powershell.js)
@@ -378,6 +380,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **wds-netsetup** — C:\Windows\debug\NetSetup.LOG : forme des lignes « NetpDoDomainJoin », « Machine », « Domain », « Account », « status: 0x… » d’après des journaux publiés par Microsoft ; journal réduit aux lignes utiles.
 - **wds-reminst-comment** — Partage des services de déploiement Windows (38-wds.js)
 - **wds-roles-wizard** — Gestionnaire de serveur, « Ajouter des rôles et des fonctionnalités » : assistant réduit au choix du rôle ; seul le rôle WDS y est simulé. Étapes et libellés reconstitués.
+- **wds-sizes** — Tailles des fichiers .wim et Res.rwm : ordres de grandeur plausibles, pas des relevés.
 - **wds-sysvol** — Le volume sélectionné est aussi le volume système Windows. Il est recommandé de placer le dossier d’installation à distance sur un autre volume. (69b-wds-console.js)
 - **wdsutil-opt60** — Le service DHCP n’est pas installé sur ce serveur : l’option 60 n’a de sens que si DHCP et WDS sont sur la même machine. (16-wds-cmd.js)
 - **wdsutil-output** — wdsutil : bannière, titres de /Get-Server /Show:Config, « La commande s’est terminée correctement. » et messages d’erreur traduits de l’anglais ; /Show:Config réduit aux rubriques que le simulateur calcule.

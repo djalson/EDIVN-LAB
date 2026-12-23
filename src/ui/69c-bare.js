@@ -22,7 +22,7 @@ function BareSurface(run, devId) {
   this.main = h('div.cmain', this.scr, this.over, h('div.barebar', this.bNet, this.bF10, this.hint));
   this.frame = UI.Frame(run, devId, this.main, { icon: 'pc', subtitle: this.d.model || 'Poste nu', mainLabel: 'Écran', onShow: () => self.focus() }); this.el = this.frame.el;
   this.tok = 0; this.was = N.powered(this.d); this.term = null; this.onWorld = () => self.update(); run.on('world', this.onWorld);
-  this.scr.addEventListener('keydown', e => { if (e.key === 'F10' && e.shiftKey) { e.preventDefault(); self.shell(); return; } if (e.target !== self.scr) return; if (self.keys && self.keys[e.key]) { e.preventDefault(); self.keys[e.key](); } });
+  this.scr.addEventListener('keydown', e => { if (e.key === 'F10' && e.shiftKey) { e.preventDefault(); self.shell(); return; } if (e.key === 'F12' && !self.termEl) { e.preventDefault(); if (!self.bNet.disabled) self.netboot(); return; } if (e.target !== self.scr) return; if (self.keys && self.keys[e.key]) { e.preventDefault(); self.keys[e.key](); } });
   if (this.d.bare.os) this.oobe(); else this.idle(); this.update();
 }
 UI.BareSurface = BareSurface;
@@ -68,7 +68,8 @@ P.load = function (px, b) {
 };
 
 /* ------------------------------------------------------------------ 3. Windows PE et client WDS */
-P.box = function (title, body, buttons, o) { this.set(h('div.pe', h('div.pebox', h('div.peh', title), h('div.peb', body), buttons ? h('div.pef', buttons) : null)), Object.assign({ f10: { oobe: false, nic: true } }, o || {})); };
+P.box = function (title, body, buttons, o) { this.set(h('div.pe', h('div.pebox', h('div.peh', title), h('div.peb', body), buttons ? h('div.pef', buttons) : null)), Object.assign({ f10: { oobe: false, nic: true } }, o || {}));
+  const first = this.scr.querySelector('.peli') || this.scr.querySelector('.pef button'); if (first) first.focus({ preventScroll: true }); };   /* tout l'assistant se suit au clavier, comme le vrai */
 const btn = (label, fn, def, act) => { const b = UI.w.btn(label, fn, { def }); if (act) b.dataset.act = act; return b; };
 P.pe = function (px, b) {
   const self = this; const pe = WD.winpe(this.W, this.devId, px.server, b.name); const st = { px, b }; const T = 'Installation de Windows'; const reboot = btn('OK', () => self.netboot(), true, 'reboot');
@@ -82,9 +83,9 @@ P.pe = function (px, b) {
   this.box('Services de déploiement Windows', h('div', UI.w.field('Paramètres régionaux :', loc, { lw: 190 }), UI.w.field('Clavier ou méthode d’entrée :', kb, { lw: 190 })), btn('Suivant', () => self.ask(st), true, 'next'), { hint: 'Windows PE démarré depuis ' + px.server + '.' });
 };
 P.ask = function (st, msg) {
-  const self = this, srv = this.W.d(st.px.server); const u = UI.w.text(st.user || '', { w: 260 }), p = UI.w.text('', { w: 260, password: true }); const go = () => { st.user = u.value.trim(); st.pwd = p.value; self.login(st); };
+  const self = this, srv = this.W.d(st.px.server); const u = UI.w.text(st.user || '', { w: 260 }), p = UI.w.text('', { w: 260, password: true }); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] }); const go = () => { vf.submit(); st.user = u.value.trim(); st.pwd = p.value; self.login(st); };
   [u, p].forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } })); u.dataset.f = 'user'; p.dataset.f = 'pwd';
-  this.box('Connexion à ' + srv.name, h('div', h('p', 'Entrez les informations d’identification d’un compte du domaine autorisé à installer Windows.'), UI.w.field('Nom d’utilisateur :', u, { lw: 140 }), UI.w.field('Mot de passe :', p, { lw: 140 }), h('div.muted', 'Exemple : TOULOUSE\\nom'), h('div.peerr', msg || '')), btn('OK', go, true, 'login'));
+  this.box('Connexion à ' + srv.name, h('div', h('p', 'Entrez les informations d’identification d’un compte du domaine autorisé à installer Windows.'), UI.w.field('Nom d’utilisateur :', u, { lw: 140 }), UI.w.field('Mot de passe :', p, { lw: 140 }), vf.btn, h('div.muted', 'Exemple : TOULOUSE\\nom'), h('div.peerr', msg || '')), btn('OK', go, true, 'login'));
   (st.user ? p : u).focus();
 };
 P.login = function (st) {
@@ -96,10 +97,10 @@ P.pick = function (st) {
   if (!st.list.length) { this.act('Écran de ' + this.devId + ' : aucune image proposée à ' + st.user, { kind: 'read' }); this.box(T, h('div', h('div.pelist'), h('p', { style: { marginTop: '10px' } }, U.av('bare-noimages', 'Aucune image d’installation n’est disponible pour cet utilisateur.'))), btn('Changer d’utilisateur', () => self.ask(st), true, 'back')); return; }
   if (st.auto) { const x = st.list.find(y => y.name.toLowerCase() === String(st.auto.image || '').toLowerCase()); if (x) { st.im = x; this.install(st); return; } }
   let cur = null; const next = btn('Suivant', () => { if (cur) { st.im = cur; self.disk(st); } }, true, 'next'); next.disabled = true;
-  const rows = st.list.map(x => { const r = h('button.peli', { 'data-img': x.name, on: { click: () => { cur = x; rows.forEach(y => y.classList.toggle('on', y === r)); next.disabled = false; }, dblclick: () => next.click() } }, h('span', x.name), h('span', 'x64'), h('span', x.group)); return r; });
+  const rows = st.list.map(x => { const r = h('button.peli', { 'data-img': x.name, on: { click: e => { cur = x; rows.forEach(y => y.classList.toggle('on', y === r)); next.disabled = false; if (e.detail === 0) next.focus({ preventScroll: true }); }, dblclick: () => next.click() } }, h('span', x.name), h('span', 'x64'), h('span', x.group)); return r; });
   this.box(T, h('div', h('div.pelist', rows), h('p.muted', { style: { marginTop: '8px' } }, st.list.length + ' image(s) proposée(s) à ' + st.user)), next);
 };
-P.disk = function (st) { const self = this; this.box('Où souhaitez-vous installer Windows ?', h('div', h('div.pelist', h('button.peli.on', h('span', 'Lecteur 0 Espace non alloué'), h('span', this.d.bare.disk + ' Go')))), btn('Suivant', () => self.install(st), true, 'next')); };
+P.disk = function (st) { const self = this; this.box('Où souhaitez-vous installer Windows ?', h('div', h('div.pelist', h('button.peli.on', { on: { click: () => self.scr.querySelector('.pef button').focus({ preventScroll: true }) } }, h('span', 'Lecteur 0 Espace non alloué'), h('span', this.d.bare.disk + ' Go')))), btn('Suivant', () => self.install(st), true, 'next')); };
 
 /* ------------------------------------------------------------------ 4. installation puis premier démarrage */
 P.install = function (st) {

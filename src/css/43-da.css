@@ -145,6 +145,7 @@
 .v3ui .cnode:hover:not([disabled]) { transform: translateY(-3px); border-color: color-mix(in srgb, var(--hc) 60%, var(--line)); }
 .v3ui .cnode.lock { opacity: .72; } .v3ui .cnode.lock .cnart { opacity: .42; }
 .chart { display: block; width: min(62%, 330px); height: auto; margin: -14px auto -6px; }
+@media (max-height: 820px) and (min-width: 621px) { .chart { width: min(42%, 220px); margin: -30px auto -10px; } .modal.chmodal { padding-top: 12px; } }
 .chdi3 { width: 44px; height: 44px; margin: -6px; display: block; }
 /* niveaux, modes et incidents : objets 3D */
 .v3ui .htutoi:has(.htuto3) { border: 0; background: none; padding: 0; } .htuto3 { width: 52px; height: 52px; display: block; }
@@ -187,6 +188,7 @@
 .v3ui .side { background: color-mix(in srgb, var(--panel) 72%, transparent); border-right: 1px solid color-mix(in srgb, var(--hv) 30%, var(--line)); }
 .v3ui .side .card { background: linear-gradient(var(--da-glass2), var(--da-glass2)) padding-box, var(--da-rim) border-box; box-shadow: none; flex: 0 0 auto; }
 .v3ui .ticket .subject { font-size: 15px; }
+.tkpt { display: grid; grid-template-columns: 1.7em 1fr; margin-top: 6px; } .tksec { margin-top: 12px; font-weight: 700; } .tkpt + .tkl { margin-top: 8px; }
 .v3ui .hintbox { border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); }
 .v3ui .stage > .tabs { background: color-mix(in srgb, var(--panel) 72%, transparent); }
 .v3ui .stage > .tabs .tab.on { background: color-mix(in srgb, var(--hv) 24%, var(--bg)); border-color: color-mix(in srgb, var(--hv) 55%, var(--line)); box-shadow: inset 0 2px 0 var(--hc); }

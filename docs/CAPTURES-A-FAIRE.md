@@ -2,7 +2,7 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**394 entrées** — 89 Debian 13 · 27 Cisco IOS · 38 pfSense · 59 Windows Server · 70 Windows · 22 Windows Client · 13 Observateur d'événements · 76 Autre.
+**397 entrées** — 89 Debian 13 · 27 Cisco IOS · 38 pfSense · 59 Windows Server · 71 Windows · 22 Windows Client · 14 Observateur d'événements · 77 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
@@ -247,7 +247,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `wf-gui-limits` | Pare-feu avancé : règles de programme, personnalisées, de sécurité de connexion, analyse, filtrage par profil/groupe et export non simulés ; règles sortantes listées sans création. |
 | `winpe-shell` | Console de Windows PE (Maj+F10) : invite X:\Sources>, carte présentée par ipconfig et textes français reconstitués ; seules ipconfig, ping, type, dir, cls, wpeutil et exit y répondent dans le simulateur. |
 
-## Windows — ligne de commande / PowerShell (70)
+## Windows — ligne de commande / PowerShell (71)
 
 cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Windows Server 2022 et Windows 10 en français.
 
@@ -301,6 +301,7 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `ps-install-feature-client` | Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client. (15-ad-repl-cmd.js) |
 | `ps-install-feature-unknown` | Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : … (15-ad-repl-cmd.js) |
 | `ps-missing-param` | Paramètre attendu et absent : - … (13-powershell.js) |
+| `ps-needarg` | PowerShell demanderait ici, ligne par ligne, la valeur de … (16-wds-cmd.js) |
 | `ps-netadapter-admin` | Enable-NetAdapter / Disable-NetAdapter : Enable s’exécute sans invite, Disable demande confirmation sans -Confirm:$false (voir ps-confirm) ; Get-NetAdapter affiche « Disabled » pour une carte désactivée (LinkSpeed 0 bps) — à confirmer par capture. |
 | `ps-netconnectionprofile` | Get-NetConnectionProfile : nom du réseau affiché quand le domaine n’est pas détecté (« Réseau ») et valeurs IPv4Connectivity / IPv6Connectivity reconstitués ; à vérifier par capture. |
 | `ps-newadcomputer-exists` | Le compte spécifié existe déjà (13-powershell.js) |
@@ -353,7 +354,7 @@ Poste Windows 10 en français — capture de l'écran de connexion et des boîte
 | `win-sysfile-size` | Taille des fichiers cmd.exe, Utilman.exe et sethc.exe de Windows 10 22H2 : valeurs indicatives, à relever sur une vraie machine (dir C:\Windows\System32\utilman.exe). |
 | `win-ui-texts` | Libellés de l’interface Windows reproduits de mémoire (boîtes UAC, Exécuter, menu Démarrer, info-bulles réseau) : à vérifier par capture (Windows 10 22H2 / Server 2022 en français). |
 
-## Observateur d'événements (Event ID) (13)
+## Observateur d'événements (Event ID) (14)
 
 Observateur d'événements — pour chaque ID : journal, source, niveau, texte exact du message en français.
 
@@ -367,13 +368,14 @@ Observateur d'événements — pour chaque ID : journal, source, niveau, texte e
 | `evt-gp-1058` | Le traitement de la stratégie de groupe a échoué. Windows n’a pas pu accéder au fichier \\ … (35-ad.js) |
 | `evt-gp-1129` | Échec du traitement de la stratégie de groupe en raison de l’absence de connectivité réseau vers un contrôleur de domaine. (35-ad.js) |
 | `evt-gp-1502` | Le traitement de la stratégie de groupe de l’ordinateur / de l’utilisateur a réussi. (35-ad.js) |
+| `evt-mot-cle-audit` | Journal Sécurité : colonne « Mots clés » et valeurs « Succès de l’audit » / « Échec de l’audit » ; le libellé français de l’échec est reconstitué. Dans Événements transférés, la vraie console affiche « Information » en Niveau : le simulateur y montre succès ou… |
 | `evt-sec-4724` | 4724 : première phrase relevée sur un Windows Server 2022 français (compte rendu de TP) ; disposition des champs réduite à l’essentiel. |
 | `evt-sec-accounts` | Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français. |
 | `l2sec-srcbind` | « ip source binding MAC vlan N IP interface X » : syntaxe de la documentation Cisco ; position de la ligne dans le running-config reconstituée. |
 | `rig-osd` | Menu OSD de l’écran : libellés génériques (Luminosité, Contraste, Source d’entrée, Langue, Réinitialiser) et noms de sources (DisplayPort, HDMI 1, HDMI 2, VGA) ; les menus réels varient selon le constructeur — à vérifier si un modèle précis doit être imité. |
 | `wsim-ui` | Assistant Gestion d’installation (WSIM) : menus et volets reconstitués. Le message « Le fichier image spécifié ne contenait pas de section ressource » vient du compte rendu WDS ; la liste des composants est abrégée et leur édition n’est pas simulée (le fichier… |
 
-## Autre (à ranger) (76)
+## Autre (à ranger) (77)
 
 | Tag | À confirmer |
 |---|---|
@@ -453,3 +455,4 @@ Observateur d'événements — pour chaque ID : journal, source, niveau, texte e
 | `wds-join-text` | Codes de jonction 1326 (0x52e), 1355 (0x54b) et 8557 (0x216d) : numéros exacts ; textes français de 1355 et 8557 reconstitués. |
 | `wds-netsetup` | C:\Windows\debug\NetSetup.LOG : forme des lignes « NetpDoDomainJoin », « Machine », « Domain », « Account », « status: 0x… » d’après des journaux publiés par Microsoft ; journal réduit aux lignes utiles. |
 | `wds-reminst-comment` | Partage des services de déploiement Windows (38-wds.js) |
+| `wds-sizes` | Tailles des fichiers .wim et Res.rwm : ordres de grandeur plausibles, pas des relevés. |

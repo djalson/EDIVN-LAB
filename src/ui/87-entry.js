@@ -229,7 +229,7 @@ E.show = function (app, opts) {
   el.classList.add(phase === 'start' ? 'en-start' : 'en-cine'); if (first) el.classList.add('en-first'); if (edit) el.classList.add('en-edit'); if (still) el.classList.add('en-still');
   el.classList.toggle('en-hasp', hasLooks);
   doc.body.appendChild(el);
-  if (!edit) doc.documentElement.classList.add('en-over');   /* les animations de l'accueil, dessous, attendent la fin de l'entrée */
+  if (!edit) doc.documentElement.classList.add('en-over', 'en-hide');   /* l'accueil, dessous : animations en attente, et masqué jusqu'au fondu (même recouvert, le navigateur l'assemblait à chaque image) */
   if (app && app.root) app.root.inert = true;   /* le jeu dessous (construit pendant la cinématique) n'est ni focalisable ni lu tant que l'entrée est ouverte */
 
   /* ---------- panneau de personnalisation : groupes radio (sweat, teint, cheveux), pastilles et vignettes ---------- */
@@ -362,7 +362,7 @@ E.show = function (app, opts) {
     try { app.home(); const sr = app.root && app.root.querySelector('.screen.home'); if (sr) sr.classList.add('posed'); } catch (e) { if (typeof console !== 'undefined') console.error(e); }
   };
   let lastSig = null;   /* look au moment de quitter « Commencer » */
-  function cleanup() { clearTimeout(preT); doc.documentElement.classList.remove('en-over'); cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey, true); }
+  function cleanup() { clearTimeout(preT); doc.documentElement.classList.remove('en-over', 'en-hide'); cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey, true); }
   /* fast : fondu court (Passer, images indisponibles, mouvement réduit) ; sinon : le fondu a déjà eu lieu pendant la cinématique */
   function leave(o) {
     if (done) return; done = true; phase = 'out'; markSeen(); cleanup(); home(); if (UI.resume && !edit) UI.resume.ask(app);
@@ -550,6 +550,7 @@ E.show = function (app, opts) {
     const st = p >= 1 ? 'Session ouverte' : 'Connexion en cours'; if (st !== lastSt) { status.textContent = st; lastSt = st; }
     if (!homeBuilt && ct >= T.home) home();
     E.cineS = { lg: +lg.style.opacity, bar: ease((ct - T.on) / 0.3) * (1 - ease((ct - T.f0) / ((T.end - T.f0) * 0.5))), p }; if (gl) { gl.setStatus(st); vig.style.opacity = (1 - Math.min(1, u * 1.6)).toFixed(3); if (portrait) el.style.setProperty('--hs', Math.round(hs0 + (vh * 1.6 - hs0) * Math.min(1, u * 2.5)) + 'px'); } else zoomTo(u, 1 - u);
+    if (ct > T.f0 - 0.2 && !shown) { shown = true; doc.documentElement.classList.remove('en-hide'); }   /* l'accueil est peint juste avant de transparaître */
     el.style.opacity = (1 - ease((ct - T.f0) / (T.end - T.f0))).toFixed(3);
     E.cineT = ct; E.cineU = u;
     if (ct >= T.end) leave({ instant: true });
@@ -574,7 +575,7 @@ E.show = function (app, opts) {
 
 
   /* ---- boucle d'animation (< 4 ms par image, en pause quand l'onglet est caché) : avatar, courbes, parallaxe ou cinématique ---- */
-  let lastSide = 0, odd = false, drawn = 0;
+  let shown = false, lastSide = 0, odd = false, drawn = 0;
   function tick(now) {
     raf = 0; if (done || !visible) return;
     const s0 = performance.now(); if (!t0) { t0 = now; last = now; }

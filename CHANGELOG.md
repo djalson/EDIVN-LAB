@@ -1,5 +1,21 @@
 # Historique des versions
 
+## Non publié — chapitre 15 joué en entier à l'écran
+
+### Corrigé
+- **Note plus juste** : créer puis supprimer le compte de test demandé par un ticket ne coûte plus rien, les étapes intermédiaires d'une GPO ne comptent plus comme de fausses manipulations. La règle « ajout à un groupe à privilèges », qui ne se déclenchait jamais, fonctionne.
+- **Clôture refusée** : le message nomme la demande arrivée en cours de route quand c'est elle qui reste ouverte. Le ticket du filtre trop étroit demande exactement ce que sa clôture exige.
+- **`runas` est une vraie ouverture de session** : événements 4624 et 4625, compteur de verrouillage, codes d'erreur.
+- **Filtre d'abonnement** : les plages d'ID (`EventID >= 4727 and EventID <= 4730`) sont comprises ; les autres filtres XPath sont annoncés comme non gérés au lieu d'être ignorés.
+- **Sélecteur d'objets** : le début du nom suffit, sans accent ; si plusieurs objets correspondent, la liste est proposée.
+- **Journal Sécurité** : colonne « Mots clés », vraie catégorie de la tâche, `LevelDisplayName` « Information » ; un événement transféré garde le nom de son journal d'origine.
+- `gpresult /r` met la GPO qui l'emporte en tête ; `whoami /groups` ne liste plus le compte lui-même ; `Test-NetConnection` affiche le ping ; `Get-ADUser` connaît `BadLogonCount`.
+- **Clavier** : il revient à la fenêtre parente quand une boîte se ferme, et au terminal quand on revient sur l'onglet d'une machine.
+- Fenêtres : colonnes et arbres assez larges (GPMC, Observateur d'événements, Services, abonnements), dossiers de l'éditeur de GPO parcourus sans erreur, fiche de fin sans débordement.
+
+### Tests
+- `tests/chantier-15.js` (note, plages d'ID, sorties), `tests/ui/chantier-15.js` (clavier, champ grisé, sélecteur), `tests/events.js` (message de clôture).
+
 ## Non publié — Active Directory à la souris, chapitre 13 joué à l'écran
 
 ### Nouveau
@@ -65,6 +81,18 @@
 - **Un poste nu, PC-NEUF** : démarrage PXE en UEFI (codes PXE-E12, E16 et E18 calculés depuis l'état du réseau), Windows PE, connexion, choix de l'image, installation, jonction, invite Maj+F10 (`ipconfig`, `type C:\Windows\debug\NetSetup.LOG`…).
 - **Console WDS** (configuration, images de démarrage et d'installation, groupes, pilotes, propriétés du serveur, export) et **Assistant Gestion d'installation** (WSIM, catalogue seulement). Le Gestionnaire de serveur sait ajouter le rôle.
 - Commandes émulées : `wdsutil`, une vingtaine d'applets WDS, `Get-WindowsImage`, `Get-WindowsFeature`, `Copy-Item`, `Remove-DhcpServerv4OptionValue`, `reg query/add/delete`. `dir`, `type` et `cd` acceptent un chemin réseau, avec les droits de partage et NTFS de la session ouverte.
+
+- `Remove-Item` et `del` suppriment vraiment un fichier (dossier, joker : annoncés non gérés) ; l'Explorateur aussi. `Get-ChildItem` accepte `-Recurse`, `-Filter`, `-Include`, `-File`, `-Directory` et un joker.
+- Le mot de passe du technicien `dep-mercier` est dans Identifiants, et le coffre-fort remplit l'écran de connexion de Windows PE.
+
+### Corrigé après avoir joué le chapitre à l'écran (mise en place, 11 pannes, examen)
+- PC-NEUF : tout l'assistant se suit au clavier (F12, Entrée, Tab) ; `cd` puis `type NetSetup.LOG` marche ; une commande réelle est annoncée non gérée au lieu d'être inconnue.
+- Explorateur et Bloc-notes : un fichier s'ouvre par un chemin réseau, son enregistrement vérifie les droits, le texte s'ouvre en haut.
+- Plan d'adressage : pendant la mise en place, il montre l'état de départ et ne donne plus la réponse (second relais).
+- Console WDS : « Sécurité… » ouvre le bon onglet, le sélecteur de fichier montre les tailles et entre dans le dossier sélectionné, l'arbre n'est plus coupé.
+- Fichiers d'image : tailles crédibles (`Res.rwm` pèse plusieurs Go, le `.wim` d'un groupe quelques Ko), ce qui rend la panne `wds_catalogue` lisible ; dates cohérentes avec les tickets.
+- Utilisateurs et ordinateurs AD : Entrée lance la recherche, clic droit sur un résultat.
+- Carte : la maquette 3D ne chevauche plus la zone « Atelier ».
 
 ### Modifié
 - `icacls` affiche les droits hérités de toute la chaîne de dossiers parents.
@@ -168,6 +196,7 @@
 - **« Jouer » répond tout de suite** : l'accueil est préparé d'avance, l'arrivée passe de 5 à 3,4 secondes (1,9 aux visites suivantes) et l'accueil est déjà en place quand l'entrée s'efface.
 - **Queue, Carré, Long et Chignon refaits** en vraies mèches. Une seule pose d'avant-bras au lieu de quatre : 142 images d'avatar au lieu de 372.
 - Animations d'apparition des écrans raccourcies de moitié. La question « Ticket interrompu » ne s'affiche plus par-dessus l'écran d'entrée.
+- **Cahier des charges** des mises en place présenté point par point dans le ticket ; la fiche de chantier tient en entier sur un écran de 768 pixels de haut.
 - **Relevé d'images par seconde** dans « Outils et options » (ou `#fps`), avec un bouton pour le copier. Les thèmes se choisissent sur une vignette du jeu.
 
 ### Direction artistique 3D sur tout le jeu

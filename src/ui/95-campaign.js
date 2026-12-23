@@ -65,7 +65,7 @@ UC.chantier = function (app, n, then) {
     h('p.chstory', ch.story),
     devs.length ? [h('h3', n === 1 ? 'Ton périmètre' : 'Nouveau dans ton périmètre'), h('div.chdevs', devs)] : [h('h3', 'Ton périmètre'), h('p.muted', 'Aucun nouvel équipement : tu approfondis ceux que tu connais déjà.')],
     h('h3', 'Au programme'), h('ul.chlearn', ch.learn.map(x => h('li', x))),
-    h('div.chgoal', st.setup ? [h('b', 'La mise en place'), ', puis '] : null, h('b', plural(st.need, 'ticket') + ' validé' + (st.need > 1 ? 's' : '')), ' puis l’examen ', h('span.muted', '(' + Game.PASS + ' / 100 ou plus)')));
+    h('div.chgoal', st.setup ? [h('b', 'La mise en place'), ', puis '] : null, h('b', plural(st.need, 'ticket') + ' validé' + (st.need > 1 ? 's' : '')), (st.setup ? ', puis' : ' puis') + ' l’examen ', h('span.muted', '(' + Game.PASS + ' / 100 ou plus)')));
   const mm = UI.modal(ch.title, body, [{ label: then ? 'C’est parti' : 'Fermer', primary: true, fn: then || null }]);
   mm.el.classList.add('chmodal'); return mm;
 };
