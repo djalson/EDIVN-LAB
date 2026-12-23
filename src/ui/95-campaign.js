@@ -12,7 +12,7 @@ const randomSeed = () => String(Math.floor(Math.random() * 900000000) + 10000000
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 /* libellé « Chapitre n / 11 » ; un chapitre de sécurisation (docs/CHANTIERS.md) n'est pas compté dans les 11 */
-const chLabel = n => C.isExt && C.isExt(n) ? 'Sécurisation · chapitre ' + n + (C.chapter(n).pilot ? ' (pilote)' : '') : 'Chapitre ' + n + ' / ' + C.last();
+const chLabel = n => C.isExt && C.isExt(n) ? 'Sécurisation · chapitre ' + n : 'Chapitre ' + n + ' / ' + C.last();
 const nodeOf = id => { for (const sid of Object.keys(UI.SITES)) { const n = UI.SITES[sid].nodes.find(x => x[0] === id); if (n) return { type: n[3], sub: n[4], site: UI.SITES[sid].label }; } return { type: 'pc', sub: '', site: '' }; };
 
 /* ------------------------------------------------------------------ lancement */
@@ -125,7 +125,7 @@ UC.campPane = function (app, redraw) {
   const ext = (S.ext || []).length ? [h('div.cpatht', 'Sécurisation'), h('div.cpath.cpathx', { 'aria-label': 'Chapitres de sécurisation' }, S.ext.map(c => {
     const cls = (c.done ? '.done' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
     return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : lockWhy(c.n), on: { click: () => { app.campSel = c.n; redraw(); } } },
-      thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
+      thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
   }))] : [];
   return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. ' + (next ? 'La suite : le parcours Sécurisation, chapitre ' + next.n + ' « ' + next.ch.title + ' ».' : 'Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.')) : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);
 };
@@ -148,7 +148,7 @@ UC.dutyPane = function (app, parts, prof) {
 /* ------------------------------------------------------------------ ticket : critère de clôture, toujours affiché */
 UC.verifBox = function (m) {
   const texts = []; m.parts.forEach(p => { const t = SIM.report.closeText(p); if (texts.indexOf(t) < 0) texts.push(t); });
-  return texts.map(t => h('div.verif', h('b', 'Pour clôturer : '), t));
+  return texts.map(t => h('div.verif', h('b', 'Pour clôturer : '), UI.typo(t)));
 };
 
 /* ------------------------------------------------------------------ fiche d'intervention (ticket résolu, avant le débrief) */

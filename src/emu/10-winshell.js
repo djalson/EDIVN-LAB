@@ -367,7 +367,7 @@ W_.apps = {
   notepad: 'notepad', mstsc: 'mstsc', explorer: 'explorer', services: 'services', eventvwr: 'eventvwr', taskschd: 'taskschd', dsa: 'aduc', dhcpmgmt: 'dhcp', dnsmgmt: 'dns', gpmc: 'gpmc', wf: 'wf', inetmgr: 'iis', ncpa: 'ncpa', inetcpl: 'inetcpl',
   compmgmt: 'compmgmt', lusrmgr: 'lusrmgr', taskmgr: 'taskmgr', control: 'control', devmgmt: 'devmgmt', diskmgmt: 'diskmgmt', certlm: 'certlm', gpedit: 'gpedit', msinfo32: 'msinfo', mmc: 'mmc',
   'server-manager': 'servermgr', servermanager: 'servermgr', msedge: 'browser', iexplore: 'browser', chrome: 'browser', firefox: 'browser', openvpn: 'openvpn', 'openvpn-gui': 'openvpn', putty: 'putty', regedit: 'regedit',
-  powershell_ise: 'ise', domain: 'domain', 'domain.msc': 'domain', dsac: 'aduc', 'dnsmgmt.msc': 'dns', 'dsa.msc': 'aduc'
+  powershell_ise: 'ise', domain: 'domain', 'domain.msc': 'domain', dsac: 'dsac', 'dnsmgmt.msc': 'dns', 'dsa.msc': 'aduc'
 };
 
 /* ------------------------------------------------------------------ complétion */

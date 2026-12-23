@@ -1,5 +1,5 @@
 /* ============================================================================
-   Chapitre 13 (pilote) : le moindre privilège. Voir docs/CHANTIERS.md.
+   Chapitre 13 : le moindre privilège. Voir docs/CHANTIERS.md.
    Contrôles :
      A. isolation : le parcours de sécurisation n'entre dans AUCUN tirage d'origine, les chapitres 1 à 11 sont inchangés ;
      B. campagne : ouverture après la campagne, mise en place d'abord, examen, enregistrement ;

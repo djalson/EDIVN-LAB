@@ -34,9 +34,11 @@ R.neighbours = function (inst, excludeIds, seed) {
     if (C && d.vary) F.variantCombos(d, 12).forEach(c => { const j = F.instantiate(d, seed + '|' + d.id, c); const n = C.devsOf(j).filter(x => devs.indexOf(x) >= 0).length; if (n > dv) { i = j; dv = n; } });
     const shared = (d.skills || []).filter(s => mine.indexOf(s) >= 0).length;
     const ch = C ? C.faultChapter(d) : 0;
-    rows.push({ inst: i, score: shared * 3 + dv * 2 + (ch === myCh ? 2 : ch < myCh ? 1 : -4) - Math.abs((d.level || 1) - (inst.level || 1)) * 0.5 });
+    rows.push({ inst: i, later: ch > myCh ? 1 : 0, score: shared * 3 + dv * 2 + (ch === myCh ? 2 : ch < myCh ? 1 : -4) - Math.abs((d.level || 1) - (inst.level || 1)) * 0.5 });
   });
-  rows.sort((a, b) => b.score - a.score || (a.inst.id < b.inst.id ? -1 : 1));
+  /* parcours de sécurisation : une cause d'un chapitre à venir ne sert de fausse réponse que s'il n'y a pas assez de pannes déjà au programme */
+  const tier = (inst.def || inst).track && rows.filter(r => !r.later).length >= R.CHOICES - 1;
+  rows.sort((a, b) => (tier ? a.later - b.later : 0) || b.score - a.score || (a.inst.id < b.inst.id ? -1 : 1));
   return rows.map(r => r.inst);
 };
 /* Critère de clôture affiché dans le ticket (« Pour clôturer : … ») : celui que la panne déclare (verifyText), sinon le critère par défaut

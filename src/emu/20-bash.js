@@ -431,6 +431,7 @@ LxShell.prototype.complete = function (buf) {
 
 /* ------------------------------------------------------------------ éditeur (nano / vi) */
 LxShell.prototype.openEditor = function (editor, file, r, o) {
+  this.editAs = this.euser();
   const abs = this.abs(file); const d = this.d; const resolved = LX.resolve(d, abs); const n = d.fs[resolved];
   if (n && n.t === 'd') { o.l(editor === 'nano' ? 'nano: ' + file + ' is a directory' : '"' + file + '" is a directory', 'e'); r.status = 1; return; }
   let text = '', exists = !!n;
@@ -438,8 +439,9 @@ LxShell.prototype.openEditor = function (editor, file, r, o) {
   r.edit = { editor, path: resolved, name: file, text, exists, readonly: false };
 };
 /* appelée par l'interface à l'enregistrement : écrit, trace, avance l'horloge */
+/* « sudo nano » : le fichier s'enregistre avec l'identité qui a ouvert l'éditeur, même si sudo a rendu la main au shell entre-temps */
 LxShell.prototype.editorSave = function (path, text) {
-  const err = this.writeFile(path, text, false);
+  const prev = this.eff; if (this.editAs) this.eff = this.editAs; let err; try { err = this.writeFile(path, text, false); } finally { this.eff = prev; }
   if (err) return { ok: false, msg: err };
   this.env.touch('fs'); this.env.advance(20);
   this.env.act({ kind: 'edit', dev: this.devId, text: 'edit ' + path, mutates: true, shell: 'bash', path });
@@ -468,8 +470,8 @@ const pager = name => (s, a, o, r, st) => {
   if (F.length && !lines.length && bad) return 1; if (s.toTty === false) { lines.forEach(l => o.l(l)); return bad; } r.pager = { lines, title: F[0] || '' };
 };
 C.less = pager('less'); C.more = pager('more'); C.pager = C.less;
-C.nano = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { r.edit = { editor: 'nano', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('nano', f, r, o); };
-C.vi = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { r.edit = { editor: 'vi', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('vi', f, r, o); };
+C.nano = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { s.editAs = s.euser(); r.edit = { editor: 'nano', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('nano', f, r, o); };
+C.vi = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { s.editAs = s.euser(); r.edit = { editor: 'vi', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('vi', f, r, o); };
 C.vim = C.vi; C['vim.tiny'] = C.vi; C.editor = C.nano; C['sensible-editor'] = C.nano;
 /* ------------------------------------------------------------------ fichiers : écriture, droits */
 C.getfacl = (s, a, o, r) => {

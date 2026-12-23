@@ -2,7 +2,7 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**374 entrées** — 85 Debian 13 · 26 Cisco IOS · 38 pfSense · 54 Windows Server · 70 Windows · 21 Windows Client · 12 Observateur d'événements · 68 Autre.
+**377 entrées** — 85 Debian 13 · 26 Cisco IOS · 38 pfSense · 57 Windows Server · 70 Windows · 21 Windows Client · 12 Observateur d'événements · 68 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
@@ -176,13 +176,15 @@ pfSense — captures de l'interface web (Firewall > Rules, NAT, VPN > IPsec, Sta
 | `pfsense-gui-vpn` | Interface web pfSense, VPN : intitulés des pages IPsec (Tunnels, Phase 1, Phase 2) et OpenVPN (Servers), listes d’algorithmes et de groupes DH, libellés de colonnes — à vérifier. Le tableau des serveurs OpenVPN omet la colonne « Crypto » (le modèle ne porte pa… |
 | `snort-block-legacy` | Snort sous pfSense, mode Legacy : toute alerte d’une interface avec « Block Offenders » inscrit l’adresse source (ou destination, ou les deux) dans la table snort2c, sauf adresse de la liste de passage ; libellé du journal de pare-feu pour ce blocage reconstit… |
 
-## Windows Server — consoles graphiques (SRV-DC1 / SRV-FIC) (54)
+## Windows Server — consoles graphiques (SRV-DC1 / SRV-FIC) (57)
 
 Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue citée (taille normale, thème par défaut).
 
 | Tag | À confirmer |
 |---|---|
 | `adpriv-runas-prog` | Le simulateur n’ouvre par runas qu’une invite de commandes (cmd) ou une console PowerShell (powershell). (14-ad-priv-cmd.js) |
+| `aduc-advanced` | ADUC, Fonctionnalités avancées : l’onglet Sécurité ne montre que les délégations modélisées et l’Éditeur d’attributs du domaine que quelques attributs ; le conteneur System et LostAndFound, visibles sur un vrai domaine, ne sont pas ajoutés à l’arbre. |
+| `aduc-delegwiz` | Assistant Délégation de contrôle : enchaînement des pages et libellés (tâches courantes, « Créer une tâche personnalisée à déléguer », type d’objet, autorisations) reconstitués ; seule la création d’objets Ordinateur agit, les autres tâches réelles sont annonc… |
 | `aduc-gui` | Utilisateurs et ordinateurs Active Directory : arborescence (Builtin, Computers, Domain Controllers, ForeignSecurityPrincipals, Managed Service Accounts, Users), colonnes Nom/Type/Description, onglets Général/Compte/Membre de, grille des horaires d’accès, boît… |
 | `aduc-gui-limits` | ADUC : seuls les onglets Général, Compte et Membre de d’un utilisateur, Général et Membres d’un groupe sont simulés (adresse, profil, téléphones, organisation, appel entrant, etc. absents) ; les horaires d’accès sont exprimés en UTC ; la suppression d’une unit… |
 | `aduc-laps` | ADUC, onglet LAPS d’un ordinateur : libellés, format de la date et boutons relevés sur les captures du TP LAPS ; aspect de l’onglet quand le compte n’a pas le droit de lire ou de déchiffrer (champs vides, boutons grisés) reconstitué ; le calendrier de la date … |
@@ -201,6 +203,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `dns-gui-limits` | Gestionnaire DNS : zones secondaires/stub, MX et autres types, délégations (assistant), vieillissement/nettoyage et mises à jour dynamiques (liste grisée, sans effet) ne sont pas simulés. |
 | `dns-soa` | Gestionnaire DNS : la ligne « Début d’autorité (SOA) » est synthétisée (numéro de série compté par le simulateur, responsable « hostmaster ») car le modèle ne stocke pas de SOA ; format de la colonne Données à vérifier. |
 | `domtrust-gui` | Domaines et approbations Active Directory : onglet Approbations, propriétés d’une approbation (Valider), assistant « Nouvelle approbation » simplifié ; textes de validation et d’échec reconstitués ; à vérifier par capture. |
+| `dsac-gui` | Centre d’administration Active Directory : arborescence, formulaire « Créer Paramètres de mot de passe » et fenêtre des paramètres résultants reconstitués ; les autres objets y sont en lecture seule. À vérifier par capture. |
 | `evt-gui` | Observateur d’événements : arborescence, colonnes, volet Détail et libellés des actions reconstitués (version française) ; noms des journaux d’applications et de services (DHCP-Server, DNS Server, GroupPolicy) à vérifier par capture. |
 | `explorer-ui` | Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture. |
 | `fsprops-ui` | Propriétés de dossier (Partage / Sécurité / Paramètres de sécurité avancés / Accès effectif) : libellés français, noms des autorisations et textes des boîtes reconstitués de mémoire ; la liste détaillée des autorisations de l’onglet « Accès effectif » est une … |

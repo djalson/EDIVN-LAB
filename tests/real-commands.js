@@ -13,13 +13,13 @@ const NOTE = /non gérée par le simulateur/, INVALID = /% Invalid input/;
   const { env } = fresh();
   const ios = (dev, ...prep) => { const s = SIM.emu.openIos(env, dev, { via: 'console' }); s.exec('enable'); prep.forEach(c => s.exec(c)); return s; };
   const says = (s, cmd, re, not, label) => { const o = text(s.exec(cmd)); ok(re.test(o) && !(not && not.test(o)), label + ' : « ' + cmd + ' »'); };
-  const real = [['SW-T2', [], ['show inventory', 'sh inv', 'show flash:', 'show vtp status', 'dir', 'clock set 10:00:00 1 January 2027', 'copy run tftp', 'show interfaces fa0/1 counters']],
+  const real = [['SW-T2', [], ['show inventory', 'sh inv', 'show flash:', 'show vtp status', 'dir', 'clock set 10:00:00 1 January 2027', 'copy run tftp', 'show interfaces fa0/1 counters', 'show int vlan1 switchport']],
     ['SW-T2', ['conf t'], ['ip dhcp snooping', 'no ip dhcp snooping', 'vtp mode transparent', 'aaa new-model', 'vlan 10,20,30', 'default interface fa0/1']],
     ['SW-T2', ['conf t', 'interface fa0/5'], ['switchport voice vlan 30', 'storm-control broadcast level 50', 'mdix auto']],
     ['R-RV1', ['conf t'], ['router rip', 'interface loopback0', 'interface loopback 0', 'ipv6 unicast-routing', 'crypto isakmp policy 10']]];
   real.forEach(([dev, prep, cmds]) => cmds.forEach(c => says(ios(dev, ...prep), c, NOTE, INVALID, dev + ' commande réelle non modélisée')));
   /* ce qui est invalide sur le vrai matériel le reste */
-  const bad = [['SW-T2', [], ['show inventori', 'zzz', 'debug zzz', 'copy zz', 'show int vlan1 switchport']], ['SW-T2', ['conf t'], ['router ospf 1', 'interfac loopbak0', 'ip foo bar', 'config-register 0x2102']],
+  const bad = [['SW-T2', [], ['show inventori', 'zzz', 'debug zzz', 'copy zz']], ['SW-T2', ['conf t'], ['router ospf 1', 'interfac loopbak0', 'ip foo bar', 'config-register 0x2102']],
     ['SW-T2', ['conf t', 'interface fa0/5'], ['ip address 1.1.1.1 255.255.255.0', 'switchport trunk encapsulation dot1q']], ['R-RV1', ['conf t'], ['vtp mode transparent', 'interface serial 0/0/0']]];
   bad.forEach(([dev, prep, cmds]) => cmds.forEach(c => says(ios(dev, ...prep), c, INVALID, NOTE, dev + ' refus conservé')));
 

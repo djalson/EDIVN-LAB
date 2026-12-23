@@ -1,5 +1,21 @@
 # Historique des versions
 
+## Non publié — Active Directory à la souris, chapitre 13 joué à l'écran
+
+### Nouveau
+- **Assistant Délégation de contrôle** (clic droit sur une OU, un conteneur ou le domaine), **Nouveau > Ordinateur**, **Affichage > Fonctionnalités avancées** avec les onglets Sécurité et Éditeur d'attributs (quota `ms-DS-MachineAccountQuota`).
+- **Centre d'administration Active Directory** (`dsac`, menu Outils) : créer, modifier et supprimer une stratégie de mot de passe affinée, afficher la stratégie résultante d'un compte.
+- Consoles : les boutons Précédent et Suivant reviennent vraiment aux dossiers visités.
+
+### Modifié
+- Boîtes de dialogue Windows : le premier champ est actif à l'ouverture, Entrée valide, Échap annule.
+- Les outils ouverts depuis le Gestionnaire de serveur ne redemandent plus l'élévation.
+- Chapitre 13 : les mots de passe des deux techniciens sont dans Identifiants, plus dans le ticket ; indices et solutions citent aussi les fenêtres.
+- Plus de guillemet français seul en début ou en fin de ligne, dans tout le jeu ; dans les tickets, pas de deux-points seul non plus.
+
+### Tests
+- `tests/ui/ad-windows.js` : le chapitre 13 et ses quatre pannes, à la souris.
+
 ## Non publié — commandes Cisco contrôlées une par une
 
 ### Modifié

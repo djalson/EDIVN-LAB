@@ -198,10 +198,13 @@ w.propertySheet = function (spec) {
 /* ------------------------------------------------------------------ cadre console MMC */
 /* spec : { wm, title, icon, w, h, menu, tree:{roots, onSelect}, actions:(node)=>[{section, items}] } */
 w.mmc = function (spec) {
-  const wm = spec.wm; let win; const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
-  const tree = w.tree({ roots: spec.roots, onSelect: n => { if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
+  const wm = spec.wm; let win; const trail = []; let at = -1, hopping = false;
+  /* Précédent / Suivant : dossiers déjà visités dans l'arborescence */
+  const hop = d => { if (at + d < 0 || at + d >= trail.length) return; at += d; hopping = true; try { tree.select(trail[at], true); } finally { hopping = false; } };
+  const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
+  const tree = w.tree({ roots: spec.roots, onSelect: n => { if (!hopping && trail[at] !== n.key) { trail.splice(at + 1); trail.push(n.key); at = trail.length - 1; } if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
   const left = h('div.mmcleft', tree.el);
-  const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => { } } }, '◀'), h('button.tb', { title: 'Suivant' }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
+  const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => hop(-1) } }, '◀'), h('button.tb', { title: 'Suivant', on: { click: () => hop(1) } }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
   const main = h('div.mmcbody', left, info.listHost, spec.noActions ? null : info.actHost);
   const api = {
     tree, win: null, mid: info.listHost, setActions(sections) {

@@ -36,6 +36,10 @@ SIM.VAULT = SIM.CREDS.map((c, i) => ({
   tags: /Domaine|Windows/.test(c.scope) ? ['win'] : /pfSense/.test(c.scope) ? ['pf', 'ssh'] : /Cisco/.test(c.scope) ? ['ssh'] : ['ssh', 'sudo']
 }));
 SIM.VAULT.push({ id: 'venable', scope: 'Équipements Cisco', user: '(mode privilégié « enable »)', secret: 'Enable#2026', note: 'Invite Password: après la commande enable', tags: ['enable'] });
+/* comptes qui n'existent que dans certains mondes (chapitres de sécurisation) : montrés seulement si l'annuaire du ticket les contient */
+[['s.roux', 'Roux#Supp0rt1', 'Utilisatrice : Sarah Roux, support niveau 1'], ['y.mercier', 'Mercier#Supp0rt2', 'Utilisateur : Yanis Mercier, support niveau 2']].forEach(x =>
+  SIM.VAULT.push({ id: 'v-' + x[0], scope: 'Domaine toulouse.local', user: x[0], secret: x[1], note: x[2], tags: ['win'], needs: x[0] }));
+SIM.vaultFor = W => SIM.VAULT.filter(c => !c.needs || !!(W && Object.keys(W.dev).some(id => { const ad = W.dev[id].win && W.dev[id].win.ad; return ad && (ad.users || []).some(u => u.sam === c.needs); })));
 SIM.applyCreds = function (W) {
   for (const id of Object.keys(W.dev)) {
     const d = W.dev[id];

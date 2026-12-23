@@ -185,7 +185,7 @@ V.manual = function (secret) {
   const p = V.profile(); const res = P.bump(p, 'logins'); Game.saveProfile(p); UP.toastBump(res);
 };
 V.pick = function (kinds, userHint, cb, strict) {
-  let list = SIM.VAULT.filter(c => kinds.some(k => c.tags.indexOf(k) >= 0));
+  let list = SIM.vaultFor(g.SIM_APP && g.SIM_APP.run && g.SIM_APP.run.W).filter(c => kinds.some(k => c.tags.indexOf(k) >= 0));
   const tail = s => String(s).replace(/^.*\\/, '').toLowerCase();
   if (userHint) { const only = list.filter(c => tail(c.user) === tail(userHint)); if (only.length || strict) list = only; }
   if (!list.length) { UI.toast(strict && userHint ? 'Le coffre n’a pas de mot de passe pour « ' + userHint + ' ».' : 'Le coffre n’a aucun identifiant pour cet usage.', 'warn', 4500); return; }

@@ -12,7 +12,7 @@ Le jeu d'origine dépanne un monde déjà sain. Un chantier ajoute une étape av
 
 ## Les trois fichiers d'un chapitre
 
-| Rôle | Fichier (pilote) | Contenu |
+| Rôle | Fichier (chapitre 13) | Contenu |
 |---|---|---|
 | Contenu : monde de référence, mise en place, pannes | `src/content/28b-chantier-13.js` | `SIM.WORLDS.ch13` (`START` + `BUILD`), `priv_mise_en_place`, `priv_*` |
 | Contenu : le chapitre | `src/content/31b-chapter-13.js` | entrée dans `SIM.CHAPTERS_EXT` + règle de préfixe |
@@ -183,7 +183,7 @@ Mise en place (`wds_mise_en_place`) : installer le rôle sur SRV-WDS, le configu
 - démarrage PXE d'une machine virtuelle Hyper-V de génération 1 : le poste du chapitre est en UEFI ;
 - mot de passe laissé dans `C:\Windows\Panther` : le compte rendu et la documentation de Microsoft ne disent pas la même chose (Microsoft indique que les données sensibles y sont effacées). À trancher par une capture avant d'en faire une panne.
 
-## Limites connues du pilote
+## Limites connues du chapitre 13
 
 - Chapitre 13 : quatre pannes, pas les huit du plan (`priv_join_n2`, `priv_quota_n1`, `priv_pso_dl`, `priv_pso_prec`). Restent à écrire : « La PSO ne marche pas » (comportement normal, panne piège), admin T1 refusé sur son serveur (G-S-T1-Operators), poste absent du groupe `_APPLY` de la GPO HardenAD.
 - `New-ADComputer` est l'unique moyen de « joindre » un poste : la jonction réelle (`Add-Computer`, assistant graphique) n'est pas émulée.

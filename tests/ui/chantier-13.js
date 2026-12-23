@@ -24,7 +24,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   await p.waitForTimeout(300); await p.click('.cnavb[data-tab=camp]');
   chk('campagne terminée : message de fin et chapitre 13 ouvert', !!(await p.$('.cfin')) && await p.$eval('.cpathx .cnode[data-ch="13"]', e => !e.disabled));
   await p.click('.cpathx .cnode[data-ch="13"]'); await p.waitForTimeout(200);
-  chk('carte du chapitre 13 : « Sécurisation · chapitre 13 (pilote) », mise en place à faire', /sécurisation · chapitre 13/i.test(await p.textContent('.ccard .ckick')) && /Le moindre privilège/.test(await p.innerText('.ccard .ctitle')) && (await p.getAttribute('.ccard [data-setup]', 'data-setup')) === 'todo');
+  chk('carte du chapitre 13 : « Sécurisation · chapitre 13 », mise en place à faire', /sécurisation · chapitre 13/i.test(await p.textContent('.ccard .ckick')) && /Le moindre privilège/.test(await p.innerText('.ccard .ctitle')) && (await p.getAttribute('.ccard [data-setup]', 'data-setup')) === 'todo');
   chk('bouton principal « Mise en place », examen fermé', /Mise en place/.test(await p.innerText('.ccard .cgo')) && await p.$eval('.ccard [data-act=exam]', e => e.disabled));
   await p.click('.ccard [data-act=ticket]'); await p.waitForSelector('.chmodal');
   chk('écran « chantier » : mise en place d’abord, aucun nouvel équipement', /La mise en place/.test(await p.innerText('.chmodal .chgoal')) && (await p.$$('.chmodal .chdev')).length === 0 && /moindre privilège/i.test(await p.innerText('.chmodal h2')));
