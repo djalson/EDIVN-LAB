@@ -274,7 +274,7 @@ C.net = C.net1 = (s, a, o, r) => {
       A = dcDev.win.ad; if (!args.length) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); }
     }
     if (!args.length) {
-      const names = dom ? A.users.map(u => u.sam) : (d.win.localUsers || []).map(u => u.name).concat(['DefaultAccount', 'Invité']);
+      const names = dom ? A.users.map(u => u.sam) : (d.win.localUsers || []).map(u => u.name).concat(['DefaultAccount', 'Invité']).sort((x, y) => x.localeCompare(y, 'fr'));
       o.blank(); o.l('Comptes d’utilisateurs de ' + (dom ? '\\\\' + dcDev.name : '\\\\' + d.name.toUpperCase())); o.blank(); o.l('-------------------------------------------------------------------------------');
       for (let i = 0; i < names.length; i += 3) o.l(names.slice(i, i + 3).map(x => E.padR(x, 25)).join('')); o.l('La commande s’est terminée correctement.'); return;
     }

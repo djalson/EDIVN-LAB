@@ -169,7 +169,9 @@ const SHUT = i => ['interface ' + i, 'shutdown'];
   ok(/a pu les réparer/.test(p.cmd('PC-02', 'sfc /scannow')) && h('utilman.exe') !== h('cmd.exe'), 'sfc remet le fichier d’origine'); done(p, 'sec_utilman');
 }
 { /* LLMNR */
-  let p = play('sec_llmnr'); ok(/Réponse de 10\.10\.20\.77/.test(p.cmd('PC-01', 'ping srv-fich')) && /Non-existent domain/.test(p.cmd('PC-01', 'nslookup srv-fich')), 'ping répond, le DNS dit non'); ok(/Value\s+: 1/.test(p.ps('SRV-DC1', 'Get-GPRegistryValue -Name GPO_Sans_LLMNR -Key ' + DNSKEY)), 'la GPO autorise la multidiffusion');
+  let p = play('sec_llmnr'); ok(/Réponse de 10\.10\.20\.77/.test(p.cmd('PC-01', 'ping srv-fich')) && /Non-existent domain/.test(p.cmd('PC-01', 'nslookup srv-fich')), 'ping répond, le DNS dit non'); ok(SIM.ad.shareAccess(p.W, 'PC-01', '\\\\SRV-FICH\\Compta', 'read').code === 'fakesrv' && /53|réseau|refus/i.test(p.cmd('PC-01', 'net view \\\\SRV-FICH')), 'le faux serveur réclame un mot de passe, aucune erreur du jeu');
+  { const q = play('sec_llmnr'), D = q.W.d('PC-02'); ok(!X.fakeLogon(q.W, 'INTRUS', D, 'b.durand', 'faux') && X.fakeLogon(q.W, 'INTRUS', D, 'TOULOUSE\\b.durand', 'Ress0urces!') && q.W.d('INTRUS').loot.some(x => x.need && x.sam === 'b.durand'), 'un vrai mot de passe tapé dans la fausse fenêtre est à changer aussi'); }
+  ok(/Value\s+: 1/.test(p.ps('SRV-DC1', 'Get-GPRegistryValue -Name GPO_Sans_LLMNR -Key ' + DNSKEY)), 'la GPO autorise la multidiffusion');
   p.conf('SW-T3', SHUT('fa0/3')); ok(p.st() === 'active', 'port fermé : le mot de passe reste connu', p.res()); p.ps('SRV-DC1', 'Set-ADAccountPassword a.martin -Reset -NewPassword (ConvertTo-SecureString "Compta#2027!" -AsPlainText -Force)'); ok(p.st() === 'workaround', 'LLMNR toujours actif : contournement', p.res());
   p.ps('SRV-DC1', 'Set-GPRegistryValue -Name GPO_Sans_LLMNR -Key ' + DNSKEY + ' -ValueName EnableMulticast -Type DWord -Value 0'); ok(p.st() === 'workaround', 'GPO corrigée, pas encore appliquée'); ['PC-01', 'PC-02', 'PC-ADM'].forEach(d => p.cmd(d, 'gpupdate /force')); ok(p.st() === 'fixed', 'appliquée partout', p.res()); ok(/pas pu trouver l’hôte/.test(p.cmd('PC-01', 'ping srv-fich')), 'le nom n’est plus trouvé'); done(p, 'sec_llmnr');
 }
@@ -190,6 +192,13 @@ const SHUT = i => ['interface ' + i, 'shutdown'];
 { /* persistance */
   let p = play('sec_web_persistance'); p.sudo('SRV-WEB', 'deluser --remove-home websync'); p.wait(330); ok(/websync/.test(p.lx('SRV-WEB', 'id websync')), 'le compte revient'); ok(/apt-compat/.test(p.sudo('SRV-WEB', 'journalctl -u cron')), 'le journal de cron montre la tâche');
   p.sudo('SRV-WEB', 'rm /etc/cron.d/apt-compat /usr/local/sbin/apt-compat'); p.sudo('SRV-WEB', 'userdel -r websync'); p.lx('SRV-WEB', 'sed -i "/sync@node7/d" /home/tssr/.ssh/authorized_keys'); p.wait(330); ok(p.st() === 'fixed', 'nettoyé, et rien ne revient', p.res()); p.ssh('tssr@10.10.50.10'); done(p, 'sec_web_persistance');
+}
+
+{ /* PC-02 : ce qu'un technicien tape pour comparer les deux fichiers, et l'invite Système de l'écran de connexion */
+  const p = play('sec_utilman'), S32 = 'C:\\Windows\\System32\\'; const h = p.ps('PC-02', 'Get-FileHash ' + S32 + 'utilman.exe, ' + S32 + 'cmd.exe'), l = h.match(/[0-9A-F]{64}/g) || []; ok(l.length === 2 && l[0] === l[1], 'Get-FileHash accepte « a, b » : même empreinte', h);
+  ok(/utilman\.exe/.test(p.cmd('PC-02', 'dir ' + S32 + 'util*')) && !/cmd\.exe/.test(p.cmd('PC-02', 'dir ' + S32 + 'util*')) && /utilman\.bak/.test(p.ps('PC-02', 'dir ' + S32 + 'util*')) && /Fichier introuvable/.test(p.cmd('PC-02', 'dir ' + S32 + 'rien*')), 'dir filtre les noms avec *');
+  ok(/^Admin +True/m.test(p.ps('PC-02', 'Get-LocalUser')) && /Invité +False/.test(p.ps('PC-02', 'Get-LocalUser')), 'Get-LocalUser montre aussi les comptes intégrés', p.ps('PC-02', 'Get-LocalUser'));
+  const sys = SIM.emu.openWinShell(p.env, 'PC-02', { mode: 'cmd', elevated: true, user: 'Système', system: true, cwd: 'C:\\Windows\\System32' }); ok(text(sys.exec('whoami')) === 'autorite nt\\système', 'invite ouverte par le bouton d’ergonomie : compte Système');
 }
 
 /* ------------------------------------------------------------------ F. terminaux */

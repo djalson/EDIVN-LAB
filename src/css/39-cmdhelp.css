@@ -1,6 +1,7 @@
 /* aide-mémoire des commandes */
 .term .thelp { position: absolute; top: 4px; right: 18px; z-index: 6; font: 11px var(--mono); padding: 2px 8px; background: #282828; color: #b5b5b5; border: 1px solid #666; cursor: pointer; }
 .term .thelp:hover, .term .thelp:focus { color: #fff; border-color: #aaa; outline: none; }
+.term:has(.ntext) .thelp { top: 24px; }   /* sous la barre de titre de nano, sinon il cache « Modified » */
 .cmdhelp .chlist { max-height: calc(100vh - 340px); min-height: 160px; overflow: auto; margin-top: 8px; padding-right: 4px; }
 .cmdhelp .chgroup { margin: 12px 0 4px; font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--hc); }
 .cmdhelp .chrow { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; column-gap: 12px; row-gap: 1px; padding: 4px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }

@@ -115,7 +115,9 @@ W_.tree = function (W, d) {
 /* date et taille connues d'un fichier ou d'un dossier écrit en cours de partie (tâche de sauvegarde, New-Item) */
 W_.fileMeta = (d, p) => { const m = (d._rt.fileMeta || {})[lc(p)]; const o = {}; if (m && m.t) o.date = new Date(m.t); if (m && m.size !== undefined) o.size = m.size; return o; };
 /* un dossier garde sa date : celle de sa création en cours de partie, sinon une date fixe d'avant l'incident */
-W_.dirDate = (W, d, p) => W_.fileMeta(d, p).date || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600));
+/* un dossier nommé par sa date (sauvegarde 20261026) porte cette date */
+const dayName = p => { const m = /\\(20\d\d)(\d\d)(\d\d)$/.exec(p); return m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], 22, 0)) : null; };
+W_.dirDate = (W, d, p) => W_.fileMeta(d, p).date || dayName(p) || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600));
 /* fichier écrit en cours de partie : la date de sa dernière écriture, qui ne bouge plus tant que le contenu ne change pas */
 const memDate = (W, d, p, text) => { const s = d._rt.fileSeen = d._rt.fileSeen || {}; const k = lc(p); if (!s[k] || s[k].text !== text) s[k] = { text, t: W.now().getTime() }; return new Date(s[k].t); };
 W_.stampNew = (W, d, p) => { d._rt.fileMeta = d._rt.fileMeta || {}; d._rt.fileMeta[lc(p)] = { t: W.now().getTime() }; };
@@ -138,6 +140,7 @@ function WinShell(env, devId, opts) {
   this.elevated = !!opts.elevated;
   this.user = opts.user || W_.sessionUser(d) || 'tech';
   this.cwd = opts.cwd || ('C:\\Users\\' + this.user);
+  this.system = !!opts.system;           // invite ouverte par le système lui-même (écran de connexion)
   this.vars = {}; this.echoOff = false;
   this.sub = null;                       // sous-mode interactif (nslookup)
   this.runas = opts.runas || null;       // console ouverte par « runas /user:… » : { user, domain } (droits Active Directory de ce compte)
@@ -479,9 +482,15 @@ C.more = (s, a, o, r) => {
 };
 /* un chemin réseau n'a pas de lettre : dir nomme alors le partage */
 const volOf = p => (p.indexOf('\\\\') === 0 ? p.split('\\').slice(0, 4).join('\\') : p[0]);
+/* « dir C:\x\*.exe » ou « dir C:\x\fichier.txt » : le dossier parent, réduit aux noms qui correspondent (null si aucun) */
+W_.dirMatch = function (W, d, p) {
+  const i = p.lastIndexOf('\\'); if (i < 0) return null; const par = W_.dirNode(W, d, i < 3 ? p.slice(0, 3) : p.slice(0, i)), mask = p.slice(i + 1); if (!par || !mask) return null;
+  const re = new RegExp('^' + mask.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\\\.\*$/, '(\\..*)?').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+  const dirs = [...par.dirs].filter(x => re.test(x)), files = new Map([...par.files].filter(x => re.test(x[0]))); return dirs.length || files.size ? Object.assign({}, par, { dirs, files, some: !/^\*(\.\*)?$/.test(mask) }) : null;
+};
 C.dir = (s, a, o, r) => {
   const args = a.filter(x => !/^\//.test(x)); const bare = a.some(x => /^\/b$/i.test(x));
-  const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p);
+  const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p) || W_.dirMatch(s.W, s.d, p);
   if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
   if (!(W_.localRights(s.W, s.d, node.name) & 1)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   const dirs = [...node.dirs].sort((x, y) => x.localeCompare(y)); const files = [...node.files.keys()].sort((x, y) => x.localeCompare(y));
@@ -490,12 +499,12 @@ C.dir = (s, a, o, r) => {
   o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
   o.blank(); o.l(' Répertoire de ' + node.name); o.blank();
   const fmtDate = x => E.frDate(x) + '  ' + U.pad2(x.getUTCHours()) + ':' + U.pad2(x.getUTCMinutes());
-  o.l(fmtDate(dt) + '    <DIR>          .'); if (node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
+  if (!node.some) o.l(fmtDate(dt) + '    <DIR>          .'); if (!node.some && node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
   dirs.forEach(x => o.l(fmtDate(W_.dirDate(s.W, s.d, node.name.replace(/\\$/, '') + '\\' + x)) + '    <DIR>          ' + x));
   let total = 0;
   files.forEach(x => { const f = node.files.get(x); total += f.size; o.l(fmtDate(f.date) + ' ' + E.padL(f.size.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' ' + x); });
   o.l(E.padL(files.length, 16) + ' fichier(s) ' + E.padL(total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' octets');
-  o.l(E.padL(dirs.length + (node.name.length > 3 ? 2 : 1), 16) + ' Rép(s)  ' + E.padL('21 474 836 480', 15) + ' octets libres');
+  o.l(E.padL(dirs.length + (node.some ? 0 : node.name.length > 3 ? 2 : 1), 16) + ' Rép(s)  ' + E.padL('21 474 836 480', 15) + ' octets libres');
 };
 C.mkdir = C.md = (s, a, o, r) => {
   const p = W_.normPath(s.cwd, a[0] || ''); const dp = p.slice(0, p.lastIndexOf('\\')) || p.slice(0, 3);
@@ -503,11 +512,7 @@ C.mkdir = C.md = (s, a, o, r) => {
   if (!(W_.localRights(s.W, s.d, dp) & 2)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   s.d._rt.userDirs = s.d._rt.userDirs || []; s.d._rt.userDirs.push(p); W_.stampNew(s.W, s.d, p); s.d._rt.userFiles = s.d._rt.userFiles || {}; s.d._rt.userFiles[p + '\\.keep'] = ''; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
 };
-C.del = C.erase = (s, a, o, r) => {
-  const f = W_.normPath(s.cwd, a.filter(x => !/^\//.test(x))[0] || ''); const mem = s.d._rt.userFiles || {}; const k = Object.keys(mem).find(x => lc(x) === lc(f));
-  if (!k) { o.l('Fichier introuvable - ' + f, 'e'); r.ok = false; return; }
-  delete mem[k]; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
-};
+/* del, erase : 16-wds-cmd.js */
 C.copy = (s, a, o, r) => {
   const f = a.filter(x => !/^\//.test(x)).map(x => W_.normPath(s.cwd, x.replace(/^"(.*)"$/, '$1'))); if (!f.length) { o.l('La syntaxe de la commande est incorrecte.', 'e'); r.ok = false; return; }
   const x = s.readFile(f[0]); if (x.err) { o.l(x.err === 'denied' ? 'Accès refusé.' : x.err === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Le fichier spécifié est introuvable.', 'e'); if (x.err === 'denied') o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
@@ -518,7 +523,8 @@ C.copy = (s, a, o, r) => {
   o.l('        1 fichier(s) copié(s).');
 };
 C.whoami = (s, a, o, r) => {
-  const d = s.d, W = s.W; const me = W_.whoami(W, d, s.user);
+  const d = s.d, W = s.W; const me = s.system ? 'autorite nt\\système' : W_.whoami(W, d, s.user);
+  if (s.system && a.length) { o.l('Commande réelle non gérée par le simulateur pour le compte Système.', 'e'); r.ok = false; return; }
   if (a.some(x => /^\/user$/i.test(x))) { o.blank(); o.l('INFORMATIONS UTILISATEUR'); o.l('------------------------'); o.blank(); E.table([{ n: me, s: AD.pid ? 'S-1-5-21-' + U.hash8(me).replace(/[a-f]/g, '3') + '-' + (1000 + parseInt(U.hash8(me + 'r').slice(0, 3), 16) % 8000) : '' }], [{ h: 'Nom d’utilisateur', key: 'n' }, { h: 'SID', key: 's' }]).forEach(x => o.l(x)); return; }
   if (a.some(x => /^\/groups$/i.test(x)) || a.some(x => /^\/all$/i.test(x))) {
     o.blank(); o.l('INFORMATIONS DE GROUPE'); o.l('----------------------'); o.blank();
@@ -541,7 +547,7 @@ C.systeminfo = (s, a, o) => {
   inf.forEach(([k, v]) => o.l(E.padR(k + ':', 38) + v));
   U.av('systeminfo-format', 'Sortie systeminfo : sous-ensemble de champs avec libellés reconstitués, à valider par capture.');
 };
-C.tasklist = (s, a, o) => { o.blank(); E.table([{ n: 'System Idle Process', p: 0 }, { n: 'System', p: 4 }, { n: 'svchost.exe', p: 880 }, { n: 'explorer.exe', p: 4120 }, { n: 'cmd.exe', p: 5132 }], [{ h: 'Nom de l’image', key: 'n', w: 25 }, { h: 'PID', key: 'p', right: true }]).forEach(x => o.l(x)); };
+C.tasklist = (s, a, o) => { o.blank(); E.table([{ n: 'System Idle Process', p: 0 }, { n: 'System', p: 4 }, { n: 'svchost.exe', p: 880 }, { n: 'explorer.exe', p: 4120 }, { n: 'cmd.exe', p: 5132 }].concat(s.d.malware && s.d.malware.image ? [{ n: s.d.malware.image, p: 6644 }] : []), [{ h: 'Nom de l’image', key: 'n', w: 25 }, { h: 'PID', key: 'p', right: true }]).forEach(x => o.l(x)); };
 C.timeout = (s, a, o) => { const n = +(a.find(x => /^\d+$/.test(x)) || 0); s.env.advance(n); o.l('Attente de ' + n + ' secondes, appuyez sur une touche pour continuer ...'); };
 C.cmd = (s, a, o, r) => { if (a.some(x => /^\/c$/i.test(x))) { const rest = a.slice(a.findIndex(x => /^\/c$/i.test(x)) + 1).join(' '); const q = s.runPipeline(rest); r.mutated = q.mutated; Object.assign(r, q); return; } o.add(s.banner()); };
 C.powershell = (s, a, o, r) => {

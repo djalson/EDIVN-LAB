@@ -210,9 +210,9 @@ const REAL_UNSUPPORTED = { 'set-gplink': GPMC, 'new-gplink': GPMC, 'remove-gplin
 /* D-99 : applets dont l'existence sur Windows Server 2019 ET Windows 10 ne fait pas de doute (modules livrés avec PowerShell 5.1 / Windows), non émulées. Les applets liées à un rôle ou à RSAT (Get-ADDomain, Get-Website, Get-WindowsFeature, Install-WindowsFeature, Get-DhcpServerInDC, Get-WebBinding…) n'y sont PAS : leur présence dépend de la machine, laissées « à vérifier ». */
 const REAL_PS_UNSUPPORTED = {}; ['get-hotfix', 'get-computerinfo', 'get-netroute', 'get-acl', 'get-volume', 'get-disk', 'get-localuser', 'get-scheduledtask', 'invoke-command', 'enter-pssession', 'get-item', 'get-itemproperty', 'get-netadapterbinding', 'get-nettcpconnection', 'get-printer', 'get-module',
   'get-alias', 'get-member', 'set-executionpolicy', 'get-executionpolicy', 'export-csv', 'import-csv', 'new-item', 'set-content', 'add-content', 'move-item', 'rename-item',
-  'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-smbsession', 'get-smbopenfile', 'get-netadapterstatistics',
+  'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-netadapterstatistics',
   'new-localuser', 'add-localgroupmember', 'get-localgroup', 'get-localgroupmember', 'get-timezone', 'set-timezone', 'get-credential', 'get-partition', 'get-physicaldisk', 'get-pnpdevice',
-  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file',
+  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file',
   'limit-eventlog', 'write-eventlog', 'test-wsman', 'enable-psremoting', 'set-wsmanquickconfig'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
 E.REAL_PS_UNSUPPORTED = REAL_PS_UNSUPPORTED;
 /* applets réelles liées à un rôle ou à RSAT, non modélisées : signalées seulement sur une machine qui les aurait (ailleurs « n'est pas reconnu » est la vraie réponse) */
@@ -238,7 +238,10 @@ W_.roleOk = (d, role) => roleOk(d, role); W_.realPsKnown = c => !!(REAL_PS_UNSUP
 const unsupportedHere = (d, typed, cn) => !W_.cmds[typed] && !!cn && (E.REAL_CATALOG.hasPs(d, cn) || !!REAL_PS_UNSUPPORTED[cn] || (!!REAL_PS_ROLE[cn] && roleOk(d, REAL_PS_ROLE[cn])));
 /* une applet émulée (ici ou par un fichier de chapitre) sort d'elle-même de la table des « non gérées » */
 function def(name, spec, fn) { CMD[name] = { spec: spec || {}, fn }; delete REAL_PS_ROLE[name]; }
+/* « a, b » : l'espace autour de la virgule ne coupe pas une liste */
+const joinLists = toks => toks.reduce((l, t) => { const p = l[l.length - 1]; if (l.length && ((/,$/.test(p) && !/^-/.test(t)) || (/^,/.test(t) && !/^-/.test(p)))) l[l.length - 1] = p + t; else l.push(t); return l; }, []);
 function bind(spec, toks, ctx) {
+  if (toks.some(t => /^,|,$/.test(t))) toks = joinLists(toks);
   const P = {}; const pos = []; const vals = (spec.p || []).map(lc), sws = (spec.sw || []).map(lc);
   const all = vals.concat(sws);
   for (let i = 0; i < toks.length; i++) {
@@ -774,7 +777,9 @@ def('disable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confir
 def('get-childitem', { p: ['path', 'filter', 'include'], pos: ['path', 'filter'], sw: ['recurse', 'force', 'file', 'directory'] }, (ctx, P) => {
   const s = ctx.s; let p = W_.normPath(s.cwd, String(P.path || '.')), last = '';
   if (/[*?][^\\]*$/.test(p)) { last = p.slice(p.lastIndexOf('\\') + 1); p = p.slice(0, p.lastIndexOf('\\')) || p; if (/^[A-Za-z]:$/.test(p)) p += '\\'; }   /* joker sur le dernier élément : D:\Pilotes\*.inf */
-  const pats = [last, P.filter, P.include].filter(Boolean).map(String), keep = x => pats.every(q => wild(q, x.Name)) && !(P.file && x.Mode[0] === 'd') && !(P.directory && x.Mode[0] !== 'd'); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
+  const pats = [last, P.filter, P.include].filter(Boolean).map(String), keep = x => pats.every(q => wild(q, x.Name)) && !(P.file && x.Mode[0] === 'd') && !(P.directory && x.Mode[0] !== 'd'); let node = W_.dirNode(ctx.W, ctx.d, p);
+  if (!node && !last && p.lastIndexOf('\\') > 1) { const up = W_.dirNode(ctx.W, ctx.d, p.slice(0, p.lastIndexOf('\\')) + (p.lastIndexOf('\\') === 2 ? '\\' : '')), nm = p.slice(p.lastIndexOf('\\') + 1); if (up && [...up.files.keys()].some(n => lc(n) === lc(nm))) { pats.push(nm); node = up; } }   /* chemin d'un fichier : une seule ligne */
+  if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   if (!(W_.localRights(ctx.W, ctx.d, node.name) & 1)) return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + p + ' » refusé.', 'PermissionDenied: (' + p + ':String) [Get-ChildItem], UnauthorizedAccessException', 'DirUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   const list = nd => [...nd.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: W_.dirDate(ctx.W, ctx.d, nd.name.replace(/\\$/, '') + '\\' + n), Length: '', Name: n, FullName: nd.name.replace(/\\$/, '') + '\\' + n, __dir: nd.name }))
     .concat([...nd.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: nd.files.get(n).date, Length: nd.files.get(n).size, Name: n, FullName: nd.name.replace(/\\$/, '') + '\\' + n, __dir: nd.name })));
@@ -790,7 +795,7 @@ def('get-date', { p: ['format'], sw: [] }, (ctx, P) => { const dt = ctx.W.nowOf(
 def('write-output', { p: [], sw: [] }, (ctx, P) => ({ objs: P.__pos.length ? P.__pos : ctx.input }));
 def('write-host', { p: ['foregroundcolor', 'backgroundcolor', 'separator'], sw: ['nonewline'] }, (ctx, P) => ({ objs: [], raw: [P.__pos.map(x => fmtVal(x)).join(' ')] }));
 def('clear-host', {}, ctx => ({ objs: [], clear: true }));
-def('get-process', { p: ['name'], pos: ['name'], sw: [] }, (ctx, P) => { const base = [['svchost', 880], ['explorer', 4120], ['powershell', 5132], ['lsass', 704], ['services', 692], ['winlogon', 612]]; return { objs: base.filter(b => !P.name || wild(P.name, b[0])).map((b, i) => ({ __t: 'process', Handles: 200 + i * 37, 'NPM(K)': 12, 'PM(K)': 8400 + i * 900, 'WS(K)': 21000 + i * 1300, 'CPU(s)': (0.2 + i * 0.7).toFixed(2), Id: b[1], SI: 1, ProcessName: b[0] })) }; });
+def('get-process', { p: ['name'], pos: ['name'], sw: [] }, (ctx, P) => { const base = [['svchost', 880], ['explorer', 4120], ['powershell', 5132], ['lsass', 704], ['services', 692], ['winlogon', 612]]; if (ctx.d.malware && ctx.d.malware.image) base.push([ctx.d.malware.image.replace(/\.exe$/, ''), 6644]); return { objs: base.filter(b => !P.name || wild(P.name, b[0])).map((b, i) => ({ __t: 'process', Handles: 200 + i * 37, 'NPM(K)': 12, 'PM(K)': 8400 + i * 900, 'WS(K)': 21000 + i * 1300, 'CPU(s)': (0.2 + i * 0.7).toFixed(2), Id: b[1], SI: 1, ProcessName: b[0] })) }; });
 def('restart-computer', { p: ['computername'], sw: ['force', 'wait'] }, (ctx, P) => { if (!ctx.s.elevated) return { err: psError(ctx.name, 'Accès refusé', 'PermissionDenied: (:) [Restart-Computer], UnauthorizedAccessException', 'RestartComputerFailed,Microsoft.PowerShell.Commands.RestartComputerCommand', ctx.text) }; SIM.steps.reboot(ctx.W, { dev: ctx.d.id }); ctx.s.env.touch('reboot'); return { objs: [], mutated: true, impact: 'reboot' }; });
 def('get-help', { p: [], sw: [] }, ctx => ({ objs: [], raw: ['', 'NOM', '    ' + (ctx.args0 || ''), '', 'SYNOPSIS', '    L’aide en ligne n’est pas disponible dans cette simulation.', ''] }));
 /* --- Active Directory : moindre privilège (chapitre 13, src/engine/36-ad-priv.js) ---------------------------------------------

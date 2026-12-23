@@ -33,6 +33,8 @@ const GROUP_BASE = [
 ];
 
 /* base commune d'une machine Debian */
+const CRON_APT = '#!/bin/sh\n\nset -e\n\n# Systemd systems use a systemd timer unit which is preferable to\n# run. We want to randomize the apt update and unattended-upgrade\n# runs as much as possible to avoid hitting the mirrors all at the\n# same time. The systemd time is better at this than the fixed\n# cron.daily time\nif [ -d /run/systemd/system ]; then\n    exit 0\nfi\n\ncheck_power()\n{\n    # laptop check, on_ac_power returns:\n    #       0 (true)    System is on main power\n    #       1 (false)   System is not on main power\n    #       255 (false) Power status could not be determined\n    # Desktop systems always return 255 it seems\n    if command -v on_ac_power >/dev/null; then\n        if on_ac_power; then\n            :\n        elif [ $? -eq 1 ]; then\n            return 1\n        fi\n    fi\n    return 0\n}\n\n# sleep for a random interval of time (default 30min)\n# (some code taken from cron-apt, thanks)\nrandom_sleep()\n{\n    RandomSleep=1800\n    eval $(apt-config shell RandomSleep APT::Periodic::RandomSleep)\n    if [ $RandomSleep -eq 0 ]; then\n\treturn\n    fi\n    if [ -z "$RANDOM" ] ; then\n        # A fix for shells that do not have this bash feature.\n\tRANDOM=$(( $(dd if=/dev/urandom bs=2 count=1 2> /dev/null | cksum | cut -d\' \' -f1) % 32767 ))\n    fi\n    TIME=$(($RANDOM % $RandomSleep))\n    sleep $TIME\n}\n\n# delay the job execution by a random amount of time\nrandom_sleep\n\n# ensure we don\'t do this on battery\ncheck_power || exit 0\n\n# run daily job\nexec /usr/lib/apt/apt.systemd.daily\n';
+const CRON_DPKG = '#!/bin/sh\n\n# Skip if systemd is running.\nif [ -d /run/systemd/system ]; then\n  exit 0\nfi\n\n/usr/libexec/dpkg/dpkg-db-backup\n';
 WB.linuxBase = function (id, o) {
   const d = {
     kind: 'linux', name: id, hostname: o.hostname || id.toLowerCase(), os: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.48+deb13-amd64', arch: 'x86_64',
@@ -61,8 +63,10 @@ WB.linuxBase = function (id, o) {
   fs.f('/etc/os-release', 'PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nNAME="Debian GNU/Linux"\nVERSION_ID="13"\nVERSION="13 (trixie)"\nVERSION_CODENAME=trixie\nDEBIAN_VERSION_FULL=13.1\nID=debian\nHOME_URL="https://www.debian.org/"\nSUPPORT_URL="https://www.debian.org/support"\nBUG_REPORT_URL="https://bugs.debian.org/"\n');
   fs.f('/etc/fstab', '# <file system> <mount point>   <type>  <options>       <dump>  <pass>\nUUID=' + d.disk.root.uuid + ' /               ext4    errors=remount-ro 0       1\nUUID=' + d.disk.var.uuid + ' /var            ext4    defaults        0       2\nUUID=' + d.swapUuid + ' none            swap    sw              0       0\n');
   fs.f('/etc/ssh/sshd_config', 'Include /etc/ssh/sshd_config.d/*.conf\n\nPort 22\n#AddressFamily any\n#ListenAddress 0.0.0.0\n\nPermitRootLogin prohibit-password\nPubkeyAuthentication yes\nPasswordAuthentication yes\nKbdInteractiveAuthentication no\nUsePAM yes\nX11Forwarding yes\nPrintMotd no\nAcceptEnv LANG LC_*\nSubsystem\tsftp\t/usr/lib/openssh/sftp-server\n', '0644');
-  fs.dir('/root', '0700').dir('/tmp', '1777').dir('/var/log').dir('/var/backups').dir('/srv').dir('/opt').dir('/usr/local/bin');
+  fs.dir('/root', '0700').dir('/etc/ssh/sshd_config.d').dir('/tmp', '1777').dir('/var/log').dir('/var/backups').dir('/srv').dir('/opt').dir('/usr/local/bin');
   fs.f('/etc/crontab', 'SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n\n# m h dom mon dow user  command\n17 *\t* * *\troot    cd / && run-parts --report /etc/cron.hourly\n25 6\t* * *\troot\ttest -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }\n');
+  /* tâches des paquets apt et dpkg, copiées d'un vrai système : elles ne font rien sous systemd (les minuteurs s'en chargent) */
+  fs.dir('/etc/cron.d').dir('/etc/cron.hourly').dir('/etc/cron.daily').f('/etc/cron.daily/apt-compat', CRON_APT, '0755').f('/etc/cron.daily/dpkg', CRON_DPKG, '0755');
   (o.accounts || []).forEach((a, i) => {
     const uid = 1000 + i;
     fs.dir('/home/' + a.name, '0750', a.name, a.name);

@@ -1,5 +1,5 @@
 /* ============================================================================
-   Commande Linux du chapitre 17 (incidents de sécurité) : deluser, la version Debian de userdel (25-bash-builtin.js).
+   Commandes Linux du chapitre 17 (incidents de sécurité) : deluser, la version Debian de userdel (25-bash-builtin.js), et dpkg -S.
    ============================================================================ */
 (function (g) {
 'use strict';
@@ -11,5 +11,18 @@ B.sbin.deluser = (s, a, o, r) => {
   const u = LX.user(s.d, p[0]); if (!u) { o.l('fatal: The user `' + p[0] + '\' does not exist.', 'e'); return 2; } if (p.length === 2) return B.cmds.gpasswd(s, ['-d', p[0], p[1]], o, r);
   const home = a.indexOf('--remove-home') >= 0; const k = o.lines.length; const st = B.sbin.userdel(s, home ? ['-r', p[0]] : [p[0]], o, r); if (st) return st; o.lines.length = k;
   if (home) o.l('info: Removing files ...'); o.l('info: Removing user `' + p[0] + '\' ...'); return 0;
+};
+
+/* dpkg -S : de quel paquet vient ce fichier ? (seule option gérée ; les fichiers livrés par les paquets apt, dpkg et cron sont connus,
+   et rien dans /home, /usr/local, /opt, /srv, /root ou /tmp n'appartient à un paquet) */
+const OWNER = { '/etc/cron.daily/apt-compat': 'apt', '/etc/cron.daily/dpkg': 'dpkg', '/etc/crontab': 'cron' };
+B.cmds.dpkg = (s, a, o, r) => {
+  if (!a.length) { B.usage(o, 'dpkg'); return 2; } if (!/^(-S|--search)$/.test(a[0])) return B.note(o, 'dpkg ' + a[0]);
+  if (a.length < 2) { o.l('dpkg-query: error: --search needs at least one file name pattern argument', 'e'); o.blank(); o.l('Use --help for help about querying packages.', 'e'); return 2; }
+  let st = 0; a.slice(1).forEach(p => {
+    const f = p.length > 1 ? p.replace(/\/$/, '') : p; if (OWNER[f]) { o.l(OWNER[f] + ': ' + f); return; }
+    if (f[0] === '/' && !/^\/(home|usr\/local|opt|srv|root|tmp|etc\/cron\.[a-z]+\/)/.test(f) && LX.exists(s.d, f)) { B.note(o, 'dpkg -S ' + p); st = 1; return; }
+    o.l('dpkg-query: no path found matching pattern ' + p, 'e'); st = 1;
+  }); return st;
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

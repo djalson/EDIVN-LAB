@@ -1,5 +1,31 @@
 # Historique des versions
 
+## Non publié — chapitre 17, « Incidents de sécurité »
+
+### Nouveau
+- **Chapitre 17, « Incidents de sécurité »** (parcours Sécurisation), du côté de la défense : détecter, contenir, corriger, prouver. Une mise en place (LLMNR, Spouleur du contrôleur, DHCP snooping et inspection ARP, mot de passe réversible, SSH par clé) et 12 incidents : `sec_partage_e`, `sec_spouleur`, `sec_dmz_contournee`, `sec_arp` (vécus), `sec_type7`, `sec_ssh_expose`, `sec_snooping_casse`, `sec_dhcp_pirate`, `sec_utilman`, `sec_llmnr`, `sec_rancon`, `sec_web_persistance` (classiques).
+- **Couche 2 sur les commutateurs** : `ip dhcp snooping` (ports approuvés, option 82, table des liaisons), `ip arp inspection`, `ip source binding`, compteurs et messages de journal, d'après la documentation Cisco.
+- **Intrus sur le réseau** : fausse box DHCP, réponses LLMNR, interception ARP avec clé SSH changée, rançongiciel qui chiffre tant qu'il n'est pas isolé, compte recréé par une tâche planifiée.
+- Commandes : `sfc`, `Get-FileHash`, `Get-SmbSession`, `Get-SmbOpenFile`, `Close-SmbSession`, `net session`, `Remove-LocalUser`, `net user /delete`, `passwd`, `userdel`, `deluser`, `dpkg -S`, `ssh-keygen -R`, `-F` et `-l`. PuTTY affiche son alerte de sécurité quand une clé change.
+- Le bouton « Options d'ergonomie » de l'écran d'accueil Windows fonctionne.
+
+### Corrigé après avoir joué le chapitre à l'écran (mise en place, 12 incidents, examen)
+- **`curl` réécrit** d'après curl 8.14.1 : options courtes groupées, redirections suivies seulement avec `-L`, `-s`, `-v`, `-o`, `-w`, `-m`, messages et codes exacts, sous Linux comme sous Windows.
+- **Terminaux** : ce qui est tapé pendant qu'une commande tourne est gardé et rejoué à l'invite suivante, comme sur une vraie machine.
+- **nano** : Ctrl + O puis Entrée enregistre même tapé très vite.
+- **`sudo`** : l'effet d'une commande qui demande un mot de passe est attribué à cette commande dans le journal des actions, plus à la suivante.
+- Journal SSH : processus `sshd-session`, numéros de processus et ports sources variés, empreinte de la clé, comme sur Debian 13. `ifdown` et `ifup` refusent une carte absente de `/etc/network/interfaces`.
+- `ufw enable` ne pose sa question qu'à travers SSH, `ufw reset` demande confirmation et cite les six fichiers sauvegardés, comme ufw 0.36.2.
+- Une machine se joint elle-même par 127.0.0.1. `sed` comprend `\t`. `Get-ChildItem` accepte le chemin d'un seul fichier.
+- Navigateur : un site ouvert par son adresse IP après l'alerte de certificat compte comme une preuve. pfSense : les tableaux tiennent dans leur panneau.
+- PCEXT a un compte local pour ouvrir une session (dans Identifiants).
+
+### Inchangé
+- Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : les incidents et leurs intrus n'existent que dans les missions du chapitre 17.
+
+### Tests
+- `tests/chantier-17.js`, `tests/ui/chantier-17.js`.
+
 ## Non publié — chapitre 15 joué en entier à l'écran
 
 ### Corrigé

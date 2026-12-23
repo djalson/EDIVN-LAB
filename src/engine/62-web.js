@@ -114,6 +114,7 @@ function originHandle(W, c, req, clientId, u) {
   if (srv.kind === 'pf') return pfHandler(W, srv, req, sip);
   if (srv.kind === 'isp') return ispHandler(W, srv, req, c.trace.dip);
   if (srv.kind === 'printer') return { status: 200, server: 'printer', page: { kind: 'html', title: 'Imprimante', html: '<h1>' + U.esc(srv.model || srv.name) + '</h1><p>État : prête</p>' } };
+  if (srv.page) return { status: 200, server: 'box', page: { kind: 'html', title: srv.page.title, html: srv.page.html } };
   return { status: 404, server: 'inconnu' };
 }
 /* hôtes publics : page propre à l'adresse (pub[ip].pages[chemin]), sinon page générique */
@@ -183,6 +184,7 @@ WEB.fetch = function (W, clientId, url, opts) {
     out.server = srvId; out.tls = res.tls || null;
     if (u.scheme === 'https' && res.tls && !res.tls.ok && !opts.ignoreTls) { out.err = 'tls'; out.errCode = res.tls.code; out.detail = res.tls.why; out.cert = res.tls.cert; out.status = res.status; out.blocked = true; return out; }
     if (res.tlsError) { out.err = 'tls'; out.errCode = 'ERR_SSL_PROTOCOL_ERROR'; return out; }
+    if (opts.noFollow && res.location) { out.ok = true; out.status = res.status; out.location = res.location; out.finalUrl = out.url; out.serverKind = res.server; return out; }
     if (res.status >= 300 && res.status < 400 && res.location) { out.redirects.push({ from: out.url, status: res.status, to: res.location }); const nu = WEB.parseUrl(res.location); if (!nu) { out.err = 'redirect'; return out; } u = nu; continue; }
     out.ok = res.status >= 200 && res.status < 300; out.status = res.status; out.page = res.page || null; out.error = res.error || null; out.finalUrl = out.url; out.site = res.site; out.serverKind = res.server;
     return out;

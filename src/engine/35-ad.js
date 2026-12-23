@@ -317,6 +317,7 @@ AD.shareAccess = function (W, hostId, unc, want) {
   const c = N.connect(W, hostId, r.ip, 'tcp', 445);
   if (c.state !== 'open') return { ok: false, code: 'badnetpath', detail: c.state };
   const srv = W.d(c.dstDev); const share = ((srv.win && srv.win.shares) || []).find(s => lc(s.name) === lc(m[2]));
+  if (srv.kind === 'intrus') return { ok: false, code: 'fakesrv', server: srv.id };   // un faux serveur accepte la connexion et réclame un mot de passe (chapitre 17)
   if (!share) return { ok: false, code: 'badnetname' };
   if (!sess) return { ok: false, code: 'nosession' };
   /* approbation / jeton */

@@ -45,6 +45,11 @@ X.mitm = function (W, srcId, ip) {
 X.steal = function (it, e) { it.loot = it.loot || []; const same = x => x.ad === e.ad && x.lx === e.lx && lc(x.sam || x.user) === lc(e.sam || e.user); const need = it.loot.some(x => x.need && same(x)); if (!it.loot.some(x => same(x) && x.pwd === e.pwd)) it.loot.push(Object.assign({ need }, e)); };
 /* mot de passe tapé dans une session SSH qui passe par l'intrus : il le lit aussi */
 X.typed = function (s, user, pwd) { const m = s.from && X.mitm(s.W, s.from.dev, s.from.ip); if (m) X.steal(m, { lx: s.d.id, user, pwd }); };
+/* identifiants tapés dans la fenêtre d'un faux serveur : s'ils sont bons, le compte est à remettre en sûreté */
+X.fakeLogon = function (W, id, host, raw, pwd) {
+  const it = W.dev[id], dom = host.win && host.win.domain, A = dom && AD.byDomain(W, dom); if (!it || !A) return false; const sam = String(raw).replace(/^.*\\/, '').replace(/@.*$/, ''), u = AD.userOf(A.win.ad, sam); if (!u || u.pwd !== pwd) return false;
+  X.steal(it, { ad: dom, sam: u.sam, pwd }); it.loot.filter(x => x.ad === dom && lc(x.sam) === lc(u.sam)).forEach(x => { x.need = true; }); W.touch('intrus'); return true;
+};
 const cur = (W, e) => { if (e.lx) return (W.d(e.lx).pwds || {})[e.user]; const A = AD.byDomain(W, e.ad); const u = A && AD.userOf(A.win.ad, e.sam); return u && u.enabled !== false ? u.pwd : undefined; };
 
 /* ------------------------------------------------------------------ LLMNR */
@@ -112,7 +117,9 @@ const addMember = (d, grp, u) => LX.readFile(d, '/etc/group').split('\n').map(l 
 X.implantRun = function (W, d) {
   W._bgMoved = true; const i = d.implant; const keep = p => { const n = d.fs[p]; return n ? { m: n.m, o: n.o, g: n.g } : {}; };
   if (i.user && !LX.user(d, i.user)) {
-    LX.write(W, d, '/etc/passwd', LX.readFile(d, '/etc/passwd').replace(/\n?$/, '\n') + i.user + ':x:' + i.uid + ':' + i.uid + ':,,,:/home/' + i.user + ':/bin/bash\n', keep('/etc/passwd')); LX.write(W, d, '/etc/group', LX.readFile(d, '/etc/group').replace(/\n?$/, '\n') + i.user + ':x:' + i.uid + ':\n', keep('/etc/group'));
+    LX.write(W, d, '/etc/passwd', LX.readFile(d, '/etc/passwd').replace(/\n?$/, '\n') + i.user + ':x:' + i.uid + ':' + i.uid + '::/home/' + i.user + ':/bin/bash\n', keep('/etc/passwd')); LX.write(W, d, '/etc/group', LX.readFile(d, '/etc/group').replace(/\n?$/, '\n') + i.user + ':x:' + i.uid + ':\n', keep('/etc/group'));
+    LX.write(W, d, '/etc/shadow', LX.readFile(d, '/etc/shadow').replace(/\n?$/, '\n') + i.user + ':!:' + Math.floor(W.now().getTime() / 86400000) + ':0:99999:7:::\n', keep('/etc/shadow'));
+    if (!d.fs['/home/' + i.user]) LX.mkdir(W, d, '/home/' + i.user, { m: '0700', o: i.user, g: i.user });
     (d.pwds = d.pwds || {})[i.user] = i.pwd;
   }
   if (i.user && LX.groupsOf(d, i.user).indexOf('sudo') < 0) LX.write(W, d, '/etc/group', addMember(d, 'sudo', i.user), keep('/etc/group'));
@@ -130,12 +137,12 @@ X.tick = function (W) {
   if (L2S.any(W, 'dai')) for (const id of Object.keys(W.dev)) {
     const d = W.dev[id]; if ((d.kind !== 'win' && d.kind !== 'printer') || now < (d._rt.daiSay || 0)) continue; d._rt.daiSay = now + 60; const l = N.l3up(W, d)[0]; if (!l) continue;
     const e = N.l2Endpoints(W, d, l.name)[0]; const mac = L2S.macOf(d, l.name); const dr = e && L2S.arpDrop(W, e.path, mac, l.ip); if (!dr) continue;
-    L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 4); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + l.ip + '/0000.0000.0000/' + ((l.cfg && l.cfg.gw) || '0.0.0.0') + '])' });
+    L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 4); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + l.ip + '/0000.0000.0000/' + ((l.cfg && l.cfg.gw) || l.ip) + '])' });
   }
   for (const it of X.intruders(W)) {
     if (!N.linkUp(W, it, 'eth0')) continue; it._rt.say = it._rt.say === undefined ? now : it._rt.say; if (now < it._rt.say) continue; it._rt.say = now + 60; const mac = L2S.macOf(it, 'eth0');
     if (it.arp && it.arp.length) { const e = seen(W, it)[0]; const dr = e && L2S.arpDrop(W, e.path, mac, it.arp[0]); if (dr) { L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 30); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Res) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + it.arp[0] + '/0000.0000.0000/' + it.arp[0] + '])' }); } }
-    if (it.rogue) for (const e of seen(W, it)) { const c = W.dev[e.dev]; const i = c.ifaces && c.ifaces[e.iface]; if (!i || !i.dhcp) continue; const b = L2S.offerBlocked(W, it, 'eth0', c, e.iface); if (b) { L2S.count(W.dev[b.sw], b.vlan, 'dhcp'); W.log(b.sw, 'syslog', { msg: '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: ' + dot(mac) }); } break; }
+    if (it.rogue) for (const e of seen(W, it)) { const c = W.dev[e.dev]; const i = c.ifaces && c.ifaces[e.iface]; if (!i || !i.dhcp) continue; const b = L2S.offerBlocked(W, it, 'eth0', c, e.iface); if (b) L2S.sayDrop(W, b); break; }
   }
 };
 
@@ -152,21 +159,24 @@ S['sec.sshknown'] = (W, s) => { const d = W.d(s.dev); d._rt.knownHosts = d._rt.k
 X.dayTag = (W, back) => { const t = new Date(W.now().getTime() - (back || 0) * 86400000); return t.getUTCFullYear() + U.pad2(t.getUTCMonth() + 1) + U.pad2(t.getUTCDate()); };
 S['sec.backup'] = (W, s) => { const d = W.d(s.dev); const u = d._rt.userFiles = d._rt.userFiles || {}; const to = s.dst + '\\' + X.dayTag(W, 1); X.filesIn(d, s.src).forEach(p => { const q = to + p.slice(s.src.length); u[q] = '[contenu du fichier ' + p.slice(p.lastIndexOf('\\') + 1) + ']'; setMeta(d, q, metaOf(W, d, p)); }); d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; W.touch('files'); };
 S['sec.restore'] = (W, s) => { const d = W.d(s.dev); const u = d._rt.userFiles; const from = s.src.replace('%J', X.dayTag(W, 1)); X.filesIn(d, s.dst).filter(p => !plain(p)).forEach(p => { delete u[p]; }); X.filesIn(d, from).forEach(p => { u[s.dst + p.slice(from.length)] = u[p]; }); d._rt.userFilesVer++; W.touch('files'); };
-S['sec.ransom'] = (W, s) => { const d = W.d(s.dev); const srv = W.d(s.srv); d.malware = { kind: 'ransom', user: s.user, srv: s.srv, ip: N.l3up(W, srv)[0].ip, dirs: s.dirs, every: s.every || 180, next: W.clock.elapsed + (s.every || 180), session: true, busy: [] }; d.malware.pwd = mwUser(W, d).pwd; (s.done || []).forEach(dir => X.filesIn(srv, dir).filter(plain).forEach(p => X.encryptOne(W, srv, p))); ransomTick(W, d, W.clock.elapsed); W.touch('ransom'); };
+S['sec.ransom'] = (W, s) => { const d = W.d(s.dev); const srv = W.d(s.srv); d.malware = { kind: 'ransom', image: 'facture_octobre.exe', user: s.user, srv: s.srv, ip: N.l3up(W, srv)[0].ip, dirs: s.dirs, every: s.every || 180, next: W.clock.elapsed + (s.every || 180), session: true, busy: [] }; d.malware.pwd = mwUser(W, d).pwd; (s.done || []).forEach(dir => X.filesIn(srv, dir).filter(plain).forEach(p => X.encryptOne(W, srv, p))); ransomTick(W, d, W.clock.elapsed); W.touch('ransom'); };
 S['sec.smbclose'] = (W, s) => { const d = W.d(s.dev); if (d.malware) { d.malware.session = false; W.touch('smb'); } };
-S['sec.implant'] = (W, s) => { const d = W.d(s.dev); d.implant = s.set; [s.set.script, s.set.cron].forEach(p => LX.mkdir(W, d, LX.dirname(p))); LX.write(W, d, s.set.script, s.text, { m: '0755', o: 'root', g: 'root' }); LX.write(W, d, s.set.cron, s.cronText, { m: '0644', o: 'root', g: 'root' }); X.implantRun(W, d); W.touch('implant'); };
-S['sec.unimplant'] = (W, s) => { const d = W.d(s.dev), i = d.implant; const w = (p, f) => { const n = d.fs[p]; LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; if (!s.keepCron) { LX.rm(d, i.cron); LX.rm(d, i.script); } w(i.akf, t => t.split('\n').filter(l => l.indexOf(i.key.split(/\s+/)[1]) < 0).join('\n')); X.userDel(W, d, i.user); W.touch('implant'); };
+S['sec.implant'] = (W, s) => { const d = W.d(s.dev); d.implant = s.set; [s.set.script, s.set.cron].forEach(p => LX.mkdir(W, d, LX.dirname(p))); LX.write(W, d, s.set.script, s.text, { m: '0755', o: 'root', g: 'root' }); LX.write(W, d, s.set.cron, s.cronText, { m: '0644', o: 'root', g: 'root' }); [s.set.script, s.set.cron].forEach(p => { d.fs[p].mt = W.now().getTime() - (s.ageSec || 0) * 1000; }); X.implantRun(W, d); W.touch('implant'); };
+S['sec.unimplant'] = (W, s) => { const d = W.d(s.dev), i = d.implant; const w = (p, f) => { const n = d.fs[p]; LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; if (!s.keepCron) { LX.rm(d, i.cron); LX.rm(d, i.script); } w(i.akf, t => t.split('\n').filter(l => l.indexOf(i.key.split(/\s+/)[1]) < 0).join('\n')); X.userDel(W, d, i.user); LX.rm(d, '/home/' + i.user); W.touch('implant'); };
 X.userDel = function (W, d, name) { const w = (p, f) => { const n = d.fs[p]; if (n) LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; w('/etc/passwd', t => t.split('\n').filter(l => l.split(':')[0] !== name).join('\n')); w('/etc/shadow', t => t.split('\n').filter(l => l.split(':')[0] !== name).join('\n')); w('/etc/group', t => t.split('\n').filter(l => l.split(':')[0] !== name).map(l => { const f = l.split(':'); if (f.length === 4) { f[3] = f[3].split(',').filter(x => x && x !== name).join(','); return f.join(':'); } return l; }).join('\n')); if (d.pwds) delete d.pwds[name]; };
-/* câble direct entre deux machines ; fichiers système remis d'origine (ce que fait sfc /scannow) */
 /* journal SSH d'un serveur exposé depuis vendredi soir : essais de robots (adresses de documentation, RFC 5737), rares connexions légitimes par clé, aucun succès venu d'Internet */
 S['sec.sshlog'] = (W, s) => {
   const d = W.d(s.dev), now = W.now(), L = d._rt.logs = d._rt.logs || {}; const day = (now.getUTCDay() + 2) % 7 || 7; const fri = day * 86400 + (now.getUTCHours() * 3600 + now.getUTCMinutes() * 60) - (19 * 3600 + 42 * 60);
   L.journal = (L.journal || []).filter(e => e.unit !== 'ssh.service'); const put = (proc, msg, ageSec, pid) => W.log(d.id, 'journal', { unit: 'ssh.service', proc, msg, prio: 6, pid }, ageSec);
   put('systemd', 'Stopped ssh.service - OpenBSD Secure Shell server.', fri, 1); put('systemd', 'Started ssh.service - OpenBSD Secure Shell server.', fri, 1); put('sshd', 'Server listening on 0.0.0.0 port 22.', fri, 812);
   const R = U.rng('sshlog' + s.dev).next, IPS = ['203.0.113.77', '192.0.2.201', '203.0.113.19', '192.0.2.44', '203.0.113.140'], WHO = ['root', 'root', 'root', 'admin', 'oracle', 'test', 'tssr', 'www-data', 'ubuntu', 'git', 'postgres'], REAL = /^(root|tssr|www-data)$/;
-  let t = fri - 2400, pid = 900; for (let i = 0; i < s.n && t > 40; i++) { const u = WHO[Math.floor(R() * WHO.length)], ip = IPS[Math.floor(R() * IPS.length)]; pid += 2 + Math.floor(R() * 9); put('sshd', 'Failed password for ' + (REAL.test(u) ? '' : 'invalid user ') + u + ' from ' + ip + ' port ' + (32768 + Math.floor(R() * 28000)) + ' ssh2', Math.round(t), pid); t -= (R() * 1.6 + .2) * (fri - 2400) / s.n; }
-  [fri - 3600 * 62, 3600 * 22].filter(a => a > 0 && a < fri).forEach((a, i) => put('sshd', 'Accepted publickey for tssr from 10.10.30.10 port ' + (50112 + i * 2310) + ' ssh2', a, 1400 + i * 900));
+  /* échecs venus d'Internet, et les deux seules connexions réussies : l'administrateur, lundi aux heures de bureau */
+  const ev = []; let t = fri - 2400;
+  for (let i = 0; i < s.n && t > 40; i++) { const u = WHO[Math.floor(R() * WHO.length)], ip = IPS[Math.floor(R() * IPS.length)]; ev.push([Math.round(t), 'Failed password for ' + (REAL.test(u) ? '' : 'invalid user ') + u + ' from ' + ip + ' port ' + (32768 + Math.floor(R() * 28000)) + ' ssh2']); t -= (R() * 1.6 + .2) * (fri - 2400) / s.n; }
+  [22 * 3600 + 420, 17 * 3600 + 1140].filter(a => a < fri).forEach((a, i) => ev.push([a, 'Accepted publickey for tssr from 10.10.30.10 port ' + (50112 + i * 2310) + ' ssh2: ED25519 ' + LX.keyFp(W.d('PC-ADM').sshPub || '')]));
+  let pid = 900; ev.sort((a, b) => b[0] - a[0]).forEach(e => { pid += 2 + Math.floor(R() * 9); put('sshd-session', e[1], e[0], pid); });
 };
+/* câble direct entre deux machines ; fichiers système remis d'origine (ce que fait sfc /scannow) */
 S['sec.cable'] = (W, s) => { SIM.WB.link(W.dev, s.a, s.b); W.touch('cable'); };
 S['sec.sysfix'] = (W, s) => { const f = W.d(s.dev).sysfiles; Object.keys(f).forEach(k => { if (!/\.bak$/.test(k)) f[k] = k; }); W.touch('sfc'); };
 S['sec.lxpwd'] = (W, s) => { W.d(s.dev).pwds[s.user] = s.pwd; W.touch('pwd'); };
@@ -176,7 +186,7 @@ const P = SIM.probes; const no = why => ({ ok: false, why }), yes = why => ({ ok
 /* valeur d'un paramètre ordinateur : ce que la GPO donnerait (rsop), ou ce que la machine a déjà reçu (applied) */
 P['sec.gpo'] = (W, p) => { for (const h of [].concat(p.host)) { const d = W.d(h); const c = p.applied ? d._rt.gp && d._rt.gp.computer : (AD.rsop(W, h, null) || {}).computer; const s = c && c.settings[p.id]; if (!s) return no(h + ' : paramètre non défini'); if (p.eq === 'on' ? !yes1(s.value) : s.value !== p.eq) return no(h + ' : ' + s.value + ' (' + s.gpo + ')'); } return yes('appliqué'); };
 P['sec.svc'] = (W, p) => { const s = W.d(p.dev).win.svc[p.name]; if (!s) return yes('service absent'); if (p.start && s.start !== p.start) return no('démarrage : ' + s.start); return s.state === (p.state || 'stopped') ? yes(s.state) : no(s.state); };
-P['sec.snoop'] = (W, p) => { const d = W.d(p.dev); if (!L2S.snoopOn(d, p.vlan)) return no('DHCP snooping inactif sur le VLAN ' + p.vlan); if (p.dai && !L2S.daiOn(d, p.vlan)) return no('inspection ARP inactive'); const t = (p.trust || []).find(x => !L2S.trusted(d, x, 'snoopTrust') || (p.dai && !L2S.trusted(d, x, 'daiTrust'))); if (t) return no(t + ' non approuvé'); const u = Object.keys(d.ports).find(n => (p.trust || []).indexOf(n) < 0 && !d.ports[n].logical && (L2S.trusted(d, n, 'snoopTrust') || L2S.trusted(d, n, 'daiTrust'))); return u ? no(u + ' est approuvé alors que c’est un port d’accès') : yes('protection active'); };
+P['sec.snoop'] = (W, p) => { const d = W.d(p.dev); if (!L2S.snoopOn(d, p.vlan)) return no('DHCP snooping inactif sur le VLAN ' + p.vlan); if (p.dai && !L2S.daiOn(d, p.vlan)) return no('inspection ARP inactive'); const t = (p.trust || []).find(x => !L2S.trusted(d, x, 'snoopTrust') || (p.dai && !L2S.trusted(d, x, 'daiTrust'))); if (t) return no(t + ' non approuvé'); const u = Object.keys(d.ports).find(n => (p.trust || []).concat(p.may || []).indexOf(n) < 0 && !d.ports[n].logical && (L2S.trusted(d, n, 'snoopTrust') || L2S.trusted(d, n, 'daiTrust'))); return u ? no(u + ' est approuvé alors que c’est un port d’accès') : yes('protection active'); };
 P['sec.dai'] = (W, p) => (L2S.daiOn(W.d(p.dev), p.vlan) ? yes('active') : no('inspection ARP inactive sur le VLAN ' + p.vlan));
 /* le poste obtiendrait-il une adresse du bon serveur en ce moment ? (sans rien changer) */
 P['sec.dhcp'] = (W, p) => { for (const h of [].concat(p.from)) { const r = N.dhcpDiscover(W, h, Object.keys(W.d(h).ifaces)[0]); if (r.none) return no(h + ' : aucun serveur DHCP'); if (r.serverIp !== p.server) return no(h + ' : servi par ' + r.serverIp); } return yes('servi par ' + p.server); };

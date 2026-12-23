@@ -168,7 +168,7 @@ UI.app('compmgmt', {
     };
     const launch = { evt: 'eventvwr', svc: 'services', lusr: 'lusrmgr' };
     const win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de l’ordinateur', icon: 'gear', w: 900, h: 520, roots: [{ key: 'root', label: 'Gestion de l’ordinateur (local)', icon: 'gear', expanded: true, children: [
-      { key: 'sys', label: 'Outils système', icon: 'folder', expanded: true, children: [{ key: 'evt', label: 'Observateur d’événements', icon: 'list' }, { key: 'shared', label: 'Dossiers partagés', icon: 'folder', expanded: true, children: [{ key: 'shares', label: 'Partages', icon: 'folder' }] }, { key: 'lusr', label: 'Utilisateurs et groupes locaux', icon: 'users' }] },
+      { key: 'sys', label: 'Outils système', icon: 'folder', expanded: true, children: [{ key: 'evt', label: 'Observateur d’événements', icon: 'list' }, { key: 'shared', label: 'Dossiers partagés', icon: 'folder', expanded: true, children: [{ key: 'shares', label: 'Partages', icon: 'folder' }, { key: 'sess', label: 'Sessions', icon: 'folder' }, { key: 'files', label: 'Fichiers ouverts', icon: 'folder' }] }, { key: 'lusr', label: 'Utilisateurs et groupes locaux', icon: 'users' }] },
       { key: 'sto', label: 'Stockage', icon: 'folder', children: [{ key: 'disk', label: 'Gestion des disques', icon: 'gear' }] },
       { key: 'apps', label: 'Services et applications', icon: 'folder', expanded: true, children: [{ key: 'svc', label: 'Services', icon: 'gear' }] }] }],
     onSelect: (n, a) => {
@@ -177,6 +177,14 @@ UI.app('compmgmt', {
         const lv = UI.w.listView({ columns: [{ key: 'name', label: 'Nom du partage', w: 160, icon: () => 'folder' }, { key: 'path', label: 'Chemin d’accès du dossier', w: 280 }, { key: 'type', label: 'Type', w: 80 }, { key: 'cl', label: '# connexions clientes', w: 140 }, { key: 'desc', label: 'Description', w: 220 }], rows: shares(), key: r => r.id,
           onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Arrêter le partage', fn: () => stop(r) }]) });
         a.setMid(lv.el); desk.run.observe('shares:' + d.id, true); a.status(shares().length + ' élément(s)');
+      } else if (n.key === 'sess' || n.key === 'files') {
+        /* mêmes données que Get-SmbSession et Get-SmbOpenFile : qui est connecté, quel fichier est tenu ouvert */
+        const X = SIM.sec, l = X.smbSessions(desk.W, d); U.av('fsmgmt-sess', 'Gestion de l’ordinateur › Sessions et Fichiers ouverts : titres de colonnes et textes à vérifier par capture (durées non affichées).');
+        const rows = n.key === 'sess' ? l.map(x => ({ id: x.id, user: x.user.replace(/^.*\\/, ''), host: x.ip, type: 'Windows', n: x.files.length, ses: x })) : [].concat(...l.map(x => x.files.map((f, i) => ({ id: x.id + '-' + i, file: f, user: x.user.replace(/^.*\\/, ''), type: 'Windows', lock: 0, mode: 'Écriture+Lecture' }))));
+        const close = r => UI.confirm(desk, win, { title: 'Dossiers partagés', text: U.av('fsmgmt-close', 'Voulez-vous vraiment fermer cette session ?'), onYes: () => { SIM.emu.win.closeSmb(desk, [r.ses]); desk.change('Session SMB de ' + r.user + ' (' + r.host + ') fermée'); a.refresh(); } });
+        const lv = UI.w.listView({ columns: n.key === 'sess' ? [{ key: 'user', label: 'Utilisateur', w: 150, icon: () => 'user' }, { key: 'host', label: 'Ordinateur', w: 140 }, { key: 'type', label: 'Type', w: 80 }, { key: 'n', label: '# fichiers ouverts', w: 130 }] : [{ key: 'file', label: 'Fichier ouvert', w: 300, icon: () => 'file' }, { key: 'user', label: 'Utilisateur', w: 120 }, { key: 'type', label: 'Type', w: 80 }, { key: 'lock', label: '# verrous', w: 80 }, { key: 'mode', label: 'Mode d’ouverture', w: 140 }], rows, key: r => r.id,
+          onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, [n.key === 'sess' ? { label: 'Fermer la session', fn: () => close(r) } : { label: 'Fermer le fichier ouvert', fn: () => desk.msg({ title: 'Dossiers partagés', icon: 'info', owner: win, text: 'Non géré par le simulateur : ferme la session entière, dans le nœud Sessions.' }) }]) });
+        a.setMid(lv.el); a.status(rows.length + ' élément(s)');
       } else if (launch[n.key]) { a.setMid(h('div.pad', h('div', 'Ouverture de « ' + n.label + ' » dans sa propre console.'), h('div', { style: { marginTop: '10px' } }, UI.w.btn('Ouvrir', () => desk.open(launch[n.key]))))); a.status(''); }
       else if (n.key === 'disk') { a.setMid(h('div.pad.muted', 'Gestion des disques : non simulé dans cette version (le modèle ne décrit pas les volumes physiques).')); }
       else a.setMid(h('div.pad.muted', 'Sélectionnez un nœud de l’arborescence.'));

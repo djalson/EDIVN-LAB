@@ -263,3 +263,15 @@ Limites connues :
 - **Le technicien devient administrateur local** du poste qu'il installe : c'est ce que fait l'exemple de Microsoft repris par le modèle (`DomainAccounts`). Correct pour l'exercice, à remplacer par LAPS dans une vraie infrastructure.
 - **Le pilote de `wds_pilote`** (carte Realtek 2,5 Gbit/s) sert d'exemple : son absence du `boot.wim` de Windows 10 22H2 n'a pas été relevée sur une vraie image, et des administrateurs signalent un refus d'import de pilotes Realtek par WDS sur Windows Server 2022 (erreur 0xC10408A6), non simulé. La méthode (Maj+F10, `.inf`, bonne architecture, ajout à l'image de démarrage) est celle de Microsoft.
 - **Le poste est en UEFI**, sans Secure Boot modélisé. Le démarrage BIOS (génération 1 sous Hyper-V) n'existe pas.
+
+## Parcours Sécurisation — chapitre 17, incidents de sécurité
+- **Côté défense seulement.** Aucun outil d'attaque n'est émulé ; le débrief explique ce que l’attaquant a fait. L'équipement de l'intrus n'apparaît pas sur la carte.
+- **Couche 2 sur SW-T2 seulement.** DHCP snooping et inspection ARP ne sont posés que là ; SW-T3 reste sans protection, comme le ticket de mise en place l'annonce, et `sec_llmnr` s'en sert. `show ip dhcp snooping statistics` et la base de liaisons enregistrée (`ip dhcp snooping database`) répondent « non géré », comme les filtres et validations de l’inspection ARP. Tableaux d'après la documentation Cisco (222274, 217055, 225929) : largeur des colonnes à comparer à une capture.
+- **LLMNR** : seul l'intrus répond à un nom inconnu ; les vrais postes ne se répondent pas entre eux. NetBIOS et mDNS, que la même attaque utilise, ne sont pas modélisés : la solution rappelle qu’ils se désactivent à part.
+- **GPO « Services système »** : le simulateur arrête le Spouleur dès `gpupdate /force`. En vrai, l'arrêt immédiat n'a pas été vérifié ; le mode de démarrage, lui, change bien (clé `gpo-svc-stop`).
+- **Rançongiciel simplifié** : des fichiers renommés et illisibles, une seule source, une sauvegarde saine et hors d'atteinte. Pas de vol de données, pas de sauvegarde chiffrée, pas d'analyse de la mémoire. `taskkill` ne sert pas à l'arrêter : la réponse attendue est l'isolement.
+- **`sec_utilman`** : BitLocker, mot de passe UEFI et interdiction du démarrage USB sont conseillés dans le débrief mais ne sont pas modélisés. Texte de `sfc /verifyonly` et titre de la fenêtre détournée à confirmer.
+- **Snort** : dans ce chapitre, l'interface WAN est en alerte seule, sinon les essais SSH de `sec_ssh_expose` seraient bloqués avant d'arriver au serveur.
+- **Persistance** : trois traces (compte, clé SSH, tâche dans `/etc/cron.d`). Minuteries systemd, `.bashrc`, module PAM ou noyau ne sont pas explorés ; sur un vrai serveur compromis, la réinstallation est la réponse sûre (dit dans le débrief).
+- **`curl`** suit les textes de curl 8.14.1 (Debian 13) ; sous Windows les messages d'erreur de `curl.exe` peuvent différer (clé `curl-win-errors`).
+- **Réponses de `deluser`, `Get-SmbSession` et `Get-SmbOpenFile`** : disposition reconstituée, clés `deluser-text` et `smb-sessions` de `docs/A-VERIFIER.md`.

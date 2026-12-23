@@ -79,6 +79,8 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **evt-sec-accounts** — Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français.
 - **explorer-ui** — Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture.
 - **filehash** — Get-FileHash : colonnes Algorithm, Hash, Path de la documentation Microsoft ; empreintes simulées (stables et égales pour deux fichiers identiques, mais pas de vraies valeurs).
+- **fsmgmt-close** — Voulez-vous vraiment fermer cette session ? (78-app-servermgr.js)
+- **fsmgmt-sess** — Gestion de l’ordinateur › Sessions et Fichiers ouverts : titres de colonnes et textes à vérifier par capture (durées non affichées). (78-app-servermgr.js)
 - **fsmgmt-stop** — Voulez-vous vraiment arrêter le partage de … (78-app-servermgr.js)
 - **fsmgmt-sys** — (texte composé dans 78-app-servermgr.js)
 - **fsprops-ui** — Propriétés de dossier (Partage / Sécurité / Paramètres de sécurité avancés / Accès effectif) : libellés français, noms des autorisations et textes des boîtes reconstitués de mémoire ; la liste détaillée des autorisations de l’onglet « Accès effectif » est une transcription de mémoire à vérifier.
@@ -102,7 +104,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **hsrp-runcfg** — Place des lignes « standby » dans « show running-config » (après l’adresse IP de l’interface) et absence de « standby version 1 » : à comparer à une capture.
 - **hsrp-show-brief** — Mise en page de « show standby brief » (ligne « P indicates configured to preempt. », colonnes Interface / Grp / Pri / P / State / Active / Standby / Virtual IP, mots local et unknown) : reconstituée de mémoire pour IOS 15.x (2911), à comparer à la capture D1.
 - **hsrp-syslog** — Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire (niveau 5 : celui des IOS récents d’après le guide Cisco, Packet Tracer affiche le niveau 6) ; les états intermédiaires Init → Listen → Speak → Standby → Active sont écrits à la suite, au même instant, sans les 10 s de chaque étape. À comparer à une capture d’IOS réel.
-- **http-server-banner** — Apache/2.4 (Debian) ou nginx/1.x : numéros de version exacts non vérifiés (11-wincmd-net.js)
+- **http-server-banner** — Apache/2.4 (Debian) : numéro de version exact non vérifié (17-curl.js)
 - **icacls-fr** — icacls : format des ACE ((OI)(CI)(F)…) exact ; « fichier traité : … » et « n fichiers correctement traités ; échec du traitement de 0 fichiers » relevés sur capture (TP1). Messages d’erreur (nom de compte inconnu, paramètre non valide) reconstitués.
 - **iis-400-host** — Nom d’hôte non valide.
 - **iis-401-3** — Vous n’avez pas l’autorisation d’afficher ce répertoire ou cette page avec les informations d’identification que vous avez fournies (accès refusé en raison de listes de contrôle d’accès).
@@ -178,6 +180,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **laps-schema-prompt** — Update-LapsADSchema : question posée pour chaque attribut manquant, relevée sur capture pour les premiers attributs ; ordre des suivants et question d’ajout à la classe « computer » non relevés.
 - **linux-issue** — Bannière de connexion console (/etc/issue) : « Debian GNU/Linux 13 <hôte> tty1 » — libellé reconstitué ; à vérifier sur une installation réelle.
 - **localgroup-errors** — net localgroup /add et /delete : messages « La commande s’est terminée correctement. », erreurs système 1376, 1378, 1377 et 1332 (textes français reconstitués). Seuls les groupes locaux Administrateurs, Opérateurs de sauvegarde, Utilisateurs et Utilisateurs du Bureau à distance existent dans le simulateur ; les membres d’origine ne s’y retirent pas.
+- **localuser-integres** — Get-LocalUser : descriptions françaises de DefaultAccount et Invité (WDAGUtilityAccount non montré), à vérifier par capture.
 - **logon-acctexp** — Votre compte a expiré. Contactez votre administrateur système.
 - **logon-badpwd** — Le nom d’utilisateur ou le mot de passe est incorrect.
 - **logon-disabled** — Votre compte a été désactivé. Contactez votre administrateur système.
@@ -368,7 +371,6 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **taskschd-gui** — Planificateur de tâches : colonnes, onglets (Général, Déclencheurs, Actions, Conditions, Paramètres, Historique), « Prêt », « À 22:00 tous les jours » et options de sécurité relevés sur les captures du TP ; phrases de la colonne « Résultat de la dernière exécution » reconstituées, code hexadécimal exact. Création d’une tâche, conditions, historique et bibliothèque Microsoft non simulés.
 - **tracert-format** — tracert en français : « Détermination de l’itinéraire vers … », « avec un maximum de 30 sauts : », « Itinéraire déterminé. », « signale : » — reconstitués de mémoire.
 - **uac-local-admin** — Boîte UAC : le compte administrateur local d’un poste (saisi « nom », « .\\nom » ou « HÔTE\\nom ») est accepté comme à l’ouverture de session ; sur un contrôleur de domaine, l’existence de comptes locaux (le modèle en porte, la vraie machine n’a pas de base locale) et le comportement exact de « .\\nom » sont à vérifier.
-- **ufw-format** — Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36.
 - **uname-string** — Chaîne complète de uname -a pour le noyau 6.12.x de Debian 13 (numéro de build et date) : à vérifier.
 - **vi-ui-texts** — Interface vi (vim-tiny de Debian) : messages « E37 », « E492 », format « "fichier" nL, nB written » exacts d’après la documentation de vim ; absence de numéro de ligne/colonne en barre d’état supposée (ruler désactivé par défaut).
 - **w32tm-fr** — w32tm /query /status en français : libellés (Indicateur de saut, Strate, ID de référence…) reconstitués de mémoire.
@@ -392,6 +394,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **wf-gui-limits** — Pare-feu avancé : règles de programme, personnalisées, de sécurité de connexion, analyse, filtrage par profil/groupe et export non simulés ; règles sortantes listées sans création.
 - **whoami-groups-format** — Sortie whoami /groups : mise en forme simplifiée (colonnes SID absentes), à valider par capture. (10-winshell.js)
 - **win-cmd-banner** — Bannière cmd.exe : « Microsoft Windows [version 10.0.<build>] » + « (c) Microsoft Corporation. Tous droits réservés. » ; numéro de révision de build non connu (19045.x / 20348.x).
+- **win-cred-dialog** — Entrer les informations d’identification réseau (63-app-explorer.js)
 - **win-find-quotes** — « find » sans guillemets autour du texte (ou appelé depuis PowerShell, qui les retire) : échec certain, mais le libellé français exact « FIND : format de paramètre incorrect » est reconstitué.
 - **win-fr-syntax-errors** — Messages d’erreur cmd.exe en français : « n’est pas reconnu en tant que commande interne ou externe, un programme exécutable ou un fichier de commandes. », « Le chemin d’accès spécifié est introuvable. », « Accès refusé. » — reconstitués de mémoire, à valider par capture.
 - **win-logon-ui** — Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture.
@@ -399,6 +402,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **win-start-icon** — Légal : le bouton Démarrer utilise un pictogramme original (grille de points), et non le logo Windows protégé.
 - **win-sysfile-size** — Taille des fichiers cmd.exe, Utilman.exe et sethc.exe de Windows 10 22H2 : valeurs indicatives, à relever sur une vraie machine (dir C:\Windows\System32\utilman.exe).
 - **win-ui-texts** — Libellés de l’interface Windows reproduits de mémoire (boîtes UAC, Exécuter, menu Démarrer, info-bulles réseau) : à vérifier par capture (Windows 10 22H2 / Server 2022 en français).
+- **win-utilman-titre** — Titre exact de l’invite ouverte par le bouton d’ergonomie détourné (C:\\Windows\\system32\\utilman.exe) et ordre de son menu normal : à vérifier par capture.
 - **winpe-shell** — Console de Windows PE (Maj+F10) : invite X:\Sources>, carte présentée par ipconfig et textes français reconstitués ; seules ipconfig, ping, type, dir, cls, wpeutil et exit y répondent dans le simulateur.
 - **wsim-ui** — Assistant Gestion d’installation (WSIM) : menus et volets reconstitués. Le message « Le fichier image spécifié ne contenait pas de section ressource » vient du compte rendu WDS ; la liste des composants est abrégée et leur édition n’est pas simulée (le fichier de réponses se modifie au Bloc-notes).
 - **wtask-output** — Module ScheduledTasks : Register-ScheduledTask / Get-ScheduledTask (TaskPath, TaskName, State) et LastRunTime / LastTaskResult relevés sur les captures du TP ; autres propriétés et erreurs reconstituées. State « Ready » affiché en anglais par PowerShell. Seuls le déclencheur quotidien et l’action « powershell.exe -File script.ps1 » sont exécutés.

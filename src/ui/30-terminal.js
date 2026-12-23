@@ -68,11 +68,17 @@ P._drain = function () {
   step();
 };
 P._afterDrain = function () {
-  if (this.pendingStream) { const s = this.pendingStream; this.pendingStream = null; this._startStream(s); }
-  if (this.pendingEdit) { const e = this.pendingEdit; this.pendingEdit = null; this._openEdit(e); return; }
-  if (this.pendingPager) { const p = this.pendingPager; this.pendingPager = null; this._openPager(p); return; }
+  if (this.pendingStream) { this.ahead = null; const s = this.pendingStream; this.pendingStream = null; this._startStream(s); }
+  if (this.pendingEdit) { this.ahead = null; const e = this.pendingEdit; this.pendingEdit = null; this._openEdit(e); return; }
+  if (this.pendingPager) { this.ahead = null; const p = this.pendingPager; this.pendingPager = null; this._openPager(p); return; }
   if (this.pendingExit) { const f = this.pendingExit; this.pendingExit = null; f(); return; }
-  this.render();
+  this.render(); this._playAhead();
+};
+P._playAhead = function () {
+  while (this.ahead && this.ahead.length && !this.destroyed && this._acceptsText()) {
+    const k = this.ahead.shift();
+    if (k === 'Enter') this._enter(); else if (k === 'Backspace') { if (this.pos > 0) { this.buf = this.buf.slice(0, this.pos - 1) + this.buf.slice(this.pos); this.pos--; this.render(); } } else this._insert(k);
+  }
 };
 /* pagination IOS « --More-- » : appliquée quand la session expose termLen > 0 */
 P._pageCheck = function () {
@@ -147,7 +153,9 @@ P._key = function (e) {
     const sel = window.getSelection && String(window.getSelection()); if (sel) return;   /* copier */
     e.preventDefault(); this._interrupt(); return;
   }
-  if (this.busy && !this.stream) { if (ctrl && (k === 'c')) this._interrupt(); e.preventDefault(); return; }
+  if (this.busy && !this.stream) { /* frappe en avance : comme sur un vrai terminal, ce qui est tapé pendant une commande est rejoué à l'invite suivante */
+    if (!ctrl && !meta && (k.length === 1 || k === 'Enter' || k === 'Backspace') && (this.ahead = this.ahead || []).length < 512) this.ahead.push(k);
+    e.preventDefault(); return; }
   if (this.stream) { e.preventDefault(); return; }
   if (meta) return;
   /* coffre-fort d'identifiants : Ctrl + Espace à une invite de mot de passe */
@@ -211,6 +219,7 @@ P._tab = function () {
   }
 };
 P._interrupt = function () {
+  this.ahead = null;
   const s = this.session();
   if (this.stream) { const st = this.stream; this._stopStream(); const lines = []; if (st.echoCtrlC !== false) lines.push({ t: st.echoCtrlC || '^C', k: 'o' }); (st.stop ? st.stop() : []).forEach(x => lines.push(typeof x === 'string' ? { t: x, k: 'o' } : x)); this.print(lines, true); this.busy = false; this.render(); this.focus(); return; }
   if (this.draining || this.queue.length) { const rest = this.queue; this.queue = []; clearTimeout(this.timer); this.draining = false; this.busy = false; rest.forEach(l => this.out.appendChild(this._lineEl(l))); this._bottom(); this._afterDrain(); return; }

@@ -26,11 +26,12 @@ function locate(desk, input) {
     if (!m[2]) {
       const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); if (!rs.ok) return { err: { kind: 'name', title: raw, code: '0x80070035' } };
       const c = N.connect(W, d.id, rs.ip, 'tcp', 445); if (c.state !== 'open') return { err: { kind: 'name', title: raw, code: '0x80070035' } };
-      const srv = W.d(c.dstDev); if (!d._rt.session) return { err: { kind: 'cred', title: raw } };
+      const srv = W.d(c.dstDev); if (srv.kind === 'intrus') return { err: { kind: 'fake', name: m[1], server: srv.id } }; if (!d._rt.session) return { err: { kind: 'cred', title: raw } }; if (!srv.win) return { err: { kind: 'name', title: raw, code: '0x80070035' } };
       return { dev: srv, unc: '\\\\' + m[1], root: true, shares: (srv.win.shares || []).filter(s => !/\$$/.test(s.name)) };
     }
     const unc = raw.replace(/\\+$/, ''); const r = AD.shareAccess(W, d.id, unc, 'read');
     if (!r.ok) {
+      if (r.code === 'fakesrv') return { err: { kind: 'fake', name: m[1], server: r.server } };
       if (r.code === 'badnetpath') return { err: { kind: 'name', title: unc, code: '0x80070035' } };
       if (r.code === 'badnetname') return { err: { kind: 'name', title: unc, code: '0x80070043' } };
       if (r.code === 'nosession') return { err: { kind: 'cred', title: unc } };
@@ -92,7 +93,13 @@ UI.app('explorer', {
         { key: 'net', label: 'Réseau', icon: 'network', path: 'network' }
       ].concat(maps.length ? [] : []);
     };
-    const showErr = (e) => { const t = ERRTXT(e.err || e); desk.msg({ title: t.title, icon: 'error', owner: win, text: t.text }); };
+    const showErr = (e) => { if (e.err && e.err.kind === 'fake') return askCred(e.err); const t = ERRTXT(e.err || e); desk.msg({ title: t.title, icon: 'error', owner: win, text: t.text }); };
+    /* un faux serveur (chapitre 17) réclame un mot de passe, le garde, et ne donne rien : ce que l'on tape ici est perdu */
+    const askCred = (e, again) => {
+      const u = h('input.w', { placeholder: 'Nom d’utilisateur', type: 'text', spellcheck: false, autocomplete: 'off' }), q = h('input.w', { placeholder: 'Mot de passe', type: 'password', autocomplete: 'off' });
+      UI.dialog(desk, win, { title: 'Sécurité Windows', w: 440, h: again ? 290 : 260, buttons: [{ label: 'OK', def: true, fn: () => { if (!u.value.trim() || !q.value) return false; const ok = SIM.sec.fakeLogon(W, e.server, d, u.value.trim(), q.value); desk.run.act(desk.devId, 'Mot de passe de ' + u.value.trim() + ' tapé pour \\\\' + e.name, { kind: 'ui', mutates: ok }); setTimeout(() => { if (!win.closed) askCred(e, true); }, 700); } }, { label: 'Annuler' }],
+        body: h('div', h('div', { style: { fontSize: '17px', margin: '0 0 8px' } }, U.av('win-cred-dialog', 'Entrer les informations d’identification réseau')), h('div', 'Entrez vos informations d’identification pour vous connecter à : ' + e.name), h('div', { style: { display: 'grid', gap: '6px', margin: '10px 0' } }, u, q), again ? h('div', { style: { color: '#a80000' } }, 'Le nom d’utilisateur ou le mot de passe est incorrect.') : null) });
+    };
     const rowsFor = (L) => {
       if (!L) return [];
       if (L.special === 'thispc') {

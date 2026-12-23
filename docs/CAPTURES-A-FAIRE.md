@@ -2,11 +2,11 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**402 entrées** — 89 Debian 13 · 28 Cisco IOS · 38 pfSense · 59 Windows Server · 75 Windows · 22 Windows Client · 14 Observateur d'événements · 77 Autre.
+**406 entrées** — 90 Debian 13 · 28 Cisco IOS · 38 pfSense · 59 Windows Server · 75 Windows · 25 Windows Client · 14 Observateur d'événements · 77 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
-## Debian 13 (SRV-LNX / SRV-WEB) (89)
+## Debian 13 (SRV-LNX / SRV-WEB) (90)
 
 Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de capture graphique nécessaire.
 
@@ -29,6 +29,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `df-format` | Sortie de df -h (noms de périphériques /dev/sda1, lignes udev/tmpfs et tailles de tmpfs) : valeurs plausibles d’une VM Debian 13, non issues d’une capture. |
 | `dig-format` | Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé). |
 | `dmesg-lines` | [    0.000000] Linux version … (20-bash.js) |
+| `fsmgmt-sess` | Gestion de l’ordinateur › Sessions et Fichiers ouverts : titres de colonnes et textes à vérifier par capture (durées non affichées). (78-app-servermgr.js) |
 | `gmsa-output` | gMSA : Get-KdsRootKey, Get-ADServiceAccount, New-/Install-/Test-ADServiceAccount : présentation relevée sur les captures du TP ; messages d’erreur ANGLAIS de la documentation Microsoft (« Key does not exist », « {Access Denied} », « Test failed for Managed Ser… |
 | `gpo-editor` | Éditeur de gestion des stratégies de groupe : seul un sous-ensemble de paramètres est modélisé (longueur minimale du mot de passe, seuil de verrouillage, règle ICMP entrante, statut du compte Administrateur, Windows LAPS, délai de l’écran de veille, papier pei… |
 | `gpo-editor-laps` | Éditeur de GPO, dossier Système > LAPS : noms des paramètres relevés dans un tutoriel français et sur les captures du TP LAPS ; options des listes déroulantes et textes « Répertoire de sauvegarde » en partie reconstitués. « Paramètres du mot de passe » : compl… |
@@ -36,7 +37,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `hsrp-runcfg` | Place des lignes « standby » dans « show running-config » (après l’adresse IP de l’interface) et absence de « standby version 1 » : à comparer à une capture. |
 | `hsrp-show-brief` | Mise en page de « show standby brief » (ligne « P indicates configured to preempt. », colonnes Interface / Grp / Pri / P / State / Active / Standby / Virtual IP, mots local et unknown) : reconstituée de mémoire pour IOS 15.x (2911), à comparer à la capture D1. |
 | `hsrp-syslog` | Message %HSRP-5-STATECHANGE (« <interface> Grp <n> state <ancien> -> <nouveau> ») : formulation reconstituée de mémoire (niveau 5 : celui des IOS récents d’après le guide Cisco, Packet Tracer affiche le niveau 6) ; les états intermédiaires Init → Listen → Spea… |
-| `http-server-banner` | Apache/2.4 (Debian) ou nginx/1.x : numéros de version exacts non vérifiés (11-wincmd-net.js) |
+| `http-server-banner` | Apache/2.4 (Debian) : numéro de version exact non vérifié (17-curl.js) |
 | `ip-format` | Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible). |
 | `journal-nopermission` | Avertissement de journalctl pour un utilisateur hors des groupes adm / systemd-journal : libellé repris de mémoire. |
 | `l2-ec-show` | Mise en page de « show etherchannel summary » (en-tête des drapeaux, colonnes Group / Port-channel / Protocol / Ports, « Number of aggregators ») : reconstituée de mémoire pour IOS 12.2 / 15.0, à comparer à une capture (C2). |
@@ -53,6 +54,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `laps-output` | Module LAPS : colonnes et valeurs de Get-LapsADPassword, Set-LapsADComputerSelfPermission et Set-LapsADReadPasswordPermission relevées sur les captures du TP LAPS ; Find-LapsADExtendedRights, Set-LapsADPasswordExpirationTime et l’erreur « isolated name » vienn… |
 | `laps-schema-prompt` | Update-LapsADSchema : question posée pour chaque attribut manquant, relevée sur capture pour les premiers attributs ; ordre des suivants et question d’ajout à la classe « computer » non relevés. |
 | `linux-issue` | Bannière de connexion console (/etc/issue) : « Debian GNU/Linux 13 <hôte> tty1 » — libellé reconstitué ; à vérifier sur une installation réelle. |
+| `localuser-integres` | Get-LocalUser : descriptions françaises de DefaultAccount et Invité (WDAGUtilityAccount non montré), à vérifier par capture. |
 | `lx-networking-unit` | Application de /etc/network/interfaces : « systemctl restart networking » (ifupdown) supposé sur Debian 13 en installation serveur ; à vérifier. |
 | `mariadb-denied` | Libellés ERROR 1045 (28000) « Access denied for user … » et ERROR 1130 (HY000) « Host … is not allowed to connect to this MariaDB server » : repris de mémoire, à vérifier (résolution inverse de l’hôte affichée selon skip-name-resolve). |
 | `mariadb-nospace` | [ERROR] mariadbd: Disk is full writing './ib_logfile0' (Errcode: 28 "No space left on device") (60-linux.js) |
@@ -93,7 +95,6 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `systemctl-symlink` | Created symlink '/etc/systemd/system/multi-user.target.wants/ … (21-bash-sys.js) |
 | `systeminfo-format` | Sortie systeminfo : sous-ensemble de champs avec libellés reconstitués, à valider par capture. (10-winshell.js) |
 | `sysvol-policies-folders` | Dossiers des GPO dans SYSVOL\<domaine>\Policies : un dossier par GPO nommé par son identifiant {GUID} (valeurs ici dérivées de l’identifiant interne, sauf « Default Domain Policy » = {31B2F340-016D-11D2-945F-00C04FB984F9}) ; casse d’affichage des GUID dans l’E… |
-| `ufw-format` | Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36. |
 | `uname-string` | Chaîne complète de uname -a pour le noyau 6.12.x de Debian 13 (numéro de build et date) : à vérifier. |
 | `vi-ui-texts` | Interface vi (vim-tiny de Debian) : messages « E37 », « E492 », format « "fichier" nL, nB written » exacts d’après la documentation de vim ; absence de numéro de ligne/colonne en barre d’état supposée (ruler désactivé par défaut). |
 | `wds-gui-limits` | Console WDS : appareils en attente, multidiffusion, images de capture et de découverte, groupes et filtres de pilotes ne sont pas simulés (entrées grisées ou vues vides). |
@@ -330,13 +331,14 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `wdsutil-unsupported` | Option réelle de wdsutil non gérée par le simulateur. Gérées : /Initialize-Server, /Uninitialize-Server, /Get-Server, /Set-Server (/AnswerClients, /UseDhcpPorts, /DhcpOption60, /NewMachineNamingPolicy, /WdsUnattend), /Start-Server, /Stop-Server, /Add-Image, /S… |
 | `win-fr-syntax-errors` | Messages d’erreur cmd.exe en français : « n’est pas reconnu en tant que commande interne ou externe, un programme exécutable ou un fichier de commandes. », « Le chemin d’accès spécifié est introuvable. », « Accès refusé. » — reconstitués de mémoire, à valider … |
 
-## Windows Client (PC-01 / PC-02) — ouverture de session et messages système (22)
+## Windows Client (PC-01 / PC-02) — ouverture de session et messages système (25)
 
 Poste Windows 10 en français — capture de l'écran de connexion et des boîtes de message (une par cas), texte exact.
 
 | Tag | À confirmer |
 |---|---|
 | `curl-win-errors` | Messages d’erreur de curl.exe sous Windows (schannel) : formulation exacte non vérifiée pour les erreurs de certificat. |
+| `fsmgmt-close` | Voulez-vous vraiment fermer cette session ? (78-app-servermgr.js) |
 | `logon-acctexp` | Votre compte a expiré. Contactez votre administrateur système. |
 | `logon-badpwd` | Le nom d’utilisateur ou le mot de passe est incorrect. |
 | `logon-disabled` | Votre compte a été désactivé. Contactez votre administrateur système. |
@@ -352,12 +354,14 @@ Poste Windows 10 en français — capture de l'écran de connexion et des boîte
 | `svc-wds-name` | Serveur des services de déploiement Windows |
 | `uac-local-admin` | Boîte UAC : le compte administrateur local d’un poste (saisi « nom », « .\\nom » ou « HÔTE\\nom ») est accepté comme à l’ouverture de session ; sur un contrôleur de domaine, l’existence de comptes locaux (le modèle en porte, la vraie machine n’a pas de base lo… |
 | `win-cmd-banner` | Bannière cmd.exe : « Microsoft Windows [version 10.0.<build>] » + « (c) Microsoft Corporation. Tous droits réservés. » ; numéro de révision de build non connu (19045.x / 20348.x). |
+| `win-cred-dialog` | Entrer les informations d’identification réseau (63-app-explorer.js) |
 | `win-find-quotes` | « find » sans guillemets autour du texte (ou appelé depuis PowerShell, qui les retire) : échec certain, mais le libellé français exact « FIND : format de paramètre incorrect » est reconstitué. |
 | `win-logon-ui` | Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture. |
 | `win-nosignal` | Écran « aucun signal » : le texte exact varie selon le moniteur (marque inconnue) ; le simulateur affiche un message générique en français avec le nom de l’entrée active. |
 | `win-start-icon` | Légal : le bouton Démarrer utilise un pictogramme original (grille de points), et non le logo Windows protégé. |
 | `win-sysfile-size` | Taille des fichiers cmd.exe, Utilman.exe et sethc.exe de Windows 10 22H2 : valeurs indicatives, à relever sur une vraie machine (dir C:\Windows\System32\utilman.exe). |
 | `win-ui-texts` | Libellés de l’interface Windows reproduits de mémoire (boîtes UAC, Exécuter, menu Démarrer, info-bulles réseau) : à vérifier par capture (Windows 10 22H2 / Server 2022 en français). |
+| `win-utilman-titre` | Titre exact de l’invite ouverte par le bouton d’ergonomie détourné (C:\\Windows\\system32\\utilman.exe) et ordre de son menu normal : à vérifier par capture. |
 
 ## Observateur d'événements (Event ID) (14)
 

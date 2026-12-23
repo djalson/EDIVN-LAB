@@ -28,6 +28,7 @@ S.any = function (W, what) {
 /* confiance d'un port (un membre d'EtherChannel suit son interface Port-channel) */
 S.trusted = function (sw, port, key) { const p = sw.ports[port] || {}; const po = p.chan && sw.ports['Port-channel' + p.chan.group]; return !!(p[key] || (po && po[key])); };
 const U_MAC = m => String(m || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+
 S.macOf = function (d, ifn) { const i = (d.ifaces && d.ifaces[ifn]) || (d.svi && d.svi[ifn]); return U_MAC((i && i.mac) || U.mac(d.id + ifn)); };
 const list = path => { const l = []; for (let n = path; n; n = n.up) l.unshift(n); return l; };   // du départ vers l'arrivée
 
@@ -45,9 +46,11 @@ S.request = function (W, e) {
 /* réponse du serveur (ou du relais) srv:srvIf vers le client : premier port non approuvé qui la jette, ou null */
 S.offerBlocked = function (W, srv, srvIf, client, ifn) {
   const back = N.l2Endpoints(W, srv, srvIf).find(x => x.dev === client.id && x.iface === ifn); if (!back) return null;
-  for (const n of list(back.path)) { const sw = W.dev[n.sw]; if (S.snoopOn(sw, n.vlan) && !S.trusted(sw, n.port, 'snoopTrust')) return { sw: sw.id, port: n.port, vlan: n.vlan, why: 'untrusted' }; }
+  for (const n of list(back.path)) { const sw = W.dev[n.sw]; if (S.snoopOn(sw, n.vlan) && !S.trusted(sw, n.port, 'snoopTrust')) return { sw: sw.id, port: n.port, vlan: n.vlan, mac: S.macOf(srv, srvIf), why: 'untrusted' }; }
   return null;
 };
+/* offre jetée sur un port non approuvé : compteur et message du commutateur (une seule fois par essai du client) */
+S.sayDrop = function (W, b) { S.count(W.dev[b.sw], b.vlan, 'dhcp'); W.log(b.sw, 'syslog', { msg: '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: ' + b.mac.toLowerCase().replace(/(.{4})(?=.)/g, '$1.') }); };
 S.learn = function (W, client, ifn, r) {
   if (!r.path || !S.any(W, 'snoop')) return; const mac = S.macOf(client, ifn);
   for (const n of list(r.path)) { const sw = W.dev[n.sw]; if (!S.snoopOn(sw, n.vlan) || S.trusted(sw, n.port, 'snoopTrust')) continue; (sw._rt.snoopBind = sw._rt.snoopBind || {})[mac + '|' + n.vlan] = { mac, ip: r.ip, vlan: n.vlan, port: n.port, end: W.clock.elapsed + (r.leaseSec || 691200) }; }

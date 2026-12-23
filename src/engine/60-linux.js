@@ -322,6 +322,7 @@ LX.parseMariadb = function (d) {
 LX.ufwAllows = function (d, proto, port, sip) {
   const u = d.ufw; if (!u || !u.enabled) return true;
   for (const r of u.rules) {
+    if (r.fam === 6) continue;
     if (r.to) { const m = r.to.match(/^(\d+)(?::(\d+))?(?:\/(tcp|udp))?$/); if (!m) continue; const lo = +m[1], hi = m[2] ? +m[2] : lo; if (!(port >= lo && port <= hi)) continue; if (m[3] && m[3] !== proto) continue; }
     if (r.from && r.from !== 'Anywhere' && !(r.from.indexOf('/') > 0 ? U.inCidr(sip, r.from) : r.from === sip)) continue;
     return r.action === 'ALLOW';
@@ -357,7 +358,8 @@ LX.SERVICES = {
 };
 LX.svcKey = (d, name) => { name = name.replace(/\.service$/, ''); if (d.svc[name]) return name; return Object.keys(d.svc).find(k => (LX.SERVICES[k] || {}).alias === name) || null; };
 LX.svcRun = (d, k) => { d._rt.svcRun = d._rt.svcRun || {}; return d._rt.svcRun[k] || null; };
-LX.jlog = (W, d, unit, proc, msg, prio, ageSec) => W.log(d.id, 'journal', { unit, proc, msg, prio: prio || 6, pid: (LX.svcRun(d, LX.svcKey(d, unit) || unit) || {}).pid }, ageSec || 0);
+/* cron et OpenSSH (≥ 9.8, processus « sshd-session ») écrivent depuis un processus par tâche ou par connexion */
+LX.jlog = (W, d, unit, proc, msg, prio, ageSec) => W.log(d.id, 'journal', { unit, proc, msg, prio: prio || 6, pid: proc === 'CRON' || proc === 'sshd-session' ? LX.nextPid(d) : (LX.svcRun(d, LX.svcKey(d, unit) || unit) || {}).pid }, ageSec || 0);
 LX.nextPid = d => { d._rt.pidc = (d._rt.pidc || 800) + 1 + Math.floor((d._rt.pidc || 0) % 7); return d._rt.pidc; };
 
 LX.startService = function (W, d, k, opts) {

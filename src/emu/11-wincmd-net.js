@@ -39,6 +39,7 @@ const noteArp = (s, ip) => {
   const mac = W_.macOfIp(W, nh, d); if (!mac) return;
   d._rt.arp = d._rt.arp || {}; d._rt.arp[nh] = { mac, t: W.clock.elapsed };
 };
+W_.noteArp = noteArp;
 
 /* ------------------------------------------------------------------ ipconfig */
 const dots = (label, width) => { let f = ''; for (let i = 0; i < width - label.length; i++) f += (i % 2 === 0 ? '.' : ' '); return label + f; };
@@ -360,39 +361,7 @@ C.route = (s, a, o, r) => {
   o.l('==========================================================================='); o.l('Itinéraires persistants :'); o.l('  Aucun');
 };
 
-/* ------------------------------------------------------------------ curl */
-U.av('curl-win-errors', 'Messages d’erreur de curl.exe sous Windows (schannel) : formulation exacte non vérifiée pour les erreurs de certificat.');
-E.curlError = function (res, host, flavor) {
-  if (res.err === 'dns') return 'curl: (6) Could not resolve host: ' + host;
-  if (res.err === 'refused') return 'curl: (7) Failed to connect to ' + host + ' port ' + (res.port || '') + ' after 0 ms: Connection refused';
-  if (res.err === 'timeout') return 'curl: (7) Failed to connect to ' + host + ' port ' + (res.port || '') + ' after 21045 ms: Couldn\'t connect to server';
-  if (res.err === 'tls') {
-    if (flavor === 'win') return 'curl: (35) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - ' + (res.errCode === 'ERR_CERT_DATE_INVALID' ? 'Le certificat a expiré.' : res.errCode === 'ERR_CERT_COMMON_NAME_INVALID' ? 'Le nom du certificat ne correspond pas au nom d’hôte.' : 'La chaîne de certificats a été fournie par une autorité qui n’est pas approuvée.');
-    if (res.errCode === 'ERR_CERT_DATE_INVALID') return 'curl: (60) SSL certificate problem: certificate has expired';
-    if (res.errCode === 'ERR_CERT_COMMON_NAME_INVALID') return 'curl: (60) SSL: no alternative certificate subject name matches target host name \'' + host + '\'';
-    return 'curl: (60) SSL certificate problem: unable to get local issuer certificate';
-  }
-  if (res.err === 'redirect-loop') return 'curl: (47) Maximum (50) redirects followed';
-  return 'curl: (56) Failure with receive data from peer';
-};
-E.curlRun = function (s, a, o, r, flavor) {
-  const d = s.d; let url = null, head = false, insecure = false, silent = false, verbose = false;
-  for (let i = 0; i < a.length; i++) { const x = a[i]; if (x === '-I' || x === '--head') head = true; else if (x === '-k' || x === '--insecure') insecure = true; else if (x === '-s' || x === '--silent') silent = true; else if (x === '-v' || x === '-i') verbose = true; else if (x === '-L' || x === '-sS' || x === '-o' || x === '-m' || x === '--max-time' || x === '--connect-timeout') { if (x === '-o' || x === '-m' || x === '--max-time' || x === '--connect-timeout') i++; } else if (!/^-/.test(x)) url = x; }
-  if (!url) { o.l('curl: try \'curl --help\' or \'curl --manual\' for more information', 'e'); r.ok = false; return; }
-  const sch = String(url).match(/^([a-z][a-z0-9+.-]*):\/\//i); if (flavor === 'lx' && sch && !/^https?$/i.test(sch[1])) { if (/^(dict|file|ftps?|gophers?|imaps?|ldaps?|mqtt|pop3s?|rtmp[est]*|rtsp|scp|sftp|smbs?|smtps?|telnet|tftp|wss?)$/i.test(sch[1])) o.l(E.lx.note('curl ' + sch[1] + '://'), 'w'); else o.l('curl: (1) Protocol "' + sch[1] + '" not supported', 'e'); r.ok = false; return; }
-  const pu = WEB.parseUrl(url); if (!pu) { o.l('curl: (3) URL using bad/illegal format or missing URL', 'e'); r.ok = false; return; }
-  const res = WEB.fetch(s.W, d.id, url, { ignoreTls: insecure, noCache: false });
-  s.env.advance(res.err === 'timeout' ? 21 : 1);
-  s.env.obs('http:' + d.id + ':' + url, !!res.ok);
-  if (res.err) { o.l(E.curlError(Object.assign({ port: pu.port }, res), pu.host, flavor), 'e'); r.ok = false; return; }
-  const srvName = res.serverKind === 'iis' ? 'Microsoft-IIS/10.0' : res.serverKind === 'pfsense' ? 'nginx' : U.av('http-server-banner', 'Apache/2.4 (Debian) ou nginx/1.x : numéros de version exacts non vérifiés');
-  const proto = verbose || head ? 'HTTP/1.1 ' + res.status + ' ' + (res.status === 200 ? 'OK' : res.error && res.error.title ? res.error.title : '') : '';
-  if (head || verbose) { o.l(proto); o.l('Content-Type: text/html'); o.l('Server: ' + srvName); o.l('Date: ' + new Date(s.W.nowOf(d.id)).toUTCString()); o.blank(); }
-  if (head) return;
-  const body = res.page ? (res.page.html || '') : res.error ? '<html><head><title>' + res.error.code + ' - ' + res.error.title + '</title></head><body>' + res.error.detail + '</body></html>' : '';
-  if (!silent || body) o.l(body);
-  if (!res.ok) r.ok = res.status < 400;
-};
+/* curl : 17-curl.js */
 C.curl = (s, a, o, r) => E.curlRun(s, a, o, r, 'win');
 
 /* ------------------------------------------------------------------ ssh (client OpenSSH de Windows) */

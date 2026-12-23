@@ -17,7 +17,6 @@ U.av('ss-format', 'Colonnes de « ss -tulpn » (largeurs, alignement de l’adre
 U.av('ip-format', 'Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible).');
 U.av('ping-linux-format', 'Sortie d’iputils-ping sur Debian 13 (ligne d’en-tête, temps avec décimales, statistiques) : approximation.');
 U.av('dig-format', 'Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé).');
-U.av('ufw-format', 'Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36.');
 U.av('mysql-banner', 'Bannière et numéro de version du client mariadb 11.8 : à vérifier.');
 U.av('mysql-errors', 'Libellés ERROR 2002 / 1045 / 1130 du client mariadb : repris de mémoire.');
 U.av('mysql-userops', 'Console SQL : RENAME / DROP / CREATE / ALTER USER et GRANT — libellé « ERROR 1396 (HY000): Operation … failed for \'u\'@\'h\' » et sortie « Query OK, 0 rows affected » repris de mémoire ; GRANT à un compte inexistant : comportement exact (création ou ERROR 1133) à vérifier.');
@@ -203,7 +202,7 @@ C.shutdown = C.reboot; C.poweroff = C.reboot;
 S.ifup = (s, a, o, r) => {
   const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifup: unknown interface ' + (nm || ''), 'e'); return 1; }
   d.ifaces[nm].adminDown = false; const x = LX.netApply(s.W, d); r.mutated = true; s.env.touch('iface'); if (!x.ok) { x.errors.forEach(e => o.l('ifup: ' + e, 'e')); return 1; } };
-S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } /* ifupdown ne connaît que /etc/network/interfaces : interface retirée du fichier = inconnue */ d.ifaces[nm].adminDown = true; r.mutated = true; s.env.touch('iface'); };
+S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } /* ifupdown ne connaît que /etc/network/interfaces : interface retirée du fichier = inconnue */ d.ifaces[nm].adminDown = true; d.ifaces[nm]._ifd = true; r.mutated = true; s.env.touch('iface'); };
 
 /* ------------------------------------------------------------------ Apache / nginx / BIND / sshd / rndc */
 function apacheCtl(s, a, o, r) {
@@ -271,11 +270,14 @@ S.sshd = (s, a, o, r) => {
 
 /* ------------------------------------------------------------------ pare-feu ufw */
 const UFW_SVC = { ssh: '22/tcp', http: '80/tcp', https: '443/tcp', mysql: '3306/tcp', domain: '53', dns: '53', smtp: '25/tcp', 'www': '80/tcp', 'OpenSSH': '22/tcp' };
-function ufwText(r, verbose) { return null; }
-function ufwRuleRows(d, verbose, numbered) {
-  const rows = []; d.ufw.rules.forEach((rl, i) => { const to = rl.to; const from = rl.from || 'Anywhere'; rows.push({ n: i + 1, to, act: rl.action + (verbose || numbered ? ' IN' : ''), from }); if (!rl.from || rl.from === 'Anywhere') rows.push({ n: null, to: to + ' (v6)', act: rl.action + (verbose || numbered ? ' IN' : ''), from: 'Anywhere (v6)' }); });
-  return rows;
+/* Comme le vrai ufw (0.36.2, backend_iptables.get_status) : toutes les règles IPv4, puis toutes les règles IPv6, numérotées à la suite. rule.fam = 4 ou 6 quand une seule des deux familles reste. */
+const ufwAny = rl => !rl.from || rl.from === 'Anywhere';
+function ufwRuleRows(d) {
+  const row = (rl, v6) => ({ rl, v6, to: rl.to + (v6 ? ' (v6)' : ''), act: rl.action, from: (rl.from || 'Anywhere') + (v6 ? ' (v6)' : '') });
+  return d.ufw.rules.filter(x => x.fam !== 6).map(x => row(x, false)).concat(d.ufw.rules.filter(x => ufwAny(x) && x.fam !== 4).map(x => row(x, true)));
 }
+const UFW_FILES = ['user.rules', 'before.rules', 'after.rules', 'user6.rules', 'before6.rules', 'after6.rules'];
+const ufwStamp = s => s.W.now().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');   // extension des sauvegardes : AAAAMMJJ_HHMMSS
 S.ufw = (s, a, o, r) => {
   const d = s.d; if (!d.ufw) { o.l('ufw: command not found', 'e'); return 127; }
   if (!isRoot(s)) { o.l('ERROR: You need to be root to run this script', 'e'); return 1; }
@@ -292,35 +294,39 @@ S.ufw = (s, a, o, r) => {
   if (verb === 'status') {
     if (!d.ufw.enabled) { o.l('Status: inactive'); return; }
     const verbose = args[1] === 'verbose'; const numbered = args[1] === 'numbered'; o.l('Status: active'); if (verbose) { o.l('Logging: on (low)'); o.l('Default: ' + d.ufw.defaultIn + ' (incoming), ' + (d.ufw.defaultOut || 'allow') + ' (outgoing), disabled (routed)'); o.l('New profiles: skip'); }
-    o.blank(); const rows = ufwRuleRows(d, verbose, numbered);
-    const wt = Math.max(2, ...rows.map(x => x.to.length + (numbered && x.n ? 5 : 0)), 26 - 0); const wa = Math.max(6, ...rows.map(x => x.act.length)) + 0;
-    const pre = numbered ? '     ' : '';
-    o.l((numbered ? '     ' : '') + B.padR('To', wt) + ' ' + B.padR('Action', 12) + ' From'); o.l((numbered ? '     ' : '') + B.padR('--', wt) + ' ' + B.padR('------', 12) + ' ----');
-    rows.forEach(x => o.l((numbered ? B.padR(x.n ? '[' + B.padL(x.n, 2) + '] ' : '', 5) : '') + B.padR(x.to, wt) + ' ' + B.padR(x.act, 12) + ' ' + x.from)); return;
+    const rows = ufwRuleRows(d); if (!rows.length) return; const pre = numbered ? '     ' : '', line = (t, act, f) => (B.padR(t, 26) + ' ' + B.padR(act, 12) + f).trimEnd();
+    o.blank(); o.l(pre + line('To', 'Action', 'From')); o.l(pre + line('--', '------', '----'));
+    rows.forEach((x, i) => o.l((numbered ? '[' + B.padL(i + 1, 2) + '] ' : '') + line(x.to, x.act + (verbose || numbered ? ' IN' : ''), x.rl.comment ? B.padR(x.from, 26) + ' # ' + x.rl.comment : x.from))); o.blank(); return;
   }
-  if (verb === 'enable') { const go = () => { d.ufw.enabled = true; r.mutated = true; s.env.touch('ufw'); return { out: [L('Firewall is active and enabled on system startup')] }; }; if (force) { o.lines.push(...go().out); return; } r.ask = { prompt: 'Command may disrupt existing ssh connections. Proceed with operation (y|n)? ', echo: true, cb: l => (/^y/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; return; }
+  /* comme en vrai : la question sur les connexions SSH n'est posée qu'à travers SSH ; seuls « y » et « yes » valent oui (ufw 0.36.2, frontend.py) */
+  const sure = (q, go) => { r.ask = { prompt: q + ' (y|n)? ', echo: true, cb: l => (/^\s*(y|yes)\s*$/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; };
+  if (verb === 'enable') { const go = () => { d.ufw.enabled = true; r.mutated = true; s.env.touch('ufw'); return { out: [L('Firewall is active and enabled on system startup')] }; }; if (force || !s.remote) { o.lines.push(...go().out); return; } sure('Command may disrupt existing ssh connections. Proceed with operation', go); return; }
   if (verb === 'disable') { d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); o.l('Firewall stopped and disabled on system startup'); return; }
   if (verb === 'reload') { r.mutated = true; s.env.touch('ufw'); o.l('Firewall reloaded'); return; }
-  if (verb === 'reset') { d.ufw.rules = []; d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); o.l('Resetting all rules to installed defaults. This may disrupt existing ssh connections. Proceed with operation (y|n)? y'); o.l('Backing up \'user.rules\' to \'/etc/ufw/user.rules.' + U.hash8(d.id) + '\''); return; }
+  if (verb === 'reset') {
+    const go = () => { const x = ufwStamp(s); d.ufw.rules = []; d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); return { out: UFW_FILES.map(f => L('Backing up \'' + f + '\' to \'/etc/ufw/' + f + '.' + x + '\'')) }; };
+    if (force) { o.lines.push(...go().out); return; }
+    if (s.remote) { o.l('Resetting all rules to installed defaults. This may disrupt existing ssh'); sure('connections. Proceed with operation', go); } else sure('Resetting all rules to installed defaults. Proceed with operation', go); return;
+  }
   if (verb === 'default') { const pol = args[1], dir = args[2]; if (['allow', 'deny', 'reject'].indexOf(pol) < 0) { o.l('ERROR: Invalid policy \'' + pol + '\'', 'e'); return 1; } if (dir === 'incoming') d.ufw.defaultIn = pol; else d.ufw.defaultOut = pol; r.mutated = true; s.env.touch('ufw'); o.l('Default ' + dir + ' policy changed to \'' + pol + '\''); o.l('(be sure to update your rules accordingly)'); return; }
   if (verb === 'allow' || verb === 'deny' || verb === 'reject' || verb === 'limit' || verb === 'insert') {
     let rest = args.slice(1); let idx = null; let act = verb;
     if (verb === 'insert') { idx = +rest[0]; act = rest[1]; rest = rest.slice(2); }
     const sp = toSpec(rest); if (!sp.to) { o.l('ERROR: Bad source address', 'e'); return 1; }
     const rule = { to: sp.to, from: sp.from, action: ({ allow: 'ALLOW', deny: 'DENY', reject: 'REJECT', limit: 'LIMIT' })[act] };
-    const dup = d.ufw.rules.find(x => x.to === rule.to && (x.from || 'Anywhere') === rule.from && x.action === rule.action);
-    if (dup) { o.l('Skipping adding existing rule'); if (rule.from === 'Anywhere') o.l('Skipping adding existing rule (v6)'); return; }
-    if (idx) d.ufw.rules.splice(Math.max(0, idx - 1), 0, rule); else d.ufw.rules.push(rule);
+    const dup = d.ufw.rules.find(x => x.to === rule.to && (x.from || 'Anywhere') === rule.from && x.action === rule.action), any = rule.from === 'Anywhere';
+    if (dup) { const f = dup.fam; if (f) { delete dup.fam; r.mutated = true; s.env.touch('ufw'); } o.l(f === 6 ? 'Rule added' : 'Skipping adding existing rule'); if (any) o.l(f === 4 ? 'Rule added (v6)' : 'Skipping adding existing rule (v6)'); return; }
+    if (idx) { const at = ufwRuleRows(d)[idx - 1]; d.ufw.rules.splice(at ? d.ufw.rules.indexOf(at.rl) : 0, 0, rule); } else d.ufw.rules.push(rule);
     r.mutated = true; s.env.touch('ufw'); o.l(d.ufw.enabled || true ? 'Rule ' + (idx ? 'inserted' : 'added') : ''); if (rule.from === 'Anywhere') o.l('Rule ' + (idx ? 'inserted' : 'added') + ' (v6)'); return;
   }
   if (verb === 'delete') {
     const doDel = (i) => { const rl = d.ufw.rules[i]; d.ufw.rules.splice(i, 1); r.mutated = true; s.env.touch('ufw'); return rl; };
-    if (/^\d+$/.test(args[1])) { const i = +args[1] - 1; const rl = d.ufw.rules[i]; if (!rl) { o.l('ERROR: Could not delete non-existent rule', 'e'); return 1; } const desc = (rl.action || '').toLowerCase() + (rl.from && rl.from !== 'Anywhere' ? ' from ' + rl.from + ' to any port ' + rl.to.replace(/\/.*/, '') + (rl.to.indexOf('/') > 0 ? ' proto ' + rl.to.split('/')[1] : '') : ' ' + rl.to);
-      const go = () => { doDel(i); return { out: [L('Rule deleted')] }; }; o.l('Deleting:'); o.l(' ' + desc);
+    if (/^\d+$/.test(args[1])) { const x = ufwRuleRows(d)[+args[1] - 1]; if (!x) { o.l('ERROR: Could not find rule \'' + args[1] + '\'', 'e'); return 1; } const rl = x.rl; const desc = (rl.action || '').toLowerCase() + (rl.from && rl.from !== 'Anywhere' ? ' from ' + rl.from + ' to any port ' + rl.to.replace(/\/.*/, '') + (rl.to.indexOf('/') > 0 ? ' proto ' + rl.to.split('/')[1] : '') : ' ' + rl.to) + (rl.comment ? ' comment \'' + rl.comment + '\'' : '');
+      const go = () => { if (ufwAny(rl) && !rl.fam) { rl.fam = x.v6 ? 4 : 6; r.mutated = true; s.env.touch('ufw'); } else doDel(d.ufw.rules.indexOf(rl)); return { out: [L('Rule deleted' + (x.v6 ? ' (v6)' : ''))] }; }; o.l('Deleting:'); o.l(' ' + desc);
       if (force) { o.lines.push(...go().out); return; } r.ask = { prompt: 'Proceed with operation (y|n)? ', echo: true, cb: l => (/^y/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; return; }
     const act = args[1]; const sp = toSpec(args.slice(2)); const i = d.ufw.rules.findIndex(x => x.to === sp.to && (x.from || 'Anywhere') === sp.from && x.action === ({ allow: 'ALLOW', deny: 'DENY', reject: 'REJECT' })[act]);
     if (i < 0) { o.l('Could not delete non-existent rule'); if (sp.from === 'Anywhere') o.l('Could not delete non-existent rule (v6)'); return; }
-    doDel(i); o.l('Rule deleted'); if (sp.from === 'Anywhere') o.l('Rule deleted (v6)'); return;
+    const fam = doDel(i).fam; o.l(fam === 6 ? 'Could not delete non-existent rule' : 'Rule deleted'); if (sp.from === 'Anywhere') o.l(fam === 4 ? 'Could not delete non-existent rule (v6)' : 'Rule deleted (v6)'); return;
   }
   if (verb === 'logging') { o.l('Logging enabled'); return; }
   o.l('ERROR: Invalid syntax', 'e'); o.l('Usage: ufw COMMAND', 'e'); return 1;
@@ -331,7 +337,8 @@ function ifState(s, nm) {
   const d = s.d, i = d.ifaces[nm]; const admin = !i.adminDown; const up = admin && N.linkUp(s.W, d, nm);
   return { admin, up, flags: !admin ? '<BROADCAST,MULTICAST>' : up ? '<BROADCAST,MULTICAST,UP,LOWER_UP>' : '<NO-CARRIER,BROADCAST,MULTICAST,UP>', state: up ? 'UP' : 'DOWN' };
 }
-function ipCidr(i) { return i.ip && i.mask ? i.ip + '/' + U.mask2len(i.mask) : null; }
+const flushed = i => !!(i.adminDown && i._ifd);   // ifdown retire aussi l'adresse (ip addr flush), pas « ip link set down »
+function ipCidr(i) { return i.ip && i.mask && !flushed(i) ? i.ip + '/' + U.mask2len(i.mask) : null; }
 function bcast(i) { return U.n2ip((U.ip2n(i.ip) | ((~U.ip2n(i.mask)) >>> 0)) >>> 0); }
 C.ip = (s, a, o, r) => {
   const d = s.d; let flags = a.filter(x => x[0] === '-' && !/^-(family|f)$/.test(x)); const args = a.filter(x => x[0] !== '-'); const brief = flags.some(x => /^-(br|brief)$/.test(x) || x === '-o');
@@ -346,7 +353,7 @@ C.ip = (s, a, o, r) => {
     const di = args.indexOf('dev'); const only = di >= 0 ? args[di + 1] : (args[2] && d.ifaces[args[2]] ? args[2] : (args[1] && d.ifaces[args[1]] ? args[1] : null)); const list = names.filter(n => !only || only === n);
     if (brief) { o.l(B.padR('lo', 16) + B.padR('UNKNOWN', 15) + '127.0.0.1/8 ::1/128 '); list.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); o.l(B.padR(n, 16) + B.padR(st.state, 15) + (ipCidr(i) || '')); }); return; }
     if (!only) { o.l('1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000'); o.l('    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00'); o.l('    inet 127.0.0.1/8 scope host lo'); o.l('       valid_lft forever preferred_lft forever'); o.l('    inet6 ::1/128 scope host noprefixroute '); o.l('       valid_lft forever preferred_lft forever'); }
-    list.forEach((n, idx) => { const i = d.ifaces[n]; const st = ifState(s, n); o.l((names.indexOf(n) + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' group default qlen 1000'); o.l('    link/ether ' + E.macColon(i.mac) + ' brd ff:ff:ff:ff:ff:ff'); if (i.ip && i.mask) { o.l('    inet ' + ipCidr(i) + ' brd ' + bcast(i) + ' scope global ' + n); o.l('       valid_lft forever preferred_lft forever'); } (i.extra || []).forEach(x => { o.l('    inet ' + x + ' scope global secondary ' + n); o.l('       valid_lft forever preferred_lft forever'); }); if (st.up) { o.l('    inet6 fe80::' + U.hash8(i.mac).slice(0, 4) + ':' + U.hash8(i.mac + 'a').slice(0, 4) + ':' + U.hash8(i.mac + 'b').slice(0, 4) + ':' + U.hash8(i.mac + 'c').slice(0, 4) + '/64 scope link '); o.l('       valid_lft forever preferred_lft forever'); } });
+    list.forEach((n, idx) => { const i = d.ifaces[n]; const st = ifState(s, n); o.l((names.indexOf(n) + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' group default qlen 1000'); o.l('    link/ether ' + E.macColon(i.mac) + ' brd ff:ff:ff:ff:ff:ff'); if (ipCidr(i)) { o.l('    inet ' + ipCidr(i) + ' brd ' + bcast(i) + ' scope global ' + n); o.l('       valid_lft forever preferred_lft forever'); } (i.extra || []).forEach(x => { o.l('    inet ' + x + ' scope global secondary ' + n); o.l('       valid_lft forever preferred_lft forever'); }); if (st.up) { o.l('    inet6 fe80::' + U.hash8(i.mac).slice(0, 4) + ':' + U.hash8(i.mac + 'a').slice(0, 4) + ':' + U.hash8(i.mac + 'b').slice(0, 4) + ':' + U.hash8(i.mac + 'c').slice(0, 4) + '/64 scope link '); o.l('       valid_lft forever preferred_lft forever'); } });
     return;
   }
   if (isAddr && modify) {
@@ -357,7 +364,7 @@ C.ip = (s, a, o, r) => {
     r.mutated = true; s.env.touch('iface'); return;
   }
   if (isLink) {
-    if (cmd === 'set') { const nm = args[2] === 'dev' ? args[3] : args[2]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; } if (args.indexOf('down') >= 0) ic.adminDown = true; else if (args.indexOf('up') >= 0) ic.adminDown = false; r.mutated = true; s.env.touch('iface'); return; }
+    if (cmd === 'set') { const nm = args[2] === 'dev' ? args[3] : args[2]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; } if (args.indexOf('down') >= 0) { if (!ic.adminDown) ic._ifd = false; ic.adminDown = true; } else if (args.indexOf('up') >= 0) { if (flushed(ic)) { ic.ip = ''; ic.mask = ''; ic.gw = ''; } ic.adminDown = false; } r.mutated = true; s.env.touch('iface'); return; }
     if (brief) { o.l(B.padR('lo', 16) + B.padR('UNKNOWN', 15) + '00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> '); names.forEach(n => { const st = ifState(s, n); o.l(B.padR(n, 16) + B.padR(st.state, 15) + E.macColon(d.ifaces[n].mac) + ' ' + st.flags); }); return; }
     o.l('1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000'); o.l('    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00');
     names.forEach((n, i) => { const st = ifState(s, n); o.l((i + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' mode DEFAULT group default qlen 1000'); o.l('    link/ether ' + E.macColon(d.ifaces[n].mac) + ' brd ff:ff:ff:ff:ff:ff'); }); return;

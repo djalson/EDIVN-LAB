@@ -23,6 +23,7 @@ SIM.CREDS = [
   { scope: 'Domaine bordeaux.local', who: 'e.garcia', secret: 'Bordeaux#26', note: 'Utilisatrice : Elena Garcia, Bordeaux' },
   { scope: 'Postes et serveurs Windows (local)', who: 'tech', secret: 'T3ch#2026', note: 'Compte local d’intervention' },
   { scope: 'Postes et serveurs Windows (local)', who: 'Administrateur', secret: 'Loc@l-2026', note: 'Administrateur local, désactivé par défaut (préférer tech) ; ne vaut pas pour un poste dont LAPS gère le mot de passe' },
+  { scope: 'Poste extérieur PCEXT (Windows, local)', who: 'tssr', secret: 'Tssr-2026!', note: 'Portable de l’administrateur, hors domaine' },
   { scope: 'Serveurs Debian', who: 'tssr', secret: 'Tssr-2026!', note: 'Clé SSH installée sur PC-ADM ; sudo' },
   { scope: 'Serveurs Debian', who: 'tech', secret: 'T3ch#2026', note: 'Compte d’intervention (sans sudo)' },
   { scope: 'SRV-RV (Ramonville)', who: 'admin', secret: 'Ramonville#2026', note: 'sudo' },
@@ -45,7 +46,7 @@ SIM.applyCreds = function (W) {
   for (const id of Object.keys(W.dev)) {
     const d = W.dev[id];
     if (d.kind === 'win') {
-      for (const u of d.win.localUsers || []) u.pwd = u.name === 'tech' ? 'T3ch#2026' : 'Loc@l-2026';
+      for (const u of d.win.localUsers || []) u.pwd = { tech: 'T3ch#2026', tssr: 'Tssr-2026!' }[u.name] || 'Loc@l-2026';
       if (id === 'PC-ADM' || id === 'PCEXT') d.sshPub = KEY_TSSR;
     } else if (d.kind === 'linux') {
       d.pwds = { tssr: 'Tssr-2026!', tech: 'T3ch#2026', admin: 'Ramonville#2026', root: 'R00t#2026' };
