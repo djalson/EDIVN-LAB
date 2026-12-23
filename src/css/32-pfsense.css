@@ -29,8 +29,8 @@
 .desk .pfw-pb.flush{padding:0;overflow-x:auto}
 .desk .pfw .btn-success .pfw-ic,.desk .pfw .btn-success svg{color:#fff}
 .desk .pfw-table{width:100%;border-collapse:collapse}
-.desk .pfw-table th{text-align:left;font-weight:600;padding:7px 8px;border-bottom:2px solid #ddd;background:#fff;white-space:nowrap}
-.desk .pfw-table td{padding:6px 8px;border-top:1px solid #ddd;vertical-align:middle}
+.desk .pfw-table th{text-align:left;font-weight:600;padding:7px;border-bottom:2px solid #ddd;background:#fff;white-space:nowrap}
+.desk .pfw-table td{padding:6px 7px;border-top:1px solid #ddd;vertical-align:middle}
 .desk .pfw-table tbody tr:nth-child(odd){background:#f9f9f9}
 .desk .pfw-table tr.off td{color:#999;background:#eee}
 .desk .pfw-table tr.auto td{color:#555}

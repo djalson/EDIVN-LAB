@@ -30,7 +30,7 @@ UI.nanoEditor = function (root, ed, save, done, term) {
   const askName = (label, initial, cb, items) => {
     mode = 'prompt'; UI.clear(status);
     const inp = h('input.ninput', { value: initial || '', spellcheck: false });
-    status.append(h('span.nlabel', label), inp); prompt = { cb }; drawFoot(items || [['^C', 'Cancel']]); setTimeout(() => inp.focus(), 0);
+    status.append(h('span.nlabel', label), inp); prompt = { cb }; drawFoot(items || [['^C', 'Cancel']]); inp.focus(); setTimeout(() => inp.focus(), 0);
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); const v = inp.value; closePrompt(); cb(v); }
       else if (e.key === 'Escape' || (e.ctrlKey && e.key === 'c')) { e.preventDefault(); closePrompt(); msg('Cancelled'); ta.focus(); }
