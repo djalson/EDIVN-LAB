@@ -21,7 +21,7 @@ ok(K.text('Erreur 0x80070005 : accès refusé', 'test') === 'Erreur 0x80070005 :
 console.log('== registre (balayage statique de src/)');
 const RE = /(%[A-Z][A-Z0-9_]*-\d-[A-Z][A-Z0-9_]*)|(ERROR \d{4} \([0-9A-Z]{5}\))|(\d{3,5} 0x[0-9a-fA-F]{2,4} ERROR_[A-Z_]+)|((?:NET::)?(?:DNS_ERROR_[A-Z_]+|ERROR_[A-Z_]+|SEC_E_[A-Z_]+|ERR_[A-Z][A-Z0-9_]+))|(\b0x[89A-Fa-f][0-9A-Fa-f]{7}\b)|(\bHTTP [45]\d\d(?:\.\d{1,2})?\b)/g;
 const idOf = (m, g) => g[1] ? 'ios:' + m : g[2] ? 'sql:' + m : g[3] ? 'name:' + m.replace(/^\d+ 0x[0-9a-fA-F]+ /, '') : g[4] ? 'name:' + m : g[5] ? 'hex:' + m.toUpperCase().replace(/^0X/, '0x') : 'http:' + m.replace(/^HTTP /, '');
-const IGNORE = new Set(['hex:0xFFFFFFFF', 'name:NET::ERR_CERT_']);   // 0xFFFFFFFF : masque de sous-réseau (calcul), NET::ERR_CERT_ : préfixe concaténé
+const IGNORE = new Set(['hex:0xFFFFFFFF', 'name:NET::ERR_CERT_', 'hex:0x67452301', 'hex:0xEFCDAB89', 'hex:0x98BADCFE']);   // les trois derniers : constantes de l'algorithme MD5 (RFC 1321) ;   // 0xFFFFFFFF : masque de sous-réseau (calcul), NET::ERR_CERT_ : préfixe concaténé
 const found = {};
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.js$/.test(f) && !/engine\/01-codes\.js$/.test(p)) { const s = fs.readFileSync(p, 'utf8'); let m; RE.lastIndex = 0; while ((m = RE.exec(s))) { const id = idOf(m[0], m); (found[id] = found[id] || new Set()).add(p.replace(/^.*src\//, '')); } } } })(path.join(__dirname, '..', 'src'));
 const missing = Object.keys(found).filter(id => !R[id] && !IGNORE.has(id));
