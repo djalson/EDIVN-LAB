@@ -45,6 +45,11 @@ X.mitm = function (W, srcId, ip) {
 X.steal = function (it, e) { it.loot = it.loot || []; const same = x => x.ad === e.ad && x.lx === e.lx && lc(x.sam || x.user) === lc(e.sam || e.user); const need = it.loot.some(x => x.need && same(x)); if (!it.loot.some(x => same(x) && x.pwd === e.pwd)) it.loot.push(Object.assign({ need }, e)); };
 /* mot de passe tapé dans une session SSH qui passe par l'intrus : il le lit aussi */
 X.typed = function (s, user, pwd) { const m = s.from && X.mitm(s.W, s.from.dev, s.from.ip); if (m) X.steal(m, { lx: s.d.id, user, pwd }); };
+/* identifiants tapés dans la fenêtre d'un faux serveur : s'ils sont bons, le compte est à remettre en sûreté */
+X.fakeLogon = function (W, id, host, raw, pwd) {
+  const it = W.dev[id], dom = host.win && host.win.domain, A = dom && AD.byDomain(W, dom); if (!it || !A) return false; const sam = String(raw).replace(/^.*\\/, '').replace(/@.*$/, ''), u = AD.userOf(A.win.ad, sam); if (!u || u.pwd !== pwd) return false;
+  X.steal(it, { ad: dom, sam: u.sam, pwd }); it.loot.filter(x => x.ad === dom && lc(x.sam) === lc(u.sam)).forEach(x => { x.need = true; }); W.touch('intrus'); return true;
+};
 const cur = (W, e) => { if (e.lx) return (W.d(e.lx).pwds || {})[e.user]; const A = AD.byDomain(W, e.ad); const u = A && AD.userOf(A.win.ad, e.sam); return u && u.enabled !== false ? u.pwd : undefined; };
 
 /* ------------------------------------------------------------------ LLMNR */

@@ -480,9 +480,15 @@ C.more = (s, a, o, r) => {
 };
 /* un chemin réseau n'a pas de lettre : dir nomme alors le partage */
 const volOf = p => (p.indexOf('\\\\') === 0 ? p.split('\\').slice(0, 4).join('\\') : p[0]);
+/* « dir C:\x\*.exe » ou « dir C:\x\fichier.txt » : le dossier parent, réduit aux noms qui correspondent (null si aucun) */
+W_.dirMatch = function (W, d, p) {
+  const i = p.lastIndexOf('\\'); if (i < 0) return null; const par = W_.dirNode(W, d, i < 3 ? p.slice(0, 3) : p.slice(0, i)), mask = p.slice(i + 1); if (!par || !mask) return null;
+  const re = new RegExp('^' + mask.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\\\.\*$/, '(\\..*)?').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+  const dirs = [...par.dirs].filter(x => re.test(x)), files = new Map([...par.files].filter(x => re.test(x[0]))); return dirs.length || files.size ? Object.assign({}, par, { dirs, files, some: !/^\*(\.\*)?$/.test(mask) }) : null;
+};
 C.dir = (s, a, o, r) => {
   const args = a.filter(x => !/^\//.test(x)); const bare = a.some(x => /^\/b$/i.test(x));
-  const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p);
+  const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p) || W_.dirMatch(s.W, s.d, p);
   if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
   if (!(W_.localRights(s.W, s.d, node.name) & 1)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   const dirs = [...node.dirs].sort((x, y) => x.localeCompare(y)); const files = [...node.files.keys()].sort((x, y) => x.localeCompare(y));
@@ -491,12 +497,12 @@ C.dir = (s, a, o, r) => {
   o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
   o.blank(); o.l(' Répertoire de ' + node.name); o.blank();
   const fmtDate = x => E.frDate(x) + '  ' + U.pad2(x.getUTCHours()) + ':' + U.pad2(x.getUTCMinutes());
-  o.l(fmtDate(dt) + '    <DIR>          .'); if (node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
+  if (!node.some) o.l(fmtDate(dt) + '    <DIR>          .'); if (!node.some && node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
   dirs.forEach(x => o.l(fmtDate(W_.dirDate(s.W, s.d, node.name.replace(/\\$/, '') + '\\' + x)) + '    <DIR>          ' + x));
   let total = 0;
   files.forEach(x => { const f = node.files.get(x); total += f.size; o.l(fmtDate(f.date) + ' ' + E.padL(f.size.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' ' + x); });
   o.l(E.padL(files.length, 16) + ' fichier(s) ' + E.padL(total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' octets');
-  o.l(E.padL(dirs.length + (node.name.length > 3 ? 2 : 1), 16) + ' Rép(s)  ' + E.padL('21 474 836 480', 15) + ' octets libres');
+  o.l(E.padL(dirs.length + (node.some ? 0 : node.name.length > 3 ? 2 : 1), 16) + ' Rép(s)  ' + E.padL('21 474 836 480', 15) + ' octets libres');
 };
 C.mkdir = C.md = (s, a, o, r) => {
   const p = W_.normPath(s.cwd, a[0] || ''); const dp = p.slice(0, p.lastIndexOf('\\')) || p.slice(0, 3);

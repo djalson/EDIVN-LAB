@@ -210,9 +210,9 @@ const REAL_UNSUPPORTED = { 'set-gplink': GPMC, 'new-gplink': GPMC, 'remove-gplin
 /* D-99 : applets dont l'existence sur Windows Server 2019 ET Windows 10 ne fait pas de doute (modules livrés avec PowerShell 5.1 / Windows), non émulées. Les applets liées à un rôle ou à RSAT (Get-ADDomain, Get-Website, Get-WindowsFeature, Install-WindowsFeature, Get-DhcpServerInDC, Get-WebBinding…) n'y sont PAS : leur présence dépend de la machine, laissées « à vérifier ». */
 const REAL_PS_UNSUPPORTED = {}; ['get-hotfix', 'get-computerinfo', 'get-netroute', 'get-acl', 'get-volume', 'get-disk', 'get-localuser', 'get-scheduledtask', 'invoke-command', 'enter-pssession', 'get-item', 'get-itemproperty', 'get-netadapterbinding', 'get-nettcpconnection', 'get-printer', 'get-module',
   'get-alias', 'get-member', 'set-executionpolicy', 'get-executionpolicy', 'export-csv', 'import-csv', 'new-item', 'set-content', 'add-content', 'move-item', 'rename-item', 'remove-item',
-  'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-smbsession', 'get-smbopenfile', 'get-netadapterstatistics',
+  'start-process', 'stop-computer', 'get-ciminstance', 'get-wmiobject', 'get-netudpendpoint', 'get-counter', 'get-netneighbor', 'get-netadapterstatistics',
   'new-localuser', 'add-localgroupmember', 'get-localgroup', 'get-localgroupmember', 'get-timezone', 'set-timezone', 'get-credential', 'get-partition', 'get-physicaldisk', 'get-pnpdevice',
-  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-filehash', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file',
+  'get-variable', 'read-host', 'start-sleep', 'compare-object', 'convertto-json', 'convertto-html', 'get-psdrive', 'get-pssession', 'new-pssession', 'rename-computer', 'add-computer', 'get-random', 'out-gridview', 'new-psdrive', 'out-file',
   'limit-eventlog', 'write-eventlog', 'test-wsman', 'enable-psremoting', 'set-wsmanquickconfig'].forEach(c => { REAL_PS_UNSUPPORTED[c] = 1; });
 E.REAL_PS_UNSUPPORTED = REAL_PS_UNSUPPORTED;
 /* applets réelles liées à un rôle ou à RSAT, non modélisées : signalées seulement sur une machine qui les aurait (ailleurs « n'est pas reconnu » est la vraie réponse) */
@@ -238,7 +238,10 @@ W_.roleOk = (d, role) => roleOk(d, role); W_.realPsKnown = c => !!(REAL_PS_UNSUP
 const unsupportedHere = (d, typed, cn) => !W_.cmds[typed] && !!cn && (E.REAL_CATALOG.hasPs(d, cn) || !!REAL_PS_UNSUPPORTED[cn] || (!!REAL_PS_ROLE[cn] && roleOk(d, REAL_PS_ROLE[cn])));
 /* une applet émulée (ici ou par un fichier de chapitre) sort d'elle-même de la table des « non gérées » */
 function def(name, spec, fn) { CMD[name] = { spec: spec || {}, fn }; delete REAL_PS_ROLE[name]; }
+/* « a, b » : l'espace autour de la virgule ne coupe pas une liste */
+const joinLists = toks => toks.reduce((l, t) => { const p = l[l.length - 1]; if (l.length && ((/,$/.test(p) && !/^-/.test(t)) || (/^,/.test(t) && !/^-/.test(p)))) l[l.length - 1] = p + t; else l.push(t); return l; }, []);
 function bind(spec, toks, ctx) {
+  if (toks.some(t => /^,|,$/.test(t))) toks = joinLists(toks);
   const P = {}; const pos = []; const vals = (spec.p || []).map(lc), sws = (spec.sw || []).map(lc);
   const all = vals.concat(sws);
   for (let i = 0; i < toks.length; i++) {
@@ -768,7 +771,7 @@ const nicSet = (down) => (ctx, P) => {
 def('enable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confirm'] }, nicSet(false));
 def('disable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confirm'] }, nicSet(true));
 def('get-childitem', { p: ['path'], pos: ['path'], sw: ['recurse', 'force'] }, (ctx, P) => {
-  const s = ctx.s; const p = W_.normPath(s.cwd, String(P.path || '.')); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
+  const s = ctx.s; const p = W_.normPath(s.cwd, String(P.path || '.')); const node = W_.dirNode(ctx.W, ctx.d, p) || W_.dirMatch(ctx.W, ctx.d, p); if (!node && /[*?]/.test(p)) return { objs: [] }; if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   if (!(W_.localRights(ctx.W, ctx.d, node.name) & 1)) return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + p + ' » refusé.', 'PermissionDenied: (' + p + ':String) [Get-ChildItem], UnauthorizedAccessException', 'DirUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   const rows = [...node.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: W_.dirDate(ctx.W, ctx.d, node.name.replace(/\\$/, '') + '\\' + n), Length: '', Name: n })).concat([...node.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: node.files.get(n).date, Length: node.files.get(n).size, Name: n })));
   return { objs: rows, head: '    Répertoire : ' + node.name, table: ['Mode', 'LastWriteTime', 'Length', 'Name'], fmt: { LastWriteTime: v => E.frDate(v) + '   ' + E.frTime(v).slice(0, 5) } };

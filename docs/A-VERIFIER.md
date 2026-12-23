@@ -176,6 +176,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **laps-schema-prompt** — Update-LapsADSchema : question posée pour chaque attribut manquant, relevée sur capture pour les premiers attributs ; ordre des suivants et question d’ajout à la classe « computer » non relevés.
 - **linux-issue** — Bannière de connexion console (/etc/issue) : « Debian GNU/Linux 13 <hôte> tty1 » — libellé reconstitué ; à vérifier sur une installation réelle.
 - **localgroup-errors** — net localgroup /add et /delete : messages « La commande s’est terminée correctement. », erreurs système 1376, 1378, 1377 et 1332 (textes français reconstitués). Seuls les groupes locaux Administrateurs, Opérateurs de sauvegarde, Utilisateurs et Utilisateurs du Bureau à distance existent dans le simulateur ; les membres d’origine ne s’y retirent pas.
+- **localuser-integres** — Get-LocalUser : descriptions françaises de DefaultAccount et Invité (WDAGUtilityAccount non montré), à vérifier par capture.
 - **logon-acctexp** — Votre compte a expiré. Contactez votre administrateur système.
 - **logon-badpwd** — Le nom d’utilisateur ou le mot de passe est incorrect.
 - **logon-disabled** — Votre compte a été désactivé. Contactez votre administrateur système.
@@ -383,6 +384,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **wf-gui-limits** — Pare-feu avancé : règles de programme, personnalisées, de sécurité de connexion, analyse, filtrage par profil/groupe et export non simulés ; règles sortantes listées sans création.
 - **whoami-groups-format** — Sortie whoami /groups : mise en forme simplifiée (colonnes SID absentes), à valider par capture. (10-winshell.js)
 - **win-cmd-banner** — Bannière cmd.exe : « Microsoft Windows [version 10.0.<build>] » + « (c) Microsoft Corporation. Tous droits réservés. » ; numéro de révision de build non connu (19045.x / 20348.x).
+- **win-cred-dialog** — Entrer les informations d’identification réseau (63-app-explorer.js)
 - **win-find-quotes** — « find » sans guillemets autour du texte (ou appelé depuis PowerShell, qui les retire) : échec certain, mais le libellé français exact « FIND : format de paramètre incorrect » est reconstitué.
 - **win-fr-syntax-errors** — Messages d’erreur cmd.exe en français : « n’est pas reconnu en tant que commande interne ou externe, un programme exécutable ou un fichier de commandes. », « Le chemin d’accès spécifié est introuvable. », « Accès refusé. » — reconstitués de mémoire, à valider par capture.
 - **win-logon-ui** — Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture.
