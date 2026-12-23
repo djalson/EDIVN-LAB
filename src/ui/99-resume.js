@@ -36,8 +36,12 @@ const home0 = P.home;
 P.home = function () {
   const leaving = !!this.run; if (leaving) { clearInterval(this._pendingTimer); this._pendingOpts = null; RS.clear(); }
   const res = home0.apply(this, arguments);
-  if (!this._resumeAsked && !this.legacy) { this._resumeAsked = true; const p = RS.get(); if (p) RS.offer(this, p); }
+  RS.ask(this);
   return res;
+};
+/* l'accueil est aussi bâti d'avance sous l'écran d'entrée (classe en-over) : la question attend alors que l'entrée soit partie */
+RS.ask = function (app) {
+  if (app._resumeAsked || app.legacy || g.document.documentElement.classList.contains('en-over')) return; app._resumeAsked = true; const p = RS.get(); if (p) RS.offer(app, p);
 };
 RS.offer = function (app, p) {
   const mm = Math.floor(p.elapsed / 60), ss = p.elapsed % 60;

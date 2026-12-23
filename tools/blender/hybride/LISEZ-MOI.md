@@ -18,6 +18,7 @@ Blender : module `bpy` (5.3) dans un venv avec pillow et numpy ; Cycles CPU, pas
 ## Scripts
 
 - `hybrid.py` : une coiffure à la fois, rendu de contrôle (têtes et mains). Les coiffures Bouclé, Queue haute, Carré court, Chignon et Longue ondulée sont des retouches des maillages du pack.
+- `meches.py` : les coiffures Long, Queue, Chignon et Carré, faites de mèches, en calque séparé (`meches.py`, puis `meches.py post` : écrit `av/cheveux_*.webp` et complète le manifeste). Elles remplacent celles de `hybrid.py`.
 - `render_hybrid.py` : tous les calques de l'avatar (10 sweats, 7 coiffures × 5 teints, 4 positions d'avant-bras ; `render`, puis `post`) et rendu d'essai (`preview`). Sortie dans `out_v6/` (ou `EDIVN_ENTRY_BASE`).
 - `proto.py` : import, pose assise et casque (exige `UBC_DIR`).
 - `catq.py` : le chat du pack, posé par l'armature (colonne en arc, queue, pattes repliées, oreilles agrandies, yeux fermés, moustaches) ; exige `CATQ_BLEND`.
@@ -30,4 +31,4 @@ Les scripts de `tools/blender/` (`avatar.py`, `common.py`, `room.py`, `render_la
 
 ## Résultat
 
-372 fichiers dans `assets/entry/av/` : 10 corps, 155 têtes, 200 avant-bras, 7 chats. Puis `tools/sync-entry-assets.sh <dossier>` et `npm run build`. Rendu complet ≈ 10 min (4 cœurs).
+142 fichiers gardés dans `assets/entry/av/` : 10 corps, 55 têtes, 20 calques de cheveux, 50 avant-bras (la pose 0 seulement), 7 chats. `render_hybrid.py` en produit davantage : lancer `meches.py post`, puis retirer les têtes des quatre coiffures à mèches et les poses 1 à 3. Puis `tools/sync-entry-assets.sh <dossier>` et `npm run build`. Rendu complet ≈ 10 min (4 cœurs).

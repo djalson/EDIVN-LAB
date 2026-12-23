@@ -167,7 +167,7 @@ function typist() {
         const T = NOTES[k];
         if (mode === 'pause') { mode = 'type'; }
         else if (mode === 'type') {
-          const ch = T[n]; n++; serial++; keys.push({ t: next, soft: ch === ' ' }); to = ch === ' ' ? -1.5 : (Math.random() * 2 - 1) * 4.5;
+          const ch = T[n]; n++; serial++; keys.push({ t: next, soft: ch === ' ' }); to = ch === ' ' ? -1.5 : (Math.random() * 2 - 1) * 3.6;
           if (n >= T.length) { mode = 'read'; next += 1.5; continue; }
           next += (ch === ' ' ? .13 : /[?.,]/.test(ch) ? .3 : .085) + Math.random() * .085; continue;
         } else if (mode === 'read') { mode = 'erase'; }
@@ -194,7 +194,7 @@ E.show = function (app, opts) {
   const prof = Game.profile();
   let look = edit ? E.currentLook() : (saved || E.defaultLook()), phase = first || edit ? 'start' : 'cine';
   let done = false, raf = 0, scene = null, imgsBase = null, homeBuilt = false, tl = TL_FULL, cine = null, custom = edit && hasLooks;
-  const marks = facts(); const hands = typist(); let gl = null, homeSig = null, preT = 0; const cam = { s: 0, x: 0, y: 0 };
+  E.gl = null; const marks = facts(); const hands = typist(); let gl = null, homeSig = null, preT = 0; const cam = { s: 0, x: 0, y: 0 };
 
   /* ---------- carte « Commencer » ---------- */
   const nameIn = h('input.en-name#en-name', { type: 'text', value: prof.name, maxlength: NAME_MAX, autocomplete: 'off', spellcheck: false, enterkeyhint: 'go' });
@@ -220,7 +220,7 @@ E.show = function (app, opts) {
   const mainScr = h('div.en-scr.en-scr-main', { 'aria-hidden': 'true' }, lg, h('div.en-task', h('i.en-start'), h('i'), h('i'), h('i'), h('b'), h('em')));
   const sideCv = h('canvas', { width: 360, height: 270 });
   const sideScr = h('div.en-scr.en-scr-side', { 'aria-hidden': 'true' }, sideCv);
-  const setWho = () => { who.textContent = cleanName(nameIn.value); if (gl) { gl.setWho(cleanName(nameIn.value)); redraw(); } prebuildSoon(); };
+  const setWho = () => { who.textContent = cleanName(nameIn.value); if (gl) { gl.setWho(cleanName(nameIn.value)); redraw(); } };
   nameIn.addEventListener('input', setWho);
 
   /* ---------- pile de calques ---------- */
@@ -349,23 +349,23 @@ E.show = function (app, opts) {
   if (custom) { el.classList.add('en-custom'); panel.hidden = false; layout(); }
 
   /* ---------- sortie ---------- */
-  /* L'accueil se construit d'avance, sous l'écran d'entrée, dès que la scène est posée : au clic sur « Jouer », il n'y a plus rien à calculer (avant : une image de 170 ms, visible).
-     `homeSig` : le pseudo et le look avec lesquels il a été bâti ; s'ils ont changé entre-temps, il est rebâti. */
-  const sigOf = () => cleanName(phase === 'start' ? nameIn.value : prof.name) + '|' + JSON.stringify(look);
+  /* L'accueil se construit d'avance, sous l'écran d'entrée, juste avant que la scène apparaisse : au clic sur « Jouer », il n'y a plus rien à calculer (avant : une image de 170 ms, visible).
+     `homeSig` : le look avec lequel il a été bâti ; s'il change, l'accueil est rebâti pendant une pause. Le pseudo, lui, n'apparaît que dans son champ : il suffit de l'y recopier. */
+  const sigOf = () => JSON.stringify(look), putName = v => { const n = app.root && app.root.querySelector('.hname'); if (n) n.value = v; };
   function prebuild() {
     if (done || edit || phase !== 'start' || !app || !app.home || homeSig === sigOf()) return; const sg = sigOf(), P0 = Game.profile(), n0 = P0.name;
-    previewLook = look; try { app.home(); const n = app.root && app.root.querySelector('.hname'); if (n) n.value = cleanName(nameIn.value); const sr = app.root && app.root.querySelector('.screen.home'); if (sr) sr.classList.add('posed'); homeSig = sg; } catch (e) { homeSig = null; } P0.name = n0; previewLook = null; if (app.root) app.root.inert = true;
+    previewLook = look; try { app.home(); const sr = app.root && app.root.querySelector('.screen.home'); if (sr) sr.classList.add('posed'); homeSig = sg; } catch (e) { homeSig = null; } P0.name = n0; previewLook = null; if (app.root) app.root.inert = true;
   }
   function prebuildSoon() { if (edit || phase !== 'start') return; clearTimeout(preT); preT = setTimeout(() => { if (g.requestIdleCallback) g.requestIdleCallback(prebuild, { timeout: 800 }); else prebuild(); }, 700); }
   const home = () => {
-    if (homeBuilt) return; homeBuilt = true; clearTimeout(preT); if (app && app.root) app.root.inert = false; if (homeSig && homeSig === lastSig && app.root.querySelector('.screen.home')) return;
+    if (homeBuilt) return; homeBuilt = true; clearTimeout(preT); if (app && app.root) app.root.inert = false; if (homeSig && homeSig === lastSig && app.root.querySelector('.screen.home')) { putName(Game.profile().name); return; }
     try { app.home(); const sr = app.root && app.root.querySelector('.screen.home'); if (sr) sr.classList.add('posed'); } catch (e) { if (typeof console !== 'undefined') console.error(e); }
   };
-  let lastSig = null;   /* identité au moment de quitter « Commencer » */
+  let lastSig = null;   /* look au moment de quitter « Commencer » */
   function cleanup() { clearTimeout(preT); doc.documentElement.classList.remove('en-over'); cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey, true); }
   /* fast : fondu court (Passer, images indisponibles, mouvement réduit) ; sinon : le fondu a déjà eu lieu pendant la cinématique */
   function leave(o) {
-    if (done) return; done = true; phase = 'out'; markSeen(); cleanup(); home();
+    if (done) return; done = true; phase = 'out'; markSeen(); cleanup(); home(); if (UI.resume && !edit) UI.resume.ask(app);
     if (app && app.root) app.root.inert = false;
     el.classList.remove('en-cine'); el.classList.add('en-leaving');
     const ms = o && o.instant ? 0 : 220; el.style.transition = 'opacity ' + ms + 'ms ease'; el.style.opacity = '0'; el.style.pointerEvents = 'none';
@@ -391,7 +391,7 @@ E.show = function (app, opts) {
     setWho(); layout();
     if (doc.activeElement && doc.activeElement !== skipBtn && el.contains(doc.activeElement)) skipBtn.focus({ preventScroll: true });
     if (!raf && !done) raf = requestAnimationFrame(tick);
-    /* L'accueil se construit AVANT que la cinématique démarre (≈ 0,2 s de travail du navigateur, mesuré : une image de 230 ms en plein zoom, visible sur les lettres de l'écran) :
+    /* L'accueil se construit AVANT que la cinématique démarre (déjà fait le plus souvent, voir prebuild ; sinon ≈ 0,2 s de travail du navigateur, qui se verrait en plein zoom) :
        l'interface s'efface d'abord (une image peinte), puis l'accueil est bâti sous le voile, puis le temps de la cinématique commence (cine.t0 est pris à la première image qui suit). */
     requestAnimationFrame(() => setTimeout(() => { if (done) return; home(); markSeen(); cine.wait = false; if (!raf) raf = requestAnimationFrame(tick); }, 0));
   }
@@ -447,7 +447,7 @@ E.show = function (app, opts) {
     if (still || !UI.sceneGL || /sans-gl/.test(hash())) return false; const base = {}; ['bg', 'desk', 'fg'].forEach(id => { const l = M.layers.find(x => x.id === id); base[id] = l && imgsBase[baseName(l.file)]; });
     if (!base.bg || !base.desk || !base.fg) return false; try { gl = UI.sceneGL.make({ M, base, boxes: I.boxes, force: /-gl/.test(hash()) }); } catch (e) { gl = null; } if (!gl) return false;
     gl.setLook(I); gl.setWho(cleanName(nameIn.value)); gl.setLine('', false); gl.setStatus('Connexion en cours'); stage.style.display = 'none'; el.querySelector('.en-scene').appendChild(gl.el); el.classList.add('en-isgl'); E.gl = gl;
-    gl.el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (done || !gl) return; gl.el.remove(); gl = null; E.gl = null; stage.style.display = ''; el.classList.remove('en-isgl'); scene = null; build(I, true); });
+    gl.el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (done || !gl) return; gl.el.remove(); gl = null; E.gl = null; stage.style.display = ''; el.classList.remove('en-isgl'); scene = null; E.lookImages(look).then(J => { if (!done) build(J, true); }); });
     scene = { gl: true }; return true;
   }
   let lastT = 0, serial = -1;
@@ -506,7 +506,7 @@ E.show = function (app, opts) {
   }
   /* scène posée : boucle, parallaxe, et cinématique raccourcie aux visites suivantes */
   function arm() {
-    if (raf) return; prebuildSoon();
+    if (raf) return; if (!homeSig) prebuild();
     if (phase === 'cine') { if (still) { leave({}); return; } startCine(true); return; }   /* visite suivante : la cinématique raccourcie démarre dès que tout est décodé */
     if (still) return;
     g.addEventListener('pointermove', onMove, { passive: true });
@@ -580,8 +580,8 @@ E.show = function (app, opts) {
     const s0 = performance.now(); if (!t0) { t0 = now; last = now; }
     const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000);
     if (now > last && phase === 'start' && !still) { measure(now - last); if (still) return; }
-    /* carte graphique : au plus ~75 images par seconde, même sur un écran à 144 ou 240 Hz */
-    if (gl && now - drawn < 11) { raf = requestAnimationFrame(tick); return; } drawn = now; last = now;
+    /* carte graphique : une image sur deux au-delà de 110 Hz (60 à 100 images par seconde suffisent, et la carte se repose) */
+    if (gl && now - drawn < 9) { raf = requestAnimationFrame(tick); return; } drawn = now; last = now;
     /* calques HTML, au repos (ni cinématique ni souris en mouvement), une image sur deux suffit : la respiration et la tête bougent lentement */
     if (!gl && !(cine && !cine.wait) && Math.abs(tgt.x - cur.x) + Math.abs(tgt.y - cur.y) < 0.002) { odd = !odd; if (odd) { raf = requestAnimationFrame(tick); return; } }
     /* parallaxe lissée (souris / inclinaison) */
@@ -598,7 +598,8 @@ E.show = function (app, opts) {
       const per = hd.period_s || 7, rot = (hd.rot_deg || 3) * 0.7 * (0.65 * Math.sin(2 * Math.PI * t / per) + 0.35 * Math.sin(2 * Math.PI * t / (per * 0.43) + 1.3));
       const r = 'rotate(' + rot.toFixed(3) + 'deg)'; if (r !== S.rLast) { S.headG.style.transform = r; S.rLast = r; }
       /* avant-bras : la main se lève, tape et glisse, en continu (pivot : le coude) */
-      const H = hands.pose(t), v = 'translate(' + (H.dx * .5).toFixed(2) + 'px,' + (H.tap * .3).toFixed(2) + 'px) rotate(' + ((H.lift + H.tap) * .55).toFixed(2) + 'deg)'; if (v !== S.aLast) { S.armImgs[0].style.transform = v; S.aLast = v; }
+      const H = hands.pose(t); if (!cine) { const n = hands.serial + (H.caret ? .5 : 0); if (n !== serial) { serial = n; status.textContent = hands.text + (H.caret ? '|' : '\u2007'); lastSt = ''; } }   /* la note s'écrit au rythme du doigt */
+      const v = 'translate(0,' + (H.tap * .2).toFixed(2) + 'px) rotate(' + ((H.lift + H.tap) * .55).toFixed(2) + 'deg)'; if (v !== S.aLast) { S.armImgs[0].style.transform = v; S.aLast = v; }
     }
     /* courbes : ~5 images/s */
     if (!gl && t - lastSide > 0.2) { lastSide = t; drawSide(t); }

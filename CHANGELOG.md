@@ -119,6 +119,14 @@
 - **Clavier seul** : carte, onglets, câblage, menus et fenêtres du jeu se pilotent sans souris, avec un repère visible. `Maj + Tab` sort d'un terminal, `Échap` ferme une fenêtre.
 - Tests : `tests/ui/phone.js` et `tests/ui/keyboard.js`.
 
+### Fluidité et coiffures (retours d'essai)
+- **Entrée affichée par la carte graphique** (WebGL 2, une seule surface) : le texte de l'écran reste net à toutes les tailles et pendant le zoom. Sans carte graphique, les calques HTML d'avant prennent le relais.
+- **Les mains tapent vraiment** : mouvement continu, un appui par lettre, et la note s'écrit sur l'écran au même rythme.
+- **« Jouer » répond tout de suite** : l'accueil est préparé d'avance, l'arrivée passe de 5 à 3,4 secondes (1,9 aux visites suivantes) et l'accueil est déjà en place quand l'entrée s'efface.
+- **Queue, Carré, Long et Chignon refaits** en vraies mèches. Une seule pose d'avant-bras au lieu de quatre : 142 images d'avatar au lieu de 372.
+- Animations d'apparition des écrans raccourcies de moitié. La question « Ticket interrompu » ne s'affiche plus par-dessus l'écran d'entrée.
+- **Relevé d'images par seconde** dans « Outils et options » (ou `#fps`), avec un bouton pour le copier. Les thèmes se choisissent sur une vignette du jeu.
+
 ### Direction artistique 3D sur tout le jeu
 
 #### Nouveau

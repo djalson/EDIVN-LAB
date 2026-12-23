@@ -8,7 +8,7 @@
 .en-scene { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 .en-pic .en-scene { opacity: 1; }
 .en-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.en-img.en-arm { transform-origin: 12% 62%; }
+.en-img.en-arm { transform-origin: 32% 92%; }
 html.en-over .screen.home *, html.en-over .screen.home *::before, html.en-over .screen.home *::after { animation-play-state: paused !important; }
 .screen.home.posed .hcols > *, .screen.home.posed .htuto, .screen.home.posed .cart { animation: none !important; }   /* accueil préparé d'avance : il est déjà en place quand l'écran d'entrée s'efface */
 .en-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
@@ -193,7 +193,7 @@ html.en-over .screen.home *, html.en-over .screen.home *::before, html.en-over .
 .en-dock .en-hook { text-align: center; font-size: 16px; } .en-dock .en-hook b { display: inline; margin-left: .25em; }
 .en-dock .en-field { margin-top: 2px; } .en-dock .en-name { height: 52px; font-size: 22px; }
 .en-dock .en-actions { flex-wrap: nowrap; } .en-dock .en-go { flex: 1 1 auto; justify-content: center; }
-.en-start.en-dock .en-lg { opacity: 1; } .en-start.en-dock .en-lg-bar, .en-start.en-dock .en-lg-st { visibility: hidden; }
+.en-start.en-dock .en-lg { opacity: 1; } .en-start.en-dock .en-lg-bar { visibility: hidden; } .en-start.en-dock .en-lg-st { font-size: 17px; } .en-start.en-still .en-lg-st { visibility: hidden; }
 .en-dock .en-lg-logo { font-size: 56px; color: #f4f1ff; }
 /* fenêtre moyenne : panneau de personnalisation en une colonne, plus étroit, pour ne jamais couvrir le personnage */
 @media (min-width: 900px) and (max-width: 1420px) and (min-height: 620px) { .en-hasp.en-custom:not(.en-portrait):not(.en-short):not(.en-nopic) .en-card { width: 470px; row-gap: 9px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "k" "f" "a" "p"; } .en-hasp.en-custom:not(.en-portrait):not(.en-short) .en-panel { margin-top: 6px; } }

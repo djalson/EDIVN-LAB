@@ -27,8 +27,8 @@ const FS = {
   img: HEAD + 'uniform sampler2D s; void main(){ o = texture(s, uv) * a; }',
   /* page d'écran : bord adouci sur un point (sinon marches d'escalier sur le cadre) */
   page: HEAD + 'uniform sampler2D s; void main(){ vec2 e = fwidth(lo) * 1.2; vec2 q = smoothstep(vec2(0.), e, lo) * smoothstep(vec2(0.), e, 1. - lo); o = texture(s, uv) * a * q.x * q.y; }',
-  /* avant-bras : une seule image, déformée en douceur. k = (levée de la main, appui du doigt, glissement, 0) en pixels de l'image ; le coude ne bouge pas. */
-  arm: HEAD + 'uniform sampler2D s; void main(){ vec2 z = c.xy; vec2 x = uv * z; float w = smoothstep(12., 42., x.x), f = smoothstep(50., 69., x.x); vec2 y = x - vec2(k.z * w, k.x * w + k.y * f); if (y.x < 0. || y.y < 0. || y.x > z.x || y.y > z.y) discard; o = texture(s, y / z) * a; }',
+  /* avant-bras : une seule image, déformée en douceur. k = (levée de la main, appui du doigt, glissement, 0) en pixels de l'image ; le bord de la manche, collé au bras, ne bouge pas (sinon un filet noir s'ouvre au coude). */
+  arm: HEAD + 'uniform sampler2D s; void main(){ vec2 z = c.xy; vec2 x = uv * z; float w = smoothstep(7., 27., x.x - 4. - (x.y - 11.) * .4), f = smoothstep(50., 69., x.x); vec2 y = x - vec2(k.z * w, k.x * w + k.y * f); if (y.x < 0. || y.y < 0. || y.x > z.x || y.y > z.y) discard; o = texture(s, y / z) * a; }',
   /* point lumineux : coeur net et halo */
   dot: HEAD + 'void main(){ float d = length(lo * 2. - 1.); float e = smoothstep(k.x, k.x * .55, d) + k.y * pow(max(0., 1. - d), 2.2); o = vec4(c.rgb * e * a, 0.); }',
   /* halo autour d\'un écran : k = (marge x, marge y) en fraction du rectangle */
@@ -80,6 +80,9 @@ GL.make = function (o) {
   const cv = canvas2(16, 16); cv.className = 'en-gl'; cv.setAttribute('aria-hidden', 'true');
   let x = null; try { x = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'default', failIfMajorPerformanceCaveat: !o.force }); } catch (e) { x = null; }
   if (!x) return null;
+  /* failIfMajorPerformanceCaveat ne suffit pas : Chromium accorde parfois un WebGL émulé par le processeur, plus lent que les calques HTML. Le nom du moteur le trahit. */
+  const nameOf = () => { const e = x.getExtension('WEBGL_debug_renderer_info'); return String(x.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : x.RENDERER) || ''); };
+  if (!o.force && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(nameOf())) { const e = x.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); return null; }
   const M = o.M, P = {}, S = { t: 0 }, tex = {}; let lost = false, vw = 1, vh = 1, scale = 1;
   const prog = fs => {
     const mk = (type, src) => { const s = x.createShader(type); x.shaderSource(s, src); x.compileShader(s); return s; }, p = x.createProgram(), v = mk(x.VERTEX_SHADER, VS), f = mk(x.FRAGMENT_SHADER, fs);
@@ -108,7 +111,7 @@ GL.make = function (o) {
   api.lower = () => { if (scale < .8) return false; scale = .7; api.resize(vw, vh, g.devicePixelRatio || 1); return true; };
   api.dispose = () => { lost = true; Object.keys(tex).forEach(k => x.deleteTexture(tex[k])); const e = x.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); };
   api.isLost = () => lost || x.isContextLost();
-  api.name = () => { const e = x.getExtension('WEBGL_debug_renderer_info'); return String(x.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : x.RENDERER) || ''); };
+  api.name = nameOf;
 
   const quads = {}; (M.screens || []).forEach(s => { quads[s.id] = homog(s.quad); }); const winM = M.window ? homog(M.window) : null;
   const deskBox = L.desk, inDesk = p => p.x >= deskBox.x && p.x <= deskBox.x + deskBox.w && p.y >= deskBox.y && p.y <= deskBox.y + deskBox.h;
@@ -159,7 +162,7 @@ GL.make = function (o) {
     if (has.head) img('head', hm, B.head); if (has.hair && B.cheveux) img('hair', hm, B.cheveux);
     if (has.arm) {
       const b = B.arm, m = 10, H = s.hand;
-      if (H.key > 0 && near > 0) glow(av, b.x + 72 + H.dx, b.y + 66, 22, [.45, .62, 1], .55 * H.key * near, .02, .9);      /* la touche s'éclaire sous le doigt */
+      if (H.key > 0 && near > 0) glow(av, b.x + 72 + H.dx, b.y + 41, 20, [.45, .62, 1], .8 * H.key * near, .02, .9);      /* la touche s'éclaire sous le doigt */
       quad('arm', mul(av, aff(b.w + 2 * m, b.h + 2 * m, b.x - m, b.y - m)), 1, { t: 'arm', r: [-m / b.w, -m / b.h, 1 + 2 * m / b.w, 1 + 2 * m / b.h], c: [b.w, b.h, 0, 0], k: [H.lift, H.tap, H.dx, 0] });
     }
     img('fg', fg, L.fg);

@@ -185,10 +185,22 @@ def layer(hair_png):
     top = src.copy(); top.putalpha(ImageChops.multiply(src.split()[3], headset_mask())); out.alpha_composite(top, o); return out
 
 
+def soften(im, k=.62, r=2.2):
+    """Grain des mèches adouci (l'avatar est lisse) : chaque point est rapproché de la moyenne de ses voisins, sans déborder du contour ni toucher à la transparence."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(im.convert('RGBA')).astype('f4') / 255; al = a[..., 3:]; blur = lambda x: np.asarray(Image.fromarray((x * 255).round().astype('u1')).filter(ImageFilter.GaussianBlur(r))).astype('f4') / 255
+    b = blur(np.clip(a[..., :3] * al, 0, 1)) / np.maximum(blur(al[..., 0])[..., None], .02)
+    lum = lambda x: x @ np.array([.3, .59, .11], 'f4'); d = (lum(a[..., :3]) - lum(b))[..., None]
+    # seuls les creux sombres entre les mèches s'effacent presque ; les reflets clairs restent davantage
+    w = np.where(d < 0, k, k * .55); a[..., :3] = a[..., :3] * (1 - w) + b * w
+    return Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('u1'))
+
+
 def compose(hair_png, skin):
     """Aperçu : tête rasée du teint voulu + calque de cheveux."""
     from PIL import Image
-    base = Image.new('RGBA', (BOX['w'], BOX['h'])); base.paste(Image.open(os.path.join(AVD, f'head_rase_{skin}.webp')).convert('RGBA'), (OLD['x'] - BOX['x'], OLD['y'] - BOX['y'])); base.alpha_composite(layer(hair_png)); return base
+    base = Image.new('RGBA', (BOX['w'], BOX['h'])); base.paste(Image.open(os.path.join(AVD, f'head_rase_{skin}.webp')).convert('RGBA'), (OLD['x'] - BOX['x'], OLD['y'] - BOX['y'])); base.alpha_composite(soften(layer(hair_png))); return base
 
 
 def post(styles, raw):
@@ -196,7 +208,7 @@ def post(styles, raw):
     tot = 0
     for st in styles:
         for c in COL:
-            p = os.path.join(AVD, f'cheveux_{st}-{c}.webp'); layer(os.path.join(raw, f'{st}-{c}.png')).save(p, 'WEBP', quality=80, alpha_quality=90, method=6); tot += os.path.getsize(p)
+            p = os.path.join(AVD, f'cheveux_{st}-{c}.webp'); soften(layer(os.path.join(raw, f'{st}-{c}.png'))).save(p, 'WEBP', quality=80, alpha_quality=90, method=6); tot += os.path.getsize(p)
     m = json.load(open(MAN, encoding='utf-8')); m['av_boxes']['cheveux'] = BOX; m['av_files']['cheveux'] = 'av/cheveux_{hair}.webp'; m['looks']['hair_layer'] = styles
     json.dump(m, open(MAN, 'w', encoding='utf-8'), indent=1, ensure_ascii=False); print('cheveux :', len(styles) * len(COL), 'fichiers,', tot // 1024, 'Kio')
 
