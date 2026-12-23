@@ -376,6 +376,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **wds-netsetup** — C:\Windows\debug\NetSetup.LOG : forme des lignes « NetpDoDomainJoin », « Machine », « Domain », « Account », « status: 0x… » d’après des journaux publiés par Microsoft ; journal réduit aux lignes utiles.
 - **wds-reminst-comment** — Partage des services de déploiement Windows (38-wds.js)
 - **wds-roles-wizard** — Gestionnaire de serveur, « Ajouter des rôles et des fonctionnalités » : assistant réduit au choix du rôle ; seul le rôle WDS y est simulé. Étapes et libellés reconstitués.
+- **wds-sizes** — Tailles des fichiers .wim et Res.rwm : ordres de grandeur plausibles, pas des relevés.
 - **wds-sysvol** — Le volume sélectionné est aussi le volume système Windows. Il est recommandé de placer le dossier d’installation à distance sur un autre volume. (69b-wds-console.js)
 - **wdsutil-opt60** — Le service DHCP n’est pas installé sur ce serveur : l’option 60 n’a de sens que si DHCP et WDS sont sur la même machine. (16-wds-cmd.js)
 - **wdsutil-output** — wdsutil : bannière, titres de /Get-Server /Show:Config, « La commande s’est terminée correctement. » et messages d’erreur traduits de l’anglais ; /Show:Config réduit aux rubriques que le simulateur calcule.

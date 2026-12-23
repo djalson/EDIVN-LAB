@@ -13,6 +13,7 @@ const lc = s => String(s === undefined || s === null ? '' : s).toLowerCase();
 const isServer = d => /server/i.test(d.os || '');
 
 /* ------------------------------------------------------------------ textes d'erreur communs (console, wdsutil, PowerShell) */
+U.av('wds-sizes', 'Tailles des fichiers .wim et Res.rwm : ordres de grandeur plausibles, pas des relevés.');
 U.av('wds-errors', 'Messages d’erreur du rôle WDS (image, groupe, fichier ou pilote refusé) : causes documentées par Microsoft, textes français reconstitués.');
 const MSG = {
   norole: () => 'Le rôle Services de déploiement Windows n’est pas installé sur ce serveur.', noinit: () => 'Le serveur des services de déploiement Windows n’est pas configuré.', already: () => 'Le serveur des services de déploiement Windows est déjà configuré.',
@@ -226,7 +227,8 @@ W_.apps['wdsmgmt.msc'] = 'wds'; W_.apps.wdsmgmt = 'wds'; W_.apps.imgmgr = 'wsim'
 U.av('winpe-shell', 'Console de Windows PE (Maj+F10) : invite X:\\Sources>, carte présentée par ipconfig et textes français reconstitués ; seules ipconfig, ping, type, dir, cls, wpeutil et exit y répondent dans le simulateur.');
 function PeShell(env, devId, opts) { E.Session.call(this, env, devId, opts); this.kind = 'cmd'; this.opts = opts || {}; }
 PeShell.prototype = Object.create(E.Session.prototype); PeShell.prototype.constructor = PeShell;
-PeShell.prototype.prompt = function () { return this.opts.oobe ? 'C:\\Windows\\System32>' : 'X:\\Sources>'; };
+PeShell.prototype.prompt = function () { return (this.dir || PE_DIR(this.opts)) + '>'; };
+const PE_DIR = o => (o.oobe ? 'C:\\Windows\\System32' : 'X:\\Sources'), OS_DIRS = ['C:\\', 'C:\\Windows', 'C:\\Windows\\System32', 'C:\\Windows\\debug', 'C:\\Windows\\Panther'];
 PeShell.prototype.run = function (line) {
   const o = new E.Out(); const a = E.splitWin(line.trim()); const c = lc((a[0] || '').replace(/\.exe$/i, '')); const d = this.d, W = this.W, i = d.ifaces.Ethernet0; if (!c) return { out: [] };
   const nic = this.opts.oobe || this.opts.nic !== false; const lease = nic && N.linkUp(W, d, 'Ethernet0') ? i._lease : null;
@@ -238,12 +240,14 @@ PeShell.prototype.run = function (line) {
   }
   if (c === 'ping' && lease) { const r = {}; C.ping(this, a.slice(1), o, r); return Object.assign({ out: o.lines }, r); }
   if (c === 'ping') { const t = a.slice(1).find(x => !/^[-\/]/.test(x)); if (!t) o.e('Une adresse IP doit être spécifiée.'); else if (!U.isIP(t)) o.l('La requête Ping n’a pas pu trouver l’hôte ' + t + '. Vérifiez le nom et essayez à nouveau.'); else { o.blank(); o.l('Envoi d’une requête \'Ping\'  ' + t + ' avec 32 octets de données :'); for (let j = 0; j < 4; j++) o.l('PING : échec de la transmission. Défaillance générale.'); o.blank(); } return { out: o.lines }; }
-  if (c === 'type') { const p = (a[1] || '').replace(/\//g, '\\'); if (this.opts.oobe && lc(p) === 'c:\\windows\\debug\\netsetup.log' && d.bare.os) { WD.netsetup(W, d).split('\r\n').forEach(x => o.l(x)); this.env.obs('netsetup:' + d.id, true); return { out: o.lines }; } o.e('Le fichier spécifié est introuvable.'); return { out: o.lines }; }
+  /* sur le poste installé, cd suit les dossiers utiles au diagnostic : « cd \Windows\debug » puis « type NetSetup.LOG » marche comme en vrai */
+  if ((c === 'cd' || c === 'chdir') && this.opts.oobe) { const to = a.slice(1).filter(x => !/^\/d$/i.test(x)).join(' '); if (!to) { o.l(this.prompt().slice(0, -1)); o.blank(); return { out: o.lines }; } const p = lc(W_.normPath(this.dir || PE_DIR(this.opts), to)), hit = OS_DIRS.find(x => lc(x) === p || lc(x) === p + '\\'); if (hit) this.dir = hit; else o.e('Le chemin d’accès spécifié est introuvable.'); o.blank(); return { out: o.lines }; }
+  if (c === 'type') { const p = W_.normPath(this.dir || PE_DIR(this.opts), (a[1] || '').replace(/\//g, '\\')); if (this.opts.oobe && lc(p) === 'c:\\windows\\debug\\netsetup.log' && d.bare.os) { WD.netsetup(W, d).split('\r\n').forEach(x => o.l(x)); this.env.obs('netsetup:' + d.id, true); return { out: o.lines }; } o.e('Le fichier spécifié est introuvable.'); return { out: o.lines }; }
   if (c === 'hostname' && this.opts.oobe) { o.l(d.bare.os.name); return { out: o.lines }; }
   if (c === 'cls') return { out: [], clear: true }; if (c === 'exit') return { out: [], exit: true };
   if (c === 'wpeutil' && !this.opts.oobe) { if (/^reboot$/i.test(a[1] || '')) { if (this.opts.onReboot) this.opts.onReboot(); return { out: [], exit: true }; } o.w(U.av('winpe-unsupported', 'Commande réelle de Windows PE non gérée par le simulateur : wpeutil ' + (a[1] || '') + '.')); return { out: o.lines }; }
-  if (/^(dir|help|diskpart|drvload|dism|net|netsh|notepad|regedit|startnet|copy|echo|set|ver|cd|tracert|nslookup|whoami|route|arp)$/.test(c)) { o.w(U.av('winpe-unsupported', 'Commande réelle de Windows PE non gérée par le simulateur : ' + c + '. Gérées ici : ipconfig, ping, wpeutil reboot, exit' + (this.opts.oobe ? ', hostname, type C:\\Windows\\debug\\NetSetup.LOG' : '') + '.')); return { out: o.lines }; }
-  o.e('\'' + a[0] + '\' n’est pas reconnu en tant que commande interne'); o.e('ou externe, un programme exécutable ou un fichier de commandes.'); return { out: o.lines };
+  if (/^(dir|help|diskpart|drvload|dism|net|netsh|notepad|regedit|startnet|copy|echo|set|ver|cd|tracert|nslookup|whoami|route|arp)$/.test(c) || (this.opts.oobe && ([E.REAL_CMD_UNSUPPORTED, C, W_.apps].some(t => Object.prototype.hasOwnProperty.call(t, c)) || E.REAL_CATALOG.hasCmd(d, c)))) { o.w(this.opts.oobe ? U.av('oobe-unsupported', 'Commande réelle non gérée par le simulateur sur ce poste : ' + c + '. Gérées ici : ipconfig, ping, hostname, cd, type C:\\Windows\\debug\\NetSetup.LOG, exit.') : U.av('winpe-unsupported', 'Commande réelle de Windows PE non gérée par le simulateur : ' + c + '. Gérées ici : ipconfig, ping, wpeutil reboot, exit.')); o.blank(); return { out: o.lines }; }
+  o.e('\'' + a[0] + '\' n’est pas reconnu en tant que commande interne'); o.e('ou externe, un programme exécutable ou un fichier de commandes.'); o.blank(); return { out: o.lines };
 };
 E.openPeShell = (env, devId, opts) => new PeShell(env, devId, opts);
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -54,6 +54,11 @@ WD.wim = function (d, path) {
   for (const gr of c.groups) for (const im of gr.images) if (lc(WD.wimPath(d, gr, im)) === lc(path)) return { kind: 'install', os: im.os, build: im.build, res: false, images: [{ index: 1, name: im.name }] };
   const b = c.boot.find(x => lc(WD.bootPath(d, x)) === lc(path)); return b ? { kind: 'boot', os: b.os, build: b.build, res: true, images: [{ index: 1, name: b.name }] } : null;
 };
+/* taille d'un fichier d'image, dans l'ordre de grandeur réel : les données d'un groupe sont dans Res.rwm, le .wim du groupe n'est qu'une description */
+WD.sizeOf = function (d, path) {
+  if (!/\.(wim|rwm)$/i.test(path)) return undefined; const n = U.hash8(path).charCodeAt(0) * 4099, w = WD.wim(d, path);
+  if (/\.rwm$/i.test(path)) return 4710000000 + n; if (!w) return undefined; return w.kind === 'boot' ? 530000000 + n : w.res === false ? 14000 + n % 5000 : 4790000000 + n;
+};
 WD.groupPath = (d, gr) => WD.cfg(d).remInst + '\\Images\\' + (gr.name || gr);
 WD.wimPath = (d, gr, im) => WD.groupPath(d, gr) + '\\' + im.file;
 WD.bootPath = (d, b) => WD.cfg(d).remInst + '\\Boot\\x64\\Images\\' + b.file;
@@ -306,8 +311,10 @@ S['wds.boot'] = (W, s) => { must(WD.addBoot(W, W.d(s.dev), s.path, s)); };
 S['wds.unboot'] = (W, s) => { const c = WD.cfg(W.d(s.dev)); const n = c.boot.length; c.boot = c.boot.filter(b => b.name !== s.name); if (c.boot.length === n) throw new Error('wds.unboot : image absente ' + s.name); W.touch('wds'); };
 S['wds.group'] = (W, s) => { must(WD.addGroup(W, W.d(s.dev), s.name)); };
 S['wds.image'] = (W, s) => { const r = must(WD.addInstall(W, W.d(s.dev), s.path, { group: s.group, names: s.names, newName: s.newName })); if (s.unattend) must(WD.attach(W, W.d(s.dev), r.group, r.images[0], s.unattend)); };
-S['wds.unattend'] = (W, s) => { const d = W.d(s.dev); const x = WD.findImage(d, s.image); if (!x) throw new Error('wds.unattend : image absente ' + s.image); if (s.text !== undefined) { const p = WD.unattendPath(d, x.gr, x.im); WD.write(d, p, s.text); x.im.unattend = p; W.touch('wds'); } else must(WD.attach(W, d, x.gr, x.im, s.path)); };
-S['wds.file'] = (W, s) => { const d = W.d(s.dev); if (s.text === null) WD.delFile(d, s.path); else WD.write(d, s.path, s.text); W.touch('file'); };
+/* ageH : le fichier a été écrit par quelqu'un il y a tant d'heures (visible dans dir et l'Explorateur) */
+const aged = (W, d, p, s) => { if (s.ageH) (d._rt.fileSeen = d._rt.fileSeen || {})[lc(p)] = { text: s.text, t: W.now().getTime() - s.ageH * 3600000 }; };
+S['wds.unattend'] = (W, s) => { const d = W.d(s.dev); const x = WD.findImage(d, s.image); if (!x) throw new Error('wds.unattend : image absente ' + s.image); if (s.text !== undefined) { const p = WD.unattendPath(d, x.gr, x.im); WD.write(d, p, s.text); aged(W, d, p, s); x.im.unattend = p; W.touch('wds'); } else must(WD.attach(W, d, x.gr, x.im, s.path)); };
+S['wds.file'] = (W, s) => { const d = W.d(s.dev); if (s.text === null) WD.delFile(d, s.path); else { WD.write(d, s.path, s.text); aged(W, d, s.path, s); } W.touch('file'); };
 S['wds.driver'] = (W, s) => { const d = W.d(s.dev); const r = must(WD.addDriver(W, d, s.path)); WD.bootList(d).forEach(b => must(WD.injectDriver(W, d, r.pkg, b))); };
 S['wds.export'] = (W, s) => { const d = W.d(s.dev); const x = WD.findImage(d, s.image); must(WD.exportImage(W, d, x.gr, x.im, s.path)); };
 S['wds.catalog'] = (W, s) => { must(WD.catalog(W, W.d(s.dev), s.path, s.image)); };
