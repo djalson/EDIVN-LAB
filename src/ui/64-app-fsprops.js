@@ -19,7 +19,7 @@ const rightName = (r) => { const b = AD.rightBits(r); const exact = PERMS.find(p
 const whoLabel = (W, srv, who) => {
   const m = String(who).split('\\'); if (m.length === 1) return who;
   if (lc(m[0]) === 'builtin') return m[1] + ' (' + srv.name.toUpperCase() + '\\' + m[1] + ')';
-  if (lc(m[0]) === 'nt authority') return lc(m[1]) === 'système' ? 'SYSTEM' : m[1];
+  if (lc(m[0]) === 'nt authority') return lc(m[1]) === 'système' ? 'Système' : m[1];
   return m[1] + ' (' + who + ')';
 };
 UI.whoLabel = whoLabel;
@@ -188,7 +188,7 @@ UI.folderProps = function (desk, owner, o) {
   const items = [{ label: 'Général', content: general }];
   if (srv.win.shares || srv.win.svc) items.push({ label: 'Partage', content: sharing });
   items.push({ label: 'Sécurité', content: () => { secDraw(); return secHost; } });
-  UI.w.propertySheet({ wm: desk.wm, owner, title: 'Propriétés de ' + (o.display || nm), icon: 'folder', w: 440, h: 560, tabs: items, okOnly: false, onOk: () => true });
+  UI.w.propertySheet({ wm: desk.wm, owner, title: 'Propriétés de ' + (o.display || nm), icon: 'folder', w: 440, h: 560, tabs: items, start: o.tab === 'security' ? items.length - 1 : 0, okOnly: false, onOk: () => true });
   desk.run.act(desk.devId, 'Affichage des propriétés de ' + (res.unc || path), { kind: 'ui' });
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
