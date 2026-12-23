@@ -504,11 +504,19 @@ C.awk = (s, a, o, r, st) => {
   const re = m[1] ? new RegExp(m[1]) : null; const exprs = m[2] ? m[2].split(/\s*,\s*/) : ['$0'];
   i.lines.forEach(l => { if (re && !re.test(l)) return; const f = fs ? l.split(fs.length === 1 ? fs : new RegExp(fs)) : l.trim().split(/\s+/); o.l(exprs.map(e => e.replace(/\$(\d+)/g, (x, n) => n === '0' ? l : (f[n - 1] === undefined ? '' : f[n - 1])).replace(/\$NF/g, f[f.length - 1]).replace(/^"(.*)"$/, '$1')).join(' ')); });
 };
+/* sed : s/x/y/[gI], N[,M]p avec -n, et la suppression (motif, ligne, plage « N,M » ou « /début/,/fin/ », $ = dernière ligne) ; plusieurs -e s'enchaînent */
 C.sed = (s, a, o, r, st) => {
-  let quiet = false, inplace = false; const rest = []; for (const x of a) { if (x === '-n') quiet = true; else if (x === '-i' || /^-i/.test(x)) inplace = true; else if (x === '-e') { } else rest.push(x); }
-  const prog = rest.shift(); const files = rest; const sm = (prog || '').match(/^s(.)(.*?)\1(.*?)\1([gI]*)$/); const pm = (prog || '').match(/^(\d+)(?:,(\d+))?p$/); const dm = (prog || '').match(/^\/(.*)\/d$/);
-  if (!sm && !pm && !dm) { o.l('sed: expression non prise en charge dans cette simulation (s/x/y/[g], N,Mp, /motif/d)', 'e'); return 1; }
-  const tf = (lines) => { let out = lines; if (sm) { const re = new RegExp(sm[2], (sm[4].indexOf('g') >= 0 ? 'g' : '') + (sm[4].indexOf('I') >= 0 ? 'i' : '')); out = lines.map(l => l.replace(re, sm[3].replace(/\\(\d)/g, '$$$1'))); if (quiet) out = []; } else if (pm) out = lines.slice(+pm[1] - 1, pm[2] ? +pm[2] : +pm[1]); else if (dm) { const re = new RegExp(dm[1]); out = lines.filter(l => !re.test(l)); } return out; };
+  let quiet = false, inplace = false; const rest = [], progs = []; for (let i = 0; i < a.length; i++) { const x = a[i]; if (x === '-n') quiet = true; else if (/^-i/.test(x)) inplace = true; else if (x === '-e') { if (a[i + 1] === undefined) { o.l('sed: option requires an argument -- \'e\'', 'e'); return 1; } progs.push(a[++i]); } else if (x === '-E' || x === '-r') { /* expressions étendues : déjà la syntaxe utilisée ici */ } else rest.push(x); }
+  if (!progs.length) progs.push(rest.shift() || ''); const files = rest;
+  const steps = progs.map(p => {
+    const sm = p.match(/^s(.)(.*?)\1(.*?)\1([gI]*)$/); if (sm) { const re = new RegExp(sm[2], (sm[4].indexOf('g') >= 0 ? 'g' : '') + (sm[4].indexOf('I') >= 0 ? 'i' : '')); const to = sm[3].replace(/\\(\d)/g, '$$$1'); return L => (quiet ? [] : L.map(l => l.replace(re, to))); }
+    const pm = p.match(/^(\d+)(?:,(\d+))?p$/); if (pm) return L => L.slice(+pm[1] - 1, pm[2] ? +pm[2] : +pm[1]);
+    const dm = p.match(/^(\d+|\$|\/(?:[^\/\\]|\\.)*\/)(?:,(\d+|\$|\/(?:[^\/\\]|\\.)*\/))?d$/); if (!dm) return null;
+    const at = (x, l, i, n) => (x === '$' ? i === n - 1 : /^\d+$/.test(x) ? i === +x - 1 : new RegExp(x.slice(1, -1).replace(/\\\//g, '/')).test(l));
+    return L => { let on = false; return L.filter((l, i) => { if (!dm[2]) return !at(dm[1], l, i, L.length); if (on) { if (at(dm[2], l, i, L.length)) on = false; return false; } if (!at(dm[1], l, i, L.length)) return true; on = !(/^\d+$/.test(dm[2]) && +dm[2] - 1 <= i); return false; }); };
+  });
+  if (steps.some(x => !x)) { o.l('sed: expression non prise en charge dans cette simulation (s/x/y/[g], N,Mp, /motif/d, N,Md)', 'e'); return 1; }
+  const tf = lines => steps.reduce((L, f) => f(L), lines);
   if (inplace) { files.forEach(f => { const x = s.readFile(s.abs(f)); if (x.err) { o.l('sed: can\'t read ' + f + ': ' + x.err, 'e'); return; } const e = s.writeFile(s.abs(f), tf(x.text.replace(/\n$/, '').split('\n')).join('\n') + '\n', false); if (e) o.l('sed: couldn\'t open temporary file ' + LX.dirname(s.abs(f)) + '/sedXXXXXX: ' + e, 'e'); else r.mutated = true; }); return; }
   const i = inputOf(s, files, st, 'sed', o); tf(i.lines).forEach(l => o.l(l));
 };

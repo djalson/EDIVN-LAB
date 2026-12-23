@@ -106,7 +106,7 @@ W_.tree = function (W, d) {
   const users = new Set([W_.sessionUser(d)].concat(d.win.cachedLogons || []).concat((d.win.localUsers || []).map(u => u.name)).filter(Boolean));
   users.forEach(u => { ensure('C:\\Users\\' + u); W_.userDirs.forEach(x => ensure('C:\\Users\\' + u + '\\' + x)); });
   dir('C:\\Windows\\System32\\drivers\\etc').files.set('hosts', { size: W_.hostsText(d).length, date: new Date(W.clock.base - 86400000 * 30) });
-  if (d.sysfiles) Object.keys(d.sysfiles).forEach(f => { const real = d.sysfiles[f] || f; if (W_.SYSFILES[real]) dir('C:\\Windows\\System32').files.set(f, { size: W_.SYSFILES[real], date: new Date(W.clock.base - 86400000 * (real === f || /\.bak$/.test(f) ? 200 : 1)) }); });   /* exécutables suivis par un incident (chapitre 17) */
+  if (d.sysfiles) Object.keys(d.sysfiles).forEach(f => { const real = d.sysfiles[f] || f; if (W_.SYSFILES[real]) dir('C:\\Windows\\System32').files.set(f, { size: W_.SYSFILES[real], date: new Date(W.clock.base - 86400000 * 200) }); });   /* exécutables suivis par un incident (chapitre 17) */
   const nt = d.win.ntfs || {}; Object.keys(nt).forEach(ensure);
   const files = d.win.files || {}; Object.keys(files).forEach(p => { ensure(p); files[p].forEach(f => dir(p).files.set(f, { size: 12288 + U.hash8(p + f).charCodeAt(0) * 211, date: new Date(W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40)) })); });
   const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), Object.assign({ size: mem[fp].length, date: W.now() }, W_.fileMeta(d, fp))); });

@@ -379,7 +379,7 @@ C.ip = (s, a, o, r) => {
       else if (cmd === 'del' || cmd === 'delete') { if (dst === 'default') { let hit = false; names.forEach(n => { if (d.ifaces[n].gw) { d.ifaces[n].gw = ''; hit = true; } }); if (!hit) { o.l('RTNETLINK answers: No such process', 'e'); return 2; } } }
       r.mutated = true; s.env.touch('route'); return;
     }
-    names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; if (i.gw) o.l('default via ' + i.gw + ' dev ' + n + ' onlink '); }); names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; o.l(U.netAddr(i.ip, i.mask) + '/' + U.mask2len(i.mask) + ' dev ' + n + ' proto kernel scope link src ' + i.ip + (st.up ? '' : ' linkdown ')); }); return;
+    names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; if (i.gw) o.l('default via ' + i.gw + ' dev ' + n + ' onlink '); }); names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; o.l(U.netAddr(i.ip, i.mask) + '/' + U.mask2len(i.mask) + ' dev ' + n + ' proto kernel scope link src ' + i.ip + (st.up ? '' : ' linkdown ')); }); (d.routes || []).filter(x => x.nh && !x.disabled).forEach(x => { const n = names.find(k => d.ifaces[k].ip && ifState(s, k).admin && U.inNet(x.nh, d.ifaces[k].ip, d.ifaces[k].mask)); if (n) o.l(x.net + '/' + U.mask2len(x.mask) + ' via ' + x.nh + ' dev ' + n + ' '); }); return;
   }
   if (isNeigh) { names.forEach(n => { const i = d.ifaces[n]; if (!i.gw) return; const mac = W_.macOfIp(s.W, i.gw, d); if (mac) o.l(i.gw + ' dev ' + n + ' lladdr ' + E.macColon(mac) + ' REACHABLE'); }); return; }
   o.l('Object "' + args[0] + '" is unknown, try "ip help".', 'e'); return 1;

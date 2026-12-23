@@ -74,7 +74,11 @@ const inDir = (p, dir) => lc(p).indexOf(lc(dir) + '\\') === 0;
 /* fichiers lisibles d'une arborescence : déclarés (win.files) ou écrits en cours de partie (userFiles) */
 X.filesIn = function (d, dir) { const out = []; Object.keys(d.win.files || {}).forEach(k => { if (lc(k) === lc(dir) || inDir(k, dir)) d.win.files[k].forEach(f => out.push(k + '\\' + f)); }); Object.keys(d._rt.userFiles || {}).forEach(p => { if (inDir(p, dir) && !/\\\.keep$/.test(p) && !out.some(x => lc(x) === lc(p))) out.push(p); }); return out; };
 const plain = p => !lc(p).endsWith(X.EXT) && !lc(p).endsWith('\\' + lc(X.NOTE));
-X.encryptOne = function (d, p) {
+/* taille et date d'un fichier : déclarées (même calcul que W_.tree, 10-winshell.js) ou connues (_rt.fileMeta) */
+const metaOf = (W, d, p) => { const i = p.lastIndexOf('\\'), dir = p.slice(0, i), f = p.slice(i + 1); const m = (d._rt.fileMeta || {})[lc(p)]; return m || { size: 12288 + U.hash8(dir + f).charCodeAt(0) * 211, t: W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40) }; };
+const setMeta = (d, p, m) => { (d._rt.fileMeta = d._rt.fileMeta || {})[lc(p)] = m; };
+X.encryptOne = function (W, d, p) {
+  const m0 = metaOf(W, d, p); setMeta(d, p + X.EXT, { size: m0.size + 512, t: W.now().getTime() });
   const i = p.lastIndexOf('\\'), dir = p.slice(0, i), f = p.slice(i + 1); const k = Object.keys(d.win.files || {}).find(x => lc(x) === lc(dir)); if (k) d.win.files[k] = d.win.files[k].filter(x => lc(x) !== lc(f));
   const u = d._rt.userFiles = d._rt.userFiles || {}; Object.keys(u).filter(x => lc(x) === lc(p)).forEach(x => delete u[x]); u[p + X.EXT] = ENC; u[dir + '\\' + X.NOTE] = 'Vos fichiers sont chiffrés.\r\nN’éteignez pas vos serveurs.\r\n'; d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1;
 };
@@ -95,7 +99,7 @@ X.smbSessions = function (W, srv) {
 };
 function ransomTick(W, d, now) {
   const m = d.malware; const srv = W.dev[m.srv]; const a = X.ransomAlive(W, d); m.session = a.live; if (!a.live) { m.next = now + m.every; m.busy = []; return; }
-  while (m.next <= now) { const p = [].concat(...m.dirs.map(x => X.filesIn(srv, x))).filter(plain)[0]; if (!p) break; X.encryptOne(srv, p); m.next += m.every; }
+  while (m.next <= now) { const p = [].concat(...m.dirs.map(x => X.filesIn(srv, x))).filter(plain)[0]; if (!p) break; X.encryptOne(W, srv, p); m.next += m.every; }
   if (m.next <= now) m.next = now + m.every; const left = [].concat(...m.dirs.map(x => X.filesIn(srv, x))).filter(plain); m.busy = left.length ? [left[0]] : [m.dirs[0]];
 }
 
@@ -138,11 +142,11 @@ S['sec.arpseen'] = (W, s) => { const d = W.d(s.dev); d._rt.arp = d._rt.arp || {}
 S['sec.sshknown'] = (W, s) => { const d = W.d(s.dev); d._rt.knownHosts = d._rt.knownHosts || {}; s.ips.forEach(ip => { const o = N.findOwner(W, ip); const E = SIM.emu; d._rt.knownHosts[ip] = E.sshFp(s.as || o.dev.id, E.sshKeyType(o.dev)); }); };
 /* copie de sauvegarde de la veille : arborescence recopiée dans dst\AAAAMMJJ ; %J dans un chemin = cette date */
 X.dayTag = (W, back) => { const t = new Date(W.now().getTime() - (back || 0) * 86400000); return t.getUTCFullYear() + U.pad2(t.getUTCMonth() + 1) + U.pad2(t.getUTCDate()); };
-S['sec.backup'] = (W, s) => { const d = W.d(s.dev); const u = d._rt.userFiles = d._rt.userFiles || {}; const to = s.dst + '\\' + X.dayTag(W, 1); X.filesIn(d, s.src).forEach(p => { u[to + p.slice(s.src.length)] = '[contenu du fichier ' + p.slice(p.lastIndexOf('\\') + 1) + ']'; }); d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; W.touch('files'); };
+S['sec.backup'] = (W, s) => { const d = W.d(s.dev); const u = d._rt.userFiles = d._rt.userFiles || {}; const to = s.dst + '\\' + X.dayTag(W, 1); X.filesIn(d, s.src).forEach(p => { const q = to + p.slice(s.src.length); u[q] = '[contenu du fichier ' + p.slice(p.lastIndexOf('\\') + 1) + ']'; setMeta(d, q, metaOf(W, d, p)); }); d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; W.touch('files'); };
 S['sec.restore'] = (W, s) => { const d = W.d(s.dev); const u = d._rt.userFiles; const from = s.src.replace('%J', X.dayTag(W, 1)); X.filesIn(d, s.dst).filter(p => !plain(p)).forEach(p => { delete u[p]; }); X.filesIn(d, from).forEach(p => { u[s.dst + p.slice(from.length)] = u[p]; }); d._rt.userFilesVer++; W.touch('files'); };
-S['sec.ransom'] = (W, s) => { const d = W.d(s.dev); const srv = W.d(s.srv); d.malware = { kind: 'ransom', user: s.user, srv: s.srv, ip: N.l3up(W, srv)[0].ip, dirs: s.dirs, every: s.every || 180, next: W.clock.elapsed + (s.every || 180), session: true, busy: [] }; d.malware.pwd = mwUser(W, d).pwd; (s.done || []).forEach(dir => X.filesIn(srv, dir).filter(plain).forEach(p => X.encryptOne(srv, p))); ransomTick(W, d, W.clock.elapsed); W.touch('ransom'); };
+S['sec.ransom'] = (W, s) => { const d = W.d(s.dev); const srv = W.d(s.srv); d.malware = { kind: 'ransom', user: s.user, srv: s.srv, ip: N.l3up(W, srv)[0].ip, dirs: s.dirs, every: s.every || 180, next: W.clock.elapsed + (s.every || 180), session: true, busy: [] }; d.malware.pwd = mwUser(W, d).pwd; (s.done || []).forEach(dir => X.filesIn(srv, dir).filter(plain).forEach(p => X.encryptOne(W, srv, p))); ransomTick(W, d, W.clock.elapsed); W.touch('ransom'); };
 S['sec.smbclose'] = (W, s) => { const d = W.d(s.dev); if (d.malware) { d.malware.session = false; W.touch('smb'); } };
-S['sec.implant'] = (W, s) => { const d = W.d(s.dev); d.implant = s.set; LX.write(W, d, s.set.script, s.text, { m: '0755', o: 'root', g: 'root' }); LX.write(W, d, s.set.cron, s.cronText, { m: '0644', o: 'root', g: 'root' }); X.implantRun(W, d); W.touch('implant'); };
+S['sec.implant'] = (W, s) => { const d = W.d(s.dev); d.implant = s.set; [s.set.script, s.set.cron].forEach(p => LX.mkdir(W, d, LX.dirname(p))); LX.write(W, d, s.set.script, s.text, { m: '0755', o: 'root', g: 'root' }); LX.write(W, d, s.set.cron, s.cronText, { m: '0644', o: 'root', g: 'root' }); X.implantRun(W, d); W.touch('implant'); };
 S['sec.unimplant'] = (W, s) => { const d = W.d(s.dev), i = d.implant; const w = (p, f) => { const n = d.fs[p]; LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; if (!s.keepCron) { LX.rm(d, i.cron); LX.rm(d, i.script); } w(i.akf, t => t.split('\n').filter(l => l.indexOf(i.key.split(/\s+/)[1]) < 0).join('\n')); X.userDel(W, d, i.user); W.touch('implant'); };
 X.userDel = function (W, d, name) { const w = (p, f) => { const n = d.fs[p]; if (n) LX.write(W, d, p, f(LX.readFile(d, p)), { m: n.m, o: n.o, g: n.g }); }; w('/etc/passwd', t => t.split('\n').filter(l => l.split(':')[0] !== name).join('\n')); w('/etc/shadow', t => t.split('\n').filter(l => l.split(':')[0] !== name).join('\n')); w('/etc/group', t => t.split('\n').filter(l => l.split(':')[0] !== name).map(l => { const f = l.split(':'); if (f.length === 4) { f[3] = f[3].split(',').filter(x => x && x !== name).join(','); return f.join(':'); } return l; }).join('\n')); if (d.pwds) delete d.pwds[name]; };
 /* câble direct entre deux machines ; fichiers système remis d'origine (ce que fait sfc /scannow) */
@@ -161,8 +165,8 @@ P['sec.dai'] = (W, p) => (L2S.daiOn(W.d(p.dev), p.vlan) ? yes('active') : no('in
 P['sec.dhcp'] = (W, p) => { for (const h of [].concat(p.from)) { const r = N.dhcpDiscover(W, h, Object.keys(W.d(h).ifaces)[0]); if (r.none) return no(h + ' : aucun serveur DHCP'); if (r.serverIp !== p.server) return no(h + ' : servi par ' + r.serverIp); } return yes('servi par ' + p.server); };
 P['sec.arp'] = (W, p) => { const d = W.d(p.from); const s = X.arpSpoof(W, d, p.ip); if (s) return no(p.ip + ' est usurpée (' + s.mac + ')'); const r = N.ping(W, p.from, p.ip); return r.ok ? yes('adresse MAC légitime') : no('passerelle injoignable'); };
 /* l'intrus ne touche plus personne : port fermé, débranché, ou VLAN vide */
-P['sec.contained'] = (W, p) => { const it = W.dev[p.id || 'INTRUS']; const l = it ? seen(W, it) : []; return l.length ? no('l’équipement inconnu atteint encore ' + l.map(x => x.dev).join(', ')) : yes('isolé'); };
-P['sec.pwdsafe'] = (W, p) => { const it = W.dev[p.id || 'INTRUS']; if (!it) return yes('aucun intrus'); const need = (it.loot || []).filter(e => e.need); const b = need.find(e => cur(W, e) === e.pwd); return b ? no('mot de passe de ' + (b.sam || b.user) + ' connu de l’intrus') : yes('mots de passe changés'); };
+P['sec.contained'] = (W, p) => { const it = W.dev[p.intrus || 'INTRUS']; const l = it ? seen(W, it) : []; return l.length ? no('l’équipement inconnu atteint encore ' + l.map(x => x.dev).join(', ')) : yes('isolé'); };
+P['sec.pwdsafe'] = (W, p) => { const it = W.dev[p.intrus || 'INTRUS']; if (!it) return yes('aucun intrus'); const need = (it.loot || []).filter(e => e.need); const b = need.find(e => cur(W, e) === e.pwd); return b ? no('mot de passe de ' + (b.sam || b.user) + ' connu de l’intrus') : yes('mots de passe changés'); };
 P['sec.iosuser'] = (W, p) => { for (const id of [].concat(p.dev)) { const u = (W.d(id).users || []).find(x => x.name === p.user); if (!u) { if (p.gone) continue; return no(id + ' : compte absent'); } if (p.secret && u.kind === 'password') return no(id + ' : mot de passe réversible (type 7 ou clair)'); if (p.leaked && u.pwd === p.leaked) return no(id + ' : mot de passe divulgué'); } return yes('compte protégé'); };
 P['sec.sshd'] = (W, p) => { const c = LX.parseSshd(W.d(p.dev)); return c.passwordAuth ? no('mot de passe accepté') : c.pubkeyAuth ? yes('clés seulement') : no('aucune méthode'); };
 /* port : port de la machine visée ; changer le port public ne dépublie rien */

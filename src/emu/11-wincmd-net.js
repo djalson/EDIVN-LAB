@@ -146,7 +146,7 @@ C.ping = (s, a, o, r) => {
   if (U.isIP(target)) { ip = target; label = target; }
   else {
     const res = W_.resolveHost(s, target);
-    if (!res.ok) { o.l('La requête Ping n’a pas pu trouver l’hôte ' + target + '. Vérifiez le nom et essayez à nouveau.'); s.env.obs('ping:' + d.id + ':' + target, false); r.ok = false; return; }
+    if (!res.ok) { o.l('La requête Ping n’a pas pu trouver l’hôte ' + target + '. Vérifiez le nom et essayez à nouveau.'); s.env.obs('ping:' + d.id + ':' + target, false); s.env.obs('noname:' + d.id + ':' + target.toLowerCase(), true); r.ok = false; return; }
     ip = res.ip; label = (res.fqdn || target) + ' [' + ip + ']';
   }
   o.blank(); o.l('Envoi d’une requête \'Ping\'  ' + label + ' avec ' + size + ' octets de données :');
@@ -396,6 +396,7 @@ C.curl = (s, a, o, r) => E.curlRun(s, a, o, r, 'win');
 
 /* ------------------------------------------------------------------ ssh (client OpenSSH de Windows) */
 C.ssh = (s, a, o, r) => { if (!E.sshCommand) { o.l('ssh : indisponible', 'e'); return; } return E.sshCommand(s, a, o, r, 'win'); };
+C['ssh-keygen'] = (s, a, o, r) => { const st = E.sshKeygen(s, a, o, r, 'win'); if (st) r.ok = false; };
 C.scp = (s, a, o, r) => { o.l('scp : transfert non pris en charge dans cette simulation', 'e'); r.ok = false; };
 C.mstsc = (s, a, o, r) => { r.launch = [{ app: 'mstsc', arg: a.join(' ') }]; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
