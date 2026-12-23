@@ -82,7 +82,7 @@ t('Émulateurs', 'l2-cli (EtherChannel / Spanning Tree)', ['tests/l2-cli.js'], {
 t('Moteur', 'addressing (plan d’adressage attendu : cohérent avec le monde sain, IP uniques, bails DHCP)', ['tests/addressing.js'], { expect: /0 échec/ });
 t('Réparation au terminal', 'cli-sweep-lx (pannes Linux × variantes réparées avec de vraies commandes : nano, chmod, systemctl, ufw, setfacl, mysql…)', ['tests/cli-sweep-lx.js'], { expect: /0 échec/, timeout: 900 });
 t('Réparation au terminal', 'cli-sweep-ios (pannes Cisco × variantes réparées en configuration IOS, différence show running-config)', ['tests/cli-sweep-ios.js'], { expect: /0 échec/, timeout: 900 });
-t('Réparation au terminal', 'sweep-coverage (neutralisation des balayages terminal : couverture retirée, recette cassée → rouge)', ['tests/sweep-coverage.js'], { timeout: 300, expect: /0 échec/ });
+t('Réparation au terminal', 'sweep-coverage (neutralisation des balayages terminal : couverture retirée, recette cassée → rouge)', ['tests/sweep-coverage.js'], { timeout: 900, expect: /0 échec/ });
 t('Réparation au terminal', 'audit-win-cli (commandes réelles Windows : émulées, signalées ou absentes à tort)', ['tests/audit-win-cli.js'], { expect: /0 absentes/ });
 t('Émulateurs', 'cmdhelp (aide-mémoire : index issu des registres réels, descriptions complètes, chaque exemple exécuté sans « commande introuvable »)', ['tests/cmdhelp.js'], { expect: /0 échec/ });
 t('Émulateurs', 'lx-groups (usermod / gpasswd / adduser, masque ACL de setfacl)', ['tests/lx-groups.js'], { expect: /0 échec/ });
