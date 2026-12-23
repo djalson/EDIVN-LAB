@@ -340,11 +340,13 @@ P.debrief = function (m, rec) {
     hist: [h('h2', 'Historique complet des actions'), h('div.card', { style: { maxHeight: '260px', overflow: 'auto' } }, tl.length ? h('table.tbl', h('tbody', tl.map(x => h('tr', h('td.muted', UI.fmtDur(x.t)), h('td', x.dev || ''), h('td', x.text || ''), h('td', cls(x.cls)))))) : h('div.muted', 'Aucune action enregistrée.'))],
     next: UI.camp.debriefNext(self, m, rec && rec.camp),
     replay: h('button.btn' + (m.camp ? '' : '.primary'), { on: { click: () => m.camp ? self.begin(Object.assign({}, self.run.opts)) : self.begin({ daily: m.daily, level: m.lv.level, mode: m.mode.id, seed: m.seed, faultId: m.fault.bundle ? undefined : m.fault.id, skill: m.opts.skill, parts: m.opts.parts, chain: m.opts.chain }) } }, 'Rejouer cet incident'),
-    home: h('button.btn', { on: { click: () => { self.lastSeed = ''; self.home(); } } }, m.camp ? 'Retour à l’accueil' : 'Nouveau ticket'),
+    home: h('button.btn', { on: { click: () => { self.lastSeed = ''; self.home(); } } }, 'Retour à l’accueil'),
+    /* bac à sable et astreinte : un autre ticket du même niveau et du même mode ; un ticket unique (jour, mystère, défi) n'a pas de suivant */
+    fresh: m.camp || m.daily || m.mystery || self.run.opts.shared || self.run.opts.tour ? null : h('button.btn', { 'data-act': 'fresh', on: { click: () => self.begin({ level: m.lv.level, mode: m.mode.id, seed: randomSeed(), skill: m.opts.skill, parts: m.opts.parts, chain: m.opts.chain }) } }, 'Ticket suivant ▶'),
     exp: h('button.btn', { on: { click: () => self.exportTrace(m, d) } }, 'Exporter la trace (JSON)')
   };
   const scr = this.legacy ? h('div.screen', B.head, B.stats, B.camp, B.unlocks, B.prog, B.report, B.cause, B.refusals, B.traps, B.path, B.sideFx, B.aids, B.dangers, B.skills, B.review, B.courses, B.bareme, B.hist,
-    h('div.row', { style: { margin: '20px 0 40px' } }, B.next, B.replay, B.home, B.exp)) : UI.simple.debrief(self, m, rec, d, r, B);
+    h('div.row', { style: { margin: '20px 0 40px' } }, B.next, B.fresh, B.replay, B.home, B.exp)) : UI.simple.debrief(self, m, rec, d, r, B);
   root.append(scr);
   if (r.perfect) UI.themes.celebrate(UI.themes.saved(), r.total);
 };

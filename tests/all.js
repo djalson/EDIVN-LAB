@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(lint-code|drives |tour-end |debrief-next |ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(lint-code|drives |tour-end |next-ticket |ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |coherence |closing |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -63,6 +63,8 @@ t('Moteur', 'chantier-17 (incidents de sécurité : couche 2, interception, LLMN
 t('Moteur', 'campaign (chapitres, périmètre, tirage, examen, déblocage, révision espacée ; campagne jouée en entier)', ['tests/campaign.js'], { timeout: 600, expect: /, 0 échec/ });
 t('Moteur', 'rewards (récompenses de niveau : piste, contrats en XP seulement, outils coupés en évaluation et en examen, second avis, cosmétiques, prestige)', ['tests/rewards.js'], { timeout: 120, expect: /, 0 échec/ });
 t('Moteur', 'report (fiche d’intervention : une fiche bien formée par panne, barème, plancher au seuil, mode guidé)', ['tests/report.js'], { timeout: 600, expect: /, 0 échec/ });
+[0, 1, 2, 3].forEach(k => t('Moteur', 'coherence ' + (k + 1) + '/4 (chaque ticket : machines, adresses, partages et messages cités présents à l’écran ; fausses réponses de la fiche crédibles et jamais défendables)', ['tests/coherence.js', '--part=' + k + '/4'], { timeout: 600, expect: /, 0 échec/ }));
+[0, 1, 2, 3].forEach(k => t('Moteur', 'closing ' + (k + 1) + '/4 (fin de chaque situation : refaire l’essai du ticket après correction le clôt, un test sans rapport ne le clôt pas)', ['tests/closing.js', '--part=' + k + '/4'], { timeout: 600, expect: /, 0 échec/ }));
 t('Moteur', 'scoring (note /100, seuil 75, étoiles, temps cible par panne, niveaux 1/1/2/3/4 pannes)', ['tests/scoring.js'], { timeout: 600, expect: /^OK$/m });
 t('Moteur', 'combo (pannes composées + niveaux Admin 2 / Cyber 3 / Chaos 4)', ['tests/combo.js', '16'], { timeout: 900, expect: /0 échec/ });
 t('Moteur', 'course-links (liens de révision : table statique, hôte fixe)', ['tests/course-links.js'], { expect: /^OK$/m });
@@ -98,7 +100,7 @@ t('Interface', 'smoke-all', ['tests/ui/smoke-all.js'], { timeout: 600 });
 t('Interface', 'regress-ui (modale au-dessus du bureau)', ['tests/ui/regress.js']);
 t('Interface', 'hosts-edit (fichier hosts depuis une session standard : notepad <chemin> en console admin, explorateur, Exécuter en tant qu’administrateur)', ['tests/ui/hosts-edit.js'], { expect: /tout passe/ });
 t('Interface', 'mmc-nav (double-clic sur un dossier du volet central d’une console MMC ; pool DHCP et propriétés de l’étendue)', ['tests/ui/mmc-nav.js'], { expect: /tout passe/ });
-t('Interface', 'verify-strict (clôture prouvée par le test qui échouait : écran affiché ≠ preuve ; favoris Intranet / Google du navigateur)', ['tests/ui/verify-strict.js'], { expect: /tout passe/ });
+t('Interface', 'verify-strict (clôture prouvée par le test qui échouait : écran affiché ≠ preuve ; favoris du navigateur)', ['tests/ui/verify-strict.js'], { expect: /tout passe/ });
 t('Interface', 'resume (ticket interrompu par un rechargement : reprise proposée, chronomètre conservé)', ['tests/ui/resume.js'], { expect: /tout passe/ });
 t('Interface', 'events-ui (panneau Messages, téléphone et QCM, deuxième ticket, collègue, responsable)', ['tests/ui/events.js'], { expect: /tout passe/ });
 t('Interface', 'challenge (défi entre élèves : même code = même incident ; panne mystère : un essai par jour)', ['tests/ui/challenge.js'], { expect: /tout passe/ });
@@ -115,7 +117,7 @@ t('Réparation graphique', 'gestion-app (D-103 : application de gestion de SRV-F
 t('Réparation graphique', 'gui-sweep-win (pannes Windows / AD / GPO / DHCP / DNS / IIS / partages × variantes réparées par clics dans les vraies consoles)', ['tests/ui/gui-sweep-win.js'], { timeout: 2400, expect: /, 0 à reprendre,/ });
 t('Interface', 'home-tour', ['tests/ui/home-tour.js']);
 t('Interface', 'ecrans (barre et carte de 1024 à 1920, menu d’équipement, illustrations, grades, panneau d’avatar, aspect d’origine)', ['tests/ui/ecrans.js'], { timeout: 300, expect: /^OK$/m });
-t('Interface', 'debrief-next (débrief : le bouton principal mène au bon endroit selon le mode et le résultat)', ['tests/ui/debrief-next.js'], { expect: /^OK$/m });
+t('Interface', 'next-ticket (fin d’un ticket hors campagne : ticket suivant, rejouer, retour à l’accueil)', ['tests/ui/next-ticket.js'], { expect: /tout passe/ });
 t('Interface', 'tour-end (tutoriel joué à la souris, ordinateur et téléphone : étapes lisibles, lecteurs réseau, preuve, retour à l’accueil avec les modes)', ['tests/ui/tour-end.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'phone (390×844, 844×390, 320×640, tactile : rien hors de l’écran, liste des équipements, clavier virtuel et barre de touches, nano et vi, double appui, appui long, rotation)', ['tests/ui/phone.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'keyboard (sans souris : fenêtres, onglets, carte, menus, câblage, sortie d’un terminal)', ['tests/ui/keyboard.js'], { timeout: 300, expect: /^OK$/m });

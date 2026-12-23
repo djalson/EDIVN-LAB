@@ -223,16 +223,17 @@ SN.inspect = function (W, d, ifk, pkt, st, opts) {
     const cls = r.opts.classtype ? (SN.CLASSES[r.opts.classtype] || [r.opts.classtype, 3]) : ['', 3];
     const a = { t, ifk, ifname: (d.ifaces[ifk] || {}).name || ifk, proto: pkt.proto, src: st.sip, sport: pkt.proto === 'icmp' ? undefined : pkt.sport, dst: st.dip, dport: pkt.proto === 'icmp' ? undefined : pkt.dport, sid: r.opts.sid ? +r.opts.sid : 0, gid: r.opts.gid ? +r.opts.gid : 1, rev: r.opts.rev ? +r.opts.rev : 1, msg: r.opts.msg || '', cls: cls[0], pri: r.opts.priority ? +r.opts.priority : cls[1], action: r.action };
     if (opts.snort) opts.snort.alerts.push(a);
-    if (!opts.dry) { const l = d._rt.snortAlerts = d._rt.snortAlerts || []; l.push(a); if (l.length > 400) l.shift(); }
+    if (!opts.dry) { const l = d._rt.snortAlerts = d._rt.snortAlerts || []; l.push(a); if (l.length > 400) l.shift(); W.observe('alert:' + d.id + ':' + a.sid, true); }   /* preuve : l'attaque de contrôle a bien levé l'alerte */
     if (!si.block) continue;
     const ips = si.blockWhich === 'dst' ? [st.dip] : si.blockWhich === 'both' ? [st.sip, st.dip] : [st.sip];
     for (const ip of ips) {
       if (SN.inList(ip, pass)) continue;
-      if ((d.snortBlocked || []).some(b => b.ip === ip)) continue;
+      const known = (d.snortBlocked || []).some(b => b.ip === ip);
+      if (known && !opts.dry) { W.observe('block:' + d.id + ':' + ip, true); continue; }   /* déjà dans la table ; à blanc, on regarde ce que les réglages feraient d'une attaque neuve */
       if (opts.snort && opts.snort.blocks.some(b => b.ip === ip)) continue;
       const e = { ip, ifk, sid: a.sid, msg: a.msg, t };
       if (opts.snort) opts.snort.blocks.push(e);
-      if (!opts.dry) { d.snortBlocked = d.snortBlocked || []; d.snortBlocked.push(e); W.touch('snort'); }
+      if (!opts.dry) { d.snortBlocked = d.snortBlocked || []; d.snortBlocked.push(e); W.touch('snort'); W.observe('block:' + d.id + ':' + ip, true); }
     }
   }
 };

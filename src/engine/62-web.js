@@ -192,6 +192,21 @@ WEB.fetch = function (W, clientId, url, opts) {
   out.err = 'redirect-loop'; out.errCode = 'ERR_TOO_MANY_REDIRECTS'; return out;
 };
 
+/* corps des réponses : pages d'erreur par défaut d'Apache et de nginx quand le serveur n'a pas de page à renvoyer (lues par curl et par le navigateur) */
+const REASON = WEB.REASON = { 200: 'OK', 301: 'Moved Permanently', 302: 'Found', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 502: 'Bad Gateway', 503: 'Service Unavailable' };
+const NGT = { 302: '302 Found', 503: '503 Service Temporarily Unavailable' };
+WEB.bodyOf = function (res) {
+  if (res.page) return res.page.html || '';
+  if (res.error) return '<html><head><title>' + res.error.code + ' - ' + res.error.title + '</title></head><body>' + res.error.detail + '</body></html>';
+  const t = res.status + ' ' + (REASON[res.status] || '');
+  if (res.serverKind === 'nginx') { const n = NGT[res.status] || t; return '<html>\n<head><title>' + n + '</title></head>\n<body>\n<center><h1>' + n + '</h1></center>\n<hr><center>nginx</center>\n</body>\n</html>\n'; }
+  if (res.serverKind === 'apache') {
+    const p = { 301: 'The document has moved <a href="' + res.location + '">here</a>.', 302: 'The document has moved <a href="' + res.location + '">here</a>.', 403: 'You don\'t have permission to access this resource.', 404: 'The requested URL was not found on this server.' }[res.status];
+    if (p) return '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n<html><head>\n<title>' + t + '</title>\n</head><body>\n<h1>' + REASON[res.status] + '</h1>\n<p>' + p + '</p>\n</body></html>\n';
+  }
+  return '';
+};
+
 /* sonde : requête HTTP depuis un poste */
 SIM.probes = SIM.probes || {};
 SIM.probes.http = (W, p) => {

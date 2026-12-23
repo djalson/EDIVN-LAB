@@ -28,7 +28,7 @@ const loginProbe = [{ t: 'login', host: '{{u.host}}', user: '{{u.sam}}' }];
 /* ======================= COMPTES ======================= */
 add({ id: 'ad_locked', level: 1, title: 'Compte utilisateur verrouillé', skills: ['ad-compte', 'diag'],
   vary: { u: ACCT_USERS },
-  ticket: tk('{{u.name}} ({{u.svc}})', 'Impossible d’ouvrir ma session', 'Bonjour, ce matin mon mot de passe est refusé alors que je suis sûr(e) de le connaître. J’ai essayé plusieurs fois avec la touche majuscule enfoncée par erreur et maintenant l’ordinateur me dit que mon compte est bloqué. Pouvez-vous me débloquer ?'),
+  ticket: tk('{{u.name}} ({{u.svc}})', 'Impossible d’ouvrir ma session', 'Bonjour, ce matin mon mot de passe est refusé alors que je le connais bien. J’ai essayé plusieurs fois avec la touche majuscule enfoncée par erreur et maintenant l’ordinateur me dit que mon compte est verrouillé. Pouvez-vous me débloquer ?'),
   cause: 'Plusieurs saisies erronées ont atteint le seuil de verrouillage : le compte est verrouillé dans Active Directory (le mot de passe est correct).',
   solution: 'Dans « Utilisateurs et ordinateurs Active Directory », ouvrir le compte → onglet Compte → cocher « Débloquer le compte ». (Il se débloquerait aussi seul à l’issue de la durée de verrouillage.)',
   hints: ['Le message à l’écran parle d’un compte « verrouillé » et non d’un mot de passe incorrect : le problème est côté annuaire, pas côté poste.', 'Regarde l’état du compte dans Utilisateurs et ordinateurs Active Directory, onglet Compte.', 'Coche « Débloquer le compte » puis fais retester l’ouverture de session.'],
@@ -55,7 +55,7 @@ add({ id: 'ad_disabled', level: 1, title: 'Compte utilisateur désactivé par er
 
 add({ id: 'ad_pwd_expired', level: 2, title: 'Mot de passe expiré', skills: ['ad-compte', 'gpo-compte', 'diag'],
   vary: { u: ACCT_USERS },
-  ticket: tk('{{u.name}} ({{u.svc}})', 'Mot de passe refusé depuis ce matin', 'Bonjour, mon mot de passe ne passe plus. Je n’ai pourtant pas fait de faute de frappe. Mon collègue m’a dit qu’il fallait peut-être le changer mais je n’ai reçu aucun message. Pouvez-vous m’aider ?'),
+  ticket: tk('{{u.name}} ({{u.svc}})', 'Mon mot de passe ne me laisse plus entrer', 'Bonjour, depuis ce matin mon mot de passe habituel ne me laisse plus entrer : l’ordinateur dit qu’il a expiré. Je n’avais reçu aucun avertissement. Pouvez-vous m’aider ?'),
   cause: 'L’âge maximal du mot de passe (stratégie de domaine) est dépassé : le mot de passe a expiré et l’utilisateur doit en définir un nouveau.',
   solution: 'Réinitialiser le mot de passe en imposant le changement à la prochaine ouverture de session (ou laisser l’utilisateur le changer à l’écran de connexion). Ne pas cocher « Le mot de passe n’expire jamais » pour un compte nominatif.',
   hints: ['Regarde l’onglet Compte de l’utilisateur et la stratégie de mot de passe du domaine (âge maximal).', 'Le mot de passe a plus de jours que la durée maximale autorisée. Il faut en définir un nouveau.', 'Réinitialise le mot de passe en cochant « L’utilisateur doit changer le mot de passe à la prochaine ouverture de session ».'],
@@ -83,12 +83,12 @@ add({ id: 'ad_acct_expired', level: 2, title: 'Compte utilisateur expiré (contr
 
 add({ id: 'ad_restrict', level: 3, title: 'Restriction d’horaires ou de poste sur le compte', skills: ['ad-compte', 'diag'],
   vary: { u: USERS, m: [
-    { key: 'hours', label: 'horaires', sets: [{ do: 'set', path: uSel('{{u.sam}}') + '.logonHours', value: { deny: [{ day: 2, from: 0, to: 24 }] } }], fixes: [{ do: 'set', path: uSel('{{u.sam}}') + '.logonHours', value: null }], root: { path: uSel('{{u.sam}}') + '.logonHours', isNull: true } },
-    { key: 'ws', label: 'poste', sets: [{ do: 'set', path: uSel('{{u.sam}}') + '.allowedWorkstations', value: ['PC-ADM'] }], fixes: [{ do: 'set', path: uSel('{{u.sam}}') + '.allowedWorkstations', value: [] }], root: { path: uSel('{{u.sam}}') + '.allowedWorkstations', eq: [] } }
+    { key: 'hours', label: 'horaires', cause: '{{m.cause}}', sol: 'Dans les propriétés du compte (onglet Compte → Horaires d’accès), autoriser de nouveau les heures de travail de l’utilisateur.', sets: [{ do: 'set', path: uSel('{{u.sam}}') + '.logonHours', value: { deny: [{ day: 2, from: 0, to: 24 }] } }], fixes: [{ do: 'set', path: uSel('{{u.sam}}') + '.logonHours', value: null }], root: { path: uSel('{{u.sam}}') + '.logonHours', isNull: true } },
+    { key: 'ws', label: 'poste', cause: 'Le compte n’a le droit d’ouvrir une session que sur une liste de postes (« Se connecter à… ») où le poste de l’utilisateur ne figure pas.', sol: 'Dans les propriétés du compte (onglet Compte → Se connecter à…), ajouter le poste de l’utilisateur ou rétablir « Tous les ordinateurs ».', sets: [{ do: 'set', path: uSel('{{u.sam}}') + '.allowedWorkstations', value: ['PC-ADM'] }], fixes: [{ do: 'set', path: uSel('{{u.sam}}') + '.allowedWorkstations', value: [] }], root: { path: uSel('{{u.sam}}') + '.allowedWorkstations', eq: [] } }
   ] },
   ticket: tk('{{u.name}} ({{u.svc}})', 'Connexion refusée : restriction sur mon compte', 'Bonjour, depuis ce matin impossible d’ouvrir ma session, l’ordinateur affiche un message sur une restriction de mon compte. Hier encore tout fonctionnait. Mon mot de passe est bon.'),
   cause: 'Le compte est soumis à une restriction (heures de connexion interdites ou liste de postes autorisés) qui ne correspond plus à la situation réelle.',
-  solution: 'Dans les propriétés du compte (onglet Compte), retirer la restriction : « Se connecter à… » (postes autorisés) ou « Horaires d’accès ».',
+  solution: '{{m.sol}}',
   hints: ['Le mot de passe est correct et le compte n’est ni verrouillé ni désactivé : cherche une restriction du compte.', 'Onglet Compte : deux boutons « Horaires d’accès… » et « Se connecter à… ».', 'Retire la restriction qui bloque (jour entier interdit, ou poste non listé).'],
   inject: '{{m.sets}}',
   probes: loginProbe,
@@ -99,7 +99,7 @@ add({ id: 'ad_restrict', level: 3, title: 'Restriction d’horaires ou de poste 
 
 add({ id: 'ad_time', level: 2, title: 'Horloge du poste décalée (Kerberos)', skills: ['ad-compte', 'diag'],
   vary: { u: USERS },
-  ticket: tk('{{u.name}} ({{u.svc}})', 'Connexion impossible après changement de pile de l’horloge', 'Bonjour, hier soir il y a eu une coupure de courant dans le bureau et ce matin l’heure affichée par mon poste est fausse de presque un quart d’heure. Maintenant je n’arrive plus à ouvrir ma session, l’ordinateur parle d’une différence de date et d’heure.'),
+  ticket: tk('{{u.name}} ({{u.svc}})', 'Connexion impossible, l’heure de mon poste est fausse', 'Bonjour, il y a eu une coupure de courant dans le bureau hier soir et ce matin l’heure affichée par mon poste est fausse de plus d’un quart d’heure. Maintenant je n’arrive plus à ouvrir ma session, l’ordinateur parle d’un décalage horaire avec le serveur.'),
   cause: 'L’horloge du poste dérive de plus de 5 minutes par rapport au contrôleur de domaine : Kerberos refuse l’authentification.',
   solution: 'Resynchroniser l’heure du poste avec le domaine (w32tm /resync, ou régler la date/l’heure et le fuseau) puis retester.',
   hints: ['L’erreur évoque une différence de temps : compare l’heure du poste à celle du contrôleur de domaine.', 'Kerberos tolère 5 minutes d’écart par défaut. Ici l’écart est supérieur. Aucun compte du domaine ne peut ouvrir de session sur ce poste : passe par le compte local d’intervention (.\\tech).', 'Resynchronise l’heure avec le domaine (w32tm /resync) puis reteste l’ouverture de session.'],
@@ -111,7 +111,7 @@ add({ id: 'ad_time', level: 2, title: 'Horloge du poste décalée (Kerberos)', s
   optimal: ['Lire le message d’erreur', 'Comparer l’heure du poste à celle du DC', 'Resynchroniser l’heure du poste', 'Faire retester'] });
 
 add({ id: 'ad_time_dc', level: 4, title: 'Dérive d’horloge du contrôleur de domaine', skills: ['ad-compte', 'diag'],
-  ticket: tk('Plusieurs utilisateurs', 'Plus personne ne peut se connecter depuis la fin de matinée', 'Bonjour, depuis une heure environ les collègues n’arrivent plus à ouvrir leur session ou à accéder aux dossiers, alors que le serveur répond au ping. Le problème touche tout le monde en même temps. Je n’ai rien modifié.'),
+  ticket: tk('Plusieurs utilisateurs', 'Plus personne ne peut se connecter depuis la fin de matinée', 'Bonjour, depuis une heure environ les collègues n’arrivent plus à ouvrir leur session : l’ordinateur parle d’un décalage horaire, alors que l’heure de nos postes est bonne. Le serveur répond au ping et le problème touche tout le monde en même temps. Je n’ai rien modifié.'),
   cause: 'L’horloge du contrôleur de domaine a dérivé d’environ neuf minutes (source de temps absente ou mauvaise synchronisation de l’hôte de virtualisation) : tous les clients sont en échec Kerberos.',
   solution: 'Corriger l’heure du contrôleur (PDC) et sa source de temps (w32tm /config /syncfromflags:manual /manualpeerlist:… puis /resync). Les postes se resynchronisent ensuite sur le domaine.',
   hints: ['Tous les utilisateurs sont touchés en même temps : suspecte un composant central plutôt que chaque poste.', 'Compare l’heure du contrôleur de domaine avec celle d’un poste ou d’un serveur membre.', 'Corrige l’heure du contrôleur (et sa source de temps), puis teste une ouverture de session.'],
@@ -138,20 +138,23 @@ add({ id: 'ad_secure_channel', level: 3, title: 'Relation d’approbation poste 
   optimal: ['Lire le message exact', 'Chercher le compte ordinateur dans l’annuaire', 'Réactiver ou réparer le canal sécurisé', 'Faire retester la session'] });
 
 add({ id: 'ad_dc_svc', level: 3, title: 'Service Active Directory arrêté sur le contrôleur', skills: ['ad-install', 'ad-compte', 'diag'],
-  vary: { s: ['Netlogon', 'Kdc'] },
-  ticket: tk('Alice Martin (la comptabilité)', 'Connexion lente puis « aucun serveur d’ouverture de session »', 'Bonjour, ce matin mon ordinateur est très long à démarrer et ensuite il dit qu’aucun serveur d’ouverture de session n’est disponible. Pourtant je peux ouvrir Windows avec mon mot de passe habituel mais je n’ai plus accès aux dossiers du serveur.'),
-  cause: 'Le service « {{s}} » est arrêté sur le contrôleur de domaine SRV-DC1 : les clients ne peuvent plus s’authentifier auprès du domaine. L’ouverture de session en cache donne l’illusion que « ça marche ».',
-  solution: 'Démarrer le service {{s}} sur SRV-DC1 (services.msc) et vérifier le démarrage automatique ; contrôler l’Observateur d’événements pour la cause de l’arrêt.',
-  hints: ['Le poste est ouvert avec les informations en cache : sans accès aux ressources réseau, l’authentification au domaine ne passe pas.', 'Va sur le contrôleur de domaine : services Active Directory (Netlogon, Centre de distribution de clés Kerberos).', 'Démarre le service arrêté puis refaites une vraie ouverture de session (pas en cache).'],
-  inject: [{ do: 'svc', dev: 'SRV-DC1', name: '{{s}}', state: 'stopped' }],
+  vary: { s: [
+    { name: 'Netlogon', subj: 'Impossible d’ouvrir ma session : « aucun serveur d’ouverture de session »', body: 'Bonjour, ce matin Windows refuse d’ouvrir ma session : il n’y aurait « aucun serveur d’ouverture de session disponible ». Mon mot de passe est bon. Mon collègue des RH a le même message.' },
+    { name: 'Kdc', subj: 'Ma session s’ouvre, mais le poste ne trouve plus le contrôleur de domaine', body: 'Bonjour, ce matin ma session s’ouvre avec mon mot de passe habituel, mais un technicien m’a fait lancer gpupdate /force et mon poste répond que « Windows n’a pas pu accéder au contrôleur de domaine ». Le serveur répond pourtant au ping.' }
+  ] },
+  ticket: tk('Alice Martin (la comptabilité)', '{{s.subj}}', '{{s.body}}'),
+  cause: 'Le service « {{s.name}} » est arrêté sur le contrôleur de domaine SRV-DC1 : les clients ne peuvent plus s’authentifier auprès du domaine. Une session ouverte avec les informations en cache peut donner l’illusion que « ça marche ».',
+  solution: 'Démarrer le service {{s.name}} sur SRV-DC1 (services.msc) et vérifier le démarrage automatique ; contrôler l’Observateur d’événements pour la cause de l’arrêt.',
+  hints: ['Une session peut s’ouvrir avec les informations en cache : cela ne prouve pas que le contrôleur répond. Interroge-le depuis le poste (gpupdate /force, nltest /dsgetdc:toulouse.local).', 'Va sur le contrôleur de domaine : services Active Directory (Netlogon, Centre de distribution de clés Kerberos).', 'Démarre le service arrêté puis refaites une vraie ouverture de session (pas en cache).'],
+  inject: [{ do: 'svc', dev: 'SRV-DC1', name: '{{s.name}}', state: 'stopped' }],
   probes: [{ t: 'login', host: 'PC-01', user: 'a.martin' }],
-  roots: [{ probe: { t: 'svc', dev: 'SRV-DC1', name: '{{s}}' } }],
-  fix: [{ do: 'svc', dev: 'SRV-DC1', name: '{{s}}', state: 'running' }],
-  traps: ['L’ouverture de session en cache masque la panne : seul un accès à une ressource réseau prouve que l’authentification fonctionne.'],
-  optimal: ['Constater l’ouverture en cache / ressources inaccessibles', 'Aller sur le DC', 'Voir les services AD arrêtés', 'Démarrer le service', 'Tester une vraie ouverture de session'] });
+  roots: [{ probe: { t: 'svc', dev: 'SRV-DC1', name: '{{s.name}}' } }],
+  fix: [{ do: 'svc', dev: 'SRV-DC1', name: '{{s.name}}', state: 'running' }],
+  traps: ['L’ouverture de session en cache masque la panne : seule une ouverture validée par le contrôleur prouve que l’authentification fonctionne.'],
+  optimal: ['Constater ce que répond le poste (ouverture refusée, ou en cache)', 'Aller sur le DC', 'Voir les services AD arrêtés', 'Démarrer le service', 'Tester une vraie ouverture de session'] });
 
 add({ id: 'ad_srv_missing', level: 3, title: 'Enregistrements SRV du contrôleur absents du DNS', skills: ['ad-install', 'dns', 'ad-compte', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Le domaine est « introuvable » depuis ce matin', 'Bonjour, mon poste affiche qu’il ne trouve plus le domaine et ne me laisse ouvrir que ma session mise en cache. Le serveur répond pourtant bien au ping. Un collègue a « nettoyé le DNS » hier soir.'),
+  ticket: tk('Bruno Durand (les RH)', 'Le domaine est « introuvable » depuis ce matin', 'Bonjour, ma session s’ouvre encore, mais un technicien m’a fait lancer gpupdate /force et mon poste répond que « Windows n’a pas pu accéder au contrôleur de domaine ». Le serveur répond pourtant bien au ping. Un collègue a « nettoyé le DNS » hier soir.'),
   cause: 'Les enregistrements SRV du contrôleur (zone _msdcs) ont été supprimés lors d’un nettoyage du DNS : les clients ne localisent plus le contrôleur de domaine, bien que le serveur soit joignable.',
   solution: 'Faire ré-enregistrer le contrôleur : redémarrer le service Netlogon (net stop netlogon && net start netlogon) ou nltest /dsregdns, puis vérifier la zone _msdcs.',
   hints: ['Le ping vers le serveur marche : le problème n’est pas le réseau mais la localisation du service de domaine.', 'La localisation passe par des enregistrements SRV. Vérifie la zone _msdcs.toulouse.local dans le DNS.', 'Force le ré-enregistrement (redémarrage de Netlogon ou nltest /dsregdns) puis reteste.'],
