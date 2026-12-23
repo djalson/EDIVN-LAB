@@ -55,7 +55,7 @@ const PWD1 = 'Son mot de passe est dans Identifiants, onglet Utilisateurs.';
 const joinTest = 'depuis PC-ADM, ouvre une console en tant que le technicien (runas /user:TOULOUSE\\<compte> powershell) et crée un compte ordinateur de test (New-ADComputer -Name <nom>)';
 
 /* ======================= MISSION DE MISE EN PLACE ======================= */
-add({ id: 'priv_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2400, title: 'Mise en place : comptes séparés, délégation, quota, redircmp, PSO', skills: ['ad-ou', 'agdlp', 'gpo-compte', 'diag'],
+add({ id: 'priv_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2400, okDanger: [{ id: 'ad-priv', match: ' : adm-tssr' }], title: 'Mise en place : comptes séparés, délégation, quota, redircmp, PSO', skills: ['ad-ou', 'agdlp', 'gpo-compte', 'diag'],
   ticket: tk('Responsable informatique', 'Chantier : le moindre privilège dans toulouse.local',
     'Bonjour, suite à l’audit, on applique le moindre privilège. Voici le cahier des charges :\n' +
     '1. Deux OU à la racine du domaine : ADMINISTRATION (comptes d’administration) et PROVISIONNING (postes fraîchement joints).\n' +

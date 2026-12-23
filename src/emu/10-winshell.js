@@ -40,10 +40,10 @@ W_.tokenNames = function (W, d, tok) {
     if (WELL[t]) { out.push(WELL[t]); return; }
     const m = t.split('\\'); if (m.length !== 2) { out.push(t); return; }
     let nm = null;
-    for (const dv of doms) { const A = dv.win.ad; if (lc(A.netbios) !== m[0]) continue; const g2 = A.groups.find(x => lc(x.name) === m[1]); const u = A.users.find(x => lc(x.sam) === m[1]); const c = A.computers.find(x => lc(x.name) + '$' === m[1]); nm = (g2 && g2.name) || (u && u.sam) || (c && c.name.toUpperCase() + '$') || null; out.push(A.netbios.toUpperCase() + '\\' + (nm || (m[1].charAt(0).toUpperCase() + m[1].slice(1)))); return; }
+    for (const dv of doms) { const A = dv.win.ad; if (lc(A.netbios) !== m[0]) continue; const g2 = A.groups.find(x => lc(x.name) === m[1]); const u = A.users.find(x => lc(x.sam) === m[1]); const c = A.computers.find(x => lc(x.name) + '$' === m[1]); if (!g2 && (u || c)) return; /* le compte lui-même n'est pas un groupe */ if (g2 && g2.builtin) { if (d.win.ad) out.push('BUILTIN\\' + g2.name); return; } /* groupe intégré : local au contrôleur */ nm = (g2 && g2.name) || (u && u.sam) || (c && c.name.toUpperCase() + '$') || null; out.push(A.netbios.toUpperCase() + '\\' + (nm || (m[1].charAt(0).toUpperCase() + m[1].slice(1)))); return; }
     out.push(m[0].toUpperCase() + '\\' + m[1]);
   });
-  return out;
+  return out.filter((x, i) => out.indexOf(x) === i);
 };
 /* Appartenance à Administrateurs (local ou via Admins du domaine) — détermine les droits d'élévation */
 W_.isAdminUser = function (W, d, user) {

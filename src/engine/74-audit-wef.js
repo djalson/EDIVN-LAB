@@ -61,6 +61,8 @@ AU.FORCE_LABEL = 'Audit : force les paramètres de sous-catégorie de stratégie
 const EV_SUB = { 4624: 'ouvrir', 4625: 'ouvrir', 4634: 'fermer', 4771: 'kerbauth', 4740: 'cptuser', 4719: 'modifaudit', 4720: 'cptuser', 4722: 'cptuser', 4724: 'cptuser', 4725: 'cptuser', 4726: 'cptuser',
   4727: 'grpsecu', 4728: 'grpsecu', 4729: 'grpsecu', 4730: 'grpsecu', 4731: 'grpsecu', 4732: 'grpsecu', 4733: 'grpsecu', 4734: 'grpsecu', 4754: 'grpsecu', 4756: 'grpsecu', 4757: 'grpsecu', 4758: 'grpsecu' };
 AU.EV_SUB = EV_SUB;
+/* colonne « Catégorie de la tâche » : pour l'audit de sécurité, c'est le nom de la sous-catégorie */
+AU.taskOf = e => (e && e.source === 'Microsoft-Windows-Security-Auditing' && AU.sub(EV_SUB[e.id]) || { name: 'Aucun' }).name;
 
 /* ------------------------------------------------------------------ présence */
 AU.has = d => !!(d && d.win && d.win.audit);
@@ -147,7 +149,6 @@ const photo = A => { const o = { u: {}, g: {} }; A.users.forEach(u => { o.u[u.sa
 AU.diff = function (W, d) {
   const A = d.win.ad; if (!A) return; const cur = photo(A), old = d._rt.adPhoto; d._rt.adPhoto = cur; if (!old || W._quiet) return;
   const ev = (id, o) => AU.emit(W, d, id, o);
-  W._made = W._made || {}; Object.keys(cur.u).forEach(k => { if (!old.u[k]) W._made['users[' + k + ']'] = 1; }); Object.keys(cur.g).forEach(k => { if (!old.g[k]) W._made['groups[' + k + ']'] = 1; });   /* objets créés par le joueur : les supprimer n'est pas une perte */
   Object.keys(cur.u).forEach(k => { const a = old.u[k], b = cur.u[k]; if (!a) { ev(4720, { target: k }); if (b[0]) ev(4722, { target: k }); return; } if (a[1] !== b[1]) ev(4724, { target: k }); if (a[0] !== b[0]) ev(b[0] ? 4722 : 4725, { target: k }); });
   Object.keys(old.u).forEach(k => { if (!cur.u[k]) ev(4726, { target: k }); });
   Object.keys(cur.g).forEach(k => {

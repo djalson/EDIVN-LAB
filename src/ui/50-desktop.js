@@ -145,7 +145,7 @@ P.buildIcons = function () {
 P.drawTaskbar = function () {
   const self = this; UI.clear(this.taskbar);
   const startIc = '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#fff" stroke-width="2"/>' + [[10, 10], [16, 10], [22, 10], [10, 16], [16, 16], [22, 16], [10, 22], [16, 22], [22, 22]].map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.5" fill="#fff"/>').join('') + '</svg>';
-  const sb = h('div.tbtn.startb' + (this.start ? '.on' : ''), { title: 'Démarrer', on: { click: () => this.toggleStart(), contextmenu: e => { e.preventDefault(); UI.w.contextMenu(e.clientX, e.clientY, this.startContext(), this.el); } } }); sb.innerHTML = startIc; sb.firstChild.setAttribute('width', 22); sb.firstChild.setAttribute('height', 22);
+  const sb = h('div.tbtn.startb' + (this.start ? '.on' : ''), { title: 'Démarrer', on: { click: () => this.toggleStart(!UI.device.touch()), contextmenu: e => { e.preventDefault(); UI.w.contextMenu(e.clientX, e.clientY, this.startContext(), this.el); } } }); sb.innerHTML = startIc; sb.firstChild.setAttribute('width', 22); sb.firstChild.setAttribute('height', 22);
   const search = h('div.search', { on: { click: () => this.toggleStart(true) } }, 'Taper ici pour rechercher');
   this.taskbar.append(sb, search);
   /* épinglées */
@@ -214,9 +214,10 @@ P.openStart = function (focusSearch) {
     /* la recherche trouve aussi les outils Windows qui ne sont pas épinglés (pare-feu avancé, date et heure, gestion de l'ordinateur…), comme le vrai menu Démarrer */
     const shown = kept.concat(adm).map(x => x[0]);
     const more = q ? [['taskschd', 'clock', 'Planificateur de tâches'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['datetime', 'clock', 'Date et heure'], ['compmgmt', 'gear', 'Gestion de l’ordinateur'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['devmgmt', 'gear', 'Gestionnaire de périphériques'], ['diskmgmt', 'gear', 'Gestion des disques'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['msinfo', 'list', 'Informations système'], ['regedit', 'gear', 'Éditeur du Registre'], ['gpedit', 'shield', 'Éditeur de stratégie de groupe locale'], ['ise', 'terminal', 'Windows PowerShell ISE']].filter(x => UI.apps[x[0]] && shown.indexOf(x[0]) < 0 && f(x)) : [];
-    const a = kept.filter(f).concat(more), b = adm.filter(f); if (a.length) { list.append(h('div.sh', q ? 'Meilleurs résultats' : 'Applications')); a.forEach(x => list.append(mk(x))); }
+    const isSim = x => !UI.apps[x[0]].notSim; const a = kept.filter(f).concat(more.filter(isSim)), b = adm.filter(f), c = more.filter(x => !isSim(x)); if (a.length) { list.append(h('div.sh', q ? 'Meilleurs résultats' : 'Applications')); a.forEach(x => list.append(mk(x))); }
     if (b.length) { list.append(h('div.sh', 'Outils d’administration Windows')); b.forEach(x => list.append(mk(x))); }
-    if (!a.length && !b.length) list.append(h('div.sh', 'Aucun résultat'));
+    if (c.length) { list.append(h('div.sh', 'Non simulés')); c.forEach(x => list.append(mk(x))); }   /* en dernier : Entrée ouvre d'abord un outil utilisable */
+    if (!a.length && !b.length && !c.length) list.append(h('div.sh', 'Aucun résultat'));
   };
   search.addEventListener('input', () => draw(search.value)); draw('');
   search.addEventListener('keydown', e => { if (e.key === 'Enter' && search.value.trim()) { const first = list.querySelector('.si'); if (first) { e.preventDefault(); first.click(); } } });

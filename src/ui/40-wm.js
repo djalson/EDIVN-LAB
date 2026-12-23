@@ -81,26 +81,30 @@ P.open = function (spec) {
   el.addEventListener('pointerdown', () => { if (!win.owner || true) self.focus(win); }, true);
   /* écran étroit : une fenêtre agrandissable s'ouvre en plein écran, il n'y a pas la place pour deux */
   if (UI.device && UI.device.phone() && !spec.owner && spec.maximizable !== false && spec.resizable !== false) win.toggleMax();
-  if (spec.className === 'uac' || (spec.owner && spec.resizable === false && spec.className !== 'msgbox')) dialogKeys(win, spec);
+  if (spec.className === 'uac' || (spec.owner && spec.resizable === false && spec.className !== 'msgbox')) UI.dialogKeys(win, { focus: spec.className !== 'propsheet' });
   this.focus(win); this.emit('change');
   return win;
 };
 /* boîte de dialogue au clavier, comme sous Windows : le premier champ est prêt à la saisie (texte sélectionné), Entrée valide le bouton par défaut, Échap annule.
-   Une boîte qui gère elle-même la touche (preventDefault, ou fermeture) garde la main. */
-function dialogKeys(win, spec) {
-  const el = win.el; const btn = re => [...el.querySelectorAll('.w10btn')].find(b => !b.disabled && b.offsetParent && re.test(b.textContent.trim()));
-  if (spec.className !== 'propsheet') setTimeout(() => {
-    if (win.closed || el.contains(document.activeElement) || (UI.device && UI.device.touch())) return;
-    const f = [...el.querySelectorAll('input.w10in, select.w10in, textarea.w10in')].find(x => !x.disabled && !x.readOnly && x.offsetParent); if (f) { f.focus(); if (f.select) f.select(); return; }
-    const d = [...el.querySelectorAll('.w10btn.def')].pop(); if (d && !d.disabled) d.focus();
-  }, 20);
+   Une boîte qui gère elle-même la touche (preventDefault, ou fermeture) garde la main.
+   win.first() replace le curseur quand le contenu change (page suivante d'un assistant) ; win.refocus() seulement si aucun champ n'est déjà actif. */
+UI.dialogKeys = function (win, o) {
+  if (win.first) return; const el = win.el; const seen = x => !x.disabled && !!x.offsetParent;
+  const def = () => { const d = [...el.querySelectorAll('.w10btn.def')].pop(); return d && seen(d) ? d : null; };
+  win.first = () => {
+    if (win.closed || UI.device.touch()) return;   /* au doigt, le clavier virtuel ne s'ouvre pas tout seul */
+    const f = [...el.querySelectorAll('input.w10in, select.w10in, textarea.w10in, input[type=text], input[type=password]')].find(x => seen(x) && !x.readOnly); if (f) { f.focus(); if (f.select) f.select(); return; }
+    const d = def(); if (d) d.focus();
+  };
+  win.refocus = () => setTimeout(() => { const cur = document.activeElement; if (win.closed || win.children.length || (el.contains(cur) && cur !== el && cur.tagName !== 'BUTTON')) return; win.first(); }, 20);
+  if (!o || o.focus !== false) setTimeout(() => { if (!el.contains(document.activeElement)) win.first(); }, 20);
   el.addEventListener('keydown', e => {
     if (e.defaultPrevented || win.closed || win.children.length) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = btn(/^(Annuler|Fermer|Non)$/i); if (b) b.click(); else win.close(true); return; }
-    if (e.key !== 'Enter' || !/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
-    const d = [...el.querySelectorAll('.w10btn.def')].pop(); if (d && !d.disabled && d.offsetParent) { e.preventDefault(); d.click(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = [...el.querySelectorAll('.w10btn')].find(x => seen(x) && /^(Annuler|Fermer|Non)$/i.test(x.textContent.trim())); if (b) b.click(); else win.close(true); return; }
+    if (e.key !== 'Enter' || e.target.closest('textarea, button, .lvb, .tv, .term')) return;
+    const d = def(); if (d) { e.preventDefault(); d.click(); }
   });
-}
+};
 WM.seq = 0;
 P.top = function () { const vis = this.wins.filter(w => w.state !== 'min' && !w.closed && !w.owner); vis.sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex)); return vis[0] || null; };
 P.focus = function (win) {
@@ -125,7 +129,8 @@ UI.msgBox = function (wm, o) {
   const row = h('div.mbrow', h('div.mbicon', UI.icon(o.icon || 'info', 32)), h('div.mbtext', String(o.text).split('\n').map(l => h('div', l === '' ? '​' : l))));
   const bar = h('div.mbbtns', btns.map((b, i) => h('button.w10btn' + ((b.default || (i === 0 && !btns.some(x => x.default))) ? '.def' : ''), { on: { click: () => { win.close(true); if (b.fn) b.fn(); } } }, b.label)));
   const lines = String(o.text).split('\n'); const wdt = Math.max(300, Math.min(520, Math.max.apply(null, lines.map(l => l.length)) * 7 + 110));
-  win = wm.open({ title: o.title || '', icon: null, w: wdt, h: 70 + lines.length * 18 + 52, resizable: false, minimizable: false, maximizable: false, owner: o.owner || wm.active || undefined, className: 'msgbox', body: () => h('div.mbwrap', row, bar) });
+  const shown = lines.reduce((n, l) => n + Math.max(1, Math.ceil(l.length * 6.6 / (wdt - 100))), 0);   /* les lignes repliées comptent aussi, sinon les boutons sont rognés */
+  win = wm.open({ title: o.title || '', icon: null, w: wdt, h: 74 + shown * 18 + 52, resizable: false, minimizable: false, maximizable: false, owner: o.owner || wm.active || undefined, className: 'msgbox', body: () => h('div.mbwrap', row, bar) });
   setTimeout(() => { const d = bar.querySelector('.def'); if (d) d.focus(); }, 10);
   win.el.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = btns.find(b => /annuler|non|fermer|ok/i.test(b.label)) || btns[btns.length - 1]; win.close(true); if (c && c.fn && /annuler|non/i.test(c.label)) c.fn(); } });
   return win;

@@ -56,14 +56,40 @@ ad.resolve = function (W, A, text, kinds, o) {
     const m = SIM.gmsa.find(dom, name); if (m) return { kind: 'gmsa', obj: m, member: (qual ? dom.netbios + '\\' : '') + m.name + '$', label: m.name, dom }; }
   return null;
 };
+/* début de nom : « Contr » trouve « Contrôleurs de domaine » ; plusieurs objets possibles, la liste est proposée */
+ad.candidates = function (W, A, text, kinds, o) {
+  const one = ad.resolve(W, A, text, kinds, o); if (one) return [one];
+  const t = lc(text.trim()).replace(/^[^\\]+\\/, m => lc(m) === lc(A.netbios) + '\\' ? '' : m); if (!t || /[\\@]/.test(t)) return [];
+  const ks = kinds || ['user', 'group', 'computer']; const names = []; const hit = (...n) => n.some(x => lc(x || '').indexOf(t) === 0);
+  if (ks.indexOf('user') >= 0) A.users.forEach(u => { if (hit(u.name, u.sam)) names.push(u.sam); });
+  if (ks.indexOf('group') >= 0) A.groups.forEach(x => { if (hit(x.name)) names.push(x.name); });
+  if (ks.indexOf('computer') >= 0) A.computers.forEach(x => { if (hit(x.name)) names.push(x.name); });
+  if (o && o.wellKnown) WELLKNOWN.forEach(x => { if (hit(x)) names.push(x); });
+  return names.map(n => ad.resolve(W, A, n, kinds, o)).filter(Boolean);
+};
+UI.multiNames = function (desk, owner, text, rows, cb) {
+  const lv = UI.w.listView({ columns: [{ key: 'label', label: 'Nom', w: 400 }], rows, key: r => r.label }); lv.el.style.height = '190px'; lv.select(rows[0].label);
+  UI.dialog(desk, owner, { title: U.av('dsa-multi-names', 'Noms multiples trouvés'), w: 480, h: 330, body: h('div', h('div', { style: { margin: '2px 0 6px' } }, 'Plusieurs objets correspondent au nom « ' + text + ' ». Sélectionnez celui à utiliser.'), lv.el), buttons: [{ label: 'OK', def: true, fn: () => { const s = lv.selected(); if (!s) return false; cb(s); } }, { label: 'Annuler' }] });
+};
 /* boîte « Sélectionner des utilisateurs, des contacts, des ordinateurs, des comptes de service ou des groupes » */
 ad.pick = function (desk, owner, t, o) {
   const ta = UI.w.textarea('', { rows: 4 }); ta.style.width = '100%'; const err = h('div', { style: { color: '#b00020', minHeight: '16px' } });
   const parse = () => ta.value.split(/[;\n]/).map(x => x.trim()).filter(Boolean);
-  const check = () => { const res = []; for (const n of parse()) { const r = ad.resolve(desk.W, t.A, n, o.kinds, o); if (!r) { desk.msg({ title: 'Sélectionner un objet', icon: 'warning', owner: dlg, text: 'Aucun objet nommé « ' + n + ' » n’a été trouvé.\nVérifiez les types d’objets et l’emplacement et vérifiez que le nom est correct.' }); return null; } res.push(r); } return res; };
+  const check = done => {
+    const names = parse(), res = [];
+    const step = () => {
+      const n = names[res.length]; if (n === undefined) return done(res);
+      const c = ad.candidates(desk.W, t.A, n, o.kinds, o);
+      if (!c.length) { desk.msg({ title: 'Sélectionner un objet', icon: 'warning', owner: dlg, text: 'Aucun objet nommé « ' + n + ' » n’a été trouvé.\nVérifiez les types d’objets et l’emplacement et vérifiez que le nom est correct.' }); return; }
+      if (c.length === 1) { res.push(c[0]); return step(); }
+      UI.multiNames(desk, dlg, n, c, x => { res.push(x); step(); });
+    };
+    step();
+  };
   const dlg = UI.dialog(desk, owner, { title: o.title || 'Sélectionnez des utilisateurs, des contacts, des ordinateurs, des comptes de service ou des groupes', w: 520, h: 280,
-    body: h('div', h('div', { style: { margin: '2px 0 4px' } }, 'Entrez les noms des objets à sélectionner (exemples) :'), ta, h('div', { style: { margin: '6px 0' } }, UI.w.btn('Vérifier les noms', () => { const r = check(); if (r && r.length) { ta.value = r.map(x => x.label).join('; '); } })), err),
-    buttons: [{ label: 'OK', def: true, fn: () => { const r = check(); if (!r) return false; if (!r.length) { err.textContent = 'Entrez au moins un nom.'; return false; } o.onOk(r); } }, { label: 'Annuler' }] });
+    body: h('div', h('div', { style: { margin: '2px 0 4px' } }, 'Entrez les noms des objets à sélectionner (exemples) :'), ta, h('div', { style: { margin: '6px 0' } }, UI.w.btn('Vérifier les noms', () => check(r => { if (r.length) ta.value = r.map(x => x.label).join('; '); }))), err),
+    buttons: [{ label: 'OK', def: true, fn: () => { check(r => { if (!r.length) { err.textContent = 'Entrez au moins un nom.'; return; } dlg.close(true); o.onOk(r); }); return false; } }, { label: 'Annuler' }] });
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dlg.bar.querySelector('.def').click(); } });   /* Entrée valide ; plusieurs noms se séparent par « ; » */
   setTimeout(() => ta.focus(), 30); return dlg;
 };
 /* sélecteur de conteneur (déplacement) */
@@ -222,10 +248,10 @@ UI.app('aduc', {
       const fn = UI.w.text('', { w: 200 }), ln = UI.w.text('', { w: 200 }), full = UI.w.text('', { w: 260 }), sam = UI.w.text('', { w: 140 }); const p1 = UI.w.text('', { password: true, w: 220 }), p2 = UI.w.text('', { password: true, w: 220 });
       const must = UI.w.check('L’utilisateur doit changer le mot de passe à la prochaine ouverture de session', true), never = UI.w.check('Le mot de passe n’expire jamais', false), dis = UI.w.check('Compte désactivé', false); const err = h('div', { style: { color: '#b00020', minHeight: '32px' } });
       const upd = () => { full.value = (fn.value + ' ' + ln.value).trim(); }; fn.addEventListener('input', upd); ln.addEventListener('input', upd);
-      let page = 1; const host = h('div'); const draw = () => { UI.clear(host); if (page === 1) host.append(UI.w.field('Prénom :', fn, { lw: 200 }), UI.w.field('Nom :', ln, { lw: 200 }), UI.w.field('Nom complet :', full, { lw: 200 }), UI.w.field('Nom d’ouverture de session de l’utilisateur :', h('span', sam, ' @' + A.domain), { lw: 200 })); else host.append(UI.w.field('Mot de passe :', p1, { lw: 200 }), UI.w.field('Confirmer le mot de passe :', p2, { lw: 200 }), must, never, dis); host.append(err); };
-      draw(); let dlg;
-      dlg = UI.dialog(desk, win, { title: 'Nouvel objet - Utilisateur', w: 560, h: 360, body: h('div', h('div', { style: { margin: '2px 0 8px' } }, 'Créer dans : ' + (cdn === rootDn ? A.domain + '/' : ad.canon(A, cdn))), host), buttons: [{ label: '< Précédent', fn: () => { if (page > 1) { page = 1; draw(); } return false; } }, { label: 'Suivant >', def: true, fn: () => {
-        if (page === 1) { if (!full.value.trim() || !sam.value.trim()) { err.textContent = 'Entrez le nom complet et le nom d’ouverture de session.'; return false; } if (AD.userOf(A, sam.value.trim())) { err.textContent = 'Le nom d’ouverture de session de l’utilisateur spécifié est déjà utilisé. Choisissez-en un autre.'; return false; } err.textContent = ''; page = 2; draw(); dlg.bar.children[1].textContent = 'Terminer'; return false; }
+      let page = 1; const host = h('div'); const draw = () => { UI.clear(host); if (page === 1) host.append(UI.w.field('Prénom :', fn, { lw: 200 }), UI.w.field('Nom :', ln, { lw: 200 }), UI.w.field('Nom complet :', full, { lw: 200 }), UI.w.field('Nom d’ouverture de session de l’utilisateur :', h('span', sam, ' @' + A.domain), { lw: 200 })); else host.append(UI.w.field('Mot de passe :', p1, { lw: 200 }), UI.w.field('Confirmer le mot de passe :', p2, { lw: 200 }), must, never, dis); host.append(err); if (dlg) { dlg.bar.children[0].disabled = page === 1; dlg.bar.children[1].textContent = page === 1 ? 'Suivant >' : 'Terminer'; dlg.first(); } };
+      let dlg; draw();
+      dlg = UI.dialog(desk, win, { title: 'Nouvel objet - Utilisateur', w: 560, h: 360, body: h('div', h('div', { style: { margin: '2px 0 8px' } }, 'Créer dans : ' + (cdn === rootDn ? A.domain + '/' : ad.canon(A, cdn))), host), buttons: [{ label: '< Précédent', disabled: true, fn: () => { page = 1; draw(); return false; } }, { label: 'Suivant >', def: true, fn: () => {
+        if (page === 1) { if (!full.value.trim() || !sam.value.trim()) { err.textContent = 'Entrez le nom complet et le nom d’ouverture de session.'; return false; } if (AD.userOf(A, sam.value.trim())) { err.textContent = 'Le nom d’ouverture de session de l’utilisateur spécifié est déjà utilisé. Choisissez-en un autre.'; return false; } err.textContent = ''; page = 2; draw(); return false; }
         if (p1.value !== p2.value) { err.textContent = 'Les mots de passe ne correspondent pas.'; return false; }
         if (!ad.pwdOk(AD.passwordPolicy(W, A), p1.value)) { err.textContent = ad.PWD_ERR; return false; }
         A.users.push({ sam: sam.value.trim(), name: full.value.trim(), ou: cdn, enabled: !dis.querySelector('input').checked, pwd: p1.value, pwdSetDays: -W.clock.elapsed / 86400, pwdNeverExpires: never.querySelector('input').checked, mustChange: must.querySelector('input').checked && !never.querySelector('input').checked, _bad: 0 });

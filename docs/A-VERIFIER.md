@@ -65,6 +65,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **dns-gui-limits** — Gestionnaire DNS : zones secondaires/stub, MX et autres types, délégations (assistant), vieillissement/nettoyage et mises à jour dynamiques (liste grisée, sans effet) ne sont pas simulés.
 - **dns-soa** — Gestionnaire DNS : la ligne « Début d’autorité (SOA) » est synthétisée (numéro de série compté par le simulateur, responsable « hostmaster ») car le modèle ne stocke pas de SOA ; format de la colonne Données à vérifier.
 - **domtrust-gui** — Domaines et approbations Active Directory : onglet Approbations, propriétés d’une approbation (Valider), assistant « Nouvelle approbation » simplifié ; textes de validation et d’échec reconstitués ; à vérifier par capture.
+- **dsa-multi-names** — Noms multiples trouvés (67-app-aduc.js)
 - **dsac-gui** — Centre d’administration Active Directory : arborescence, formulaire « Créer Paramètres de mot de passe » et fenêtre des paramètres résultants reconstitués ; les autres objets y sont en lecture seule. À vérifier par capture.
 - **evt-dhcp-1046** — Le service DHCP/BINL de l’ordinateur local, appartenant au domaine d’administration Windows … (30-win.js)
 - **evt-dhcp-pool** — Plus aucune adresse disponible dans l’étendue … (30-win.js)
