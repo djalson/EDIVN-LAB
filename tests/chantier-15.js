@@ -224,6 +224,14 @@ console.log('== F. terminaux : erreurs, droits, options non gérées');
   const t = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Select-Object Id,Message'), w = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Format-Table Id,Message -Wrap'); ok(/supprimé\.\.\.\./.test(t) && !/Sujet/.test(t) && /Sujet/.test(w), 'tableau : première ligne du message, message entier avec -Wrap');
 }
 
+{ /* filtre d'un abonnement : listes, plages, et refus annoncé du reste (une plage était ignorée sans rien dire) */
+  const p = play('audit_filtre_etroit'), sub = () => AU.sub4(p.m.W.dev[COL], SUB).ids.slice().sort().join(), qx = b => p.col('wecutil ss ' + SUB + ' /q:"<QueryList><Query Id=\'0\'><Select Path=\'Security\'>*' + b + '</Select></Query></QueryList>"');
+  const o1 = qx('[System[(EventID=1102 or (EventID >= 4726 and EventID <= 4730) or EventID=4740)]]'); ok(sub() === '1102,4726,4727,4728,4729,4730,4740', 'plage d’ID prise en compte (' + sub() + ') ' + o1);
+  qx('[System[(EventID &gt;= 4731 and EventID &lt;= 4733)]]'); ok(sub() === '4731,4732,4733', 'plage écrite avec &gt;= et &lt;='); const was = sub();
+  ok(/non gérée?/.test(qx('[System[(EventID=4720) and TimeCreated[timediff(@SystemTime) <= 86400000]]]')) && /non gérée?/.test(qx('[System[(Level=2)]]')) && sub() === was, 'autre critère XPath : annoncé non géré, filtre inchangé'); qx(''); ok(sub() === '', 'requête « * » : tous les ID');
+}
+{ const t = SIM.faults.find(d => d.id === 'audit_filtre_etroit').ticket.text || JSON.stringify(SIM.faults.find(d => d.id === 'audit_filtre_etroit').ticket); ok(/création et suppression d’un groupe/.test(t), 'filtre trop étroit : le ticket demande tout ce que la clôture exige'); }
+
 /* ------------------------------------------------------------------ G. note : le bon chemin ne coûte rien (relevé en jouant à l'écran) */
 console.log('== G. note : compte de test et étapes de GPO');
 {
