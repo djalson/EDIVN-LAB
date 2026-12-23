@@ -84,11 +84,23 @@ R.neighbours = function (inst, excludeIds, seed) {
 };
 /* Critère de clôture affiché dans le ticket (« Pour clôturer : … ») : celui que la panne déclare (verifyText), sinon le critère par défaut
    du moteur dit en clair — un test réussi depuis le poste du demandeur APRÈS la correction. Ne nomme ni la cause ni la commande. */
+const PROOF = [
+  [/^http:[^:]+:(https?:\/\/[^*]+)/, m => 'Rouvre ' + m[1] + ' dans le navigateur d’un poste, PC-01 par exemple.'],
+  [/^use:([^:]+):screen$/, m => 'Regarde l’écran de ' + m[1] + ' : Windows doit s’afficher.'],
+  [/^write:([^:]+):([^:]+):([^*]+)\/\*$/, m => 'Ouvre une session ' + m[2] + ' sur ' + m[1] + ' (mot de passe dans Identifiants) et enregistre un fichier dans ' + m[3] + '.'],
+  [/^run:([^:]+):(.+)$/, m => 'Lance ' + m[2] + ' à la main sur ' + m[1] + ' : le fichier attendu doit apparaître.']
+];
 R.closeText = function (inst) {
   if (inst.verifyText) return inst.verifyText;
+  for (const p of inst.verify || []) for (const [re, say] of PROOF) { const m = re.exec(p); if (m) return say(m); }
   const hosts = []; (inst.probes || []).forEach(p => { const h = p.from || p.host || p.client; if (h && hosts.indexOf(h) < 0) hosts.push(h); });
   if (inst.verify && inst.verify.length) return 'Constate le retour à la normale sur l’équipement concerné.';
-  if (hosts.length) return 'Refais depuis ' + hosts.join(' ou ') + ' ce qui échouait.';
+  const from = hosts.join(' ou '), only = l => (inst.probes || []).filter(p => !p.hidden).every(p => l.indexOf(p.t) >= 0);
+  if (hosts.length && only(['gpo', 'gpfetch'])) return 'Rouvre la session sur ' + from + ', puis regarde si les réglages attendus sont là.';
+  if (hosts.length && only(['ssh'])) return 'Refais depuis ' + from + ' la connexion SSH qui échouait, jusqu’à l’ouverture de la session.';
+  if (hosts.length && only(['vpn', 'vpnuse'])) return 'Reconnecte le VPN depuis ' + from + (inst.probes.some(p => p.t === 'vpnuse') ? ', puis rouvre une ressource de Toulouse.' : '.');
+  if (hosts.length && (inst.probes || []).some(p => p.not && !p.hidden)) return 'Refais depuis ' + from + ' l’essai décrit dans le ticket : ce qui doit s’ouvrir s’ouvre, ce qui doit être bloqué l’est.';
+  if (hosts.length) return 'Refais depuis ' + from + ' ce qui échouait.';
   return 'Vérifie que ça remarche sur l’équipement concerné.';
 };
 /* une question : la bonne réponse + (CHOICES − 1) fausses, textes tous différents, ordre tiré par la graine.

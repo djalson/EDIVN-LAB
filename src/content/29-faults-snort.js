@@ -25,6 +25,10 @@ const SUP = 'Supervision sécurité (alerte automatique)';
 const RUN_WAN = { t: 'snort', run: { iface: 'wan', on: true } };
 const ALERT = { t: 'snort', flow: Object.assign({ alert: 1000001 }, ATK) };
 const BLOCK = { t: 'snort', flow: Object.assign({ alert: 1000001, block: true }, ATK) };
+/* preuve de clôture : l'attaque de contrôle rejouée pour de vrai. Le pare-feu ne répond pas au ping : c'est l'alerte (ou le blocage) qui compte, pas la réponse. */
+const SEEN_ALERT = ['alert:' + PF + ':*'], SEEN_BLOCK = ['block:' + PF + ':198.18.0.10'];
+const TXT_ALERT = 'Rejoue le test depuis PCEXT : un ping vers l’adresse publique du pare-feu (198.51.100.2). Il reste sans réponse, mais Snort doit lever une alerte.';
+const TXT_BLOCK = 'Rejoue le test depuis PCEXT : un ping vers l’adresse publique du pare-feu (198.51.100.2). L’adresse du poste doit ensuite figurer parmi les hôtes bloqués de Snort.';
 
 /* ======================= SERVICE ======================= */
 add({ id: 'snort_service', level: 1, title: 'Snort ne surveille plus l’interface WAN', skills: ['snort', 'pfsense', 'diag'],
@@ -37,7 +41,7 @@ add({ id: 'snort_service', level: 1, title: 'Snort ne surveille plus l’interfa
   solution: 'Démarrer (ou réactiver) l’instance Snort de l’interface WAN : Services → Snort → Snort Interfaces, icône de démarrage, ou cocher « Enable interface » puis enregistrer.',
   hints: ['La sonde de test n’obtient plus d’alerte : commence par vérifier que Snort tourne bien sur l’interface surveillée.', 'Services → Snort → Snort Interfaces : regarde l’état de la ligne WAN (démarrée ou arrêtée) ; Status → Services affiche aussi les instances.', 'Si l’interface est arrêtée, utilise l’icône de démarrage ; si elle est désactivée, coche « Enable interface » dans ses réglages et enregistre.'],
   inject: [{ do: 'set', path: WAN + '.stopped', value: '{{m.stopped}}' }, { do: 'set', path: WAN + '.enabled', value: '{{m.enabled}}' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [ALERT],
   roots: [{ path: WAN + '.stopped', eq: false }, { path: WAN + '.enabled', eq: true }],
   fix: [{ do: 'set', path: WAN + '.stopped', value: false }, { do: 'set', path: WAN + '.enabled', value: true }],
@@ -57,7 +61,7 @@ add({ id: 'snort_rule_syntax', level: 3, title: 'Snort ne démarre plus depuis l
   solution: 'Corriger la règle fautive dans Services → Snort → WAN Rules (catégorie custom.rules), enregistrer puis démarrer l’instance du WAN.',
   hints: ['L’instance du WAN ne reste pas démarrée : cherche ce qui a changé juste avant, côté règles.', 'Services → Snort → Snort Interfaces → WAN Rules, catégorie custom.rules : relis chaque règle (action, protocole, adresses, options entre parenthèses, point-virgules).', 'Une règle valide commence par « alert tcp/udp/icmp » et se termine par « ) » ; les options connues sont msg, sid, rev, classtype… : corrige, enregistre, puis démarre l’instance.'],
   inject: [{ do: 'set', path: WAN + '.custom', value: '{{m.rules}}' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [RUN_WAN, ALERT, { t: 'snort', flow: Object.assign({ alert: 1000002 }, SSH), hidden: true }],
   roots: [{ probe: RUN_WAN }],
   fix: [{ do: 'set', path: WAN + '.custom', value: GOOD_WAN }],
@@ -76,7 +80,7 @@ add({ id: 'snort_homenet', level: 3, title: 'Snort tourne sur le WAN mais ne lè
   solution: 'Remettre « Home Net » sur default (ou sur un alias contenant 198.51.100.0/30) dans Services → Snort → WAN Settings, enregistrer, redémarrer l’instance.',
   hints: ['Les règles n’ont pas changé et l’interface est surveillée : regarde les variables qui interviennent dans les règles ($HOME_NET, $EXTERNAL_NET).', 'Services → Snort → Snort Interfaces → WAN Settings : sélection de « Home Net » (default ou personnalisé). Compare avec l’adresse réelle du WAN (Interfaces → WAN).', '« default » reprend les réseaux de l’interface ; une valeur personnalisée doit contenir l’adresse WAN 198.51.100.2 (198.51.100.0/30).'],
   inject: [{ do: 'set', path: WAN + '.homeNet', value: 'custom' }, { do: 'set', path: WAN + '.homeNetList', value: '{{m.list}}' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [ALERT, RUN_WAN],
   roots: [{ probe: ALERT }],
   fix: [{ do: 'set', path: WAN + '.homeNet', value: 'default' }, { do: 'set', path: WAN + '.homeNetList', value: [] }],
@@ -90,7 +94,7 @@ add({ id: 'snort_wrong_iface', level: 2, title: 'Snort surveille la DMZ au lieu 
   solution: 'Recréer / réattacher l’instance sur l’interface WAN : Services → Snort → Snort Interfaces → WAN Settings, champ « Interface » = WAN (ou ajouter une instance WAN avec les mêmes règles).',
   hints: ['Snort est démarré mais n’alerte pas : demande-toi quelle interface il observe réellement.', 'Services → Snort → Snort Interfaces : la colonne « Interface » de la ligne de description « WAN » ne dit pas WAN.', 'Une instance Snort ne voit que le trafic de son interface : reporte-la sur WAN (les règles Internet doivent y être).'],
   inject: [{ do: 'set', path: WAN + '.iface', value: 'dmz' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [ALERT],
   roots: [{ probe: ALERT }],
   fix: [{ do: 'set', path: WAN + '.iface', value: 'wan' }],
@@ -109,7 +113,7 @@ add({ id: 'snort_no_block', level: 2, title: 'Snort alerte mais ne bloque plus l
   solution: 'Rétablir le blocage de la source : Block Offenders coché, « Which IP to Block » = SRC, liste de passage « default » (sans l’adresse de l’attaquant), puis redémarrer l’instance.',
   hints: ['Les alertes arrivent : la détection fonctionne. Cherche pourquoi l’action de blocage ne s’applique pas.', 'Services → Snort → WAN Settings : regarde Block Offenders, « Which IP to Block » et la liste de passage (Pass List) de l’interface.', 'Le blocage vise l’adresse source de l’alerte, sauf si elle est dans la liste de passage : contrôle ces trois réglages.'],
   inject: '{{m.inj}}',
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_BLOCK, verifyText: TXT_BLOCK,
   probes: [BLOCK],
   roots: [{ probe: BLOCK }],
   fix: '{{m.fix}}',
@@ -149,7 +153,7 @@ add({ id: 'snort_cascade', level: 4, title: 'Audit IDS/IPS : Snort arrêté, HOM
   solution: 'Démarrer l’instance WAN ; remettre Home Net sur default ; remettre « Which IP to Block » sur SRC ; enregistrer, redémarrer, puis rejouer le ping (alerte et hôte bloqué).',
   hints: ['Commence par l’état de l’instance, puis par la présence d’alertes, puis par le blocage : chaque étape cache la suivante.', 'WAN Settings : Home Net (doit contenir 198.51.100.2), Block Offenders et « Which IP to Block ». Blocked doit se remplir après l’attaque de test.', 'Après avoir démarré l’instance et corrigé HOME_NET, l’alerte revient mais l’adresse n’est toujours pas bloquée : regarde « Which IP to Block ».'],
   inject: [{ do: 'set', path: WAN + '.stopped', value: true }, { do: 'set', path: WAN + '.homeNet', value: 'custom' }, { do: 'set', path: WAN + '.homeNetList', value: ['198.51.100.8/30'] }, { do: 'set', path: WAN + '.blockWhich', value: 'dst' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_BLOCK, verifyText: TXT_BLOCK,
   probes: [BLOCK],
   roots: [{ probe: RUN_WAN }, { probe: ALERT }, { probe: BLOCK }],
   fix: [{ do: 'set', path: WAN + '.stopped', value: false }, { do: 'set', path: WAN + '.homeNet', value: 'default' }, { do: 'set', path: WAN + '.homeNetList', value: [] }, { do: 'set', path: WAN + '.blockWhich', value: 'src' }],

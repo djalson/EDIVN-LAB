@@ -36,7 +36,8 @@ class World {
   /* ----- observations (preuves de vérification côté joueur) ----- */
   observe(key, ok, meta) { this.obs.push({ key, ok: !!ok, t: this.clock.elapsed, ver: this.ver, meta }); }
   /* observation réussie dont la clé correspond au motif (joker *) et survenue à partir de la version d'état `sinceVer` */
-  observedOk(pattern, sinceVer) { const re = pattern.indexOf('*') >= 0 ? U.globToRe(pattern) : null; return this.obs.some(o => o.ok && o.ver >= (sinceVer || 0) && (re ? re.test(o.key) : o.key === pattern)); }
+/* « ! » devant le motif : la preuve attendue est un échec (un accès qui devait être fermé est bien refusé) */
+    observedOk(pattern, sinceVer) { const want = pattern[0] !== '!'; if (!want) pattern = pattern.slice(1); const re = pattern.indexOf('*') >= 0 ? U.globToRe(pattern) : null; return this.obs.some(o => o.ok === want && o.ver >= (sinceVer || 0) && (re ? re.test(o.key) : o.key === pattern)); }
   /* ----- journaux par appareil ----- */
   log(devId, chan, entry, ageSec) {
     const d = this.d(devId); d._rt.logs = d._rt.logs || {}; (d._rt.logs[chan] = d._rt.logs[chan] || []);

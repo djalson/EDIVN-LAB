@@ -103,7 +103,8 @@ LxShell.prototype.writeFile = function (path, content, append) {
   if (content.length && this.mountPct(abs) >= 100 && !(n && n.sz && !append && content.length < (n.sz * 1048576))) return 'No space left on device';
   if (n) { if (n.sz && !append) delete n.sz; LX.write(W, d, abs, text); }
   else LX.write(W, d, abs, text, { m: this.newMode(0o666), o: eu, g: B.primaryGroup(d, eu) });
-  LX.recalcDisk(d); return null;
+  LX.recalcDisk(d); if (eu !== 'root') this.env.obs('write:' + d.id + ':' + eu + ':' + abs, true);   /* preuve d'un droit d'écriture : le compte a vraiment enregistré un fichier */
+  return null;
 };
 LxShell.prototype.newMode = function (base) { return (base & ~this.umask).toString(8).padStart(4, '0'); };   /* droits d'un fichier créé : umask */
 LxShell.prototype.readFile = function (path) {
@@ -409,7 +410,7 @@ LxShell.prototype.runScript = function (path, node, args, o, r, job) {
     const dt = W.now(); const f = dt.getUTCFullYear() + '-' + U.pad2(dt.getUTCMonth() + 1) + '-' + U.pad2(dt.getUTCDate());
     const p = out.dir + '/' + out.name.replace('%F', f);
     if (this.can(out.dir, 'w').ok || this.euser() === 'root') {
-      LX.write(W, d, p, '', { m: '0644', o: this.euser(), g: B.primaryGroup(d, this.euser()) }); d.fs[p].sz = out.sizeMB || 1; LX.recalcDisk(d); r.mutated = true; this.env.touch('fs');
+      LX.write(W, d, p, '', { m: '0644', o: this.euser(), g: B.primaryGroup(d, this.euser()) }); d.fs[p].sz = out.sizeMB || 1; LX.recalcDisk(d); r.mutated = true; this.env.touch('fs'); this.env.obs('run:' + d.id + ':' + path, true);
     } else { o.l('mkdir: cannot create directory ‘' + out.dir + '’: Permission denied', 'e'); r.status = 1; r.ok = false; }
   }
   W.advance && W.advance(0);

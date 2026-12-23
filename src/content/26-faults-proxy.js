@@ -321,7 +321,7 @@ add({ id: 'px_log_off', level: 1, title: 'Journaux du proxy vides (journalisatio
   probes: [{ t: 'eq', path: SQ + '.log.access', value: true, label: 'Squid écrit son journal d’accès' }, { t: 'eq', path: SG + '.log', value: true, label: 'squidGuard écrit son journal des blocages' }],
   roots: [{ path: SQ + '.log.access', eq: true }, { path: SG + '.log', eq: true }],
   fix: [{ do: 'set', path: SQ + '.log.access', value: true }, { do: 'set', path: SG + '.log', value: true }],
-  verify: ['http:PC-02:*'],
+  verify: ['http:PC-02:*'], verifyText: 'Ouvre un site dans le navigateur de PC-02, puis relis le journal du proxy : la visite doit y apparaître.',
   traps: ['Vider le journal n’y change rien : il n’est plus alimenté.'],
   optimal: ['Naviguer puis ouvrir Real Time (vide)', 'Squid → General', 'squidGuard → General settings', 'Réactiver la journalisation et appliquer', 'Naviguer et relire le journal'] });
 
