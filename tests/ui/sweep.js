@@ -4,15 +4,21 @@
    Aucune erreur JS de page ne doit apparaître. Usage : node tests/ui/sweep.js [préfixe-de-panne…] */
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); const errs = []; const fails = [];
-  p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
-  await p.goto(require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href + '#legacy'); await p.waitForFunction(() => window.SIM_APP);
+  const b = await chromium.launch(); const errs = [], fails = [];
+  /* trois pages indépendantes se partagent les pannes ; chacune en enchaîne des dizaines, comme un joueur qui ne recharge jamais */
+  const open = async () => {
+    const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const mine = [];
+    p.on('pageerror', e => { mine.push('PAGEERR ' + e.message); errs.push(mine[mine.length - 1]); }); p.on('console', m => { if (m.type() === 'error') { mine.push('CONSOLE ' + m.text()); errs.push(mine[mine.length - 1]); } });
+    await p.goto(require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href + '#legacy'); await p.waitForFunction(() => window.SIM_APP);
+    return { p, mine };
+  };
+  const pages = await Promise.all([open(), open(), open()]); const p = pages[0].p;
   const only = process.argv.slice(2);
   const ids = (await p.evaluate(() => SIM.faults.map(f => f.id))).filter(i => !only.length || only.some(o => i.startsWith(o)));
-  const modes = ['guided', 'free', 'timed']; let n = 0;
-  for (const id of ids) {
-    for (const seed of ['11', '29']) {
-      const mode = modes[n++ % 3]; const e0 = errs.length;
+  const modes = ['guided', 'free', 'timed']; const plan = []; ids.forEach(id => ['11', '29'].forEach(seed => plan.push([id, seed, modes[plan.length % 3]])));
+  await Promise.all(pages.map(async ({ p, mine }) => {
+    while (plan.length) {
+      const [id, seed, mode] = plan.shift(); const e0 = mine.length;
       const r = await p.evaluate(async ([fid, sd, md]) => {
         const out = { notes: [] }; const def = SIM.faults.find(f => f.id === fid);
         SIM_APP.begin({ level: def.level, mode: md, seed: sd, faultId: fid, profile: { name: 'T', done: {}, skills: {}, badges: [], history: [], best: {} } });
@@ -20,8 +26,8 @@ const { chromium } = require('playwright');
         const run = SIM_APP.run; if (!run) { out.notes.push('aucune partie'); return out; }
         const txt = document.body.innerText;
         if (/\{\{|\}\}|undefined|\[object/.test(txt)) out.notes.push('texte brut parasite à l’écran : ' + (txt.match(/.{0,30}(\{\{|\}\}|undefined|\[object).{0,30}/) || [''])[0]);
-        const sp = t => t.replace(/[\u00a0\u202f]/g, ' ');   /* l'écran met des espaces insécables autour des guillemets */
-        if (!sp(txt).includes(sp(run.m.fault.ticket.subject))) out.notes.push('sujet du ticket absent de l’écran');
+        const flat = x => x.replace(/[\u00a0\u202f]/g, ' ');   /* l'écran pose des espaces insécables autour des guillemets */
+        if (!flat(txt).includes(flat(run.m.fault.ticket.subject))) out.notes.push('sujet du ticket absent de l’écran');
         const devs = Object.keys(run.W.dev); const blob = JSON.stringify([run.m.fault.probes, run.m.fault.inject, run.m.fault.fix]);
         const used = devs.filter(d => blob.indexOf('"' + d + '"') >= 0 || blob.indexOf(d + '.') >= 0 || blob.indexOf(d + ':') >= 0 || blob.indexOf(d + '/') >= 0).slice(0, 4);
         for (const d of used) { for (const w of ['main', 'rig']) { try { SIM_APP.openDev(d, w); } catch (e) { out.notes.push('openDev ' + d + ' ' + w + ' : ' + e.message); } await new Promise(r => setTimeout(r, 30)); } }
@@ -37,9 +43,9 @@ const { chromium } = require('playwright');
         return out;
       }, [id, seed, mode]);
       if (r.notes.length || r.status !== 'resolved') fails.push(id + ' graine ' + seed + ' (' + mode + ') : ' + (r.notes.concat(r.status !== 'resolved' ? ['statut ' + r.status] : [])).join(' ; '));
-      if (errs.length > e0) fails.push(id + ' graine ' + seed + ' : ' + errs.slice(e0).join(' | ').slice(0, 300));
+      if (mine.length > e0) fails.push(id + ' graine ' + seed + ' : ' + mine.slice(e0).join(' | ').slice(0, 300));
     }
-  }
+  }));
   /* abandon → débrief + « Rejouer » (pas de minuteurs orphelins) */
   const ab = await p.evaluate(async () => {
     SIM_APP.begin({ level: 2, mode: 'free', seed: '5', faultId: 'dhcp_scope_off' }); await new Promise(r => setTimeout(r, 50));

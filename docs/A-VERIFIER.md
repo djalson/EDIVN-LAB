@@ -123,6 +123,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ios-secret-format** — Format des secrets IOS affichés dans running-config (type 5 « $1$xxxx$… ») : valeur dérivée du mot de passe, le sel et la longueur du condensat sont indicatifs.
 - **ios-show-format** — Mise en page exacte de certains « show » (cdp, port-security, dhcp, nat, interfaces) : approximation d’IOS 15.0 (2960) / 15.2 (2911).
 - **ios-ssh-disabled** — %Please create RSA keys to enable SSH (and of at least 768 bits for SSH v2). (32-ios-show.js)
+- **ios-standby-timers** — « show standby » : les délais affichés (prochain hello, expiration du voisin) sont tirés de l’horloge du jeu dans les bornes réelles (hello 3 s, hold 10 s) ; ils ne pilotent pas la bascule, qui est immédiate dans le simulateur.
 - **ios-status-cols** — Alignement exact des colonnes Duplex/Speed de « show interfaces status » pour les débits à 6 caractères (a-1000) : à vérifier.
 - **ios-switchport** — show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier. (32-ios-show.js)
 - **ios-type7-bad** — Invalid encrypted password: (31-ios-cmds.js)
@@ -276,12 +277,14 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ps-addomain-format** — Get-ADDomain : sous-ensemble des propriétés (ComputersContainer, DistinguishedName, DNSRoot, Name, NetBIOSName, ObjectClass, PDCEmulator, UsersContainer) ; le vrai cmdlet en affiche une trentaine (DomainMode, Forest, RIDMaster, QuotasContainer…). Ordre alphabétique et libellés reconstitués de mémoire, à valider par capture.
 - **ps-addsdc** — Install-ADDSDomainController : invites SafeModeAdministratorPassword et de confirmation, avertissements et objet de résultat reconstitués ; le vrai assistant affiche plusieurs avertissements (algorithmes compatibles Windows NT 4.0, délégation DNS) que le simulateur résume. Le redémarrage est immédiat dans la simulation.
 - **ps-addsdc-prereq** — (texte composé dans 15-ad-repl-cmd.js)
+- **ps-adforest** — Get-ADForest : sous-ensemble des propriétés réelles (ForestMode déduit du niveau fonctionnel du monde simulé).
 - **ps-adpriv-output** — Get-ADObject (racine du domaine, ms-DS-MachineAccountQuota), Get-/New-/Set-ADFineGrainedPasswordPolicy, Add-ADFineGrainedPasswordPolicySubject, Get-ADUserResultantPasswordPolicy et New-ADComputer : propriétés et ordre reconstitués de mémoire (liste alphabétique, TimeSpan « 90.00:00:00 »), à comparer avec un Windows Server 2022 réel. Valeurs par défaut d’une PSO créée sans paramètre : celles de la stratégie du domaine dans le simulateur, non vérifiées.
 - **ps-adremove-confirm** — Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy demandent confirmation (documentation Microsoft : -Confirm:$false pour l’éviter) ; opération « Set » ou « Remove » et nom distinctif de la cible de mémoire, à comparer avec un Windows Server réel. Remove-ADFineGrainedPasswordPolicySubject : confirmation non émulée.
 - **ps-adreplication** — Get-ADReplicationPartnerMetadata et Get-ADReplicationFailure : noms des propriétés d’après Microsoft Learn (sous-ensemble), une ligne par partenaire entrant ; valeurs calculées par le simulateur, mise en page non relevée.
 - **ps-confirm** — Invite de confirmation PowerShell de Remove-SmbShare, Revoke-SmbShareAccess et Disable-NetAdapter : structure « Confirmer / Voulez-vous vraiment effectuer cette action ? / Opération « … » en cours sur la cible « … » » et ligne de choix « [O] Oui  [T] Oui pour tout  [N] Non  [U] Non pour tout  [S] Suspendre  [?] Aide » reconstituées de mémoire en français ; libellés exacts, texte de la cible et traduction à confirmer par capture. Le choix S (suspendre) n’est pas émulé : l’invite est reposée.
 - **ps-dhcp-remove-option** — L’option spécifiée est introuvable … (16-wds-cmd.js)
 - **ps-dhcp-resa** — Add- / Remove-DhcpServerv4Reservation et Remove-DhcpServerv4Lease : textes d’erreur français et numéros DHCP 200xx reconstitués.
+- **ps-dhcp-stats** — Get-DhcpServerv4ScopeStatistics : adresses libres = plage moins les exclusions et les adresses en service ; une réservation déjà utilisée est comptée en service, pas en réservée.
 - **ps-divzero** — Division par zéro en PowerShell : message « Tentative de division par zéro. » reconstitué de mémoire (la vraie sortie ajoute les lignes « Au caractère Ligne:1 : … » et CategoryInfo).
 - **ps-errors-fr** — Messages d’erreur PowerShell en français (« n’est pas reconnu en tant que nom d’applet de commande… », « Impossible de trouver un service… », « Ce nom n’existe pas. ») reconstitués de mémoire.
 - **ps-format** — Sortie de ps aux (colonnes, processus noyau et systemd, tailles mémoire) : plausible, non issue d’une capture.
@@ -293,10 +296,12 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ps-install-feature** — Install-WindowsFeature : colonnes Success / Restart Needed / Exit Code / Feature Result d’après la documentation ; noms français des fonctionnalités installées reconstitués.
 - **ps-install-feature-client** — Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client. (15-ad-repl-cmd.js)
 - **ps-install-feature-unknown** — Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : … (15-ad-repl-cmd.js)
+- **ps-invoke-gpupdate** — Invoke-GPUpdate : la vraie applet crée une tâche planifiée sur la machine visée et rend la main sans rien afficher ; ici l’actualisation est faite aussitôt. Texte de l’échec à distance reconstitué.
 - **ps-missing-param** — Paramètre attendu et absent : - … (13-powershell.js)
 - **ps-needarg** — PowerShell demanderait ici, ligne par ligne, la valeur de … (16-wds-cmd.js)
 - **ps-netadapter-admin** — Enable-NetAdapter / Disable-NetAdapter : Enable s’exécute sans invite, Disable demande confirmation sans -Confirm:$false (voir ps-confirm) ; Get-NetAdapter affiche « Disabled » pour une carte désactivée (LinkSpeed 0 bps) — à confirmer par capture.
 - **ps-netconnectionprofile** — Get-NetConnectionProfile : nom du réseau affiché quand le domaine n’est pas détecté (« Réseau ») et valeurs IPv4Connectivity / IPv6Connectivity reconstitués ; à vérifier par capture.
+- **ps-netroute-metric** — Get-NetRoute : métriques affichées (256 pour un réseau direct, 0 ou 256 pour la passerelle, 25 pour l’interface) : valeurs usuelles, non relevées sur ces machines.
 - **ps-newadcomputer-exists** — Le compte spécifié existe déjà (13-powershell.js)
 - **ps-newadcomputer-refus** — New-ADComputer refusé faute de droit et de quota : message, catégorie et identifiant d’erreur reconstitués (code 8557, quota de comptes ordinateur dépassé), à relever sur un domaine réel avec ms-DS-MachineAccountQuota = 0 et un compte sans délégation.
 - **ps-pso-exists** — Un objet portant ce nom existe déjà (13-powershell.js)

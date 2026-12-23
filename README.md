@@ -92,7 +92,7 @@ Toute la documentation est rangée dans [`docs/README.md`](docs/README.md).
 npm run build ; npm run test:fast     # après chaque modification (quelques minutes)
 npm test                              # batterie complète avant de livrer
 node build.js                 # assemble src/ → dist/EDIVN-Lab.html et docs/A-VERIFIER.md
-node tests/faults.js          # 191 pannes : sain → cassé → réparé → contournement
+node tests/faults.js          # 191 pannes et 61 missions : sain → cassé → réparé → contournement
 node tests/validate.js        # validation de scénarios
 node tests/game.js; node tests/scoring.js; node tests/course-links.js; node tests/combo.js; node tests/boot.js; node tests/emu-*.js ...
 node tests/ui/smoke-all.js    # 26 appareils × 3 pannes, toutes applications (Playwright)

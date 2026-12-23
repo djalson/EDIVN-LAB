@@ -9,6 +9,8 @@
 .term:focus-within .tcur { animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { background: transparent; color: inherit; } }
 .term .tscroll::-webkit-scrollbar { width: 12px; } .term .tscroll::-webkit-scrollbar-thumb { background: #555; }
+/* Firefox ne connaît pas ::-webkit-scrollbar */
+@supports not selector(::-webkit-scrollbar) { .term .tscroll { scrollbar-color: #555 transparent; } }
 .term .tfull { position: absolute; inset: 0; background: inherit; z-index: 3; overflow: hidden; }
 .term .tpre { margin: 0; padding: 0 4px; font: inherit; white-space: pre; overflow: hidden; height: 100%; }
 .term .tpre .vcur { background: #cccccc; color: #0c0c0c; }

@@ -116,6 +116,9 @@ def('UP', 'terminal length <num>', 'Set number of lines on a screen', function (
 def('UP', 'terminal width <num>', 'Set width of the display terminal', function () { });
 def('UP', 'terminal monitor', 'Copy debug output to the current terminal line', function () { this.monitor = true; });
 def('UP', 'terminal no monitor', 'Disable copy of debug output to the current terminal line', function () { this.monitor = false; });
+/* aucun débogage n'est modélisé : il n'y en a donc jamais d'actif à couper */
+def('P', 'undebug all', 'Disable all debugging', function (a, rest, o) { o.l('All possible debugging has been turned off'); });
+def('P', 'no debug all', 'Disable all debugging', function (a, rest, o) { o.l('All possible debugging has been turned off'); });
 D('terminal no', 'Negate a command or set its defaults');
 def('UP', 'terminal history size <num>', 'Set history buffer size', function () { });
 D('terminal history', 'Enable and control the command history function');

@@ -19,7 +19,7 @@ add('cmd', 'Réseau', {
   netstat: ['Affiche les connexions et les ports en écoute (-a : tous, -n : numérique, -o : PID)', 'netstat -ano'], arp: ['Affiche ou modifie le cache ARP (adresse IP → adresse MAC)', 'arp -a'], route: ['Affiche ou modifie la table de routage', 'route print'],
   curl: ['Transfère des données depuis une URL (-I : en-têtes seulement)', 'curl -I http://10.10.10.20'], getmac: ['Affiche les adresses MAC des cartes réseau', 'getmac'],
   netsh: ['Outil de configuration réseau (interface ip, advfirewall, winhttp…)', 'netsh interface ip show config'], ssh: ['Se connecte à une machine distante en SSH', 'ssh tssr@10.10.10.30'], scp: ['Copie des fichiers par SSH', 'scp'],
-  mstsc: ['Ouvre le Bureau à distance', 'mstsc /v:10.10.10.20'], nltest: ['Teste le canal sécurisé et les approbations de domaine', 'nltest /dsgetdc:toulouse.local'], w32tm: ['Service de temps Windows : décalage, resynchronisation', 'w32tm /query /status'],
+  mstsc: ['Ouvre le Bureau à distance', 'mstsc /v:10.10.10.20'], netdom: ['Affiche les serveurs qui détiennent les cinq rôles FSMO', 'netdom query fsmo'], nltest: ['Teste le canal sécurisé et les approbations de domaine', 'nltest /dsgetdc:toulouse.local'], w32tm: ['Service de temps Windows : décalage, resynchronisation', 'w32tm /query /status'],
 });
 add('cmd', 'Active Directory et stratégies', { gpupdate: ['Applique immédiatement les stratégies de groupe (/force : toutes)', 'gpupdate /force'], gpresult: ['Affiche les stratégies de groupe appliquées (/r : résumé)', 'gpresult /r'], klist: ['Affiche les tickets Kerberos de la session', 'klist'] });
 add('cmd', 'Système et services', {
@@ -110,6 +110,13 @@ ps('Active Directory : délégation et PSO', {
   'New-ADOrganizationalUnit': ['Crée une unité d’organisation (-Path : où la créer)', 'New-ADOrganizationalUnit -Name Exemple -Path "DC=toulouse,DC=local"'],
   'New-ADGroup': ['Crée un groupe (-GroupScope DomainLocal, Global ou Universal)', 'New-ADGroup -Name GG_Exemple -GroupScope Global -Path "OU=Groupes,DC=toulouse,DC=local"'],
   'New-ADUser': ['Crée un compte utilisateur (mot de passe fourni par ConvertTo-SecureString)', 'New-ADUser -Name "Exemple Test" -SamAccountName e.test -Path "OU=Informatique,OU=Utilisateurs,DC=toulouse,DC=local" -AccountPassword (ConvertTo-SecureString "Exemple#2026Ok" -AsPlainText -Force) -Enabled $true'],
+  'Get-NetRoute': ['Table de routage IPv4 (la passerelle est la ligne 0.0.0.0/0)', 'Get-NetRoute -DestinationPrefix 0.0.0.0/0'],
+  'Get-NetNeighbor': ['Table des voisins : adresses IP et MAC connues (équivalent de arp -a)', 'Get-NetNeighbor -State Reachable'],
+  'Get-DhcpServerv4ScopeStatistics': ['Occupation des étendues DHCP : adresses libres, en service, pourcentage', 'Get-DhcpServerv4ScopeStatistics'],
+  'Get-DhcpServerInDC': ['Serveurs DHCP autorisés dans Active Directory', 'Get-DhcpServerInDC'],
+  'Get-ADDefaultDomainPasswordPolicy': ['Stratégie de mot de passe et de verrouillage du domaine', 'Get-ADDefaultDomainPasswordPolicy'],
+  'Get-ADForest': ['Affiche la forêt : catalogues globaux, maîtres de schéma et de noms de domaine', 'Get-ADForest'],
+  'Invoke-GPUpdate': ['Actualise les stratégies de groupe d’une machine du domaine, à distance si elle l’accepte', 'Invoke-GPUpdate -Computer SRV-FIC -Force'],
   'Get-ADDomain': ['Affiche le domaine (ComputersContainer : conteneur des nouveaux ordinateurs, modifié par redircmp)', 'Get-ADDomain'],
   'Get-ADObject': ['Affiche un objet de l’annuaire (-Properties ms-DS-MachineAccountQuota sur la racine du domaine)', 'Get-ADObject -Identity "DC=toulouse,DC=local" -Properties ms-DS-MachineAccountQuota'],
   'Set-ADDomain': ['Modifie un attribut du domaine (-Replace @{…})', 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="10"}'],
