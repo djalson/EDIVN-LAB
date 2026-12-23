@@ -96,7 +96,7 @@ const DOM = ['TOULOUSE\\Administrateur', 'Adm!n2026'], ACC = { 'SRV-DC1': DOM, '
   await part('utilman', async () => {
     await begin('sec_utilman'); await screen('PC-02'); const out = async () => { await V('.taskbar .startb').first().click(); await wait(200); await V('.startmenu .ri[title=Alimentation]').click(); await wait(150); await p.getByText('Se déconnecter').last().click(); await V('.logon').first().waitFor(); await wait(300); };
     await out(); await V('.logon').first().click(); await wait(150); await V('.ease').click(); await wait(400); const t = await line('whoami'); chk('le bouton ouvre une invite de commandes SYSTÈME', /autorite nt\\syst/i.test(t), t); await shot('utilman');
-    await lines(['sfc /scannow'], 1200); const u = await lines(['net user Admin /delete', 'net user'], 400); chk('compte Admin supprimé', !/\bAdmin\b(?!istr)/.test(u.slice(u.lastIndexOf('net user'))), u); await V('.easettl button').click(); await wait(200);
+    await line('sfc /scannow', 1); /* tapé pendant que sfc travaille : gardé, puis joué à l'invite suivante */ await line('net user Admin /delete', 1500); const u = await line('net user', 400); chk('frappe en avance : la commande tapée pendant sfc est jouée ensuite', /CBS\.log[\s\S]*>net user Admin \/delete/i.test(u), u); chk('compte Admin supprimé', !/\bAdmin\b(?!istr)/.test(u.slice(u.lastIndexOf('net user'))), u); await V('.easettl button').click(); await wait(200);
     await V('.ease').click(); await wait(300); chk('fichier réparé : le vrai menu d’ergonomie revient', /Narrateur/.test(await p.innerText('body'))); await closed('Ergonomie');
   });
 
