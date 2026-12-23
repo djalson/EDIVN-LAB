@@ -31,7 +31,7 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
    - `BUILD` : ce que la mise en place doit construire. C'est aussi la `fix` de la mise en place.
    - Les étapes sont celles des pannes (`set`, `push`, `del`, `svc`…, liste : `Object.keys(SIM.steps)`).
 2. **Mission de mise en place** : `add({ id: 'xxx_mise_en_place', kind: 'setup', track: 'securisation', par: <secondes>, … })`.
-   - `inject: START` ; `fix: BUILD` ; `probes` : un objectif par ligne du cahier des charges, avec `label` (affiché au débrief). Un objectif = une sonde qui échoue au départ et passe à la fin.
+   - `inject: START` ; `fix: BUILD` ; `probes` : un objectif par ligne du cahier des charges, avec `label` (affiché au débrief). Un objectif = une sonde qui échoue au départ et passe à la fin. Exception : `keep: true` marque une condition vraie au départ et exigée à la fin (chapitre 14 : le groupe Administrateurs du schéma, vide avant et après).
    - `roots` : ce qui distingue une vraie construction d'un raccourci (ex. délégation réelle plutôt que quota relevé).
    - `verify: [...]` + `verifyAll: true` : **toutes** les observations sont exigées (cahier de tests). Sans `verifyAll`, une seule suffit (comportement d'origine).
    - `verifyText` : décrit le cahier de tests **sans donner les commandes de construction**.

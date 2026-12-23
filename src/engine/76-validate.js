@@ -79,7 +79,7 @@ F.validate = function (def, opts) {
          (kind « setup ») part au contraire d'un monde où rien n'est construit : ses objectifs doivent tous être en échec au départ. */
       if (inst.baseSteps) F.runSteps(W, inst.baseSteps);
       let rt;   /* une mise en place n'est évaluée qu'après son injection : les machines de son chapitre n'existent pas encore dans le monde sain */
-      if (def.kind === 'setup') { F.runSteps(W, inst.inject); rt = F.evaluate(W, inst, base); const met = rt.probes.filter(p => p.ok); if (met.length) err('mise en place : objectifs déjà atteints au départ — ' + met.map(p => p.id).join(', ') + tag); }
+      if (def.kind === 'setup') { F.runSteps(W, inst.inject); rt = F.evaluate(W, inst, base); const keep = p => (inst.probes.find(x => x.id === p.id) || {}).keep; const met = rt.probes.filter(p => p.ok && !keep(p)), lost = rt.probes.filter(p => !p.ok && keep(p)); if (met.length) err('mise en place : objectifs déjà atteints au départ — ' + met.map(p => p.id).join(', ') + tag); if (lost.length) err('mise en place : conditions à garder (keep) déjà perdues au départ — ' + lost.map(p => p.id).join(', ') + tag); if (met.length + lost.length === 0 && rt.probes.every(keep)) err('mise en place : aucun objectif à construire' + tag); }
       else if (!(rt = F.evaluate(W, inst, base)).allOk) err((inst.baseSteps ? 'monde de référence « ' + def.base + ' »' : 'monde SAIN') + ' : sondes déjà en échec avant injection — ' + why(rt) + tag);
       ({ W, base, inst } = fresh(combo)); F.runSteps(W, inst.inject); rt = F.evaluate(W, inst, base);
       if (rt.allOk) err('aucun symptôme après injection : aucune sonde ne passe au rouge' + tag);
