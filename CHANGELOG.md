@@ -15,6 +15,25 @@
 ### Tests
 - `tests/lx-debian13.js` et ses relevés (`tests/data/debian13.json`).
 
+## Non publié — chapitre 16, déployer les postes (WDS)
+
+### Nouveau
+- **Chapitre 16, « Déployer les postes »** (parcours Sécurisation) : une mise en place (rôle Services de déploiement Windows sur SRV-WDS, images, fichier de réponses, relais, puis PC-NEUF installé par le réseau et joint au domaine) et 11 pannes : `wds_catalogue`, `wds_unattend_lisible` (vécues), `wds_relais`, `wds_relais_remplace`, `wds_repond`, `wds_option60`, `wds_win11`, `wds_pilote`, `wds_droits`, `wds_jonction`, `wds_mains_libres` (classiques).
+- **Un poste nu, PC-NEUF** : démarrage PXE en UEFI (codes PXE-E12, E16 et E18 calculés depuis l'état du réseau), Windows PE, connexion, choix de l'image, installation, jonction, invite Maj+F10 (`ipconfig`, `type C:\Windows\debug\NetSetup.LOG`…).
+- **Console WDS** (configuration, images de démarrage et d'installation, groupes, pilotes, propriétés du serveur, export) et **Assistant Gestion d'installation** (WSIM, catalogue seulement). Le Gestionnaire de serveur sait ajouter le rôle.
+- Commandes émulées : `wdsutil`, une vingtaine d'applets WDS, `Get-WindowsImage`, `Get-WindowsFeature`, `Copy-Item`, `Remove-DhcpServerv4OptionValue`, `reg query/add/delete`. `dir`, `type` et `cd` acceptent un chemin réseau, avec les droits de partage et NTFS de la session ouverte.
+
+### Modifié
+- `icacls` affiche les droits hérités de toute la chaîne de dossiers parents.
+- `dism` et `bcdedit`, commandes réelles, répondent « non gérée par le simulateur » au lieu de « n'est pas reconnu ».
+- `tests/hints-commands.js` et `tests/cmdhelp.js` essaient aussi les commandes sur le serveur propre à un chapitre.
+
+### Inchangé
+- Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : SRV-WDS et PC-NEUF n'existent que dans les missions du chapitre 16.
+
+### Tests
+- `tests/chantier-16.js`, `tests/ui/chantier-16.js`.
+
 ## Non publié — chapitre 12, deux contrôleurs de domaine
 
 ### Nouveau

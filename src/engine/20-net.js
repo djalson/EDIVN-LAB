@@ -124,7 +124,7 @@ N.l2Endpoints = function (W, d, ifn) {
 N.effCfg = function (d, ifn) {
   const i = d.ifaces[ifn];
   if (!i) return null;
-  if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'printer') {
+  if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'printer' || d.kind === 'bare') {
     if (i.dhcp) {
       const dnsMan = i.dnsManual && i.dnsManual.length ? i.dnsManual : null;
       if (i._lease && !i._lease.conflict) return { ip: i._lease.ip, mask: i._lease.mask, gw: i._lease.gw || '', dns: dnsMan || i._lease.dns || [], suffix: i._lease.suffix || '', mode: 'dhcp', lease: i._lease, server: i._lease.server };
@@ -186,7 +186,7 @@ N.routes = function (W, d) {
   const out = []; const ifs = N.l3up(W, d);
   for (const x of ifs) out.push({ net: U.netAddr(x.ip, x.mask), mask: x.mask, len: U.mask2len(x.mask), iface: x.name, nh: null, ad: 0 });
   // passerelle par défaut des hôtes
-  if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'printer') {
+  if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'printer' || d.kind === 'bare') {
     for (const x of ifs) { const gw = x.cfg && x.cfg.gw; if (gw && U.inNet(gw, x.ip, x.mask)) out.push({ net: '0.0.0.0', mask: '0.0.0.0', len: 0, iface: x.name, nh: gw, ad: 1, def: true }); }
   }
   if (d.kind === 'pf') {

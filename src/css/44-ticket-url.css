@@ -1,2 +1,4 @@
 /* adresses et chemins longs du ticket (chapitre 15 : adresse du collecteur) : coupés au lieu de sortir du panneau */
 .ticket { overflow-wrap: anywhere; }
+/* le gain d'un objectif (« +35 ») ne se coupe pas chiffre par chiffre */
+.pgg > .muted { flex: none; white-space: nowrap; }

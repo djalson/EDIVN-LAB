@@ -1,6 +1,6 @@
 # Chantiers : construire un service, puis le dépanner (chapitres de sécurisation)
 
-Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Écrits : chapitre 12 (deux contrôleurs de domaine), chapitre 13 (le moindre privilège, pilote), chapitre 14 (secrets et comptes de service) et chapitre 15 (voir et prouver).** Les chapitres suivants réutilisent ce qui est décrit ici.
+Mécanique commune des chapitres 12 à 17 (plan : « Nouvelles pannes pour la campagne EDIVN-LAB »). **Écrits : chapitre 12 (deux contrôleurs de domaine), chapitre 13 (le moindre privilège, pilote), chapitre 14 (secrets et comptes de service), chapitre 15 (voir et prouver) et chapitre 16 (déployer les postes, WDS).** Les chapitres suivants réutilisent ce qui est décrit ici.
 
 ## Principe
 
@@ -19,6 +19,8 @@ Le jeu d'origine dépanne un monde déjà sain. Un chantier ajoute une étape av
 | Moteur : ce que le chapitre ajoute au simulateur | `src/engine/36-ad-priv.js`, `src/emu/14-ad-priv-cmd.js`, cmdlets dans `src/emu/13-powershell.js` | état du monde, sondes, commandes |
 
 Chapitre 12 : `src/content/28a-chantier-12.js`, `src/content/31a-chapter-12.js`, `src/engine/37-ad-repl.js` (réplication), `src/emu/15-ad-repl-cmd.js` (repadmin, promotion, applets de réplication).
+
+Chapitre 16 : `src/content/28e-chantier-16.js`, `src/content/31e-chapter-16.js`, `src/engine/38-wds.js` (démarrage réseau, images, déploiement, jonction), `src/emu/16-wds-cmd.js` (wdsutil, applets WDS, Windows PE), `src/ui/69b-wds-console.js` (console WDS, WSIM), `src/ui/69c-bare.js` (écran d'un poste sans système).
 
 L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se charge avant `31-chapters.js` (qui fige `SIM.BASE_FAULT_IDS`), le chapitre (`31b…`) après lui.
 
@@ -155,6 +157,31 @@ Deux chantiers dans une mission : supprimer le mot de passe Administrateur parta
 | `gmsa_admin_domaine` | 3 | vécue | gMSA membre des Admins du domaine |
 
 **Ce qui prouve la réparation.** Le mot de passe se lit avec le compte du technicien (`runas` depuis PC-ADM), puis s'utilise sur le poste (`.\Administrateur`, écran de connexion, élévation ou `runas`). La tâche se prouve par son **dernier résultat à 0**, lu après une exécution postérieure à la correction : l'empreinte de l'état (`TK.sig`) rend caduque une exécution faite avant. Lancer le script à la main ne prouve rien, ce n'est pas le bon compte.
+
+## Chapitre 16 : déployer les postes (WDS)
+
+Mise en place (`wds_mise_en_place`) : installer le rôle sur SRV-WDS, le configurer avec RemoteInstall sur D:, importer l'image de démarrage et l'image d'installation, rattacher un fichier de réponses sans mot de passe, amener la demande des postes jusqu'au serveur (second relais), puis installer PC-NEUF par le réseau jusqu'au domaine.
+
+**Écart voulu avec le compte rendu de TP** : le TP met DHCP et WDS sur la même machine et pose l'option 60. Dans l'infrastructure du jeu ils sont séparés, donc pas d'option 60 et deux `ip helper-address` ; poser l'option 60 est devenu une panne.
+
+| Panne | Niveau | Origine | Ce qu'elle apprend |
+|---|---|---|---|
+| `wds_relais` | 1 | classique | PXE-E16 : le poste a une adresse mais pas d'offre de démarrage ; il faut un relais vers WDS |
+| `wds_repond` | 1 | classique | service arrêté et désactivé, serveur réglé sur « ne pas répondre » ou « clients connus » (3 variantes) |
+| `wds_relais_remplace` | 2 | classique | une interface porte plusieurs relais : en remplacer un coupe le DHCP des postes |
+| `wds_win11` | 2 | classique | le `boot.wim` de Windows 11 refuse d'être client WDS |
+| `wds_droits` | 2 | classique (documentée par Microsoft) | WDS ne montre que les images que le compte saisi peut lire |
+| `wds_catalogue` | 2 | **vécue** (compte rendu WDS) | le `.wim` rangé dans RemoteInstall est incomplet : l'exporter avant WSIM |
+| `wds_option60` | 3 | classique | l'option 60 ne se pose que si DHCP et WDS partagent la machine |
+| `wds_pilote` | 3 | classique | le micrologiciel a son pilote, Windows PE a besoin du sien (`.inf`, bonne architecture) |
+| `wds_jonction` | 3 | classique | `NetSetup.LOG` : 0x52e (mauvais domaine du compte), 0x54b (domaine introuvable) |
+| `wds_unattend_lisible` | 3 | **vécue** (compte rendu WDS) | un mot de passe dans un fichier de réponses est publié par REMINST ; le retirer ne suffit pas, il faut le changer |
+| `wds_mains_libres` | 4 | classique | CVE-2026-0386 : l'installation « mains libres » sert des identifiants sans authentification |
+
+**Pannes écartées**, et pourquoi :
+- 0xc0000001 et réglages TFTP (taille de bloc, fenêtre) : dépendent du micrologiciel et de l'hyperviseur, aucune cause unique à prouver ;
+- démarrage PXE d'une machine virtuelle Hyper-V de génération 1 : le poste du chapitre est en UEFI ;
+- mot de passe laissé dans `C:\Windows\Panther` : le compte rendu et la documentation de Microsoft ne disent pas la même chose (Microsoft indique que les données sensibles y sont effacées). À trancher par une capture avant d'en faire une panne.
 
 ## Limites connues du pilote
 

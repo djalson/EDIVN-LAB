@@ -1,7 +1,7 @@
 /* Les commandes citées dans les indices, solutions et chemins optimaux existent dans le simulateur :
    un indice qui envoie le joueur vers une commande « non gérée » est une impasse (trouvé en jouant : Get-NetConnectionProfile, namei). */
 const SIM = require('./load.js')(); const F = SIM.fault, E = SIM.emu;
-const RX = /\b((?:ipconfig|nslookup|ping|tracert|pathping|netsh|net (?:use|user|start|stop|view|accounts|localgroup|share|time)|gpupdate|gpresult|w32tm|arp|route print|sc (?:query|start|stop|config)|whoami|hostname|nltest|klist|getmac|netstat|nbtstat|icacls|systeminfo|tasklist|sfc|chkdsk|dcdiag|repadmin|netdom|Test-NetConnection|Test-ComputerSecureChannel|Reset-ComputerMachinePassword|Resolve-DnsName|Clear-DnsClientCache|Get-[A-Z]\w+|Set-[A-Z]\w+|Restart-Service|Start-Service|Stop-Service|Unlock-ADAccount|Enable-ADAccount|Add-[A-Z]\w+|New-[A-Z]\w+|Remove-[A-Z]\w+|Invoke-[A-Z]\w+|Search-ADAccount)(?:[ ]+[\/\-]?[\w.\-\\:@*]+){0,4})/g;
+const RX = /\b((?:ipconfig|nslookup|ping|tracert|pathping|netsh|net (?:use|user|start|stop|view|accounts|localgroup|share|time)|gpupdate|gpresult|w32tm|arp|route print|sc (?:query|start|stop|config)|whoami|hostname|nltest|klist|wdsutil|reg (?:query|add|delete)|getmac|netstat|nbtstat|icacls|systeminfo|tasklist|sfc|chkdsk|dcdiag|repadmin|netdom|Test-NetConnection|Test-ComputerSecureChannel|Reset-ComputerMachinePassword|Resolve-DnsName|Clear-DnsClientCache|Get-[A-Z]\w+|Set-[A-Z]\w+|Restart-Service|Start-Service|Stop-Service|Unlock-ADAccount|Enable-ADAccount|Add-[A-Z]\w+|New-[A-Z]\w+|Remove-[A-Z]\w+|Invoke-[A-Z]\w+|Search-ADAccount)(?:[ ]+[\/\-]?[\w.\-\\:@*]+){0,4})/g;
 const seen = {};
 for (const def of SIM.faults) { const i = F.instantiate(def, 7); const txt = [i.solution].concat(i.hints || [], i.optimal || [], i.traps || []).join(' \n '); (txt.match(RX) || []).forEach(c => { c = c.trim().replace(/[.,;:)]+$/, ''); (seen[c] = seen[c] || []).push(def.id); }); }
 /* une panne de chapitre se joue dans le monde de ce chapitre (repadmin n'a de sens qu'avec deux contrôleurs) : ses commandes y sont essayées aussi */
@@ -9,11 +9,13 @@ const worldOf = id => { const d = SIM.faults.find(x => x.id === id); return d.ba
 const W = SIM.buildHealthyWorld({ seed: 1 }); if (SIM.applyCreds) SIM.applyCreds(W);
 const env = new E.Env ? new E.Env(W) : null;
 const mk = (dev, mode) => E.openWinShell(env || { W, touch() {}, obs() {}, advance() {}, act() {} }, dev, { mode, elevated: true, user: 'tssr' });
+/* ... et sur les serveurs propres au chapitre (extraDevices) */
+const extra = k => (SIM.CHAPTERS_EXT.find(c => c.world === k).extraDevices || []).filter(d => envOf(k).W.dev[d].win);
 const envs = {}; const envOf = k => envs[k] || (envs[k] = (() => { const w = SIM.buildHealthyWorld({ seed: 1 }); F.runSteps(w, SIM.WORLDS[k].steps); return new E.Env(w); })());
 let bad = 0;
 for (const c of Object.keys(seen).sort()) {
   let outs = [];
-  for (const k of new Set(seen[c].map(worldOf).filter(Boolean))) for (const mode of ['cmd', 'ps']) { let r; try { r = E.openWinShell(envOf(k), 'SRV-DC1', { mode, elevated: true, user: 'tssr' }).run(c); } catch (e) { outs.push('EXC ' + e.message.slice(0, 50)); continue; } outs.push(/non gér|n’est pas reconnu|not recognized/i.test((r.out || []).map(x => x.t).join(' ')) ? 'KO' : 'ok'); }
+  for (const k of new Set(seen[c].map(worldOf).filter(Boolean))) for (const dev of ['SRV-DC1'].concat(extra(k))) for (const mode of ['cmd', 'ps']) { let r; try { r = E.openWinShell(envOf(k), dev, { mode, elevated: true, user: 'tssr' }).run(c); } catch (e) { outs.push('EXC ' + e.message.slice(0, 50)); continue; } outs.push(/non gér|n’est pas reconnu|not recognized/i.test((r.out || []).map(x => x.t).join(' ')) ? 'KO' : 'ok'); }
   for (const [dev, mode] of [['PC-ADM', 'cmd'], ['PC-ADM', 'ps'], ['SRV-DC1', 'ps'], ['SRV-DC1', 'cmd']]) { let r; try { r = mk(dev, mode).run(c); } catch (e) { outs.push('EXC ' + e.message.slice(0, 50)); continue; } const t = (r.out || []).map(x => x.t).join(' '); outs.push(/non gér|n’est pas reconnu|not recognized|introuvable\. Vérifiez/.test(t) ? 'KO' : 'ok'); }
   if (outs.every(o => o !== 'ok')) { bad++; console.log(c.padEnd(52), outs.join(','), '←', [...new Set(seen[c])].slice(0, 4).join(',')); }
 }

@@ -14,8 +14,8 @@ U.av('win-fr-syntax-errors', 'Messages d’erreur cmd.exe en français : « n’
 
 /* ------------------------------------------------------------------ utilitaires hôte */
 const lc = s => String(s).toLowerCase();
-const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk',
-  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start', 'rsop', 'secpol'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
+const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk', 'dism',
+  'winver', 'where', 'tree', 'attrib', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start', 'rsop', 'secpol'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
 E.REAL_CMD_UNSUPPORTED = REAL_CMD_UNSUPPORTED;
 W_.fqdn = d => (d.win && d.win.domain ? d.name.toLowerCase() + '.' + d.win.domain.toLowerCase() : d.name);
 W_.sessionUser = d => (d._rt.session && d._rt.session.user) || d.user || null;
@@ -468,15 +468,17 @@ C.more = (s, a, o, r) => {
   const words = a.filter(x => !/^\//.test(x)); if (!words.length || a.length !== words.length) { notHandled(o, r, 'more sans fichier ou avec une option'); return; }
   words.forEach(f => { const lines = fileLines(s, f, o, r, 'more'); if (lines) lines.forEach(t => o.l(t)); });
 };
+/* un chemin réseau n'a pas de lettre : dir nomme alors le partage */
+const volOf = p => (p.indexOf('\\\\') === 0 ? p.split('\\').slice(0, 4).join('\\') : p[0]);
 C.dir = (s, a, o, r) => {
   const args = a.filter(x => !/^\//.test(x)); const bare = a.some(x => /^\/b$/i.test(x));
   const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p);
-  if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + p[0] + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
+  if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
   if (!(W_.localRights(s.W, s.d, node.name) & 1)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   const dirs = [...node.dirs].sort((x, y) => x.localeCompare(y)); const files = [...node.files.keys()].sort((x, y) => x.localeCompare(y));
   if (bare) { dirs.concat(files).forEach(x => o.l(x)); return; }
   const dt = s.W.nowOf(s.d.id);
-  o.l(' Le volume dans le lecteur ' + p[0] + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
+  o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
   o.blank(); o.l(' Répertoire de ' + node.name); o.blank();
   const fmtDate = x => E.frDate(x) + '  ' + U.pad2(x.getUTCHours()) + ':' + U.pad2(x.getUTCMinutes());
   o.l(fmtDate(dt) + '    <DIR>          .'); if (node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');

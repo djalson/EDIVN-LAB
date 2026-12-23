@@ -112,7 +112,7 @@ K.confirm('remove-aduser', { force: false, plan: (ctx, P) => {
 
 /* ------------------------------------------------------------------ installation du rôle et promotion */
 U.av('ps-install-feature', 'Install-WindowsFeature : colonnes Success / Restart Needed / Exit Code / Feature Result d’après la documentation ; noms français des fonctionnalités installées reconstitués.');
-const featErr = (ctx, n) => ({ err: K.psError(ctx.name, U.av('ps-install-feature-unknown', 'Le simulateur n’installe que le rôle AD-Domain-Services (avec ses outils). Fonctionnalité demandée : ' + n + '.'), 'InvalidArgument: (' + n + ':Object) [Install-WindowsFeature], Exception', 'NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) });
+const featErr = (ctx, n) => ({ err: K.psError(ctx.name, U.av('ps-install-feature-unknown', 'Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : ' + n + '.'), 'InvalidArgument: (' + n + ':Object) [Install-WindowsFeature], Exception', 'NameDoesNotExist,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) });
 K.def('Install-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw: ['includemanagementtools', 'includeallsubfeature', 'restart', 'confirm'] }, (ctx, P) => {
   const d = ctx.d; const names = K.listOf(P.name).map(String); if (!names.length) return K.badArg(ctx, 'le paramètre -Name est obligatoire');
   /* module ServerManager : absent d'un poste client sans les outils d'administration */
@@ -120,6 +120,7 @@ K.def('Install-WindowsFeature', { p: ['name', 'computername'], pos: ['name'], sw
   if (!/server/i.test(d.os || '')) return { err: K.psError(ctx.name, U.av('ps-install-feature-client', 'Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client.'), 'DeviceError: (localhost:String) [Install-WindowsFeature], Exception', 'WindowsServer_NotSupported_ClientSKU,Microsoft.Windows.ServerManager.Commands.AddWindowsFeatureCommand', ctx.text) };
   if (P.computername && lc(P.computername) !== lc(d.name)) return K.badArg(ctx, 'le simulateur n’installe un rôle que sur la machine de la console (sans -ComputerName)');
   if (!ctx.s.elevated) return { err: K.psError(ctx.name, 'Accès refusé', 'PermissionDenied: (localhost:String) [Install-WindowsFeature], Exception', 'DISMAPI_Error__Failed_To_Enable_Updates', ctx.text) };
+  const other = names.length === 1 && W_.features && W_.features[lc(names[0])]; if (other) return other(ctx, P);   /* rôle ajouté par un autre chapitre (src/emu/16-wds-cmd.js) */
   const bad = names.find(n => lc(n) !== 'ad-domain-services'); if (bad) return featErr(ctx, bad);
   const had = !!(d.win.features && d.win.features['AD-Domain-Services']) || !!d.win.ad; const tools = !!P.includemanagementtools;
   if (!had) { d.win.features = Object.assign({}, d.win.features, { 'AD-Domain-Services': true }); ctx.s.env.advance(90); ctx.s.env.touch('feature'); }

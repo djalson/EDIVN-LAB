@@ -137,6 +137,7 @@ P.buildIcons = function () {
   this.icons.append(ic('Ce PC', 'monitor', () => this.open('explorer', 'thispc')), ic('Corbeille', 'trash', () => this.open('explorer', 'recycle')));
   /* raccourcis d'un poste d'entreprise : le navigateur et l'invite de commandes à portée de double-clic */
   if (UI.apps.browser) this.icons.append(ic('Navigateur', 'globe', () => this.open('browser')));
+  if (this.d.win.adk && UI.apps.wsim) this.icons.append(ic('WSIM', 'gear', () => this.open('wsim')));
   if (UI.apps.cmd) this.icons.append(ic('Invite de commandes', 'terminal', () => this.open('cmd')));
 };
 
@@ -198,6 +199,7 @@ P.openStart = function (focusSearch) {
   if (this.d.vpn) items.push(['openvpn', 'vpn', 'OpenVPN GUI']);
   if (this.d.sshPub) items.push(['putty', 'terminal', 'PuTTY']);
   const admin = [['servermgr', 'server', 'Gestionnaire de serveur'], ['aduc', 'users', 'Utilisateurs et ordinateurs Active Directory'], ['gpmc', 'shield', 'Gestion de stratégie de groupe'], ['domain', 'network', 'Domaines et approbations Active Directory'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['dhcp', 'network', 'DHCP'], ['dns', 'globe', 'DNS'], ['iis', 'globe', 'Gestionnaire des services Internet (IIS)'], ['taskschd', 'clock', 'Planificateur de tâches'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['compmgmt', 'gear', 'Gestion de l’ordinateur']];
+  if (this.server && this.d.win.svc.WDSServer) admin.push(['wds', 'server', 'Services de déploiement Windows']); if (this.d.win.adk) admin.push(['wsim', 'gear', 'Assistant Gestion d’installation (WSIM)']);
   const kept = items.filter(x => UI.apps[x[0]]); const adm = this.server ? admin.filter(x => UI.apps[x[0]]) : [];
   const list = h('div.slist');
   const search = h('input.w10in', { placeholder: 'Taper ici pour rechercher', style: { margin: '0 14px 6px', width: 'calc(100% - 28px)' } });

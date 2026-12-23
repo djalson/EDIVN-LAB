@@ -10,20 +10,21 @@
 'use strict';
 const SIM = g.SIM, UI = SIM.ui, h = UI.h;
 
-/* sites : zones, noeuds (id, x, y, type, libellé secondaire) et liaisons nominales */
+/* sites : zones (only : dessinée seulement si cet équipement est là), noeuds (id, x, y, type, libellé secondaire) et liaisons nominales */
 const SITES = {
   toulouse: {
     label: 'Toulouse', w: 1180, h: 650,
-    zones: [{ x: 30, y: 10, w: 640, h: 120, t: 'Périmètre' }, { x: 30, y: 250, w: 580, h: 130, t: 'Salle serveurs' }, { x: 640, y: 250, w: 450, h: 130, t: 'Étage — commutateurs d’accès' }, { x: 520, y: 420, w: 640, h: 160, t: 'Bureaux' }, { x: 700, y: 10, w: 390, h: 120, t: 'DMZ' }],
+    zones: [{ x: 30, y: 10, w: 640, h: 120, t: 'Périmètre' }, { x: 30, y: 250, w: 580, h: 130, t: 'Salle serveurs' }, { x: 640, y: 250, w: 450, h: 130, t: 'Étage — commutateurs d’accès' }, { x: 520, y: 420, w: 640, h: 160, t: 'Bureaux' }, { x: 700, y: 10, w: 390, h: 120, t: 'DMZ' },
+      { x: 385, y: 420, w: 128, h: 160, t: 'Atelier', only: 'PC-NEUF' }],
     nodes: [
       ['ISP', 60, 30, 'cloud', 'Internet (FAI)'], ['pfsense-tls', 360, 30, 'firewall', 'Pare-feu pfSense'],
       ['SW-DMZ', 740, 30, 'switch', 'Commutateur DMZ'], ['SRV-WEB', 940, 30, 'linux', 'Serveur web (DMZ)'],
       ['SW-T1', 360, 170, 'switch', 'Cœur de réseau (L3)'],
-      ['SRV-DC1', 70, 275, 'server', 'Contrôleur de domaine'], ['SRV-FIC', 230, 275, 'server', 'Serveur de fichiers / web'], ['SRV-LNX', 400, 275, 'linux', 'Serveur Debian'], ['SRV-DC3', 505, 275, 'server', 'Second contrôleur'],
+      ['SRV-DC1', 70, 275, 'server', 'Contrôleur de domaine'], ['SRV-FIC', 230, 275, 'server', 'Serveur de fichiers / web'], ['SRV-LNX', 400, 275, 'linux', 'Serveur Debian'], ['SRV-DC3', 505, 275, 'server', 'Second contrôleur'], ['SRV-WDS', 505, 275, 'server', 'Déploiement'],
       ['SW-T2', 690, 275, 'switch', 'Étage 1'], ['SW-T3', 930, 275, 'switch', 'Étage 2'],
-      ['PC-ADM', 550, 460, 'pc', 'Administration'], ['PATCH-T', 690, 460, 'patch', 'Prises murales / baie'], ['PC-01', 810, 460, 'pc', 'Poste T-114'], ['PC-02', 930, 460, 'pc', 'Poste RH'], ['IMP-T1', 1040, 460, 'printer', 'Imprimante']
+      ['PC-ADM', 550, 460, 'pc', 'Administration'], ['PATCH-T', 690, 460, 'patch', 'Prises murales / baie'], ['PC-01', 810, 460, 'pc', 'Poste T-114'], ['PC-NEUF', 400, 460, 'pc', 'Atelier, prise T-115'], ['PC-02', 930, 460, 'pc', 'Poste RH'], ['IMP-T1', 1040, 460, 'printer', 'Imprimante']
     ],
-    links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SRV-DC3'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
+    links: [['ISP', 'pfsense-tls'], ['pfsense-tls', 'SW-DMZ'], ['SW-DMZ', 'SRV-WEB'], ['pfsense-tls', 'SW-T1'], ['SW-T1', 'SRV-DC1'], ['SW-T1', 'SRV-FIC'], ['SW-T1', 'SRV-LNX'], ['SW-T1', 'SRV-DC3'], ['SW-T1', 'SRV-WDS'], ['SW-T1', 'SW-T2'], ['SW-T2', 'SW-T3'], ['SW-T2', 'PATCH-T'], ['PATCH-T', 'PC-01'], ['SW-T2', 'PC-NEUF'], ['SW-T2', 'PC-ADM'], ['SW-T3', 'PC-02'], ['SW-T3', 'IMP-T1']]
   },
   bordeaux: {
     label: 'Bordeaux', w: 900, h: 590,
@@ -60,7 +61,7 @@ UI.SITES = SITES;
 /* place de la maquette 3D de chaque site : une zone sans équipement, liaison ni libellé */
 const ART_AT = { toulouse: { x: 90, y: 396, w: 336 }, bordeaux: { x: 556, y: 36, w: 292 }, ramonville: { x: 560, y: 16, w: 286 }, labege: { x: 318, y: 128, w: 232 }, colomiers: { x: 288, y: 212, w: 236 }, exterieur: { x: 56, y: 186, w: 262 } };
 /* équipements qui n'existent que dans le monde d'un chapitre : absents de la carte partout ailleurs */
-const OPTIONAL = { 'SRV-DC3': true };
+const OPTIONAL = { 'SRV-DC3': true, 'SRV-WDS': true, 'PC-NEUF': true };
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 
 function MapView(run, onOpen) {
@@ -86,7 +87,7 @@ MapView.prototype.phoneView = function (id) {
     };
     if (flat) { list.append(h('div.mapscope', 'Contrat « Sans plan » : la topologie n’est pas affichée.')); nodes.slice().sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(n => list.append(card(n))); return; }
     const left = nodes.slice(); const inZ = (z, n) => n[1] + 56 >= z.x && n[1] + 56 <= z.x + z.w && n[2] + 26 >= z.y && n[2] + 26 <= z.y + z.h;
-    const groups = S.zones.map(z => ({ t: z.t, n: nodes.filter(n => inZ(z, n)) })); groups.forEach(gp => gp.n.forEach(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); }));
+    const groups = S.zones.filter(z => !z.only || vis(z.only)).map(z => ({ t: z.t, n: nodes.filter(n => inZ(z, n)) })); groups.forEach(gp => gp.n.forEach(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); }));
     if (left.length) groups.splice(1, 0, { t: 'Cœur de réseau', n: left });
     groups.filter(gp => gp.n.length).forEach(gp => list.append(h('h3.pzone', gp.t), ...gp.n.map(card)));
     if (scope && S.nodes.length > nodes.length) list.append(h('div.mapscope', UI.icon('network', 14), ' Chapitre ' + run.scope.n + ' : tu vois ton périmètre d’intervention.'));
@@ -108,7 +109,7 @@ MapView.prototype.schemaView = function (id) {
   /* cadrage : en campagne la carte se resserre sur ce qui est visible (ox, oy : décalage ; MW, MH : taille utile) */
   let ox = 0, oy = 0, MW = S.w, MH = S.h;
   if (scope) {
-    const zs = S.zones.filter(inZone), ns = S.nodes.filter(n => vis(n[0])); const pad = 30;
+    const zs = S.zones.filter(z => (!z.only || vis(z.only)) && inZone(z)), ns = S.nodes.filter(n => vis(n[0])); const pad = 30;
     const x0 = Math.min.apply(null, zs.map(z => z.x).concat(ns.map(n => n[1]))), y0 = Math.min.apply(null, zs.map(z => z.y).concat(ns.map(n => n[2])));
     const x1 = Math.max.apply(null, zs.map(z => z.x + z.w).concat(ns.map(n => n[1] + 130))), y1 = Math.max.apply(null, zs.map(z => z.y + z.h).concat(ns.map(n => n[2] + 90)));
     if (isFinite(x0) && isFinite(y0)) { ox = x0 - pad; oy = y0 - pad; MW = Math.max(520, x1 - x0 + 2 * pad); MH = Math.max(300, y1 - y0 + 2 * pad); }
@@ -117,7 +118,7 @@ MapView.prototype.schemaView = function (id) {
   const flat = !!(UI.rewards && UI.rewards.has(run.m, 'nomap')); const flatPos = {};
   if (flat) { const ns = S.nodes.filter(n => vis(n[0])).map(n => n[0]).sort(); ns.forEach((id, i) => { flatPos[id] = [30 + (i % 5) * 150, 30 + Math.floor(i / 5) * 110]; }); ox = 0; oy = 0; MW = 800; MH = Math.max(300, 60 + Math.ceil(ns.length / 5) * 110); }
   inner.style.width = MW + 'px'; inner.style.height = MH + 'px';
-  S.zones.filter(z => !flat && (!scope || inZone(z))).forEach(z => inner.append(h('div.zone', { style: { left: (z.x - ox) + 'px', top: (z.y - oy) + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.t)));
+  S.zones.filter(z => !flat && (!z.only || vis(z.only)) && (!scope || inZone(z))).forEach(z => inner.append(h('div.zone', { style: { left: (z.x - ox) + 'px', top: (z.y - oy) + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.t)));
   /* maquette du site, dans un coin libre de la carte (décor seul, jamais un état du réseau) ; absente si le périmètre resserré ne la contient pas */
   const A = ART_AT[id], ah = A ? A.w * 0.75 : 0;
   if (A && !flat && A.x >= ox && A.y >= oy && A.x + A.w <= ox + MW && A.y + ah <= oy + MH) { const im = UI.artImg('site_' + id, '.siteart'); if (im) { im.style.left = (A.x - ox) + 'px'; im.style.top = (A.y - oy) + 'px'; im.style.width = A.w + 'px'; inner.append(im); } }
@@ -176,6 +177,7 @@ MapView.prototype.popup = function (nid, type, nodeEl, inner, sub) {
   if (type === 'patch') items.push(btn('Ouvrir la baie de brassage', () => self.onOpen(nid, 'patch')));
   else if (nid === 'ISP') items.push(h('div.muted', 'Réseau de l’opérateur : hors périmètre d’intervention.'));
   else if (dev && dev.kind === 'win') { items.push(btn(dev.win.server || /Server/i.test(dev.os || '') ? 'Ouvrir la session (écran du serveur)' : 'Utiliser le poste (écran)', () => self.onOpen(nid, 'main'))); items.push(btn('Poste physique (arrière, câbles, alimentation)', () => self.onOpen(nid, 'rig'))); }
+  else if (dev && dev.kind === 'bare') { items.push(btn('Allumer et regarder l’écran', () => self.onOpen(nid, 'main'))); items.push(btn('Poste physique (arrière, câbles, alimentation)', () => self.onOpen(nid, 'rig'))); }
   else if (dev && dev.kind === 'linux') { items.push(btn('Console (écran / clavier)', () => self.onOpen(nid, 'main'))); items.push(btn('Alimentation et câblage', () => self.onOpen(nid, 'rig'))); }
   else if (dev && (dev.kind === 'ios-sw' || dev.kind === 'ios-rt')) { items.push(btn('Brancher le câble console', () => self.onOpen(nid, 'main'))); items.push(btn('Voyants, câbles et alimentation', () => self.onOpen(nid, 'rig'))); }
   else if (dev && dev.kind === 'pf') { items.push(btn('Console de la VM (menu pfSense)', () => self.onOpen(nid, 'main'))); items.push(btn('Alimentation et câblage', () => self.onOpen(nid, 'rig'))); }
