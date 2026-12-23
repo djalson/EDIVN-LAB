@@ -100,7 +100,7 @@ w.ipBox = function (value, o) {
 w.sep = () => h('div.hsep');
 
 /* ------------------------------------------------------------------ liste à colonnes */
-/* o : { columns:[{key,label,w,align,sort:'str'|'num'|fn,fmt(row),icon(row)}], rows, key(row), onSelect(row), onOpen(row), onContext(row,ev), multi, empty, rowClass(row), noHeader } */
+/* o : { columns:[{key,label,w,align,sort:'str'|'num'|fn,fmt(row),icon(row)}], rows, key(row), onSelect(row), onOpen(row), onContext(row,ev), multi, empty, rowClass(row), noHeader, group(row) } — group : intertitre, les lignes d'un même groupe restent ensemble dans l'ordre de `rows` */
 w.listView = function (o) {
   const el = h('div.lv' + (o.noHeader ? '.nohead' : '')); const head = h('div.lvh'); const bodyEl = h('div.lvb', { tabindex: 0 });
   el.append(head, bodyEl); let rows = o.rows || []; let sorted = o.sort ? { key: o.sort.key, dir: o.sort.dir || 1 } : null; let sel = new Set(); let view = []; let anchor = null;
@@ -118,8 +118,11 @@ w.listView = function (o) {
   const drawBody = () => {
     UI.clear(bodyEl);
     view = rows.slice(); if (sorted) { const c = cols.find(x => x.key === sorted.key); if (c) view.sort((a, b) => sorted.dir * cmp(a, b, c)); }
+    if (o.group) { const gs = []; rows.forEach(r => { const g0 = o.group(r); if (gs.indexOf(g0) < 0) gs.push(g0); }); view = [].concat(...gs.map(g0 => view.filter(r => o.group(r) === g0))); }
+    let grp;
     if (!view.length) bodyEl.append(h('div.lvempty', o.empty || 'Aucun élément à afficher dans cette vue.'));
     view.forEach((r, i) => {
+      const g1 = o.group && o.group(r); if (g1 && g1 !== grp) bodyEl.append(h('div.lvg', g1 + ' (' + view.filter(x => o.group(x) === g1).length + ')')); grp = g1;
       const k = keyOf(r, i); const row = h('div.lvr' + (sel.has(k) ? '.sel' : '') + (o.rowClass && o.rowClass(r) ? '.' + o.rowClass(r) : ''), { 'data-k': k },
         cols.map(c => h('div.lvd', { style: { width: c.w + 'px', textAlign: c.align || 'left' } }, c.icon && c.icon(r) ? UI.icon(c.icon(r), 16) : null, h('span', c.fmt ? c.fmt(r) : (r[c.key] === undefined || r[c.key] === null ? '' : String(r[c.key]))))));
       row.addEventListener('click', e => {
@@ -139,7 +142,7 @@ w.listView = function (o) {
   bodyEl.addEventListener('contextmenu', e => { if (e.target === bodyEl || e.target.classList.contains('lvempty')) { e.preventDefault(); if (o.onContextEmpty) o.onContextEmpty(e); } });
   bodyEl.addEventListener('keydown', e => {
     if (!view.length) return; const cur = view.findIndex((r, i) => sel.has(keyOf(r, i)));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = Math.max(0, Math.min(view.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1))); sel = new Set([keyOf(view[n], n)]); anchor = keyOf(view[n], n); paintSel(); const rr = bodyEl.children[n]; if (rr && rr.scrollIntoView) rr.scrollIntoView({ block: 'nearest' }); if (o.onSelect) o.onSelect(w1()); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = Math.max(0, Math.min(view.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1))); sel = new Set([keyOf(view[n], n)]); anchor = keyOf(view[n], n); paintSel(); const rr = bodyEl.querySelectorAll('.lvr')[n]; if (rr && rr.scrollIntoView) rr.scrollIntoView({ block: 'nearest' }); if (o.onSelect) o.onSelect(w1()); }
     else if (e.key === 'Enter' && cur >= 0 && o.onOpen) o.onOpen(view[cur]);
     else if (e.key === 'Delete' && cur >= 0 && o.onDelete) o.onDelete(view[cur]);
     else if (e.key === 'F5' && o.onRefresh) { e.preventDefault(); o.onRefresh(); }

@@ -6,8 +6,9 @@
 .desk .explorer .addr .nav { width: 26px; height: 24px; border: 0; background: transparent; cursor: default; font-size: 14px; } .desk .explorer .addr .nav:hover:not(:disabled) { background: #e5f1fb; } .desk .explorer .addr .nav:disabled { opacity: .35; }
 .desk .expbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px 6px; background: #fff; border-bottom: 1px solid #e0e0e0; }
 .desk .expbar .tbb { background: transparent; border: 0; padding: 4px 10px; font: 12px var(--font); color: #111; cursor: default; } .desk .expbar .tbb:hover:not(:disabled) { background: #e5f1fb; } .desk .expbar .tbb:disabled { color: #9a9a9a; }
+.desk .expnote { padding: 8px 12px; background: #fdf6d8; border-bottom: 1px solid #e6d79a; color: #4a3f12; line-height: 1.45; }
 .desk .expbody { flex: 1 1 auto; min-height: 0; display: flex; } .desk .expbody > .lv { flex: 1; }
-.desk .expnav { width: 190px; border-right: 1px solid #e0e0e0; overflow: auto; background: #fff; } .desk .expmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.desk .expnav { width: 232px; max-width: 45%; border-right: 1px solid #e0e0e0; overflow: auto; background: #fff; } .desk .expmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .desk .expstat { padding: 3px 10px; background: #f3f3f3; border-top: 1px solid #d8d8d8; font-size: 11.5px; color: #333; }
 .desk .cmplist { height: 170px; overflow: auto; border: 1px solid #aaa; background: #fff; } .desk .cmpi { display: flex; align-items: center; gap: 6px; padding: 2px 6px; } .desk .cmpi.sel { background: #cce8ff; } .desk .cmpdesc { border: 1px solid #aaa; background: #f6f6f6; padding: 8px; min-height: 80px; } .desk .cmpnic { border: 1px solid #aaa; padding: 4px 8px; display: flex; gap: 8px; align-items: center; background: #f6f6f6; }
 .desk .notepad textarea { width: 100%; height: 100%; border: 0; outline: 0; resize: none; padding: 2px 4px; font: 14px Consolas, 'Cascadia Mono', var(--mono); white-space: pre; overflow: auto; background: #fff; color: #000; }

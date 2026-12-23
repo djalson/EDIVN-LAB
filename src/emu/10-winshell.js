@@ -117,7 +117,7 @@ W_.fileMeta = (d, p) => { const m = (d._rt.fileMeta || {})[lc(p)]; const o = {};
 /* un dossier garde sa date : celle de sa création en cours de partie, sinon une date fixe d'avant l'incident */
 /* un dossier nommé par sa date (sauvegarde 20261026) porte cette date */
 const dayName = p => { const m = /\\(20\d\d)(\d\d)(\d\d)$/.exec(p); return m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], 22, 0)) : null; };
-W_.dirDate = (W, d, p) => W_.fileMeta(d, p).date || dayName(p) || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600));
+W_.dirDate = (W, d, q) => { const p = W_.netPath(d, q) || q; return W_.fileMeta(d, p).date || dayName(p) || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600)); };
 /* fichier écrit en cours de partie : la date de sa dernière écriture, qui ne bouge plus tant que le contenu ne change pas */
 const memDate = (W, d, p, text) => { const s = d._rt.fileSeen = d._rt.fileSeen || {}; const k = lc(p); if (!s[k] || s[k].text !== text) s[k] = { text, t: W.now().getTime() }; return new Date(s[k].t); };
 W_.stampNew = (W, d, p) => { d._rt.fileMeta = d._rt.fileMeta || {}; d._rt.fileMeta[lc(p)] = { t: W.now().getTime() }; };
@@ -491,20 +491,22 @@ W_.dirMatch = function (W, d, p) {
 C.dir = (s, a, o, r) => {
   const args = a.filter(x => !/^\//.test(x)); const bare = a.some(x => /^\/b$/i.test(x));
   const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p) || W_.dirMatch(s.W, s.d, p);
+  if (/^[A-Za-z]:/.test(p) && !W_.netPath(s.d, p) && W_.volumes(s.d).indexOf(p.slice(0, 2).toUpperCase()) < 0) { o.l('Le chemin d’accès spécifié est introuvable.', 'e'); r.ok = false; return; }   /* lettre qui ne désigne aucun lecteur */
+  const root = p.length === 3 && !W_.netPath(s.d, p);   /* la racine d'un disque n'a ni « . » ni « .. » ; celle d'un lecteur réseau les a */
   if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
   if (!(W_.localRights(s.W, s.d, node.name) & 1)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   const dirs = [...node.dirs].sort((x, y) => x.localeCompare(y)); const files = [...node.files.keys()].sort((x, y) => x.localeCompare(y));
   if (bare) { dirs.concat(files).forEach(x => o.l(x)); return; }
   const dt = s.W.nowOf(s.d.id);
   o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
-  o.blank(); o.l(' Répertoire de ' + node.name); o.blank();
+  o.blank(); o.l(' Répertoire de ' + node.name + (node.name.length === 2 ? '\\' : '')); o.blank();
   const fmtDate = x => E.frDate(x) + '  ' + U.pad2(x.getUTCHours()) + ':' + U.pad2(x.getUTCMinutes());
-  if (!node.some) o.l(fmtDate(dt) + '    <DIR>          .'); if (!node.some && node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
+  if (!node.some && !root) o.l(fmtDate(dt) + '    <DIR>          .'); if (!node.some && !root) o.l(fmtDate(dt) + '    <DIR>          ..');
   dirs.forEach(x => o.l(fmtDate(W_.dirDate(s.W, s.d, node.name.replace(/\\$/, '') + '\\' + x)) + '    <DIR>          ' + x));
   let total = 0;
   files.forEach(x => { const f = node.files.get(x); total += f.size; o.l(fmtDate(f.date) + ' ' + E.padL(f.size.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' ' + x); });
   o.l(E.padL(files.length, 16) + ' fichier(s) ' + E.padL(total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' octets');
-  o.l(E.padL(dirs.length + (node.some ? 0 : node.name.length > 3 ? 2 : 1), 16) + ' Rép(s)  ' + E.padL('21 474 836 480', 15) + ' octets libres');
+  o.l(E.padL(dirs.length + (node.some || root ? 0 : 2), 16) + ' Rép(s)  ' + E.padL('21 474 836 480', 15) + ' octets libres');
 };
 C.mkdir = C.md = (s, a, o, r) => {
   const p = W_.normPath(s.cwd, a[0] || ''); const dp = p.slice(0, p.lastIndexOf('\\')) || p.slice(0, 3);

@@ -7,6 +7,7 @@
 'use strict';
 const SIM = g.SIM, U = SIM.U, UI = SIM.ui, E = SIM.emu, N = SIM.net, AD = SIM.ad, WIN = SIM.win, h = UI.h, W_ = E.win;
 SIM.AVREG['explorer-ui'] = 'Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture.';
+SIM.AVREG['explorer-drives'] = 'Lecteurs réseau dans l’Explorateur : nom « partage (\\\\serveur) (X:) » et croix rouge quand le serveur ne répond pas, conformes à Windows 10 ; le type « Lecteur réseau déconnecté » et le texte français de la boîte « Restauration des connexions réseau » sont reconstitués, à vérifier par capture.';
 SIM.AVREG['notepad-ui'] = 'Bloc-notes : menus, boîte « Ouvrir » simplifiée, message d’échec d’enregistrement dans un dossier protégé reconstitués ; à vérifier par capture.';
 SIM.AVREG['datetime-ui'] = 'Date et heure : fenêtre simplifiée (heure automatique, modification manuelle, synchronisation) ; libellés à vérifier.';
 const lc = s => String(s).toLowerCase();
@@ -20,6 +21,7 @@ const typeOf = n => { const m = n.match(/\.([A-Za-z0-9]+)$/); if (!m) return 'Fi
 /* retourne { dev, path, unc, node } ou { err:{kind,title,text,code}, } */
 function locate(desk, input) {
   const W = desk.W, d = desk.d; let raw = String(input || '').trim().replace(/\//g, '\\'); if (!raw) return { err: { kind: 'bad' } };
+  const mp = W_.mapped(d, raw); if (mp) { const r = locate(desk, mp); if (r.err) return { err: Object.assign(r.err, { letter: raw.slice(0, 2).toUpperCase(), unc: mp }) }; r.shown = raw.slice(0, 2).toUpperCase(); return r; }   /* lecteur réseau : S:\Factures */
   if (/^\\\\/.test(raw)) {
     const m = raw.match(/^\\\\([^\\]+)(?:\\([^\\]+)(?:\\(.*))?)?$/);
     if (!m) return { err: { kind: 'name', title: raw, code: '0x80070035' } };
@@ -51,6 +53,7 @@ function locate(desk, input) {
 const ERRTXT = (e) => {
   if (e.kind === 'denied') return { title: 'Accès réseau', text: e.title + ' n’est pas accessible. Vous n’avez peut-être pas l’autorisation d’utiliser cette ressource réseau. Contactez l’administrateur de ce serveur pour savoir si vous avez des autorisations d’accès.\n\nAccès refusé.' };
   if (e.kind === 'cred') return { title: 'Erreur de connexion réseau', text: 'Impossible de se connecter à ' + e.title + '. Le nom d’utilisateur ou le mot de passe est incorrect.' };
+  if (e.kind === 'name' && e.letter) return { title: 'Restauration des connexions réseau', text: 'Une erreur s’est produite lors de la reconnexion de ' + e.letter + ' à ' + e.unc.split('\\').slice(0, 4).join('\\') + '\nRéseau Microsoft Windows : ' + (e.code === '0x80070043' ? 'Le nom réseau est introuvable.' : 'Le chemin réseau est introuvable.') + '\n\nCette connexion n’a pas été restaurée.' };
   if (e.kind === 'name') return { title: 'Accès réseau', text: 'Windows ne peut pas accéder à ' + e.title + '\nVérifiez l’orthographe du nom. Sinon, il se peut qu’il y ait un problème de réseau. Pour essayer d’identifier et de résoudre les problèmes de réseau, cliquez sur Diagnostiquer.\n\nCode d’erreur : ' + e.code + '\n' + (e.code === '0x80070043' ? 'Le nom réseau est introuvable.' : e.code === '0x80070002' ? 'Le fichier spécifié est introuvable.' : 'Le chemin réseau est introuvable.') };
   if (e.kind === 'path') return { title: 'Explorateur de fichiers', text: 'Windows ne trouve pas « ' + e.title + ' ». Vérifiez l’orthographe et réessayez.' };
   return { title: 'Explorateur de fichiers', text: 'Chemin non valide.' };
@@ -58,7 +61,7 @@ const ERRTXT = (e) => {
 
 /* chemin affiché (local ou UNC) → { dev, path, share? } côté serveur, ou null */
 UI.resolvePath = function (desk, p) {
-  const W = desk.W, d = desk.d;
+  const W = desk.W, d = desk.d; p = W_.mapped(d, p) || p;
   if (p.indexOf('\\\\') === 0) {
     const m = p.match(/^\\\\([^\\]+)\\([^\\]+)(?:\\(.*))?$/); if (!m) return null;
     const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); if (!rs.ok) return null;
@@ -86,13 +89,17 @@ UI.app('explorer', {
     const VOL = { 'C:': 'Disque local (C:)', 'D:': 'Données (D:)', 'E:': 'Sauvegardes (E:)' }; const volumes = () => W_.volumes(d).map(l => ({ l, name: VOL[l] }));
     const nodes = () => {
       const kids = (p) => W_.userDirs.map(n => ({ key: p + '\\' + n, label: n, icon: 'folder', path: p + '\\' + n }));
-      const maps = W_.driveMaps ? W_.driveMaps(d) : [];
       return [
         { key: 'quick', label: 'Accès rapide', icon: 'home', expanded: true, children: ['Bureau', 'Téléchargements', 'Documents', 'Images'].map(n => ({ key: 'q:' + n, label: n, icon: 'folder', path: home + '\\' + n })) },
-        { key: 'thispc', label: 'Ce PC', icon: 'monitor', expanded: true, path: 'thispc', children: kids(home).map(k => Object.assign(k, { key: 'pc:' + k.key })).concat(volumes().map(v => ({ key: v.l, label: v.name, icon: 'folder', path: v.l + '\\' }))) },
-        { key: 'net', label: 'Réseau', icon: 'network', path: 'network' }
-      ].concat(maps.length ? [] : []);
+        { key: 'thispc', label: 'Ce PC', icon: 'monitor', expanded: true, path: 'thispc', children: kids(home).map(k => Object.assign(k, { key: 'pc:' + k.key })).concat(volumes().map(v => ({ key: v.l, label: v.name, icon: 'disk', path: v.l + '\\' })), drives().map(m => ({ key: m.letter, label: m.name, icon: m.on ? 'netdisk' : 'netdiskoff', path: m.letter + '\\' }))) },
+        { key: 'net', label: 'Réseau', icon: 'network', path: 'network', expanded: true, children: seen().map(n => ({ key: 'srv:' + n, label: n, icon: 'monitor', path: '\\\\' + n })) }
+      ];
     };
+    /* lecteurs réseau de la session (GPO ou net use) : la croix rouge suit la réponse du serveur au moment de l'affichage, comme sous Windows */
+    const drives = () => W_.driveMaps(d).map(m => { const p = m.unc.split('\\'); return Object.assign({ name: p[3] + ' (\\\\' + p[2] + ') (' + m.letter + ')', on: ['badnetpath', 'badnetname'].indexOf(AD.shareAccess(W, d.id, m.unc, 'read').code) < 0 }, m); });
+    /* serveurs déjà ouverts par leur chemin \\\\serveur : le volet de navigation les garde sous « Réseau » */
+    const seen = () => d._rt.netSeen || [];
+    const note = n => { const l = d._rt.netSeen = seen(); if (!l.some(x => lc(x) === lc(n))) l.push(n.toUpperCase()); };
     const showErr = (e) => { if (e.err && e.err.kind === 'fake') return askCred(e.err); const t = ERRTXT(e.err || e); desk.msg({ title: t.title, icon: 'error', owner: win, text: t.text }); };
     /* un faux serveur (chapitre 17) réclame un mot de passe, le garde, et ne donne rien : ce que l'on tape ici est perdu */
     const askCred = (e, again) => {
@@ -100,31 +107,34 @@ UI.app('explorer', {
       UI.dialog(desk, win, { title: 'Sécurité Windows', w: 440, h: again ? 290 : 260, buttons: [{ label: 'OK', def: true, fn: () => { if (!u.value.trim() || !q.value) return false; const ok = SIM.sec.fakeLogon(W, e.server, d, u.value.trim(), q.value); desk.run.act(desk.devId, 'Mot de passe de ' + u.value.trim() + ' tapé pour \\\\' + e.name, { kind: 'ui', mutates: ok }); setTimeout(() => { if (!win.closed) askCred(e, true); }, 700); } }, { label: 'Annuler' }],
         body: h('div', h('div', { style: { fontSize: '17px', margin: '0 0 8px' } }, U.av('win-cred-dialog', 'Entrer les informations d’identification réseau')), h('div', 'Entrez vos informations d’identification pour vous connecter à : ' + e.name), h('div', { style: { display: 'grid', gap: '6px', margin: '10px 0' } }, u, q), again ? h('div', { style: { color: '#a80000' } }, 'Le nom d’utilisateur ou le mot de passe est incorrect.') : null) });
     };
+    /* chemin affiché d'un dossier réseau : par sa lettre si on est passé par le lecteur, sinon par \\\\serveur\\partage */
+    const shown = L => { const p = (L.shown || L.unc) + L.path.slice(L.shareBase.length); return p.length === 2 ? p + '\\' : p; };
     const rowsFor = (L) => {
       if (!L) return [];
       if (L.special === 'thispc') {
-        const out = W_.userDirs.map(n => ({ name: n, kind: 'dir', path: home + '\\' + n, type: 'Dossier système', size: '' }));
-        volumes().forEach(v => out.push({ name: v.name, kind: 'dir', path: v.l + '\\', type: 'Disque local', size: '' }));
-        const maps = W_.driveMaps ? W_.driveMaps(d) : []; maps.forEach(m => out.push({ name: m.letter + ' → ' + m.unc, kind: 'dir', path: m.unc, type: 'Lecteur réseau', size: '' }));
+        const out = W_.userDirs.map(n => ({ name: n, kind: 'dir', path: home + '\\' + n, type: 'Dossier système', size: '', group: 'Dossiers' }));
+        volumes().forEach(v => out.push({ name: v.name, kind: 'dir', icon: 'disk', path: v.l + '\\', type: 'Disque local', size: '', group: 'Périphériques et lecteurs' }));
+        drives().forEach(m => out.push({ name: m.name, kind: 'dir', icon: m.on ? 'netdisk' : 'netdiskoff', path: m.letter + '\\', type: m.on ? 'Lecteur réseau' : 'Lecteur réseau déconnecté', size: '', group: 'Emplacements réseau' }));
         return out;
       }
-      if (L.special === 'network') return [];
+      if (L.special === 'network') return seen().map(n => ({ name: n, kind: 'dir', icon: 'monitor', path: '\\\\' + n, type: 'Ordinateur', size: '' }));
       if (L.root) return L.shares.map(s => ({ name: s.name, kind: 'dir', path: L.unc + '\\' + s.name, type: 'Dossier partagé', size: '' }));
-      const node = L.node; const dirs = [...node.dirs].sort((a, b) => a.localeCompare(b, 'fr')).map(n => ({ name: n, kind: 'dir', path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n, type: 'Dossier de fichiers', date: W_.dirDate(W, d, node.name.replace(/\\$/, '') + '\\' + n), size: '' }));
-      const files = [...node.files.keys()].sort((a, b) => a.localeCompare(b, 'fr')).map(n => { const f = node.files.get(n); return { name: n, kind: 'file', type: typeOf(n), date: f.date, size: fmtSize(f.size), bytes: f.size, path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n }; });
+      const node = L.node; const dirs = [...node.dirs].sort((a, b) => a.localeCompare(b, 'fr')).map(n => ({ name: n, kind: 'dir', path: (L.unc ? shown(L) : node.name).replace(/\\$/, '') + '\\' + n, type: 'Dossier de fichiers', date: W_.dirDate(W, d, node.name.replace(/\\$/, '') + '\\' + n), size: '' }));
+      const files = [...node.files.keys()].sort((a, b) => a.localeCompare(b, 'fr')).map(n => { const f = node.files.get(n); return { name: n, kind: 'file', type: typeOf(n), date: f.date, size: fmtSize(f.size), bytes: f.size, path: (L.unc ? shown(L) : node.name).replace(/\\$/, '') + '\\' + n }; });
       return dirs.concat(files);
     };
     const go = (input, push) => {
       let L;
       if (input === 'thispc' || input === 'network' || input === 'recycle') L = { special: input === 'recycle' ? 'thispc' : input, title: input === 'network' ? 'Réseau' : input === 'recycle' ? 'Corbeille' : 'Ce PC', text: input === 'network' ? 'Réseau' : input === 'recycle' ? 'Corbeille' : 'Ce PC' };
       else {
-        const r = locate(desk, input); if (r.err) { if (r.err.kind === 'localdenied') return localDenied(r.err); showErr(r); return false; }
-        L = r; if (L.unc && !L.root) { const m = String(input).replace(/\//g, '\\').match(/^(\\\\[^\\]+\\[^\\]+)/); const sh = (L.dev.win.shares || []).find(s => lc(s.name) === lc(m[1].split('\\')[3])); L.shareBase = sh.path.replace(/\\$/, ''); }
-        L.text = L.root ? L.unc : (L.unc ? L.unc + L.path.slice(L.shareBase.length) : L.path); L.title = L.root ? L.unc.slice(2) : (L.path.replace(/\\$/, '').split('\\').pop() || L.path);
+        const r = locate(desk, input); if (r.err) { if (r.err.kind === 'localdenied') return localDenied(r.err); showErr(r); tree.setRoots(nodes()); if (loc && loc.special) draw(); return false; }
+        L = r; if (L.unc && !L.root) { const sh = (L.dev.win.shares || []).find(s => lc(s.name) === lc(L.unc.split('\\')[3])); L.shareBase = sh.path.replace(/\\$/, ''); }
+        L.text = L.root ? L.unc : (L.unc ? shown(L) : L.path); L.title = L.root ? L.unc.slice(2) : L.shown && L.path === L.shareBase ? L.unc.split('\\')[3] + ' (\\\\' + L.unc.split('\\')[2] + ') (' + L.shown + ')' : (L.path.replace(/\\$/, '').split('\\').pop() || L.path);
+        if (L.unc && !L.shown) note(L.unc.split('\\')[2]);
         if (L.root) { desk.env.obs('share:' + d.id + ':' + L.unc, true); } else if (L.unc) { desk.env.obs('share:' + d.id + ':' + L.unc.replace(/\\[^\\]*$/, ''), true); desk.env.obs('share:' + d.id + ':' + L.unc, true); }
       }
       loc = L; if (push !== false) { hist = hist.slice(0, hi + 1); hist.push(input); hi = hist.length - 1; }
-      addr.value = L.text || ''; win.setTitle(L.title); draw(); desk.run.act(desk.devId, 'Explorateur : ouverture de ' + (L.text || L.title), { kind: 'ui' }); return true;
+      addr.value = L.text || ''; win.setTitle(L.title); draw(); tree.setRoots(nodes()); desk.run.act(desk.devId, 'Explorateur : ouverture de ' + (L.text || L.title) + (L.shown ? ' (' + L.unc + ')' : ''), { kind: 'ui' }); return true;
     };
     const localDenied = (e) => {
       desk.msg({ title: 'Accès au dossier refusé', icon: 'warning', owner: win, text: 'Vous n’avez pas actuellement l’autorisation d’accéder à ce dossier.\nCliquez sur Continuer pour obtenir définitivement l’accès à ce dossier.', buttons: [{ label: 'Continuer', default: true, fn: () => desk.uac('Explorateur de fichiers', el => { if (!el) return; const F = AD.ntfsFolder(d, e.path); if (F && d.win.ntfs[F]) { d.win.ntfs[F].acl.push({ who: W_.whoami(W, d, el.as || desk.user()).replace(/^[^\\]+/, m => m), type: 'allow', rights: 'FullControl', applies: 'this+sub' }); desk.env.touch('ntfs'); desk.change('Explorateur : accès permanent accordé à ' + (el.as || desk.user()) + ' sur ' + F, { dev: desk.devId }); } go(e.path); }) }, { label: 'Annuler' }] });
@@ -132,8 +142,7 @@ UI.app('explorer', {
     };
     const draw = () => {
       const L = loc; UI.clear(contentHost);
-      if (L.special === 'network') { contentHost.append(h('div.lvempty', 'Aucun ordinateur n’est affiché : la découverte du réseau n’est pas simulée. Tapez un chemin UNC (\\\\SERVEUR\\partage) dans la barre d’adresse.')); status.textContent = '0 élément'; return; }
-      if (L.special === 'thispc') { /* liste ci-dessous */ }
+      if (L.special === 'network') contentHost.append(h('div.expnote', 'La découverte du réseau n’est pas simulée : seuls les serveurs déjà ouverts s’affichent ici. Tapez \\\\SERVEUR ou \\\\SERVEUR\\partage dans la barre d’adresse. Les lecteurs réseau de la session sont dans « Ce PC ».'));
       const rows = rowsFor(L); lv.setRows(rows); contentHost.append(lv.el); status.textContent = rows.length + ' élément' + (rows.length > 1 ? 's' : ''); selected = null;
       backBtn.disabled = hi <= 0; fwdBtn.disabled = hi >= hist.length - 1; upBtn.disabled = !(L.node || L.root);
     };
@@ -151,7 +160,7 @@ UI.app('explorer', {
     };
     /* suppression définitive : la corbeille n'est pas modélisée, la question est celle de Maj+Suppr */
     const del = r => desk.msg({ title: 'Supprimer le fichier', icon: 'warning', owner: win, text: 'Voulez-vous vraiment supprimer ce fichier de façon définitive ?\n\n' + r.name, buttons: [{ label: 'Oui', default: true, fn: () => {
-      const i = r.path.lastIndexOf('\\'), at = UI.resolvePath(desk, r.path.slice(0, i) || r.path.slice(0, 3)), net = /^\\\\/.test(r.path); const say = (icon, text) => desk.msg({ title: 'Supprimer le fichier', icon, owner: win, text });
+      const i = r.path.lastIndexOf('\\'), at = UI.resolvePath(desk, r.path.slice(0, i) || r.path.slice(0, 3)), net = !!W_.netPath(d, r.path); const say = (icon, text) => desk.msg({ title: 'Supprimer le fichier', icon, owner: win, text });
       const x = !at ? 'path' : net && !AD.shareAccess(W, d.id, r.path.slice(0, i), 'write').ok ? 'denied' : SIM.wds.remove(W, at.dev, at.path.replace(/\\$/, '') + '\\' + r.name, { rights: net });
       if (x === true) { desk.change('Explorateur : suppression de ' + r.path, { dev: desk.devId }); go(addr.value, false); return; }
       say(x === null ? 'info' : 'error', x === null ? 'La suppression de ce fichier n’est pas gérée par le simulateur.' : x === 'denied' ? 'Accès au fichier refusé.\nVous avez besoin d’une autorisation pour effectuer cette action.' : 'Élément introuvable. Il ne se trouve plus dans ' + r.path.slice(0, i) + '.');
@@ -161,18 +170,18 @@ UI.app('explorer', {
       const txt = r.kind !== 'dir' && fileText(r) !== null;
       UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Ouvrir', def: true, fn: () => open(r) }, txt ? { label: 'Ouvrir avec', items: [{ label: 'Bloc-notes', fn: () => desk.open('notepad', { path: r.path, name: r.name, text: fileText(r), dev: loc.dev }) }] } : null, { label: 'Ouvrir dans une nouvelle fenêtre', disabled: r.kind !== 'dir', fn: () => desk.open('explorer', r.path, { fresh: true }) }, '-', { label: 'Copier', disabled: true }, { label: 'Couper', disabled: true }, '-', { label: 'Supprimer', disabled: r.kind === 'dir', fn: () => del(r) }, { label: 'Renommer', disabled: true }, '-', { label: 'Propriétés', fn: () => props(r) }], desk.el);
     };
-    const ctxEmpty = (e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Actualiser', fn: () => go(addr.value, false) }, '-', { label: 'Nouveau', items: [{ label: 'Dossier', fn: newFolder }] }, '-', { label: 'Propriétés', disabled: !(loc && (loc.node || loc.root)), fn: () => { if (loc.node) props({ kind: 'dir', name: loc.title, path: loc.unc ? loc.unc + loc.path.slice(loc.shareBase.length) : loc.path, type: 'Dossier de fichiers' }); } }], desk.el);
+    const ctxEmpty = (e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Actualiser', fn: () => go(addr.value, false) }, '-', { label: 'Nouveau', items: [{ label: 'Dossier', fn: newFolder }] }, '-', { label: 'Propriétés', disabled: !(loc && (loc.node || loc.root)), fn: () => { if (loc.node) props({ kind: 'dir', name: loc.title, path: loc.unc ? shown(loc) : loc.path, type: 'Dossier de fichiers' }); } }], desk.el);
     const newFolder = () => {
       if (!loc || !loc.node) return;
       const target = loc.dev; const base = loc.path.replace(/\\$/, '');
-      const rights = loc.unc ? AD.shareAccess(W, d.id, loc.text, 'write') : { ok: !!(W_.localRights(W, d, base) & 2) };
+      const rights = loc.unc ? AD.shareAccess(W, d.id, W_.netPath(d, loc.text), 'write') : { ok: !!(W_.localRights(W, d, base) & 2) };
       if (!rights.ok) { desk.msg({ title: 'Destination du dossier inaccessible', icon: 'warning', owner: win, text: 'Vous avez besoin d’une autorisation pour effectuer cette action.\nVous avez besoin de l’autorisation d’effectuer cette opération.\nEssayez à nouveau en demandant à votre administrateur.' }); return; }
       let n = 'Nouveau dossier', k = 1; while (loc.node.dirs.has(n)) n = 'Nouveau dossier (' + (++k) + ')';
       const np = base + '\\' + n; target._rt.userFiles = target._rt.userFiles || {}; target._rt.userFiles[np + '\\.keep'] = ''; target._rt.userFilesVer = (target._rt.userFilesVer || 0) + 1; target._rt.userDirs = (target._rt.userDirs || []).concat([np]);
       desk.change('Explorateur : création du dossier ' + np + ' sur ' + target.name, { dev: desk.devId }); go(addr.value, false);
     };
-    lv = UI.w.listView({ columns: [{ key: 'name', label: 'Nom', w: 260, icon: r => (r.kind === 'dir' ? 'folder' : 'file') }, { key: 'date', label: 'Modifié le', w: 140, sort: 'num', sortVal: r => (r.date ? r.date.getTime() : 0), fmt: r => (r.date ? fmtDT(r.date) : '') }, { key: 'type', label: 'Type', w: 170 }, { key: 'bytes', label: 'Taille', w: 100, align: 'right', sort: 'num', fmt: r => r.size || '' }], rows: [], key: r => r.path || r.name, sort: { key: 'name' }, onOpen: open, onContext: ctx, onContextEmpty: ctxEmpty, onSelect: r => { selected = r; status.textContent = r ? '1 élément sélectionné' : ''; }, onRefresh: () => go(addr.value, false), onDelete: r => { if (r.kind !== 'dir') del(r); } });
-    const contentHost = h('div.expmain-in', { style: { flex: 1, display: 'flex', minHeight: 0 } });
+    lv = UI.w.listView({ group: r => r.group, columns: [{ key: 'name', label: 'Nom', w: 260, icon: r => r.icon || (r.kind === 'dir' ? 'folder' : 'file') }, { key: 'date', label: 'Modifié le', w: 140, sort: 'num', sortVal: r => (r.date ? r.date.getTime() : 0), fmt: r => (r.date ? fmtDT(r.date) : '') }, { key: 'type', label: 'Type', w: 170 }, { key: 'bytes', label: 'Taille', w: 100, align: 'right', sort: 'num', fmt: r => r.size || '' }], rows: [], key: r => r.path || r.name, sort: { key: 'name' }, onOpen: open, onContext: ctx, onContextEmpty: ctxEmpty, onSelect: r => { selected = r; status.textContent = r ? '1 élément sélectionné' : ''; }, onRefresh: () => go(addr.value, false), onDelete: r => { if (r.kind !== 'dir') del(r); } });
+    const contentHost = h('div.expmain-in', { style: { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 } });
     const backBtn = h('button.nav', { title: 'Précédent', on: { click: () => { if (hi > 0) { hi--; go(hist[hi], false); } } } }, '←'), fwdBtn = h('button.nav', { title: 'Suivant', on: { click: () => { if (hi < hist.length - 1) { hi++; go(hist[hi], false); } } } }, '→'), upBtn = h('button.nav', { title: 'Dossier parent', on: { click: () => { if (!loc || !(loc.node || loc.root)) return; const cur = addr.value.replace(/\\$/, ''); const up = cur.indexOf('\\') >= 0 ? cur.slice(0, cur.lastIndexOf('\\')) : ''; if (/^[A-Za-z]:$/.test(up)) go(up + '\\'); else if (/^\\\\[^\\]+$/.test(up) || !up) go('thispc'); else go(up); } } }, '↑');
     addr = h('input', { spellcheck: false, on: { keydown: e => { if (e.key === 'Enter') go(addr.value); } } });
     status = h('div.expstat');
@@ -200,7 +209,7 @@ UI.app('notepad', {
     const setT = () => win && win.setTitle((dirty ? '*' : '') + (file ? file.name : 'Sans titre') + ' - Bloc-notes');
     const canWrite = (p) => {
       if (lc(p) === lc(W_.HOSTS_PATH)) return elevated;
-      if (/^\\\\/.test(p)) return AD.shareAccess(W, d.id, p.slice(0, p.lastIndexOf('\\')), 'write').ok;
+      if (W_.netPath(d, p)) return AD.shareAccess(W, d.id, W_.netPath(d, p.slice(0, p.lastIndexOf('\\'))), 'write').ok;
       return !!(W_.localRights(W, d, p.slice(0, p.lastIndexOf('\\')) || p) & 2) || elevated;
     };
     const refused = () => desk.msg({ title: 'Bloc-notes', icon: 'warning', owner: win, text: 'Vous n’avez pas l’autorisation d’enregistrer dans ce dossier.\nContactez l’administrateur pour obtenir l’autorisation.\n\nEnregistrez le fichier dans un autre emplacement.' });

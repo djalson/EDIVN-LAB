@@ -60,7 +60,7 @@ P.home = function () {
     this.begin({ level: sel.level, mode: sel.mode, seed: seedIn.value.trim() || randomSeed(), skill: skillSel.value || undefined, faultId: faultSel.value || undefined, parts: sel.level === 5 ? +partsSel.value : undefined });
   };
   const start = () => {
-    if (firstVisit) { UI.modal('Première partie ?', h('div', UI.paras('Le tutoriel est une visite guidée de 2 minutes sur un ticket de démonstration : ticket, carte du réseau, écran et poste physique des machines, indices, journal, clôture et débrief.\n\nTu peux aussi le lancer plus tard depuis l’accueil (« Revoir le tutoriel »).')), [{ label: 'Jouer directement', fn: launch }, { label: 'Lancer le tutoriel', primary: true, fn: () => self.startTour() }]); return; }
+    if (firstVisit) { UI.modal('Première partie ?', h('div', UI.paras('Le tutoriel est une visite guidée de 3 minutes sur un ticket de démonstration : ticket, carte du réseau, écran et poste physique des machines, indices, journal, clôture et débrief.\n\nTu peux aussi le lancer plus tard depuis l’accueil (« Revoir le tutoriel »).')), [{ label: 'Jouer directement', fn: launch }, { label: 'Lancer le tutoriel', primary: true, fn: () => self.startTour() }]); return; }
     launch();
   };
   /* ---- colonne de droite : progression ---- */
@@ -284,6 +284,8 @@ P.begin = function (opts) {
   const siteOf = x => x;
   select(phone() ? 'ticket' : 'site:' + firstSite);
   this.showTicket = () => { if (phone()) select('ticket'); };
+  this.showSite = () => { if (String(current).indexOf('site:')) select('site:' + firstSite); };
+  this.showDev = id => { if (!open.some(x => x.key === 'dev:' + id)) openDev(id, 'screen'); else if (current !== 'dev:' + id) select('dev:' + id); };
   if (UI.device) { if (this._offDevice) this._offDevice(); this._offDevice = UI.device.onChange(() => { if (self.run !== run || run.ended || !main.isConnected) return; mv.views = {}; select(phone() && !current ? 'ticket' : !phone() && current === 'ticket' ? 'site:' + firstSite : current); }); }
   /* bandeau d'accueil du ticket */
   if (!phone()) UI.toast('Nouveau ticket ' + run.id + ' : ' + t.subject, 'ok', 6000);   /* écran étroit : le ticket est déjà à l'écran */
@@ -306,6 +308,7 @@ P.closeTicket = function () {
 
 /* ------------------------------------------------------------------ débrief */
 P.debrief = function (m, rec) {
+  if (this.run && this.run.opts.tour && !this.legacy) { UI.Tour.end(this, m, rec); return; }
   const d = m.debrief(); const r = d.result; const self = this; const root = UI.clear(this.root);
   const ok = r.passed, setup = d.fault.parts.length === 1 && m.parts[0].kind === 'setup';   /* chantier : rien n'était cassé */
   const head = r.perfect ? 'Ticket parfait' : r.passed ? 'Ticket validé' : r.kind === 'resolved' ? 'Ticket résolu, mais à repasser' : r.kind === 'timeout' ? 'Temps écoulé : à repasser' : 'Ticket abandonné : à repasser';
