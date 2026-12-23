@@ -55,7 +55,7 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
 | `verifyAnyTime: true` | panne | une observation reste valable même si un autre objectif est terminé après elle (sinon elle doit suivre la dernière réparation) |
 | `label` d'une sonde | mise en place | affiché au débrief, et dans la fenêtre d'une clôture refusée (« Il reste à obtenir : … ») |
 | `at: [jour, 'HH:MM']` | étapes `ad.audit`, `ad.lastok` | moment raconté par le ticket (`[0, '02:47']` = cette nuit, `[-1, '18:12']` = hier soir), calculé par `W.ageAt` ; `ageSec` / `ago` sert de repli si ce moment n'est pas encore passé |
-| `steps: ['motif', …]` | panne, mise en place | actions préparatoires du bon chemin qui n'ont pas d'effet visible toutes seules (ex. entrer dans Administrateurs du schéma avant d'étendre le schéma) : elles ne comptent pas comme une fausse manipulation. Expressions régulières comparées au texte de l'action, à garder étroites |
+| `steps: ['motif', …]` | panne, mise en place | actions préparatoires du bon chemin qui n'ont pas d'effet visible toutes seules (ex. entrer dans Administrateurs du schéma avant d'étendre le schéma) : elles ne comptent pas comme une fausse manipulation. `{ re: 'motif', when: sonde }` : seulement une fois la sonde satisfaite (ex. restaurer, mais après avoir isolé). Expressions régulières comparées au texte de l'action, à garder étroites |
 | `checks: [...]` | mise en place | commandes de vérification montrées au débrief |
 | `origin: 'vécue'` ou `'classique'` | panne | d'où vient la panne ; documentaire, non affiché au joueur |
 

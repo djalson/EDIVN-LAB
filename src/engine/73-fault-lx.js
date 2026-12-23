@@ -73,7 +73,7 @@ LX.boot = function (W, d) {
     W.touch('boot'); return;
   }
   boot0(W, d);
-  if (W.clock.elapsed > 0) { d._rt.bootAt = W.clock.elapsed; d._rt.rootRO = false; LX.netApply(W, d); }
+  if (W.clock.elapsed > 0) { d._rt.bootAt = W.clock.elapsed; d._rt.rootRO = false; LX.netUp(W, d, true); }
 };
 /* hors service réseau en mode d'urgence : aucune interface configurée */
 LX.emergencyMsg = U.av('boot-emergency', 'You are in emergency mode. After logging in, type "journalctl -xb" to view system logs, "systemctl reboot" to reboot, or "exit" to continue bootup.');
@@ -289,11 +289,11 @@ P.lxboot = (W, p) => { const d = W.d(p.dev); return { ok: !d._rt.emergency, why:
 /* ------------------------------------------------------------------ réseau Debian : /etc/network/interfaces (ifupdown) */
 SIM.AVREG['lx-networking-unit'] = 'Application de /etc/network/interfaces : « systemctl restart networking » (ifupdown) supposé sur Debian 13 en installation serveur ; à vérifier.';
 LX.parseInterfaces = function (d) {
-  const res = { ifaces: {}, errors: [] }; let cur = null;
+  const res = { ifaces: {}, auto: [], errors: [] }; let cur = null;
   for (const L of LX.lines(LX.readFile(d, '/etc/network/interfaces'))) {
     if (!L.t) continue; const f = L.t.split(/\s+/);
     if (f[0] === 'iface') { cur = { name: f[1], family: f[2], method: f[3] }; res.ifaces[f[1]] = cur; continue; }
-    if (f[0] === 'auto' || f[0] === 'allow-hotplug' || f[0] === 'source') { cur = null; continue; }
+    if (f[0] === 'auto' || f[0] === 'allow-hotplug' || f[0] === 'source') { if (f[0] !== 'source') res.auto.push(...f.slice(1)); cur = null; continue; }
     if (!cur) continue;
     if (f[0] === 'address') { const m = f[1].split('/'); cur.address = m[0]; if (m[1]) cur.prefix = +m[1]; }
     else if (f[0] === 'netmask') cur.netmask = f[1];
@@ -301,6 +301,17 @@ LX.parseInterfaces = function (d) {
     else { const m = /^(?:up|post-up)\s+(?:\/\S*\/)?ip\s+(?:-4\s+)?r(?:oute|o)?\s+add\s+([\d.]+)(?:\/(\d+))?\s+via\s+([\d.]+)/.exec(L.t); if (m) (cur.up = cur.up || []).push({ net: m[1], mask: U.len2mask(m[2] === undefined ? 32 : +m[2]), nh: m[3] }); }
   }
   return res;
+};
+/* service networking (démarrage, restart) : les cartes marquées « auto » ou « allow-hotplug » montent, même coupées à la main avant.
+   Au démarrage de la machine, une carte absente du fichier, ou sans « auto », reste éteinte et sans adresse. */
+LX.netUp = function (W, d, boot) {
+  const cfg = LX.parseInterfaces(d);
+  for (const n of Object.keys(d.ifaces)) {
+    const i = d.ifaces[n], known = !!cfg.ifaces[n]; if (n === 'lo' || i.dhcp) continue;
+    if (known && cfg.auto.indexOf(n) >= 0) i.adminDown = i._ifd = false;
+    else if (boot) { i.adminDown = true; i._ifd = known; if (!known) { i.ip = ''; i.mask = ''; i.gw = ''; } }
+  }
+  return LX.netApply(W, d);
 };
 LX.netApply = function (W, d) {
   const cfg = LX.parseInterfaces(d); const out = [];

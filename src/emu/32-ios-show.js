@@ -111,7 +111,7 @@ function cfgLines(d, v) {
       const sv = (v.svi || {})[n] || {}; push('interface ' + n);
       if (sv.desc) push(' description ' + sv.desc);
       if (sv.ip) push(' ip address ' + sv.ip + ' ' + sv.mask); else push(' no ip address');
-      (sv.helpers || []).forEach(h => push(' ip helper-address ' + h));
+      (sv.helpers || []).forEach(h => push(' ip helper-address ' + h)); if (sv.relayTrusted) push(' ip dhcp relay information trusted');
       if (sv.aclIn) push(' ip access-group ' + sv.aclIn + ' in'); if (sv.aclOut) push(' ip access-group ' + sv.aclOut + ' out');
       if (sv.natSide) push(' ip nat ' + sv.natSide);
       if (sv.shut || (n === 'Vlan1' && !sv.ip && !v.svi.Vlan1)) push(' shutdown');

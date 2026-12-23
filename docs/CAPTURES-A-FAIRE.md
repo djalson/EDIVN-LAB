@@ -2,7 +2,7 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**406 entrées** — 90 Debian 13 · 28 Cisco IOS · 38 pfSense · 59 Windows Server · 75 Windows · 25 Windows Client · 14 Observateur d'événements · 77 Autre.
+**407 entrées** — 90 Debian 13 · 28 Cisco IOS · 38 pfSense · 59 Windows Server · 76 Windows · 25 Windows Client · 14 Observateur d'événements · 77 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
@@ -87,9 +87,9 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `snort-rule-syntax` | Snort : liste des options de règle reconnues, messages d’erreur au démarrage (texte propre à ce jeu, pas celui de Snort) et variables $HOME_NET / $EXTERNAL_NET seules prises en charge — à comparer à une capture du journal de démarrage de Snort sous pfSense. |
 | `ss-format` | Colonnes de « ss -tulpn » (largeurs, alignement de l’adresse locale, colonne Process) : approximation d’iproute2 6.x. |
 | `ssh-client-kex` | Liste KexAlgorithms du client OpenSSH : celle de Debian 13 est reprise comme référence ; à vérifier version par version. |
-| `sshd-bad-option` | /etc/ssh/sshd_config: line … (60-linux.js) |
-| `sshd-bad-port` | /etc/ssh/sshd_config line … (60-linux.js) |
-| `sshd-terminating` | /etc/ssh/sshd_config: terminating, … (60-linux.js) |
+| `sshd-bad-option` | (texte composé dans 60-linux.js) |
+| `sshd-bad-port` | (texte composé dans 60-linux.js) |
+| `sshd-terminating` | (texte composé dans 60-linux.js) |
 | `systemctl-polkit` | Message « Interactive authentication required. » d’un utilisateur ordinaire sans agent polkit (session SSH) : libellé repris de mémoire. |
 | `systemctl-status-format` | Mise en page de « systemctl status » (ligne Loaded / Active / Main PID / CGroup, « Invocation » propre à systemd 257) : reconstituée de mémoire pour Debian 13. |
 | `systemctl-symlink` | Created symlink '/etc/systemd/system/multi-user.target.wants/ … (21-bash-sys.js) |
@@ -249,7 +249,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `wf-gui-limits` | Pare-feu avancé : règles de programme, personnalisées, de sécurité de connexion, analyse, filtrage par profil/groupe et export non simulés ; règles sortantes listées sans création. |
 | `winpe-shell` | Console de Windows PE (Maj+F10) : invite X:\Sources>, carte présentée par ipconfig et textes français reconstitués ; seules ipconfig, ping, type, dir, cls, wpeutil et exit y répondent dans le simulateur. |
 
-## Windows — ligne de commande / PowerShell (75)
+## Windows — ligne de commande / PowerShell (76)
 
 cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Windows Server 2022 et Windows 10 en français.
 
@@ -261,6 +261,7 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `audit-wecutil-qc` | Le mode de démarrage du service sera changé en Démarrage automatique (début différé). Voulez-vous continuer (O- oui ou N- non) ? (15-audit-cmd.js) |
 | `cmd-chcp` | chcp : « Page de codes active : 850 » (console française) et message d’erreur « Page de codes incorrecte » reconstitués de mémoire ; changer de page n’a pas d’effet sur l’affichage du simulateur. |
 | `cmd-unc` | cmd.exe et les chemins réseau : « Le chemin réseau n’a pas été trouvé. », « Le nom de réseau est introuvable. » et le refus de cd (« CMD ne prend pas en charge les chemins UNC comme répertoires en cours. ») reconstitués en français, à valider par capture. |
+| `del-s-line` | Fichier supprimé - (16-wds-cmd.js) |
 | `gpo-ps` | Get-GPO, New-GPO, New-GPLink, Set-GPLink, Remove-GPLink, Get-GPInheritance, Set-GPRegistryValue, Get-GPRegistryValue, Remove-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Win… |
 | `gpresult-fr` | gpresult /r en français : intitulés de sections (PARAMÈTRES DE L’ORDINATEUR / DE L’UTILISATEUR, Objets de stratégie de groupe appliqués, motifs de filtrage) reconstitués de mémoire. |
 | `gpupdate-logoff-notice` | gpupdate : avis de fermeture de session pour les paramètres utilisateur nécessitant une ouverture de session — libellé non vérifié. (12-wincmd-sys.js) |

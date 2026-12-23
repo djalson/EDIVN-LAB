@@ -55,6 +55,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **cron-nomta** — Ligne syslog de cron quand la tâche produit une sortie et qu’aucun MTA n’est installé : « (CRON) info (No MTA installed, discarding output) » — à vérifier sur Debian 13.
 - **curl-win-errors** — Messages d’erreur de curl.exe sous Windows (schannel) : formulation exacte non vérifiée pour les erreurs de certificat.
 - **datetime-ui** — Date et heure : fenêtre simplifiée (heure automatique, modification manuelle, synchronisation) ; libellés à vérifier.
+- **del-s-line** — Fichier supprimé - (16-wds-cmd.js)
 - **deluser-text** — deluser (Debian 13) : « fatal: The user `x' does not exist. » est relevé ; les lignes « info: Removing … » d’une suppression réussie sont reconstituées sur le même modèle.
 - **df-format** — Sortie de df -h (noms de périphériques /dev/sda1, lignes udev/tmpfs et tailles de tmpfs) : valeurs plausibles d’une VM Debian 13, non issues d’une capture.
 - **dhcp-gui** — Console DHCP : arborescence (Étendue [id] nom, Pool d’adresses, Concessions d’adresses, Réservations, Options d’étendue, Options de serveur), colonnes, menus et boîtes de dialogue reconstitués de mémoire (version française) ; libellé « ** Inactive ** » et textes de confirmation à vérifier par capture.
@@ -356,9 +357,9 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ssh-ios-closed** — Message du client lorsque l’IOS ferme la connexion à cause d’une access-class (« kex_exchange_identification… ») : forme OpenSSH ≥ 8.7, à vérifier.
 - **ssh-ios-kex** — KexAlgorithms proposés par l’IOS du laboratoire en SSHv2 : valeur indicative (image récente supposée) à vérifier selon la version d’IOS.
 - **ssh-keygen-text** — ssh-keygen -R / -F / -l -f : textes d’OpenSSH 9.x ; numéro de ligne du fichier known_hosts simulé. Les autres usages (création de clés) ne sont pas gérés.
-- **sshd-bad-option** — /etc/ssh/sshd_config: line … (60-linux.js)
-- **sshd-bad-port** — /etc/ssh/sshd_config line … (60-linux.js)
-- **sshd-terminating** — /etc/ssh/sshd_config: terminating, … (60-linux.js)
+- **sshd-bad-option** — (texte composé dans 60-linux.js)
+- **sshd-bad-port** — (texte composé dans 60-linux.js)
+- **sshd-terminating** — (texte composé dans 60-linux.js)
 - **svc-gui** — Services (services.msc) : libellés des colonnes, du menu contextuel, des boîtes « Propriétés » et « Contrôle de service », message d’erreur « Windows n’a pas pu démarrer le service… » reconstitués ; descriptions des services volontairement absentes (non vérifiées).
 - **svc-nlasvc-name** — Connaissance des emplacements réseau
 - **svc-wds-name** — Serveur des services de déploiement Windows

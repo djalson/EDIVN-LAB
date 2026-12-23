@@ -17,6 +17,11 @@
 - Journal SSH : processus `sshd-session`, numéros de processus et ports sources variés, empreinte de la clé, comme sur Debian 13. `ifdown` et `ifup` refusent une carte absente de `/etc/network/interfaces`.
 - `ufw enable` ne pose sa question qu'à travers SSH, `ufw reset` demande confirmation et cite les six fichiers sauvegardés, comme ufw 0.36.2.
 - Une machine se joint elle-même par 127.0.0.1. `sed` comprend `\t`. `Get-ChildItem` accepte le chemin d'un seul fichier.
+- **`sshd`** lit `/etc/ssh/sshd_config.d/*.conf`, garde la première valeur d'une option et ignore les blocs `Match`, comme OpenSSH ; `sshd -t` nomme le fichier fautif.
+- **Réseau Debian** : au redémarrage du service ou de la machine, une carte « auto » remonte ; une carte retirée du fichier reste éteinte après un redémarrage.
+- `del` et `Remove-Item` acceptent un motif (`*.verrouille`), `del /s` les sous-dossiers, et `Get-ChildItem … | Remove-Item` fonctionne. `Remove-LocalUser` ne demande pas de confirmation.
+- Cisco : `ip dhcp relay information trusted` et `trust-all`, l'autre façon de faire passer l'option 82.
+- Afficher un partage avec `dir` ou `Get-ChildItem` vaut preuve, comme l'ouvrir dans l'Explorateur.
 - Navigateur : un site ouvert par son adresse IP après l'alerte de certificat compte comme une preuve. pfSense : les tableaux tiennent dans leur panneau.
 - PCEXT a un compte local pour ouvrir une session (dans Identifiants).
 

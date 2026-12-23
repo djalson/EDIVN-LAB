@@ -121,24 +121,33 @@ LX.lines = text => (text || '').split('\n').map((raw, i) => ({ n: i + 1, raw, t:
 
 /* ---- sshd ---- */
 const SSHD_KEYWORDS = ['port', 'addressfamily', 'listenaddress', 'hostkey', 'permitrootlogin', 'passwordauthentication', 'pubkeyauthentication', 'allowusers', 'denyusers', 'allowgroups', 'kexalgorithms', 'ciphers', 'macs', 'hostkeyalgorithms', 'x11forwarding', 'printmotd', 'acceptenv', 'subsystem', 'usepam', 'authorizedkeysfile', 'maxauthtries', 'logingracetime', 'loglevel', 'strictmodes', 'permitemptypasswords', 'challengeresponseauthentication', 'kbdinteractiveauthentication', 'clientaliveinterval', 'clientalivecountmax', 'banner', 'include', 'syslogfacility', 'tcpkeepalive', 'permittunnel', 'gatewayports', 'allowtcpforwarding', 'maxsessions', 'maxstartups', 'usedns', 'match', 'pidfile', 'compression', 'ignorerhosts', 'hostbasedauthentication', 'pubkeyacceptedalgorithms'];
+const included = (d, g) => { const i = g.lastIndexOf('/'), re = new RegExp('^' + g.slice(i + 1).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'); return LX.list(d, g.slice(0, i)).filter(n => re.test(n) && n[0] !== '.').map(n => g.slice(0, i + 1) + n); };
+/* Comme sshd : Include est lu là où il se trouve (d'abord sshd_config.d sur Debian), la PREMIÈRE valeur d'une option gagne
+   (Port, ListenAddress et AllowUsers s'additionnent) ; ce qui suit un « Match » ne vaut que pour les connexions visées et n'est pas lu. */
 LX.parseSshd = function (d) {
-  const text = LX.readFile(d, '/etc/ssh/sshd_config') || '';
-  const cfg = { ports: [], listen: [], permitRoot: 'prohibit-password', passwordAuth: true, pubkeyAuth: true, allowUsers: null, kex: null, strict: true, errors: [], maxAuthTries: 6 };
-  for (const L of LX.lines(text)) {
-    if (!L.t) continue; const m = L.t.match(/^(\S+)\s+(.+)$/); const key = (m ? m[1] : L.t).toLowerCase(); const val = m ? m[2].trim() : '';
-    if (SSHD_KEYWORDS.indexOf(key) < 0) { cfg.errors.push({ line: L.n, msg: U.av('sshd-bad-option', '/etc/ssh/sshd_config: line ' + L.n + ': Bad configuration option: ' + (m ? m[1] : L.t)) }); continue; }
-    switch (key) {
-      case 'port': { const p = parseInt(val, 10); if (!(p > 0 && p < 65536)) cfg.errors.push({ line: L.n, msg: U.av('sshd-bad-port', '/etc/ssh/sshd_config line ' + L.n + ': Badly formatted port number.') }); else cfg.ports.push(p); break; }
-      case 'listenaddress': cfg.listen.push(val.replace(/:\d+$/, '')); break;
-      case 'permitrootlogin': cfg.permitRoot = val.toLowerCase(); break;
-      case 'passwordauthentication': cfg.passwordAuth = /^yes$/i.test(val); break;
-      case 'pubkeyauthentication': cfg.pubkeyAuth = /^yes$/i.test(val); break;
-      case 'allowusers': cfg.allowUsers = (cfg.allowUsers || []).concat(val.split(/\s+/)); break;
-      case 'kexalgorithms': cfg.kex = val; break;
-      case 'strictmodes': cfg.strict = /^yes$/i.test(val); break;
-      case 'maxauthtries': cfg.maxAuthTries = parseInt(val, 10) || 6; break;
+  const cfg = { ports: [], listen: [], permitRoot: 'prohibit-password', passwordAuth: true, pubkeyAuth: true, allowUsers: null, kex: null, strict: true, errors: [], maxAuthTries: 6 }; const seen = {};
+  const read = (file, depth) => {
+    let match = false; const bad = (n, msg) => cfg.errors.push({ line: n, file, msg });
+    for (const L of LX.lines(LX.readFile(d, file) || '')) {
+      if (!L.t) continue; const m = L.t.match(/^([^\s=]+)(?:\s+|\s*=\s*)(.+)$/); const key = (m ? m[1] : L.t).toLowerCase(); const val = m ? m[2].trim() : '';
+      if (SSHD_KEYWORDS.indexOf(key) < 0) { bad(L.n, U.av('sshd-bad-option', file + ': line ' + L.n + ': Bad configuration option: ' + (m ? m[1] : L.t))); continue; }
+      if (key === 'match') { match = !/^all$/i.test(val); continue; } if (match) continue;
+      if (key === 'include') { if (depth < 16) val.split(/\s+/).forEach(g => included(d, g[0] === '/' ? g : '/etc/ssh/' + g).forEach(f => read(f, depth + 1))); continue; }
+      if (key === 'port') { const p = parseInt(val, 10); if (!(p > 0 && p < 65536)) bad(L.n, U.av('sshd-bad-port', file + ' line ' + L.n + ': Badly formatted port number.')); else cfg.ports.push(p); continue; }
+      if (key === 'listenaddress') { cfg.listen.push(val.replace(/:\d+$/, '')); continue; }
+      if (key === 'allowusers') { cfg.allowUsers = (cfg.allowUsers || []).concat(val.split(/\s+/)); continue; }
+      if (seen[key]) continue; seen[key] = true;
+      switch (key) {
+        case 'permitrootlogin': cfg.permitRoot = val.toLowerCase(); break;
+        case 'passwordauthentication': cfg.passwordAuth = /^yes$/i.test(val); break;
+        case 'pubkeyauthentication': cfg.pubkeyAuth = /^yes$/i.test(val); break;
+        case 'kexalgorithms': cfg.kex = val; break;
+        case 'strictmodes': cfg.strict = /^yes$/i.test(val); break;
+        case 'maxauthtries': cfg.maxAuthTries = parseInt(val, 10) || 6; break;
+      }
     }
-  }
+  };
+  read('/etc/ssh/sshd_config', 0);
   if (!cfg.ports.length) cfg.ports.push(22);
   return cfg;
 };
@@ -340,7 +349,7 @@ LX.ufwAllows = (d, proto, port, sip) => LX.ufwVerdict(d, proto, port, sip) === '
 /* Définition des services : unit, description, conf → snapshot, validate, ports d'écoute */
 LX.SERVICES = {
   ssh: { unit: 'ssh.service', desc: 'OpenBSD Secure Shell server', proc: 'sshd', exec: '/usr/sbin/sshd -D',
-    snap: d => LX.parseSshd(d), check: d => { const c = LX.parseSshd(d); return c.errors.length ? { ok: false, lines: c.errors.map(e => e.msg).concat([U.av('sshd-terminating', '/etc/ssh/sshd_config: terminating, ' + c.errors.length + ' bad configuration options')]) } : { ok: true, lines: [] }; },
+    snap: d => LX.parseSshd(d), check: d => { const c = LX.parseSshd(d); return c.errors.length ? { ok: false, lines: c.errors.map(e => e.msg).concat([U.av('sshd-terminating', c.errors[0].file + ': terminating, ' + c.errors.length + ' bad configuration options')]) } : { ok: true, lines: [] }; },
     listen: (s, d) => s.ports.map(p => ({ proto: 'tcp', port: p, addr: s.listen[0] || '0.0.0.0' })) },
   apache2: { unit: 'apache2.service', desc: 'The Apache HTTP Server', proc: 'apache2', exec: '/usr/sbin/apachectl start',
     snap: d => { const c = LX.parseApache(d); return c; }, check: d => LX.apacheCheck(d),

@@ -50,6 +50,8 @@ flag('ip dhcp snooping trust', 'DHCP Snooping trust config', 'snoopTrust'); flag
 def('I', 'ip dhcp snooping limit rate <num>', 'DHCP Snooping limit', function (a, rest, o, r) { const l = isPhys(this, o); if (!l) return; l.forEach(x => { x.obj.snoopRate = a[0]; }); this.mut(r, 'snoop'); }, SW);
 def('I', 'no ip dhcp snooping limit rate', 'DHCP Snooping limit', function (a, rest, o, r) { const l = isPhys(this, o); if (!l) return; l.forEach(x => { delete x.obj.snoopRate; }); this.mut(r, 'snoop'); }, SW);
 D('ip dhcp snooping limit', 'DHCP Snooping limit');
+/* même effet que trust-all, pour un seul VLAN de la passerelle */
+[true, false].forEach(on => def('I', (on ? '' : 'no ') + 'ip dhcp relay information trusted', 'Received DHCP packet may contain relay info option with zero giaddr', function (a, rest, o, r) { I.curIfs(this).forEach(x => { if (on) x.obj.relayTrusted = true; else delete x.obj.relayTrusted; }); this.mut(r, 'relay'); }));
 
 /* ------------------------------------------------------------------ running-config */
 I.l2secGlobal = function (v) {
