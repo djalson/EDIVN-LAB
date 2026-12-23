@@ -40,7 +40,7 @@ UI.confirm = function (desk, owner, o) {
 UI.prompt = function (desk, owner, o) {
   const t = UI.w.text(o.value || '', { w: o.fw || 280 }); const err = h('div', { style: { color: '#b00020', minHeight: '16px', marginTop: '4px' } });
   const w = UI.dialog(desk, owner, { title: o.title, w: o.w || 420, h: o.h || 190, body: h('div', h('div', { style: { marginBottom: '6px' } }, o.label || ''), t, err), buttons: [{ label: 'OK', def: true, fn: () => { const r = o.onOk(t.value); if (typeof r === 'string') { err.textContent = r; return false; } if (r === false) return false; } }, { label: 'Annuler' }] });
-  setTimeout(() => t.focus(), 30); return w;
+  return w;
 };
 /* Pile de lignes de formulaire */
 UI.rows = (pairs, lw) => h('div', pairs.map(p => (p ? UI.w.field(p[0], p[1], { lw: lw || 140 }) : h('div', { style: { height: '8px' } }))));

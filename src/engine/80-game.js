@@ -204,7 +204,7 @@ function Mission(o) {
     host._rt.logonUser = pr.user;
   }));
   this.prevSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
-  this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0 };
+  this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0, step: 0 };
   this.okDanger = [].concat.apply([], this.parts.map(p => p.okDanger || []));
   this.parSec = Game.parOfParts(this.parts);
   this.deadlineSec = this.mode.timed ? Math.round(this.parSec * Game.TIMED_FACTOR) : null;
@@ -242,6 +242,9 @@ Mission.prototype.act = function (e) {
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
     /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
     if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
+    /* mission de mise en place : construire se fait en plusieurs gestes (créer le groupe, puis le remplir, puis s'en servir). Une modification qui ne défait rien
+       et n'est pas dangereuse est une étape de construction, pas une fausse manipulation ; seul un recul compte. */
+    if (cls === 'detour' && !dg.found.length && this.parts.every(p => p.kind === 'setup')) cls = 'step';
     this.prog = after; this.counters.change++; this.counters[cls]++;
     this.prevSem = cur;
   } else this.counters.diagnostic++;
@@ -296,7 +299,9 @@ Mission.prototype.close = function () {
   this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close', note: notes.length ? notes.join(' ') : undefined });
   /* chantier : la demande est une liste d'objectifs ; on dit lesquels restent, comme le ferait le responsable qui relit le travail */
   const todo = this.parts.filter(p => p.kind === 'setup' && p.rt); const left = [].concat.apply([], todo.map(p => (p.rt.probes || []).filter(x => !x.ok && x.label && !x.hidden).map(x => x.label)));
-  if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
+  /* cahier de tests à plusieurs preuves : on nomme celles qui manquent encore (champ verifyLabels, même ordre que verify) */
+  const miss = [].concat.apply([], todo.map(p => (p.verifyLabels && p.rt.missing || []).map(i => p.verifyLabels[i]).filter(Boolean)));
+  if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left: left.length ? left : miss, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : miss.length ? 'Tous les objectifs sont atteints. Il manque encore, dans le cahier de tests :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
   const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
 };

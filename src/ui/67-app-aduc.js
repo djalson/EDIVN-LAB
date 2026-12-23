@@ -32,6 +32,9 @@ ad.pwdOk = function (pol, pw) {
 };
 ad.PWD_ERR = 'Le mot de passe ne répond pas aux exigences de stratégie de mot de passe. Vérifiez la longueur minimale du mot de passe, sa complexité et les exigences d’historique des mots de passe.';
 ad.rdnLabel = dn => dn.split(',')[0].replace(/^(OU|CN|DC)=/i, '');
+/* colonne « Dossier Services de domaine Active Directory » : chemin complet, du domaine vers le conteneur (toulouse.local/Utilisateurs/Informatique) */
+ad.canon = (A, dn) => A.domain + dn.split(',').filter(x => !/^DC=/i.test(x)).reverse().map(x => '/' + x.replace(/^(OU|CN)=/i, '')).join('');
+ad.folder = x => { const A = x.dom, o = x.obj; return ad.canon(A, x.kind === 'gmsa' ? o.ou || SIM.gmsa.CONTAINER(A) : o.ou || 'CN=Users'); };
 ad.parentDn = dn => dn.split(',').slice(1).join(',');
 ad.domDn = A => A.domain.split('.').map(x => 'DC=' + x).join(',');
 /* résout un nom saisi en objet (utilisateur, groupe, ordinateur), éventuellement dans un autre domaine */
@@ -167,7 +170,7 @@ UI.app('aduc', {
       const general = h('div.pad', UI.w.field('Nom complet :', nm, { lw: 140 }), UI.w.field('Description :', ds, { lw: 140 }));
       nm.addEventListener('input', () => ps.markDirty()); ds.addEventListener('input', () => ps.markDirty());
       const account = h('div.pad', UI.w.field('Nom d’ouverture de session de l’utilisateur :', h('span', u.sam + ' @' + A.domain), { lw: 250 }), h('div', { style: { display: 'flex', gap: '8px', margin: '8px 0' } }, UI.w.btn('Horaires d’accès…', () => hoursDialog(desk, ps.win || win, { name: u.name, logonHours: st.hours }, v => { st.hours = v; ps.markDirty(); })), UI.w.btn('Se connecter à…', () => workstationsDialog(desk, ps.win || win, { allowedWorkstations: st.ws }, v => { st.ws = v; ps.markDirty(); }))), unl, UI.w.group('Options du compte', must, never, dis), UI.w.group('Le compte expire', rNever, h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, rEnd, expTxt)));
-      const grpBox = h('div.dlist.tall'); let gSel; const gDraw = () => { UI.clear(grpBox); st.groups.forEach((x, i) => grpBox.append(h('div.dli' + (i === gSel ? '.sel' : ''), { on: { click: () => { gSel = i; gDraw(); } } }, x + '  —  ' + A.domain + '/' + ad.rdnLabel((A.groups.find(y => y.name === x) || { ou: 'CN=Users' }).ou)))); }; gDraw();
+      const grpBox = h('div.dlist.tall'); let gSel; const gDraw = () => { UI.clear(grpBox); st.groups.forEach((x, i) => grpBox.append(h('div.dli' + (i === gSel ? '.sel' : ''), { on: { click: () => { gSel = i; gDraw(); } } }, x + '  —  ' + ad.canon(A, (A.groups.find(y => y.name === x) || {}).ou || 'CN=Users')))); }; gDraw();
       const memberOf = h('div.pad', h('div', 'Membre de :'), grpBox, h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, UI.w.btn('Ajouter…', () => ad.pick(desk, ps.win || win, t, { kinds: ['group'], title: 'Sélectionner des groupes', onOk: res => { res.forEach(x => { if (st.groups.indexOf(x.obj.name) < 0) st.groups.push(x.obj.name); }); gDraw(); ps.markDirty(); } })), UI.w.btn('Supprimer', () => { if (gSel !== undefined) { st.groups.splice(gSel, 1); gSel = undefined; gDraw(); ps.markDirty(); } })));
       const save = () => {
         if (!need()) return false;
@@ -183,7 +186,7 @@ UI.app('aduc', {
       const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + u.name, icon: 'user', w: 480, h: 540, tabs: [{ label: 'Général', content: () => general }, { label: 'Compte', content: () => account }, { label: 'Membre de', content: () => memberOf }], onOk: save, onApply: save }); ps.win = ps;
     };
     const groupProps = r => {
-      const gp = r.obj; const members = (gp.members || []).slice(); const box = h('div.dlist.tall'); let sel; const draw = () => { UI.clear(box); members.forEach((m, i) => { const ns = UI.audit.resolveNS(m); const x = ns || ad.resolve(W, A, m); box.append(h('div.dli' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; draw(); } } }, (x ? x.label : m) + '  —  ' + (ns ? 'AUTORITE NT' : A.domain) + (x && x.obj && x.obj.ou ? '/' + ad.rdnLabel(x.obj.ou) : ''))); }); }; draw();
+      const gp = r.obj; const members = (gp.members || []).slice(); const box = h('div.dlist.tall'); let sel; const draw = () => { UI.clear(box); members.forEach((m, i) => { const ns = UI.audit.resolveNS(m); const x = ns || ad.resolve(W, A, m); box.append(h('div.dli' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; draw(); } } }, (x ? x.label : m) + '  —  ' + (ns ? 'AUTORITE NT' : x && x.dom ? ad.folder(x) : A.domain))); }); }; draw();
       const general = h('div.pad', UI.w.field('Nom du groupe :', h('span', gp.name), { lw: 150 }), UI.w.field('Étendue du groupe :', h('span', { Global: 'Globale', DomainLocal: 'Domaine local', Universal: 'Universelle' }[gp.scope] || gp.scope), { lw: 150 }), UI.w.field('Type de groupe :', h('span', 'Sécurité'), { lw: 150 }));
       const mem = h('div.pad', h('div', 'Membres :'), box, h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } }, UI.w.btn('Ajouter…', () => ad.pick(desk, ps, t, { extra: UI.audit.isReaders(gp) ? UI.audit.resolveNS : null, onOk: res => { res.forEach(x => { if (members.indexOf(x.member) < 0) members.push(x.member); }); draw(); ps.markDirty(); } })), UI.w.btn('Supprimer', () => { if (sel !== undefined) { members.splice(sel, 1); sel = undefined; draw(); ps.markDirty(); } })));
       const save = () => { if (!need()) return false; if (JSON.stringify(members) !== JSON.stringify(gp.members || [])) { const av = gp.members || [], plus = members.filter(x => av.indexOf(x) < 0), moins = av.filter(x => members.indexOf(x) < 0); gp.members = members.slice(); changed('AD : membres du groupe ' + gp.name + ' modifiés (' + members.length + ')' + (plus.length ? ', ajout de ' + plus.join(', ') : '') + (moins.length ? ', retrait de ' + moins.join(', ') : '')); } return true; };
@@ -204,7 +207,7 @@ UI.app('aduc', {
     };
     const compProps = r => {
       const c = r.obj; const tabs = [{ label: 'Général', content: () => h('div.pad', UI.w.field('Nom de l’ordinateur (antérieur à Windows 2000) :', h('span', c.name.toUpperCase()), { lw: 260 }), UI.w.field('Nom DNS :', h('span', c.name.toLowerCase() + '.' + A.domain), { lw: 260 }), UI.w.field('Rôle de l’ordinateur :', h('span', c.dc ? 'Contrôleur de domaine' : 'Station de travail ou serveur'), { lw: 260 })) },
-        { label: 'Membre de', content: () => h('div.pad', h('div', 'Membre de :'), h('div.dlist.tall', groupsOfUser(c.name + '$').map(x => h('div.dli', x.name + '  —  ' + A.domain + '/' + ad.rdnLabel(x.ou))))) }];
+        { label: 'Membre de', content: () => h('div.pad', h('div', 'Membre de :'), h('div.dlist.tall', groupsOfUser(c.name + '$').map(x => h('div.dli', x.name + '  —  ' + ad.canon(A, x.ou || 'CN=Users'))))) }];
       if (A.lapsSchema && SIM.laps.hasClient(desk.d)) tabs.push({ label: 'LAPS', content: () => lapsTab(c) });
       UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + c.name, icon: 'pc', w: 600, h: 420, tabs, okOnly: true });
     };
@@ -221,7 +224,7 @@ UI.app('aduc', {
       const upd = () => { full.value = (fn.value + ' ' + ln.value).trim(); }; fn.addEventListener('input', upd); ln.addEventListener('input', upd);
       let page = 1; const host = h('div'); const draw = () => { UI.clear(host); if (page === 1) host.append(UI.w.field('Prénom :', fn, { lw: 200 }), UI.w.field('Nom :', ln, { lw: 200 }), UI.w.field('Nom complet :', full, { lw: 200 }), UI.w.field('Nom d’ouverture de session de l’utilisateur :', h('span', sam, ' @' + A.domain), { lw: 200 })); else host.append(UI.w.field('Mot de passe :', p1, { lw: 200 }), UI.w.field('Confirmer le mot de passe :', p2, { lw: 200 }), must, never, dis); host.append(err); };
       draw(); let dlg;
-      dlg = UI.dialog(desk, win, { title: 'Nouvel objet - Utilisateur', w: 560, h: 360, body: h('div', h('div', { style: { margin: '2px 0 8px' } }, 'Créer dans : ' + A.domain + '/' + (cdn === rootDn ? '' : ad.rdnLabel(cdn))), host), buttons: [{ label: '< Précédent', fn: () => { if (page > 1) { page = 1; draw(); } return false; } }, { label: 'Suivant >', def: true, fn: () => {
+      dlg = UI.dialog(desk, win, { title: 'Nouvel objet - Utilisateur', w: 560, h: 360, body: h('div', h('div', { style: { margin: '2px 0 8px' } }, 'Créer dans : ' + (cdn === rootDn ? A.domain + '/' : ad.canon(A, cdn))), host), buttons: [{ label: '< Précédent', fn: () => { if (page > 1) { page = 1; draw(); } return false; } }, { label: 'Suivant >', def: true, fn: () => {
         if (page === 1) { if (!full.value.trim() || !sam.value.trim()) { err.textContent = 'Entrez le nom complet et le nom d’ouverture de session.'; return false; } if (AD.userOf(A, sam.value.trim())) { err.textContent = 'Le nom d’ouverture de session de l’utilisateur spécifié est déjà utilisé. Choisissez-en un autre.'; return false; } err.textContent = ''; page = 2; draw(); dlg.bar.children[1].textContent = 'Terminer'; return false; }
         if (p1.value !== p2.value) { err.textContent = 'Les mots de passe ne correspondent pas.'; return false; }
         if (!ad.pwdOk(AD.passwordPolicy(W, A), p1.value)) { err.textContent = ad.PWD_ERR; return false; }

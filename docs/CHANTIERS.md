@@ -100,7 +100,7 @@ Modèle : `tests/chantier-13.js` (moteur et terminal) et `tests/ui/chantier-13.j
 
 ## Règles à garder
 
-- **Une sortie de commande est calculée depuis l'état**, jamais écrite à l'avance. Tout libellé reconstitué de mémoire passe par `U.av(...)` et finit dans `docs/A-VERIFIER.md` : le chapitre 13 y ajoute `adpriv-*`, `ps-adpriv-output`, `ps-newadcomputer-refus`, `ps-adremove-noconfirm`. Les captures des comptes rendus de TP de l’auteur (ADSI Edit, PSO, runas) servent de références avant de passer un code en « vérifié ».
+- **Une sortie de commande est calculée depuis l'état**, jamais écrite à l'avance. Tout libellé reconstitué de mémoire passe par `U.av(...)` et finit dans `docs/A-VERIFIER.md` : le chapitre 13 y ajoute `adpriv-*`, `ps-adpriv-output`, `ps-newadcomputer-refus`, `ps-adremove-confirm`. Les captures des comptes rendus de TP de l’auteur (ADSI Edit, PSO, runas) servent de références avant de passer un code en « vérifié ».
 - Ce qui n'est pas modélisé le dit : `dsacls` n'accepte que `CC;computer`, `runas` n'ouvre que cmd et PowerShell, `Remove-AD*` s'exécute sans invite de confirmation.
 - La mise en place ne se note pas comme un dépannage : pas de fiche, temps cible déclaré, le débrief liste les objectifs.
 - Un chapitre de sécurisation ne touche jamais aux chapitres 1 à 11. Si un changement de moteur est nécessaire (ex. la PSO résultante dans l'ouverture de session), ses valeurs par défaut doivent donner exactement l'ancien comportement : `tests/chantier-13.js` (section A) vérifie que le monde sain ne porte aucun champ nouveau.

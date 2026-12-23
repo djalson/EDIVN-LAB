@@ -84,6 +84,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   /* ---- 5. réparation à la souris : Admins du domaine → groupe local « Opérateurs de sauvegarde » */
   await begin('gmsa_admin_domaine'); await dev('SRV-DC1', 'Administrateur', 'Adm!n2026'); await open('SRV-DC1', 'aduc'); w = await tree('CN=Users,DC=toulouse,DC=local');
   await w.locator('.lvr', { hasText: 'Admins du domaine' }).first().dblclick(); await wait(300); await p.locator('.ttab', { hasText: /^Membres$/ }).last().click(); await wait(150);
+  { const t = await top().innerText(); chk('Membres : chemin complet du dossier Active Directory', /toulouse\.local\/Managed Service Accounts/.test(t) && /toulouse\.local\/Utilisateurs\/Informatique/.test(t), t); }
   await top().getByText(/gMSA-BACKUP/).first().click(); await top().locator('button', { hasText: 'Supprimer' }).click(); await wait(250);
   for (const t of ['Oui', 'OK']) { const q = top().locator('button', { hasText: t }).first(); if (await q.count()) { await q.click(); await wait(250); } }
   chk('ADUC : gMSA retiré des Admins du domaine', await p.evaluate(() => !SIM_APP.run.m.W.dev['SRV-DC1'].win.ad.groups.find(g => g.name === 'Admins du domaine').members.some(x => /gMSA/i.test(x))), await top().innerText());
@@ -99,6 +100,38 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   /* le compte de service se saisit aussi dans les fenêtres d'autorisations, avec ou sans $ */
   const rp = await p.evaluate(() => { const W = SIM_APP.run.m.W, s = W.dev['SRV-FIC']; return ['gMSA-BACKUP', 'TOULOUSE\\gMSA-BACKUP$', 'SRV-FIC$', 'Opérateurs de sauvegarde', 'personne$'].map(n => SIM.ui.resolvePrincipal(W, s, n)).join('|'); });
   chk('« Sélectionner des utilisateurs » : gMSA, ordinateur et groupe local', rp === 'TOULOUSE\\gMSA-BACKUP$|TOULOUSE\\gMSA-BACKUP$|TOULOUSE\\SRV-FIC$|BUILTIN\\Opérateurs de sauvegarde|', rp);
+
+  /* ---- 6. défauts trouvés en jouant le chapitre à l'écran (23/12) */
+  /* terminal : la sélection à la souris tient, Ctrl + C la copie, et la frappe reprend la ligne en cours */
+  await begin('laps_nom_isole'); await dev('SRV-DC1', 'Administrateur', 'Adm!n2026'); await open('SRV-DC1', 'powershell'); await type('hostname');
+  const sel = () => p.evaluate(() => String(getSelection())); const line = top().locator('.term').first().getByText('SRV-DC1', { exact: true }).last(); await line.dblclick({ position: { x: 15, y: 6 } }); await wait(150);
+  chk('terminal : le double-clic sélectionne', /SRV|DC1/.test(await sel()), await sel()); await p.keyboard.press('Control+c'); await wait(100); chk('Ctrl + C : la sélection est rendue', (await sel()) === '');
+  await p.keyboard.type('hostname'); await line.dblclick({ position: { x: 15, y: 6 } }); await wait(100); await p.keyboard.press('Enter'); await wait(250); chk('sélectionner puis valider : la commande part', ((await top().innerText()).match(/^SRV-DC1$/gm) || []).length >= 2, await top().innerText());
+
+  await line.dblclick({ position: { x: 15, y: 6 } }); await wait(100); /* texte encore sélectionné dans la console : la suite se tape pourtant dans la fenêtre cliquée */
+
+  /* boîtes de dialogue au clavier : champ prêt, Entrée valide, Échap annule */
+  await open('SRV-DC1', 'gpmc'); w = await tree('gpos'); const news = async () => { await top().locator('.tvr[data-k="gpos"]').first().click({ button: 'right' }); await wait(150); await p.locator('text=/^Nouveau/').last().click(); await wait(250); };
+  const gpo = nm => p.evaluate(n => SIM_APP.run.m.W.dev['SRV-DC1'].win.ad.gpos.filter(g => g.name === n).length, nm);
+  await news(); await p.keyboard.type('GPO_CLAVIER'); await p.keyboard.press('Enter'); await wait(250); chk('Nouveau GPO : saisie immédiate du nom, Entrée crée', (await gpo('GPO_CLAVIER')) === 1);
+  await news(); await p.keyboard.type('GPO_ANNULEE'); await p.keyboard.press('Escape'); await wait(200); chk('Échap annule', (await gpo('GPO_ANNULEE')) === 0 && !(await p.getByText('GPO_ANNULEE').count()));
+
+  /* éditeur : une option de sécurité ou un modèle non défini garde ses réglages grisés */
+  const k2 = await p.evaluate(() => SIM_APP.run.m.W.dev['SRV-DC1'].win.ad.gpos.find(g => g.name === 'GPO_CLAVIER').id); await tree('g:' + k2, ['gpos']); await top().locator('.tvr[data-k="g:' + k2 + '"]').first().click({ button: 'right' }); await wait(150); await p.locator('text=Modifier…').last().click(); await wait(400);
+  w = await tree(S + '/Options de sécurité', ['computer|Stratégies', 'computer|Stratégies/Paramètres Windows', 'computer|Stratégies/Paramètres Windows/Paramètres de sécurité', S]); await w.locator('.lvr', { hasText: 'statut du compte Administrateur' }).dblclick(); await wait(250);
+  const grey = () => top().evaluate(e => [...e.querySelectorAll('input[type=radio]')].every(x => x.disabled)); chk('option non définie : Activé et Désactivé grisés', await grey());
+  await top().locator('input[type=checkbox]').first().click(); await wait(100); chk('« Définir ce paramètre » les rend', !(await grey())); await p.keyboard.press('Escape'); await wait(200);
+  w = await tree(L + '/LAPS', ['computer|Stratégies', 'computer|Stratégies/Modèles d’administration', L]); await w.locator('.lvr', { hasText: 'répertoire de sauvegarde' }).dblclick(); await wait(250);
+  chk('modèle non configuré : options grisées', await top().locator('select').last().isDisabled()); await top().locator('label', { hasText: /^Activé$/ }).click(); await wait(100); chk('Activé : options disponibles', !(await top().locator('select').last().isDisabled())); await p.keyboard.press('Escape');
+
+  /* menu Démarrer : on tape sans cliquer ; contrôle de compte : champs nommés, saisie immédiate, domaine affiché */
+  await dev('PC-01', 'a.martin', 'Compta#2026'); await p.locator('.startb:visible').click(); await wait(150); await p.keyboard.type('powershell'); await wait(150); await p.locator('.si:visible').first().click({ button: 'right' }); await wait(150); await p.locator('text=Exécuter en tant qu’administrateur').last().click(); await wait(300);
+  const uac = p.locator('.uac').last(); chk('contrôle de compte : champs nommés et domaine', /Domaine\s*:\s*TOULOUSE/i.test(await uac.innerText()) && (await uac.locator('input').first().getAttribute('placeholder')) === 'Nom d’utilisateur', await uac.innerText());
+  await p.keyboard.type('Administrateur'); await p.keyboard.press('Tab'); await p.keyboard.type('Adm!n2026'); await p.keyboard.press('Enter'); await wait(500); chk('au clavier seul : console élevée', /^Administrateur\s*:/.test(await top().innerText()), (await top().innerText()).slice(0, 80));
+
+  /* Planificateur : le résultat de la dernière exécution se lit sans défiler */
+  await dev('SRV-FIC', 'TOULOUSE\\Administrateur', 'Adm!n2026'); await open('SRV-FIC', 'taskschd');
+  chk('colonne « Résultat » visible', await task().evaluate(e => { const c = e.lastElementChild.getBoundingClientRect(); let v = e.parentElement; while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowX)) v = v.parentElement; const r = (v || document.body).getBoundingClientRect(); return c.left < r.right - 80; }));
 
   chk('aucune erreur de page', errs.length === 0); if (errs.length) console.log(errs.slice(0, 5));
   await b.close(); console.log(ok ? 'OK chapitre 14' : 'ÉCHEC'); process.exit(ok ? 0 : 1);

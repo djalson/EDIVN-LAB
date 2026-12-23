@@ -97,12 +97,12 @@ const LEV = {
   10034: ['Erreur', 'The configured encryption principal is an isolated (ambiguous) name. This must be corrected before the configured account\'s password can be managed. Please specify the name in either user@domain.com or domain\\user format.'],
   10035: ['Erreur', 'The configured encryption principal name could not be mapped to a known account. This must be corrected before the configured account\'s password can be managed.'],
   10065: ['Erreur', 'LAPS received an LDAP_INSUFFICIENT_RIGHTS error trying to update the password using the legacy LAPS password attribute. You should update the permissions on this computer\'s container using the Update-AdmPwdComputerSelfPermission cmdlet.'],
-  /* équivalent pour les attributs de Windows LAPS : numéro non sourcé, donc masqué à l'affichage (src/content/09-codes.js) */
-  selfperm: ['Erreur', U.av('laps-ev-selfperm', 'LAPS received an LDAP_INSUFFICIENT_RIGHTS error trying to update the password. You should update the permissions on this computer\'s container using the Set-LapsADComputerSelfPermission cmdlet.')]
+  /* le même refus pour les attributs de Windows LAPS : numéro et texte du manifeste du fournisseur (detection-wiki, page microsoft-windows-laps, lue le 23/12) */
+  10066: ['Erreur', U.av('laps-ev-selfperm', 'LAPS received an LDAP_INSUFFICIENT_RIGHTS error trying to update the password using the LAPS password attribute. You should update the permissions on this computer\'s container using the Set-LapsADComputerSelfPermission cmdlet.')]
 };
 LP.EVENTS = LEV;
 const SRC = 'Microsoft-Windows-LAPS';
-const ev = (W, d, id, extra) => WIN.evt(W, d.id, 'LAPS', id === 'selfperm' ? 10064 : id, LEV[id][0], SRC, LEV[id][1] + (extra ? '\n\n' + extra : ''));
+const ev = (W, d, id, extra) => WIN.evt(W, d.id, 'LAPS', id, LEV[id][0], SRC, LEV[id][1] + (extra ? '\n\n' + extra : ''));
 
 /* ------------------------------------------------------------------ cycle de traitement */
 /* opts.reset : rotation demandée (Reset-LapsPassword). → { ok, code, rotated } ; code = raison de l'échec */
@@ -132,7 +132,7 @@ LP.process = function (W, hostId, opts) {
   const cur = legacy ? c.admPwd : c.laps; const t = nowMs(W);
   const need = opts.reset || !cur || cur.expires <= t || (!legacy && cur.account !== acc.name) || (!legacy && !!cur.decryptor !== !!who);
   if (!need) return end(true, null, false);
-  if (!LP.selfOk(A, c.ou, legacy)) { ev(W, d, legacy ? 10065 : 'selfperm'); ev(W, d, 10017); return end(false, 'selfperm'); }
+  if (!LP.selfOk(A, c.ou, legacy)) { ev(W, d, legacy ? 10065 : 10066); ev(W, d, 10017); return end(false, 'selfperm'); }
   d._rt.lapsN = (d._rt.lapsN || 0) + 1;
   const pwd = LP.genPwd(W, d.name, +pol.PasswordLength, +pol.PasswordComplexity, d._rt.lapsN); const expires = t + (+pol.PasswordAgeDays) * DAY;
   if (legacy) c.admPwd = { pwd, expires }; else c.laps = { account: acc.name, pwd, decryptor: who, updated: t, expires };
