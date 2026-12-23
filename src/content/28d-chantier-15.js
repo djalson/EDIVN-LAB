@@ -151,6 +151,7 @@ add({ id: 'audit_wef_injoignable', base: 'ch15', track: SEC, origin: 'classique'
   fix: '{{v.fix}}',
   verify: ['fwd:' + COL + ':*'],
   verifyText: 'Un événement récent du contrôleur doit se lire dans le ' + READ + '.',
+  workaroundNote: 'Le contact est revenu, mais le service Collecteur d’événements de Windows reste en démarrage manuel : la collecte s’arrêtera au prochain redémarrage.',
   traps: ['Recréer l’abonnement sur SRV-FIC : il n’a pas bougé, et il ne sert à rien tant que la source ne joint pas le collecteur.', 'Démarrer Wecsvc sans changer son type de démarrage : la panne revient au prochain redémarrage.'],
   optimal: ['Constater que l’événement est sur SRV-DC1 et pas sur SRV-FIC', 'Lire l’événement 105 sur SRV-DC1', 'Tester le nom, le port 5985, puis les services du collecteur', 'Corriger la cause', 'Vérifier l’arrivée des événements'] });
 

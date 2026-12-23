@@ -224,7 +224,7 @@ AU.forward = function (W, d) {
   if (fresh) {
     st.next = t + (mgr ? mgr.refresh : 900); const c = AU.contact(W, d, mgr);
     if (!c.ok) {
-      const key = c.code + '|' + v; if (st.err !== key || t - (st.errAt || 0) >= 900) { const m = MSG105[c.code]; plug(W, d, 105, 'Avertissement', 'Le redirecteur rencontre un problème de communication avec le gestionnaire d’abonnements à l’adresse ' + (mgr ? mgr.url : v) + '.' + (m[0] ? ' Le code d’erreur est ' + m[0] + ' et' : '') + ' le message d’erreur est : ' + m[1]); st.err = key; st.errAt = t; }
+      const key = c.code + '|' + v; if (st.err !== key || t - (st.errAt || 0) >= 900) { const m = MSG105[c.code]; plug(W, d, 105, 'Avertissement', 'Le redirecteur rencontre un problème de communication avec le gestionnaire d’abonnements à l’adresse ' + (mgr ? mgr.url : v) + '.' + (m[0] ? ' Le code d’erreur est ' + m[0] + ' et le' : ' Le') + ' message d’erreur est : ' + m[1]); st.err = key; st.errAt = t; }
       st.state = c.code; st.dev = null;
     } else {
       st.err = null; st.state = 'ok'; st.dev = st.was = c.dev.id; const seen = {};

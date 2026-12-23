@@ -91,7 +91,7 @@ UI.app('services', {
     const menu = [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: () => [{ label: 'Se connecter à un autre ordinateur…', fn: () => UI.pickComputer(desk, win, v => { const t = UI.resolveHost(desk, v); if (t.err) { desk.msg({ title: 'Services', icon: 'error', owner: win, text: 'Impossible de se connecter à l’ordinateur « ' + v + ' ».\n' + UI.remoteMsg(t.err) }); return; } self.target = t.dev; win.setTitle('Services'); tree.setRoots(roots()); refresh(); desk.act('Services : connexion à ' + t.dev.name, { kind: 'ui' }); }) }, { label: 'Actualiser', key: 'F5', fn: refresh }, '-', { label: 'Propriétés', disabled: !selected, fn: () => selected && props(selected) }] }, { label: 'Affichage', items: [{ label: 'Étendu', checked: true }, { label: 'Standard' }] }, { label: '?', items: [{ label: 'À propos de Services', disabled: true }] }];
     const roots = () => [{ key: 'root', label: 'Services (' + (self.target.id === desk.devId ? 'local' : self.target.name.toUpperCase()) + ')', icon: 'gear', expanded: true }];
     let tree;
-    win = UI.w.mmc({ wm: desk.wm, title: 'Services', icon: 'gear', w: 900, h: 520, menu, roots: roots(), noTree: false, onSelect: (n, a) => { a.setMid(lv.el); }, onRefresh: refresh });
+    win = UI.w.mmc({ wm: desk.wm, title: 'Services', icon: 'gear', w: 1000, h: 520, leftW: 190, menu, roots: roots(), noTree: false, onSelect: (n, a) => { a.setMid(lv.el); }, onRefresh: refresh });
     api = win.mmc; tree = api.tree; api.setMid(lv.el); upd(); win.appId = 'services'; desk.act('Ouverture de Services', { kind: 'ui' });
     return win;
   }
