@@ -247,10 +247,14 @@ Mission.prototype.status = function () {
 };
 /* Hôtes inscrits dans une table de blocage Snort (« snort2c »), par équipement : sert à nommer, au débrief, l'action qui a bloqué un hôte (D-90). */
 Mission.prototype._blockedNow = function () { const o = {}; try { Object.keys(this.W.dev).forEach(id => { (this.W.dev[id].snortBlocked || []).forEach(b => { o[id + '|' + b.ip] = b; }); }); } catch (e) { /* monde sans Snort */ } return o; };
+const SAVE_CFG = /^(do )?(wr(ite)?( mem(ory)?)?|copy run\S* start\S*)$/i;
+/* le monde a bougé tout seul (chiffrement en cours, tâche planifiée de l'intrus) : ce changement n'est pas porté au compte de la prochaine action du joueur */
+Mission.prototype.settle = function () { this.W._bgMoved = false; this.prevSem = this.W.sem(); this.prog = this._progress(); };
 /* Une action du joueur : { kind: 'cmd'|'ui'|'nav'|'physical'|'read', dev, text, mutates?, danger?, impact? } */
 Mission.prototype.act = function (e) {
   if (this.state !== 'running') return { ignored: true };
   e = Object.assign({ t: this.elapsedSec(), sim: this.W.clock.elapsed - this.simStart }, e);
+  if (this.W._bgMoved && e.mutates !== true) this.settle();
   const cur = this.W.sem(); const dg = Game.scanDanger(this.W, this.prevSem, cur, [e], this.okDanger, this.firstSem);
   const changed = dg.changed > 0 || e.mutates === true;
   let cls = 'diagnostic';
@@ -265,7 +269,9 @@ Mission.prototype.act = function (e) {
     if (cls === 'detour' && !dg.found.length && this.parts.every(p => p.kind === 'setup')) cls = 'step';
     /* créer puis supprimer un compte de test (souvent la preuve demandée) : ni progrès ni fausse manipulation */
     if (cls === 'detour' && Game.ownObjects(dg.ch, this.firstSem, this.prevSem, cur)) cls = 'diagnostic';
-    this.prog = after; this.counters.change++; this.counters[cls]++;
+    /* enregistrer la configuration d'un équipement n'est jamais une fausse manipulation */
+    if (cls === 'detour' && SAVE_CFG.test(e.text || '')) cls = 'diagnostic';
+    this.prog = after; if (cls === 'diagnostic') this.counters.diagnostic++; else { this.counters.change++; this.counters[cls]++; }
     this.prevSem = cur;
   } else this.counters.diagnostic++;
   e.cls = cls; this.trace.push(e);
@@ -290,6 +296,7 @@ Mission.prototype.act = function (e) {
 /* Évalue l'état ; clôture automatique quand la résolution est vérifiée depuis un poste client */
 Mission.prototype.check = function () {
   if (this.state !== 'running') return { status: this.result && this.result.status };
+  if (this.W._bgMoved) this.settle();
   const st = this.status();
   if (st.solved === st.total && this.firstFixedAtSec === null) this.firstFixedAtSec = this.elapsedSec();
   /* L'échéance prime : une résolution constatée après l'heure limite du mode chronométré est un temps écoulé. */

@@ -30,6 +30,7 @@ add('ios:%LINK-5-CHANGED', NV, 'moteur IOS / émulateur', 'ligne de journal IOS 
 add('ios:%OSPF-4-DUP_RTRID_NBR', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%OSPF-5-ADJCHG', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%PM-4-ERR_DISABLE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
+add('ios:%SW_DAI-4-DHCP_SNOOPING_DENY', NV, 'engine/79c-incidents.js', 'message de l’inspection ARP (Cisco 222274) ; champs entre crochets reconstitués'); add('ios:%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', NV, 'engine/79c-incidents.js', 'message de DHCP snooping (Cisco 217055)');
 add('ios:%PORT_SECURITY-2-PSECURE_VIOLATION', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%SPANTREE-5-ROOTCHANGE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%SSH-5-DISABLED', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');

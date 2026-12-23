@@ -92,8 +92,9 @@ P.uac = function (progLabel, cb) {
   const go = () => {
     const raw = u.value.trim(); const name = raw.replace(/^.*\\/, '').replace(/@.*$/, '');
     /* même grammaire que l'écran de connexion : nom, DOMAINE\nom, nom@domaine, .\nom, HÔTE\nom (compte local utilisable même si le contrôleur de domaine est injoignable) */
-    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) r = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true });
-    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { err.textContent = r.code === 'disabled' ? r.msg : 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
+    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) { const lo = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true }); if (lo.ok || r.code !== 'nologon') r = lo; }
+    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { /* un domaine injoignable n'est pas un mauvais mot de passe : sinon le joueur cherche l'erreur au mauvais endroit */
+      err.textContent = /^(disabled|locked|nologon)$/.test(r.code) ? r.msg : 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
     if (r.local) this.env.obs('locallogin:' + this.devId + ':' + r.user, true);   /* élévation avec le compte local (mot de passe LAPS) : preuve d’usage */
     vf.submit(); win.close(true); cb({ elevated: true, as: name });
   };

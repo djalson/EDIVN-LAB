@@ -26,7 +26,7 @@ UI.nanoEditor = function (root, ed, save, done, term) {
   root.append(header, ta, status, foot); drawFoot(); drawHead();
   if (ed.exists) msg('Read ' + nLines(ed.text || '') + ' line' + (nLines(ed.text || '') === 1 ? '' : 's') + ' '); else if (ed.path || ed.name) msg('New File');
   ta.addEventListener('input', () => { modified = true; drawHead(); });
-  setTimeout(() => ta.focus(), 0);
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; }, 0);   // le curseur part de la première ligne, comme dans nano et vi
   const askName = (label, initial, cb, items) => {
     mode = 'prompt'; UI.clear(status);
     const inp = h('input.ninput', { value: initial || '', spellcheck: false });

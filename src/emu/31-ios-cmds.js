@@ -160,7 +160,7 @@ I.coldBoot = function (W, d) {
   if (d._rt.vlanDatDeleted && d.kind === 'ios-sw') { d.vlans = { 1: { name: 'default' } }; d._rt.vlanDatDeleted = false; }
   Object.keys(d.ports || {}).forEach(n => { d.ports[n].errdisabled = false; });
   if (d.nat) d._rt.nat = { tr: [] };
-  d._rt.bootAt = W.clock.elapsed; d._rt.cfgDirty = false; d._rt.arp = {};
+  d._rt.bootAt = W.clock.elapsed; d._rt.cfgDirty = false; d._rt.arp = {}; d._rt.snoopBind = {}; d._rt.l2cnt = {};
 };
 def('P', 'reload', 'Halt and perform a cold restart', function (a, rest, o, r) {
   const doReload = () => {
@@ -258,6 +258,8 @@ def('C', 'username <word> *rest', 'Establish User Name Authentication', function
     else { o.l("% Invalid input detected at '^' marker."); return; }
   }
   const us = this.d.users = this.d.users || []; const ex = us.find(x => x.name === a[0]);
+  /* un compte a un « password » ou un « secret », jamais les deux : il faut d'abord « no username » (message relevé sur community.cisco.com ; les IOS récents demandent en plus une confirmation à « no username », pas celui-ci) */
+  if (ex && ex.pwd !== undefined && pwd !== undefined && (ex.kind === 'password') !== (kind === 'password')) { o.l('ERROR: Can not have both a user password and a user secret.'); o.l(U.av('ios-user-both', 'Please choose one or the other.')); return; }
   const u = ex || { name: a[0] }; if (!ex) us.push(u);
   u.priv = priv;
   if (pwd !== undefined) { u.pwd = pwd; if (enc) u.enc = enc; else delete u.enc; if (kind === 'password') u.kind = 'password'; else delete u.kind; }

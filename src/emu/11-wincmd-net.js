@@ -22,7 +22,8 @@ W_.resolveHost = function (s, name) {
   if (!r.ok) s.env.advance(r.err === 'nxdomain' ? 0 : 4);
   return r;
 };
-W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
+/* viewer : l'équipement qui pose la question ARP. Un intrus de son réseau peut répondre à la place du vrai (chapitre 17). */
+W_.macOfIp = function (W, ip, viewer) { const sp = viewer && SIM.sec ? SIM.sec.arpSpoof(W, viewer, ip) : null; if (sp) return sp.mac; const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
 W_.ptrName = function (s, ip) {
   const rev = ip.split('.').reverse().join('.') + '.in-addr.arpa';
   for (const sv of N.dnsServersOf(s.W, s.d)) {
@@ -35,7 +36,7 @@ W_.ptrName = function (s, ip) {
 const noteArp = (s, ip) => {
   const W = s.W, d = s.d; const l3 = N.l3up(W, d); const on = l3.find(x => U.inNet(ip, x.ip, x.mask)); const rt = N.route(W, d, ip);
   let nh = on ? ip : (rt && rt.nh); if (!nh) return;
-  const mac = W_.macOfIp(W, nh); if (!mac) return;
+  const mac = W_.macOfIp(W, nh, d); if (!mac) return;
   d._rt.arp = d._rt.arp || {}; d._rt.arp[nh] = { mac, t: W.clock.elapsed };
 };
 
@@ -145,7 +146,7 @@ C.ping = (s, a, o, r) => {
   if (U.isIP(target)) { ip = target; label = target; }
   else {
     const res = W_.resolveHost(s, target);
-    if (!res.ok) { o.l('La requête Ping n’a pas pu trouver l’hôte ' + target + '. Vérifiez le nom et essayez à nouveau.'); s.env.obs('ping:' + d.id + ':' + target, false); r.ok = false; return; }
+    if (!res.ok) { o.l('La requête Ping n’a pas pu trouver l’hôte ' + target + '. Vérifiez le nom et essayez à nouveau.'); s.env.obs('ping:' + d.id + ':' + target, false); s.env.obs('noname:' + d.id + ':' + target.toLowerCase(), true); r.ok = false; return; }
     ip = res.ip; label = (res.fqdn || target) + ' [' + ip + ']';
   }
   o.blank(); o.l('Envoi d’une requête \'Ping\'  ' + label + ' avec ' + size + ' octets de données :');
@@ -396,6 +397,7 @@ C.curl = (s, a, o, r) => E.curlRun(s, a, o, r, 'win');
 
 /* ------------------------------------------------------------------ ssh (client OpenSSH de Windows) */
 C.ssh = (s, a, o, r) => { if (!E.sshCommand) { o.l('ssh : indisponible', 'e'); return; } return E.sshCommand(s, a, o, r, 'win'); };
+C['ssh-keygen'] = (s, a, o, r) => { const st = E.sshKeygen(s, a, o, r, 'win'); if (st) r.ok = false; };
 C.scp = (s, a, o, r) => { o.l('scp : transfert non pris en charge dans cette simulation', 'e'); r.ok = false; };
 C.mstsc = (s, a, o, r) => { r.launch = [{ app: 'mstsc', arg: a.join(' ') }]; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

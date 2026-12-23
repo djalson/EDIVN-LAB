@@ -56,14 +56,14 @@ C.sc = C.sc_exe = (s, a, o, r) => {
     const nm = args[1] && !/=/.test(args[1]) ? args[1] : null;
     if (nm) {
       const key = W_.svcFind(d, nm); if (!key) { o.blank(); o.l('[SC] EnumQueryServicesStatus:OpenService a échoué 1060 :', 'e'); o.blank(); o.l('Le service spécifié n’existe pas en tant que service installé.', 'e'); r.ok = false; return; }
-      o.blank(); scQueryLines(d, key).forEach(x => o.l(x)); return;
+      o.blank(); scQueryLines(d, key).forEach(x => o.l(x)); s.env.obs('svc:' + d.id + ':' + key, true); return;
     }
     Object.keys(d.win.svc).filter(k => d.win.svc[k].state === 'running').forEach(k => { o.blank(); scQueryLines(d, k).forEach(x => o.l(x)); }); return;
   }
   if (verb === 'qc') {
     const key = W_.svcFind(d, args[1] || ''); if (!key) { o.blank(); o.l('[SC] OpenService a échoué 1060 :', 'e'); o.blank(); o.l('Le service spécifié n’existe pas en tant que service installé.', 'e'); r.ok = false; return; }
     const sv = d.win.svc[key]; const S = START[sv.start] || START.manual;
-    o.l('[SC] QueryServiceConfig réussite(s)'); o.blank(); o.l('NOM_SERVICE: ' + key); o.l('        TYPE               : 20  WIN32_SHARE_PROCESS'); o.l('        TYPE_DÉMARRAGE     : ' + S[0] + '   ' + S[1]); o.l('        CONTRÔLE_ERREUR    : 1   NORMAL');
+    s.env.obs('svc:' + d.id + ':' + key, true); o.l('[SC] QueryServiceConfig réussite(s)'); o.blank(); o.l('NOM_SERVICE: ' + key); o.l('        TYPE               : 20  WIN32_SHARE_PROCESS'); o.l('        TYPE_DÉMARRAGE     : ' + S[0] + '   ' + S[1]); o.l('        CONTRÔLE_ERREUR    : 1   NORMAL');
     o.l('        NOM_CHEMIN_BINAIRE : C:\\Windows\\system32\\svchost.exe -k ' + key); o.l('        GROUPE_ORDRE_CHARGE:'); o.l('        TAG                : 0'); o.l('        NOM_AFFICHAGE      : ' + (WIN.SVC_DISPLAY[key] || key)); o.l('        DÉPENDANCES        :'); o.l('        NOM_DÉMARRAGE_SERVICE : LocalSystem'); return;
   }
   if (verb === 'start' || verb === 'stop') {
@@ -151,6 +151,9 @@ W_.shareCreate = function (s, name, path, opts) {
   const sh = { name, path: p.length === 2 ? p + '\\' : p, comment: opts.remark || '', perms: opts.perms && opts.perms.length ? opts.perms : [{ who: 'Tout le monde', access: 'Read' }] };
   d.win.shares.push(sh); s.env.touch('acl'); return { ok: true, share: sh };
 };
+/* volumes locaux (C: toujours, les autres d'après les dossiers du serveur) et leurs partages administratifs : ADMIN$, C$, D$… ; Windows en crée un par volume fixe */
+W_.volumes = d => ['C:'].concat(['D:', 'E:'].filter(l => Object.keys(d.win.ntfs || {}).concat(Object.keys(d.win.files || {})).some(k => k.slice(0, 2).toUpperCase() === l)));
+W_.adminShares = d => [{ name: 'ADMIN$', path: 'C:\\Windows', desc: 'Administration à distance' }].concat(W_.volumes(d).map(l => ({ name: l[0] + '$', path: l + '\\', desc: 'Partage par défaut' })), [{ name: 'IPC$', path: '', desc: 'IPC distant' }]);
 W_.shareRemove = function (s, name) {
   const sh = s.d.win.shares || []; const i = sh.findIndex(x => lc(x.name) === lc(name));
   if (i < 0) return false; sh.splice(i, 1); s.env.touch('acl'); return true;
@@ -199,9 +202,9 @@ C.net = C.net1 = (s, a, o, r) => {
     const sh = d.win.shares || [];
     if (!rest.length) {
       o.blank(); o.l('Nom de partage  Ressource                        Remarque'); o.blank(); o.l('-------------------------------------------------------------------------------');
-      const sys = [['IPC$', '', 'IPC distant'], ['ADMIN$', 'C:\\Windows', 'Administration à distance'], ['C$', 'C:\\', 'Partage par défaut']];
+      const sys = W_.adminShares(d).map(x => [x.name, x.path, x.desc]);
       sys.concat(sh.map(x => [x.name, x.path, x.comment || ''])).forEach(x => o.l(E.padR(x[0], 16) + E.padR(x[1], 32) + x[2]));
-      o.l('La commande s’est terminée correctement.'); return;
+      o.l('La commande s’est terminée correctement.'); s.env.obs('shares:' + d.id, true); return;
     }
     /* création : net share Nom=chemin [/GRANT:utilisateur,{READ|CHANGE|FULL}] [/REMARK:"texte"] ; suppression : net share Nom /DELETE */
     const dflag = rest.some(x => /^\/(d|delete)$/i.test(x));
@@ -284,6 +287,10 @@ C.net = C.net1 = (s, a, o, r) => {
       else if (!s.elevated) return netErr(o, r, 5, NET_MSG[5]);
       const act = flags.find(f => /^\/active:/.test(f));
       if (act) { const yes = /yes|oui/.test(act); if (dom) u.enabled = yes; else u.enabled = yes; s.env.touch('aduser'); r.mutated = true; o.l('La commande s’est terminée correctement.'); return; }
+      if (flags.indexOf('/delete') >= 0) {
+        if (dom) { o.l(U.av('net-user-del-dom', 'Non géré par le simulateur : net user /delete /domain. Utilise la console « Utilisateurs et ordinateurs Active Directory » ou Remove-ADUser.'), 'w'); r.ok = false; return; }
+        W_.localUserDel(s, u); r.mutated = true; o.l('La commande s’est terminée correctement.'); return;
+      }
       const nonOpt = mod.filter(x => !/^\//.test(x));
       if (nonOpt.length) {
         const np = nonOpt[0] === '*' ? '*' : nonOpt[0];

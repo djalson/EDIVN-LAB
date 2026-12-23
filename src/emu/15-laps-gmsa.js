@@ -304,22 +304,24 @@ gp('Set-GPLink', { p: ['name', 'target', 'linkenabled', 'enforced', 'domain'], p
   const f = gpFind(ctx, A, P); if (f.err) return f; const l = (f.x.links || []).find(q => lc(q.target) === lc(P.target)); if (!l) return adNotFound(ctx, P.target || '');
   if (P.linkenabled !== undefined) l.enabled = yn(P.linkenabled); if (P.enforced !== undefined) l.enforced = yn(P.enforced); ctx.s.env.touch('gpo'); return { objs: [linkObj(A, f.x, l)], mutated: true };
 });
-const regKey = ctx => { const k = lc(ctx.P.key || '').replace(/^hkey_local_machine/, 'hklm').replace(/\\+$/, ''); return k === KEY_LAPS ? { pre: 'laps.', vals: LP.VALUES } : k === KEY_ADM ? { pre: 'admpwd.', vals: LP.LEGACY_VALUES } : null; };
-const NOKEY = 'cette clé de registre. Clés comprises : HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS (Windows LAPS) et HKLM\\Software\\Policies\\Microsoft Services\\AdmPwd (ancien LAPS). Les autres paramètres se règlent dans la console « Gestion de stratégie de groupe ».';
+/* client DNS : EnableMulticast = 0 est la valeur écrite par « Désactiver la résolution de noms multidiffusion » = Activé (chapitre 17) */
+const KEY_DNS = 'hklm\\software\\policies\\microsoft\\windows nt\\dnsclient', DNSREG = { pre: 'dns.llmnr', vals: ['EnableMulticast'], id: 'dns.llmnrOff', to: v => (v === 0 ? 'enabled' : 'disabled'), from: v => (v === 'enabled' ? 0 : 1) };
+const regKey = ctx => { const k = lc(ctx.P.key || '').replace(/^hkey_local_machine/, 'hklm').replace(/\\+$/, ''); return k === KEY_LAPS ? { pre: 'laps.', vals: LP.VALUES } : k === KEY_ADM ? { pre: 'admpwd.', vals: LP.LEGACY_VALUES } : k === KEY_DNS ? DNSREG : null; };
+const NOKEY = 'cette clé de registre. Clés comprises : HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS (Windows LAPS), HKLM\\Software\\Policies\\Microsoft Services\\AdmPwd (ancien LAPS) et HKLM\\Software\\Policies\\Microsoft\\Windows NT\\DNSClient (EnableMulticast). Les autres paramètres se règlent dans la console « Gestion de stratégie de groupe ».';
 gp('Set-GPRegistryValue', { p: ['name', 'key', 'valuename', 'type', 'value', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
   const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const vn = k.vals.find(v => lc(v) === lc(P.valuename)); if (!vn) return notHandled('la valeur « ' + (P.valuename || '') + ' ». Valeurs de cette clé : ' + k.vals.join(', ') + '.');
   const str = /Principal$|AccountName$/.test(vn); if (lc(P.type) !== (str ? 'string' : 'dword')) return badArg(ctx, '« ' + vn + ' » est de type ' + (str ? 'String' : 'DWord')); if (P.value === undefined) return badArg(ctx, 'le paramètre -Value est obligatoire'); if (!str && !/^\d+$/.test(String(P.value))) return badArg(ctx, '« ' + P.value + ' » n’est pas un entier');
-  const v = str ? String(P.value) : +P.value; const id = k.pre + vn; const s = (f.x.settings = f.x.settings || []).find(q => q.id === id); if (s) s.value = v; else f.x.settings.push({ scope: 'computer', id, value: v });
+  const v = k.to ? k.to(+P.value) : str ? String(P.value) : +P.value; const id = k.id || k.pre + vn; const s = (f.x.settings = f.x.settings || []).find(q => q.id === id); if (s) s.value = v; else f.x.settings.push({ scope: 'computer', id, value: v });
   stampGpo(ctx, f.x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
 });
 gp('Get-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], sw: [] }, false, (ctx, P, A) => {
-  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const l = (f.x.settings || []).filter(s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(s.id.slice(k.pre.length)) === lc(P.valuename)));
+  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const l = (f.x.settings || []).filter(s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(k.id ? k.vals[0] : s.id.slice(k.pre.length)) === lc(P.valuename)));
   if (!l.length) return { err: psError(ctx.name, 'Le chemin d’accès au Registre suivant est introuvable : « ' + P.key + ' ».', 'InvalidArgument: (:) [Get-GPRegistryValue], ArgumentException', 'UnableToRetrievePolicyRegistryItem,Microsoft.GroupPolicy.Commands.GetGPRegistryValueCommand', ctx.text) };
-  return { objs: l.map(s => ({ __t: 'gpreg', KeyPath: String(P.key).replace(/^[^\\]+\\/, ''), FullKeyPath: String(P.key).replace(/^hklm/i, 'HKEY_LOCAL_MACHINE'), Hive: 'LocalMachine', PolicyState: 'Set', Value: s.value, Type: typeof s.value === 'number' ? 'DWord' : 'String', ValueName: s.id.slice(k.pre.length), HasValue: true })) };
+  return { objs: l.map(s => ({ __t: 'gpreg', KeyPath: String(P.key).replace(/^[^\\]+\\/, ''), FullKeyPath: String(P.key).replace(/^hklm/i, 'HKEY_LOCAL_MACHINE'), Hive: 'LocalMachine', PolicyState: 'Set', Value: k.from ? k.from(s.value) : s.value, Type: k.from || typeof s.value === 'number' ? 'DWord' : 'String', ValueName: k.id ? k.vals[0] : s.id.slice(k.pre.length), HasValue: true })) };
 });
 
 gp('Remove-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
-  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const hit = s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(s.id.slice(k.pre.length)) === lc(P.valuename));
+  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const hit = s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(k.id ? k.vals[0] : s.id.slice(k.pre.length)) === lc(P.valuename));
   if (!(f.x.settings || []).some(hit)) return { err: psError(ctx.name, 'Le chemin d’accès au Registre suivant est introuvable : « ' + P.key + ' ».', 'InvalidArgument: (:) [Remove-GPRegistryValue], ArgumentException', 'UnableToRetrievePolicyRegistryItem,Microsoft.GroupPolicy.Commands.RemoveGPRegistryValueCommand', ctx.text) };
   f.x.settings = f.x.settings.filter(s => !hit(s)); stampGpo(ctx, f.x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
 });

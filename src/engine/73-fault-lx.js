@@ -298,6 +298,7 @@ LX.parseInterfaces = function (d) {
     if (f[0] === 'address') { const m = f[1].split('/'); cur.address = m[0]; if (m[1]) cur.prefix = +m[1]; }
     else if (f[0] === 'netmask') cur.netmask = f[1];
     else if (f[0] === 'gateway') cur.gateway = f[1];
+    else { const m = /^(?:up|post-up)\s+(?:\/\S*\/)?ip\s+(?:-4\s+)?r(?:oute|o)?\s+add\s+([\d.]+)(?:\/(\d+))?\s+via\s+([\d.]+)/.exec(L.t); if (m) (cur.up = cur.up || []).push({ net: m[1], mask: U.len2mask(m[2] === undefined ? 32 : +m[2]), nh: m[3] }); }
   }
   return res;
 };
@@ -308,6 +309,8 @@ LX.netApply = function (W, d) {
     if (!c.address || !U.isIP(c.address)) { out.push(n + ': adresse invalide'); continue; }
     i.ip = c.address; i.mask = c.netmask || (c.prefix !== undefined ? U.len2mask(c.prefix) : '255.255.255.0'); i.gw = c.gateway || '';
   }
+  /* routes posées par « up ip route add … via … » : elles suivent leur interface */
+  const rt = []; Object.keys(cfg.ifaces).forEach(n => { if (d.ifaces[n] && !d.ifaces[n].adminDown) (cfg.ifaces[n].up || []).forEach(x => rt.push(x)); }); if (rt.length || d.ifupRoutes) { d.routes = (d.routes || []).filter(x => !x.ifup).concat(rt.map(x => Object.assign({ ifup: true }, x))); d.ifupRoutes = rt.length > 0; }
   W.touch('iface'); return { ok: out.length === 0, errors: out };
 };
 S['lx.netapply'] = (W, s) => { const r = LX.netApply(W, W.d(s.dev)); if (!r.ok) throw new Error('lx.netapply: ' + r.errors.join('; ')); };
