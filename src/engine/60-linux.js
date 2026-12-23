@@ -319,16 +319,22 @@ LX.parseMariadb = function (d) {
 };
 
 /* ---- ufw ---- */
-LX.ufwAllows = function (d, proto, port, sip) {
-  const u = d.ufw; if (!u || !u.enabled) return true;
+/* La première règle qui correspond décide, dans l'ordre de la liste. « limit » laisse passer (il ne bloque qu'à partir de six connexions en 30 secondes) ;
+   « reject » répond au client (connexion refusée), « deny » se tait (délai dépassé). x : { dip, ifn, sport } quand le paquet est connu. */
+const inPorts = (list, port) => list.split(',').some(p => { const m = p.split(':'); return port >= +m[0] && port <= +(m[1] || m[0]); });
+const inAddr = (net, ip) => (net.indexOf('/') > 0 ? U.inCidr(ip, net) : net === ip);
+LX.ufwVerdict = function (d, proto, port, sip, x) {
+  const u = d.ufw, on = x || {}; if (!u || !u.enabled) return 'allow'; const say = a => (a === 'reject' ? 'reject' : a === 'allow' || a === 'limit' ? 'allow' : 'drop');
   for (const r of u.rules) {
-    if (r.fam === 6) continue;
-    if (r.to) { const m = r.to.match(/^(\d+)(?::(\d+))?(?:\/(tcp|udp))?$/); if (!m) continue; const lo = +m[1], hi = m[2] ? +m[2] : lo; if (!(port >= lo && port <= hi)) continue; if (m[3] && m[3] !== proto) continue; }
-    if (r.from && r.from !== 'Anywhere' && !(r.from.indexOf('/') > 0 ? U.inCidr(sip, r.from) : r.from === sip)) continue;
-    return r.action === 'ALLOW';
+    if (r.fam === 6 || r.dir === 'out') continue; const to = String(r.to || 'Anywhere').split('/');
+    if (to[1] && to[1] !== proto) continue; if (to[0] !== 'Anywhere' && !inPorts(to[0], port)) continue; if (r.sport && !(on.sport && inPorts(r.sport, on.sport))) continue;
+    if (r.from && r.from !== 'Anywhere' && !inAddr(r.from, sip)) continue; if (r.ifc && on.ifn && r.ifc !== on.ifn) continue;
+    if (r.dst && !(on.dip ? inAddr(r.dst, on.dip) : Object.keys(d.ifaces || {}).some(n => d.ifaces[n].ip && inAddr(r.dst, d.ifaces[n].ip)))) continue;
+    return say(r.action.toLowerCase());
   }
-  return (u.defaultIn || 'deny') === 'allow';
+  return say(u.defaultIn || 'deny');
 };
+LX.ufwAllows = (d, proto, port, sip) => LX.ufwVerdict(d, proto, port, sip) === 'allow';
 
 /* ------------------------------------------------------------------ services systemd */
 /* Définition des services : unit, description, conf → snapshot, validate, ports d'écoute */
@@ -457,7 +463,7 @@ K.linux = {
   fwIn: (W, d, ifn, pkt, st) => {
     if (pkt.reply) return 'allow';
     if (pkt.proto === 'icmp') return 'allow';
-    if (pkt.proto === 'tcp' || pkt.proto === 'udp') return LX.ufwAllows(d, pkt.proto, pkt.dport, st.sip) ? 'allow' : 'drop';
+    if (pkt.proto === 'tcp' || pkt.proto === 'udp') return LX.ufwVerdict(d, pkt.proto, pkt.dport, st.sip, { dip: st.dip, ifn, sport: pkt.sport });
     return 'allow';
   },
   listening: (W, d, proto, port, ifn, st) => LX.isListening(W, d, proto, port, ifn, st),

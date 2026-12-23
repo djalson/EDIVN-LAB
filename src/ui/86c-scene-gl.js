@@ -63,7 +63,7 @@ function titleCanvas(name) {
   x.shadowColor = 'rgba(124,58,237,.75)'; x.shadowBlur = 22 * k; x.fillStyle = '#f4f0ff'; x.fillText(T, SW / 2, 32); x.shadowBlur = 0;
   if ('letterSpacing' in x) x.letterSpacing = '0px';
   const a = 'Session de ', all = a + name; let s = 23; do { x.font = '400 ' + s + 'px ' + SANS; s -= 1; } while (s > 11 && x.measureText(all).width > 560);
-  const wa = x.measureText(a).width; x.textAlign = 'left'; x.font = x.font; const f = x.font, b = f.replace(/^(400 )?/, '700 '); x.font = b; const wn = x.measureText(name).width, x0 = (SW - wa - wn) / 2;
+  const wa = x.measureText(a).width; x.textAlign = 'left'; const f = x.font, b = f.replace(/^(400 )?/, '700 '); x.font = b; const wn = x.measureText(name).width, x0 = (SW - wa - wn) / 2;
   x.font = f; x.fillStyle = '#e8e2ff'; x.fillText(a, x0, 84); x.font = b; x.fillStyle = '#22d3ee'; x.fillText(name, x0 + wa, 84);
   return c;
 }

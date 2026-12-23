@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(lint-code|ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -36,6 +36,7 @@ t('Moteur', 'ios-real (3 179 commandes Cisco réelles : exécutées ou « non g�
 t('Moteur', 'ios-noeffect (D-99/D-111 : avis « sans effet dans le simulateur » quand il est vrai, absent quand il serait faux)', ['tests/ios-noeffect.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'ios-parcours (D-66/D-93 : pannes de redondance et OSPF, du ticket à la clôture par les terminaux ; clôture sur ping refusée avec motif ; neutralisation)', ['tests/ios-parcours.js'], { timeout: 300, expect: /0 échec/ });
 t('Moteur', 'hsrp (passerelle redondante de Colomiers : élection, préemption, bascule, adresse et MAC virtuelles ; pannes hsrp_* réparées au terminal jusqu’à la clôture, contournements reconnus, mise en place tirée en premier)', ['tests/hsrp.js'], { expect: / 0 échec/ });
+t('Émulateurs', 'ufw-real (ufw comparé au vrai ufw 0.36.2 : plus de mille commandes, puis ce que chaque règle laisse passer)', ['tests/ufw-real.js'], { expect: / 0 échec/ });
 t('Émulateurs', 'diag-cmds (commandes de diagnostic en lecture seule : routes, voisins, statistiques DHCP, forêt, rôles FSMO, ports err-disabled)', ['tests/diag-cmds.js'], { expect: / 0 échec/ });
 t('Moteur', 'lx-impact (D-109 : le terminal Linux marque reboot / poweroff / arrêt de service ; needsReboot neutralisé)', ['tests/lx-impact.js'], { expect: /^OK/m });
 t('Moteur', 'impact-net (règle par le résultat : stop puis start du même service = 0 ; reboot jamais remboursé ; Linux, cmd, PowerShell, interface)', ['tests/impact-net.js'], { expect: /^OK/m });
@@ -64,6 +65,7 @@ t('Moteur', 'report (fiche d’intervention : une fiche bien formée par panne, 
 t('Moteur', 'scoring (note /100, seuil 75, étoiles, temps cible par panne, niveaux 1/1/2/3/4 pannes)', ['tests/scoring.js'], { timeout: 600, expect: /^OK$/m });
 t('Moteur', 'combo (pannes composées + niveaux Admin 2 / Cyber 3 / Chaos 4)', ['tests/combo.js', '16'], { timeout: 900, expect: /0 échec/ });
 t('Moteur', 'course-links (liens de révision : table statique, hôte fixe)', ['tests/course-links.js'], { expect: /^OK$/m });
+t('Moteur', 'lint-code (ESLint : variable jamais déclarée, clé en double, code mort dans src/)', ['tests/lint-code.js'], { expect: /0 défaut relevé/ });
 t('Moteur', 'lint-content (complétude, gabarits, couverture)', ['tests/lint-content.js'], { expect: /aucune anomalie bloquante/ });
 t('Sécurité', 'fuzz-term (entrées hostiles sur 6 terminaux)', ['tests/fuzz-term.js'], { expect: /0 exception/, timeout: 400 });
 t('Sécurité', 'security-ui (prototype, HTML hostile, import, CSP)', ['tests/ui/security.js']);

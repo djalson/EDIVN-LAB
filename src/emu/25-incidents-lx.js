@@ -17,11 +17,11 @@ B.sbin.deluser = (s, a, o, r) => {
    et rien dans /home, /usr/local, /opt, /srv, /root ou /tmp n'appartient à un paquet) */
 const OWNER = { '/etc/cron.daily/apt-compat': 'apt', '/etc/cron.daily/dpkg': 'dpkg', '/etc/crontab': 'cron' };
 B.cmds.dpkg = (s, a, o, r) => {
-  if (!a.length) { B.usage(o, 'dpkg'); return 2; } if (!/^(-S|--search)$/.test(a[0])) return B.note(o, 'dpkg ' + a[0]);
+  if (!a.length) { B.usage(o, 'dpkg'); return 2; } if (!/^(-S|--search)$/.test(a[0])) { o.l(B.note('dpkg ' + a[0]), 'w'); return 1; }
   if (a.length < 2) { o.l('dpkg-query: error: --search needs at least one file name pattern argument', 'e'); o.blank(); o.l('Use --help for help about querying packages.', 'e'); return 2; }
   let st = 0; a.slice(1).forEach(p => {
     const f = p.length > 1 ? p.replace(/\/$/, '') : p; if (OWNER[f]) { o.l(OWNER[f] + ': ' + f); return; }
-    if (f[0] === '/' && !/^\/(home|usr\/local|opt|srv|root|tmp|etc\/cron\.[a-z]+\/)/.test(f) && LX.exists(s.d, f)) { B.note(o, 'dpkg -S ' + p); st = 1; return; }
+    if (f[0] === '/' && !/^\/(home|usr\/local|opt|srv|root|tmp|etc\/cron\.[a-z]+\/)/.test(f) && LX.exists(s.d, f)) { o.l(B.note('dpkg -S ' + p), 'w'); st = 1; return; }
     o.l('dpkg-query: no path found matching pattern ' + p, 'e'); st = 1;
   }); return st;
 };

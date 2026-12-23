@@ -268,69 +268,7 @@ S.sshd = (s, a, o, r) => {
   o.l('sshd: this program is managed by systemd; use systemctl', 'e'); return 1;
 };
 
-/* ------------------------------------------------------------------ pare-feu ufw */
-const UFW_SVC = { ssh: '22/tcp', http: '80/tcp', https: '443/tcp', mysql: '3306/tcp', domain: '53', dns: '53', smtp: '25/tcp', 'www': '80/tcp', 'OpenSSH': '22/tcp' };
-/* Comme le vrai ufw (0.36.2, backend_iptables.get_status) : toutes les règles IPv4, puis toutes les règles IPv6, numérotées à la suite. rule.fam = 4 ou 6 quand une seule des deux familles reste. */
-const ufwAny = rl => !rl.from || rl.from === 'Anywhere';
-function ufwRuleRows(d) {
-  const row = (rl, v6) => ({ rl, v6, to: rl.to + (v6 ? ' (v6)' : ''), act: rl.action, from: (rl.from || 'Anywhere') + (v6 ? ' (v6)' : '') });
-  return d.ufw.rules.filter(x => x.fam !== 6).map(x => row(x, false)).concat(d.ufw.rules.filter(x => ufwAny(x) && x.fam !== 4).map(x => row(x, true)));
-}
-const UFW_FILES = ['user.rules', 'before.rules', 'after.rules', 'user6.rules', 'before6.rules', 'after6.rules'];
-const ufwStamp = s => s.W.now().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');   // extension des sauvegardes : AAAAMMJJ_HHMMSS
-S.ufw = (s, a, o, r) => {
-  const d = s.d; if (!d.ufw) { o.l('ufw: command not found', 'e'); return 127; }
-  if (!isRoot(s)) { o.l('ERROR: You need to be root to run this script', 'e'); return 1; }
-  const args = a.filter(x => x !== '--force'); const verb = args[0]; const force = a.indexOf('--force') >= 0;
-  const toSpec = (rest) => {
-    let proto = null, port = null, from = null; const t = rest.slice();
-    let i = 0; let action = null; let spec = null;
-    if (t[0] === 'from') { from = t[1] === 'any' ? 'Anywhere' : t[1]; i = 2; const pi = t.indexOf('port'); if (t[i] === 'to') { const dst = t[i + 1]; i += 2; if (t[i] === 'port') { port = t[i + 1]; i += 2; } } if (t[i] === 'proto') { proto = t[i + 1]; } if (port) spec = port + (proto ? '/' + proto : ''); else spec = proto ? proto : 'Anywhere'; }
-    else if (t[0] === 'in' || t[0] === 'out') { spec = t[1]; }
-    else spec = t[0];
-    if (spec && UFW_SVC[spec]) spec = UFW_SVC[spec];
-    return { to: spec, from: from || 'Anywhere' };
-  };
-  if (verb === 'status') {
-    if (!d.ufw.enabled) { o.l('Status: inactive'); return; }
-    const verbose = args[1] === 'verbose'; const numbered = args[1] === 'numbered'; o.l('Status: active'); if (verbose) { o.l('Logging: on (low)'); o.l('Default: ' + d.ufw.defaultIn + ' (incoming), ' + (d.ufw.defaultOut || 'allow') + ' (outgoing), disabled (routed)'); o.l('New profiles: skip'); }
-    const rows = ufwRuleRows(d); if (!rows.length) return; const pre = numbered ? '     ' : '', line = (t, act, f) => (B.padR(t, 26) + ' ' + B.padR(act, 12) + f).trimEnd();
-    o.blank(); o.l(pre + line('To', 'Action', 'From')); o.l(pre + line('--', '------', '----'));
-    rows.forEach((x, i) => o.l((numbered ? '[' + B.padL(i + 1, 2) + '] ' : '') + line(x.to, x.act + (verbose || numbered ? ' IN' : ''), x.rl.comment ? B.padR(x.from, 26) + ' # ' + x.rl.comment : x.from))); o.blank(); return;
-  }
-  /* comme en vrai : la question sur les connexions SSH n'est posée qu'à travers SSH ; seuls « y » et « yes » valent oui (ufw 0.36.2, frontend.py) */
-  const sure = (q, go) => { r.ask = { prompt: q + ' (y|n)? ', echo: true, cb: l => (/^\s*(y|yes)\s*$/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; };
-  if (verb === 'enable') { const go = () => { d.ufw.enabled = true; r.mutated = true; s.env.touch('ufw'); return { out: [L('Firewall is active and enabled on system startup')] }; }; if (force || !s.remote) { o.lines.push(...go().out); return; } sure('Command may disrupt existing ssh connections. Proceed with operation', go); return; }
-  if (verb === 'disable') { d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); o.l('Firewall stopped and disabled on system startup'); return; }
-  if (verb === 'reload') { r.mutated = true; s.env.touch('ufw'); o.l('Firewall reloaded'); return; }
-  if (verb === 'reset') {
-    const go = () => { const x = ufwStamp(s); d.ufw.rules = []; d.ufw.enabled = false; r.mutated = true; s.env.touch('ufw'); return { out: UFW_FILES.map(f => L('Backing up \'' + f + '\' to \'/etc/ufw/' + f + '.' + x + '\'')) }; };
-    if (force) { o.lines.push(...go().out); return; }
-    if (s.remote) { o.l('Resetting all rules to installed defaults. This may disrupt existing ssh'); sure('connections. Proceed with operation', go); } else sure('Resetting all rules to installed defaults. Proceed with operation', go); return;
-  }
-  if (verb === 'default') { const pol = args[1], dir = args[2]; if (['allow', 'deny', 'reject'].indexOf(pol) < 0) { o.l('ERROR: Invalid policy \'' + pol + '\'', 'e'); return 1; } if (dir === 'incoming') d.ufw.defaultIn = pol; else d.ufw.defaultOut = pol; r.mutated = true; s.env.touch('ufw'); o.l('Default ' + dir + ' policy changed to \'' + pol + '\''); o.l('(be sure to update your rules accordingly)'); return; }
-  if (verb === 'allow' || verb === 'deny' || verb === 'reject' || verb === 'limit' || verb === 'insert') {
-    let rest = args.slice(1); let idx = null; let act = verb;
-    if (verb === 'insert') { idx = +rest[0]; act = rest[1]; rest = rest.slice(2); }
-    const sp = toSpec(rest); if (!sp.to) { o.l('ERROR: Bad source address', 'e'); return 1; }
-    const rule = { to: sp.to, from: sp.from, action: ({ allow: 'ALLOW', deny: 'DENY', reject: 'REJECT', limit: 'LIMIT' })[act] };
-    const dup = d.ufw.rules.find(x => x.to === rule.to && (x.from || 'Anywhere') === rule.from && x.action === rule.action), any = rule.from === 'Anywhere';
-    if (dup) { const f = dup.fam; if (f) { delete dup.fam; r.mutated = true; s.env.touch('ufw'); } o.l(f === 6 ? 'Rule added' : 'Skipping adding existing rule'); if (any) o.l(f === 4 ? 'Rule added (v6)' : 'Skipping adding existing rule (v6)'); return; }
-    if (idx) { const at = ufwRuleRows(d)[idx - 1]; d.ufw.rules.splice(at ? d.ufw.rules.indexOf(at.rl) : 0, 0, rule); } else d.ufw.rules.push(rule);
-    r.mutated = true; s.env.touch('ufw'); o.l(d.ufw.enabled || true ? 'Rule ' + (idx ? 'inserted' : 'added') : ''); if (rule.from === 'Anywhere') o.l('Rule ' + (idx ? 'inserted' : 'added') + ' (v6)'); return;
-  }
-  if (verb === 'delete') {
-    const doDel = (i) => { const rl = d.ufw.rules[i]; d.ufw.rules.splice(i, 1); r.mutated = true; s.env.touch('ufw'); return rl; };
-    if (/^\d+$/.test(args[1])) { const x = ufwRuleRows(d)[+args[1] - 1]; if (!x) { o.l('ERROR: Could not find rule \'' + args[1] + '\'', 'e'); return 1; } const rl = x.rl; const desc = (rl.action || '').toLowerCase() + (rl.from && rl.from !== 'Anywhere' ? ' from ' + rl.from + ' to any port ' + rl.to.replace(/\/.*/, '') + (rl.to.indexOf('/') > 0 ? ' proto ' + rl.to.split('/')[1] : '') : ' ' + rl.to) + (rl.comment ? ' comment \'' + rl.comment + '\'' : '');
-      const go = () => { if (ufwAny(rl) && !rl.fam) { rl.fam = x.v6 ? 4 : 6; r.mutated = true; s.env.touch('ufw'); } else doDel(d.ufw.rules.indexOf(rl)); return { out: [L('Rule deleted' + (x.v6 ? ' (v6)' : ''))] }; }; o.l('Deleting:'); o.l(' ' + desc);
-      if (force) { o.lines.push(...go().out); return; } r.ask = { prompt: 'Proceed with operation (y|n)? ', echo: true, cb: l => (/^y/i.test(l) ? (r.mutated = true, go()) : { out: [L('Aborted')] }) }; return; }
-    const act = args[1]; const sp = toSpec(args.slice(2)); const i = d.ufw.rules.findIndex(x => x.to === sp.to && (x.from || 'Anywhere') === sp.from && x.action === ({ allow: 'ALLOW', deny: 'DENY', reject: 'REJECT' })[act]);
-    if (i < 0) { o.l('Could not delete non-existent rule'); if (sp.from === 'Anywhere') o.l('Could not delete non-existent rule (v6)'); return; }
-    const fam = doDel(i).fam; o.l(fam === 6 ? 'Could not delete non-existent rule' : 'Rule deleted'); if (sp.from === 'Anywhere') o.l(fam === 4 ? 'Could not delete non-existent rule (v6)' : 'Rule deleted (v6)'); return;
-  }
-  if (verb === 'logging') { o.l('Logging enabled'); return; }
-  o.l('ERROR: Invalid syntax', 'e'); o.l('Usage: ufw COMMAND', 'e'); return 1;
-};
+/* ufw : 26-ufw.js */
 
 /* ------------------------------------------------------------------ réseau : ip, ss, ping, tracepath… */
 function ifState(s, nm) {
