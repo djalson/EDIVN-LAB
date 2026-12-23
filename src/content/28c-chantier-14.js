@@ -15,6 +15,7 @@ const OU_PC = 'OU=Postes,' + ROOT, OU_IT = 'OU=Informatique,OU=Utilisateurs,' + 
 const LECT = 'GG_LAPS_Lecteurs', SVC = 'gMSA-BACKUP', SVC_FULL = 'TOULOUSE\\gMSA-BACKUP$', TASK = 'Sauvegarde_Partages', OPS = 'Opérateurs de sauvegarde';
 const tk = (from, subject, body) => ({ from, subject, body, site: 'toulouse' });
 const SEC = 'securisation';
+const PWD2 = 'Mot de passe de test : y.mercier → Mercier#Supp0rt2.';
 const PWD = 'Mots de passe de test : s.roux → Roux#Supp0rt1 ; y.mercier → Mercier#Supp0rt2.';
 const set = (path, value) => ({ do: 'set', path, value }), push = (path, item) => ({ do: 'push', path, item });
 const gpo = p => AD + '.gpos[name=GPO_LAPS]' + (p || '');
@@ -78,7 +79,9 @@ const BUILD = [
   set(FIC + '.tasks', [TASK_DEF]),
   { do: 'task', dev: 'SRV-FIC', name: TASK, night: true }
 ];
-SIM.WORLDS.ch14 = { ch: 14, title: 'Secrets et comptes de service : Windows LAPS, gMSA, tâche planifiée', steps: START.concat(BUILD) };
+/* les postes ont reçu leur mot de passe il y a neuf jours, pas à l'ouverture du ticket */
+const AGED = PCS.concat(['PC-ADM']).map(h => ({ do: 'lapsage', dev: h, days: 9 }));
+SIM.WORLDS.ch14 = { ch: 14, title: 'Secrets et comptes de service : Windows LAPS, gMSA, tâche planifiée', steps: START.concat(BUILD, AGED) };
 
 const readTest = 'depuis PC-ADM, ouvre une console au nom du technicien (runas /user:TOULOUSE\\<compte> powershell) et lis le mot de passe d’un poste (Get-LapsADPassword -Identity PC-01 -AsPlainText)';
 const taskTest = 'sur SRV-FIC, lance la tâche ' + TASK + ' puis lis son dernier résultat (Get-ScheduledTaskInfo, ou le Planificateur de tâches) : 0 attendu';
@@ -144,7 +147,7 @@ add({ id: 'laps_admin_desactive', base: 'ch14', track: SEC, origin: 'classique',
   fix: [set(gpo('.settings[id=sec.adminStatus].value'), 'enabled'), gpr('PC-01'), gpr('PC-02')],
   workarounds: { local: PCS.map(h => set(h + '.win.localUsers[name=Administrateur].enabled', true)) },
   verify: ['locallogin:PC-*:Administrateur'],
-  verifyText: 'Lis le mot de passe LAPS de PC-01 ou PC-02 avec y.mercier, puis ouvre une session (ou élève une console) sur ce poste avec .\\Administrateur. ' + PWD,
+  verifyText: 'Lis le mot de passe LAPS de PC-01 ou PC-02 avec y.mercier, puis ouvre une session (ou élève une console) sur ce poste avec .\\Administrateur. ' + PWD2,
   traps: ['net user Administrateur /active:yes dépanne le poste jusqu’à la prochaine application des GPO : le compte sera désactivé de nouveau.', 'Forcer une rotation du mot de passe ne change rien : il est déjà bon.'],
   optimal: ['net user Administrateur sur PC-01 : compte inactif', 'Deux postes touchés : penser GPO', 'GPO_LAPS : statut du compte Administrateur à Activé', 'gpupdate /force sur PC-01 et PC-02', 'Connexion avec .\\Administrateur'] });
 
@@ -159,7 +162,7 @@ add({ id: 'laps_sauvegarde', base: 'ch14', track: SEC, origin: 'classique', leve
   roots: PCS.map(h => ({ probe: { t: 'lapspolicy', host: h, decryptor: LECT } })),
   fix: [push(gpo('.settings'), { scope: 'computer', id: 'laps.BackupDirectory', value: 2 })].concat(PCS.map(gpr)),
   verify: [V_READ],
-  verifyText: 'Avec y.mercier, ' + readTest.replace('le technicien', 'y.mercier') + ' et contrôle la nouvelle date d’expiration. ' + PWD,
+  verifyText: 'Depuis PC-ADM, ouvre une console au nom de y.mercier (runas /user:TOULOUSE\\y.mercier powershell), lis le mot de passe d’un poste (Get-LapsADPassword -Identity PC-01 -AsPlainText) et contrôle la nouvelle date d’expiration. ' + PWD2,
   traps: ['Reset-LapsPassword échoue tant que LAPS est désactivé : corriger la stratégie d’abord.', 'Choisir « Microsoft Entra ID » : les postes n’y sont pas joints.'],
   optimal: ['Lire le journal LAPS du poste : stratégie désactivée', 'Contrôler GPO_LAPS : répertoire de sauvegarde non configuré', 'Le remettre sur Active Directory', 'gpupdate /force sur PC-01 et PC-02', 'Relire les mots de passe avec y.mercier'] });
 
@@ -167,7 +170,7 @@ add({ id: 'laps_droit_ecriture', base: 'ch14', track: SEC, origin: 'classique', 
   ticket: tk('Yanis Mercier (support N2)', 'PC-02 : mot de passe LAPS périmé',
     'Bonjour, les postes des RH ont été rangés dans une nouvelle OU, Postes_RH, avec la même GPO LAPS. Depuis, le mot de passe de PC-02 affiche une date d’expiration dépassée et ne bouge plus. PC-01, resté dans Postes, va très bien. J’ai besoin de PC-02 pour une intervention.'),
   cause: 'La nouvelle OU Postes_RH a reçu la GPO et le droit de lecture, mais pas le droit d’écriture pour les postes eux-mêmes (SELF). PC-02 veut changer son mot de passe, l’annuaire refuse l’écriture, et LAPS garde l’ancien.',
-  solution: 'Set-LapsADComputerSelfPermission -Identity "' + OU_RH + '", puis Invoke-LapsPolicyProcessing (ou gpupdate /force) sur PC-02.',
+  solution: 'Set-LapsADComputerSelfPermission -Identity "' + OU_RH + '", puis Invoke-LapsPolicyProcessing dans une console élevée (ou gpupdate /force) sur PC-02.',
   hints: ['Même GPO, deux OU, un seul poste en panne : qu’est-ce qui n’est pas porté par la GPO ?', 'Le journal LAPS de PC-02 parle de droits insuffisants pour mettre à jour le mot de passe dans l’annuaire.', 'Chaque OU de postes doit autoriser ses ordinateurs à écrire leurs attributs LAPS : Set-LapsADComputerSelfPermission.'],
   inject: [push(AD + '.ous', { dn: OU_RH, block: false }), push(gpo('.links'), { target: OU_RH, enforced: false, enabled: true, order: 1 }), push(AD + '.lapsAces', { dn: OU_RH, who: LECT, right: 'read' }), push(AD + '.lapsAces', { dn: OU_RH, who: LECT, right: 'reset' }),
     set(AD + '.computers[name=PC-02].ou', OU_RH), { do: 'lapsage', dev: 'PC-02', days: 33 }, gpr('PC-02')],
@@ -176,7 +179,7 @@ add({ id: 'laps_droit_ecriture', base: 'ch14', track: SEC, origin: 'classique', 
   fix: [push(AD + '.lapsAces', { dn: OU_RH, right: 'self' }), gpr('PC-02')],
   workarounds: { retour: [set(AD + '.computers[name=PC-02].ou', OU_PC), gpr('PC-02')] },
   verify: ['lapsread:*:y.mercier:PC-02'],
-  verifyText: 'Avec y.mercier, lis le mot de passe de PC-02 (Get-LapsADPassword -Identity PC-02 -AsPlainText) et contrôle la date d’expiration. ' + PWD,
+  verifyText: 'Avec y.mercier, lis le mot de passe de PC-02 (Get-LapsADPassword -Identity PC-02 -AsPlainText) et contrôle la date d’expiration. ' + PWD2,
   traps: ['Ramener PC-02 dans Postes dépanne ce poste, mais le prochain poste rangé dans Postes_RH aura la même panne.', 'Donner le droit de lecture une deuxième fois : c’est l’écriture par le poste qui manque.'],
   optimal: ['Comparer PC-01 et PC-02 : OU différentes', 'Journal LAPS de PC-02 : écriture refusée', 'Set-LapsADComputerSelfPermission sur Postes_RH', 'Relancer le traitement sur PC-02', 'Relire le mot de passe avec y.mercier'] });
 
@@ -184,7 +187,7 @@ add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vécue', level:
   ticket: tk('Yanis Mercier (support N2)', 'Je vois le poste mais pas le mot de passe',
     'Bonjour, la GPO LAPS vient d’être corrigée pour que notre groupe ' + LECT + ' puisse déchiffrer les mots de passe. Le poste l’a bien reçue. Pourtant, quand je lis PC-01 ou PC-02, la ligne Password est vide et DecryptionStatus affiche Unauthorized.'),
   cause: 'Le déchiffreur est fixé au moment où le mot de passe est chiffré. Les mots de passe actuels ont été chiffrés pour les Admins du domaine, avant la correction de la GPO. Tant qu’ils n’ont pas été renouvelés, ' + LECT + ' ne peut pas les déchiffrer. Le droit de lecture (l’attribut) et le déchiffrement (son contenu) sont deux droits différents.',
-  solution: 'Forcer une rotation sur PC-01 et PC-02 : Reset-LapsPassword sur le poste, ou Set-LapsADPasswordExpirationTime -Identity <poste> puis un traitement (gpupdate /force). Vérifier que AuthorizedDecryptor vaut TOULOUSE\\' + LECT + '.',
+  solution: 'Forcer une rotation sur PC-01 et PC-02 : Reset-LapsPassword sur le poste (console élevée), ou Set-LapsADPasswordExpirationTime -Identity <poste> puis un traitement (gpupdate /force). Vérifier que AuthorizedDecryptor vaut TOULOUSE\\' + LECT + '.',
   hints: ['Yanis reçoit une réponse : il a donc le droit de lecture. Qu’est-ce qui l’empêche d’aller plus loin ?', 'Regarde la ligne AuthorizedDecryptor renvoyée par Get-LapsADPassword et compare-la avec la GPO.', 'Changer la GPO ne rechiffre pas un mot de passe déjà enregistré : il faut en produire un nouveau.'],
   inject: PCS.map(h => set(AD + '.computers[name=' + h + '].laps.decryptor', 'Admins du domaine')),
   probes: PCS.map(h => ({ t: 'lapsread', host: h, user: 'y.mercier', encrypted: true })),
@@ -192,7 +195,7 @@ add({ id: 'laps_dechiffreur', base: 'ch14', track: SEC, origin: 'vécue', level:
   fix: PCS.map(h => ({ do: 'laps', dev: h, reset: true })),
   workarounds: { admin: [push(AD + '.groups[name=Admins du domaine].members', 'y.mercier')] },
   verify: [V_READ],
-  verifyText: 'Relis les mots de passe avec y.mercier depuis PC-ADM : DecryptionStatus doit afficher Success. ' + PWD,
+  verifyText: 'Relis les mots de passe avec y.mercier depuis PC-ADM : DecryptionStatus doit afficher Success. ' + PWD2,
   traps: ['Ajouter Yanis aux Admins du domaine : il lira les mots de passe, et tout le reste du domaine avec.', 'Redonner le droit de lecture (Set-LapsADReadPasswordPermission) : il l’a déjà, sinon aucune ligne ne s’afficherait.'],
   steps: ['^Set-LapsADPasswordExpirationTime\\b.*\\bPC-0[12]\\b'],
   optimal: ['Lire DecryptionStatus et AuthorizedDecryptor', 'Contrôler la GPO : le déchiffreur est le bon', 'Comprendre : mot de passe chiffré avant la correction', 'Rotation sur PC-01 et PC-02', 'Relire avec y.mercier : Success'] });
@@ -209,7 +212,7 @@ add({ id: 'laps_nom_isole', base: 'ch14', track: SEC, origin: 'classique', level
   fix: [set(gpo('.settings[id=laps.ADPasswordEncryptionPrincipal].value'), 'TOULOUSE\\' + LECT)].concat(PCS.map(gpr)),
   workarounds: { defaut: [{ do: 'del', path: gpo('.settings[id=laps.ADPasswordEncryptionPrincipal]') }].concat(PCS.map(gpr)) },
   verify: [V_READ],
-  verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe d’un poste et contrôle la nouvelle date d’expiration. ' + PWD,
+  verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe d’un poste et contrôle la nouvelle date d’expiration. ' + PWD2,
   traps: ['Vider le paramètre fait repartir les rotations, mais chiffrées pour les Admins du domaine : le support 2 ne déchiffre plus rien.', 'Désactiver le chiffrement : les mots de passe seraient en clair dans l’annuaire.'],
   optimal: ['Lire le journal LAPS de PC-01 : nom isolé', 'GPO_LAPS : déchiffreur sans domaine', 'Écrire TOULOUSE\\' + LECT, 'gpupdate /force sur PC-01 et PC-02', 'Relire avec y.mercier'] });
 
@@ -219,15 +222,16 @@ add({ id: 'laps_schema', base: 'ch14', track: SEC, origin: 'vécue', level: 2, t
   cause: 'Le durcissement avait vidé le groupe Administrateurs du schéma avant l’étape LAPS : Update-LapsADSchema a donc été refusé. Sans les attributs ms-LAPS, les droits n’ont pas pu être posés sur l’OU et les postes n’ont nulle part où écrire.',
   solution: 'Ajouter temporairement son compte à Administrateurs du schéma, ouvrir une nouvelle session (le groupe n’est lu qu’à l’ouverture), Update-LapsADSchema, retirer aussitôt le compte. Puis Set-LapsADComputerSelfPermission et Set-LapsADReadPasswordPermission sur l’OU Postes, et gpupdate /force sur les postes.',
   hints: ['Que dit le journal LAPS d’un poste à propos du schéma ?', 'Seuls les membres d’Administrateurs du schéma peuvent l’étendre. Regarde qui en fait partie.', 'Après l’ajout au groupe, rouvre ta session. Après l’extension, il reste les droits à poser sur l’OU Postes, et le groupe à vider.'],
-  inject: [set(AD + '.lapsSchema', false), set(AD + '.lapsAces', [])].concat(PCS.concat(['PC-ADM']).map(h => ({ do: 'del', path: AD + '.computers[name=' + h + '].laps' })), PCS.map(gpr)),
+  inject: [set(AD + '.lapsSchema', false), set(AD + '.lapsAces', [])].concat(PCS.concat(['PC-ADM']).map(h => ({ do: 'del', path: AD + '.computers[name=' + h + '].laps' })), PCS.concat(['PC-ADM']).map(h => ({ do: 'lapsnever', dev: h })), PCS.map(gpr)),
   probes: [{ t: 'lapsschema' }].concat(PCS.map(h => ({ t: 'lapsread', host: h, user: 'y.mercier', encrypted: true }))),
   roots: [{ path: AD + '.groups[name=Administrateurs du schéma].members', eq: [] }, { probe: { t: 'lapsself', dn: OU_PC } }],
   fix: [set(AD + '.lapsSchema', true), set(AD + '.lapsAces', ACES)].concat(PCS.map(gpr)),
   workarounds: { membre: [push(AD + '.groups[name=Administrateurs du schéma].members', 'Administrateur'), set(AD + '.lapsSchema', true), set(AD + '.lapsAces', ACES)].concat(PCS.map(gpr)) },
   verify: [V_READ],
-  verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe d’un poste. Contrôle aussi que le groupe Administrateurs du schéma est vide. ' + PWD,
+  verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe d’un poste. Contrôle aussi que le groupe Administrateurs du schéma est vide. ' + PWD2,
   traps: ['Laisser son compte dans Administrateurs du schéma : le droit le plus sensible de la forêt reste ouvert.', 'Relancer Update-LapsADSchema dans la même session après l’ajout au groupe : toujours refusé.', 'S’arrêter au schéma : sans droits sur l’OU, les postes n’écrivent rien.'],
-  steps: ['Administrateurs du schéma', '^Set-LapsADReadPasswordPermission\\b.*GG_LAPS_Lecteurs'],
+  steps: ['Administrateurs du schéma', '^Update-LapsADSchema\\b', '^Set-LapsADReadPasswordPermission\\b.*GG_LAPS_Lecteurs'],
+  workaroundNote: 'Les postes sauvegardent leur mot de passe, mais il reste un compte dans Administrateurs du schéma : l’audit exige que ce groupe soit vide.',
   optimal: ['Journal LAPS du poste : schéma non étendu', 'Administrateurs du schéma : vide', 'Ajout temporaire, nouvelle session, Update-LapsADSchema, retrait', 'Droits SELF et lecture sur Postes', 'gpupdate sur les postes, relecture avec y.mercier'] });
 
 add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3, title: 'Mots de passe en clair : l’ancien LAPS a repris la main', skills: ['gpo', 'gpo-heritage', 'diag-gpo', 'diag'],
@@ -238,12 +242,12 @@ add({ id: 'laps_ancien', base: 'ch14', track: SEC, origin: 'classique', level: 3
   hints: ['Get-LapsADPassword indique la source du mot de passe : laquelle ?', 'Le journal LAPS du poste dit d’où vient sa stratégie : « Legacy LAPS ». Pourquoi pas GPO_LAPS ?', 'Dans la gestion des stratégies de groupe, regarde l’état du lien de GPO_LAPS sur l’OU Postes.'],
   inject: [set(AD + '.admPwdSchema', true), push(AD + '.lapsAces', { dn: OU_PC, right: 'legacySelf' }), set(gpo('.links[target=' + OU_PC + '].enabled'), false),
     push(AD + '.gpos', { id: 'GPO15', name: 'GPO_LAPS_Ancien', enabled: true, userEnabled: true, compEnabled: true, links: [{ target: OU_PC, enforced: false, enabled: true, order: 3 }], secFilter: ['Utilisateurs authentifiés'], readers: ['Utilisateurs authentifiés'], settings: [{ scope: 'computer', id: 'admpwd.AdmPwdEnabled', value: 1 }, { scope: 'computer', id: 'admpwd.PasswordComplexity', value: 4 }, { scope: 'computer', id: 'admpwd.PasswordLength', value: 14 }, { scope: 'computer', id: 'admpwd.PasswordAgeDays', value: 30 }] })]
-    .concat(PCS.map(h => ({ do: 'del', path: AD + '.computers[name=' + h + '].laps' })), PCS.map(gpr)),
+    .concat(PCS.map(h => ({ do: 'del', path: AD + '.computers[name=' + h + '].laps' })), PCS.map(h => ({ do: 'lapsnever', dev: h })), PCS.map(gpr), PCS.map(h => ({ do: 'lapsage', dev: h, days: 2 }))),
   probes: PCS.map(h => ({ t: 'lapsread', host: h, user: 'y.mercier', encrypted: true })),
   roots: PCS.map(h => ({ probe: { t: 'lapspolicy', host: h, decryptor: LECT } })),
   fix: [set(gpo('.links[target=' + OU_PC + '].enabled'), true)].concat(PCS.map(gpr)),
   verify: [V_READ],
-  verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe de PC-01 ou PC-02 : la source doit être EncryptedPassword. ' + PWD,
+  verifyText: 'Avec y.mercier depuis PC-ADM, lis le mot de passe de PC-01 ou PC-02 : la source doit être EncryptedPassword. ' + PWD2,
   traps: ['Retirer seulement la vieille GPO : plus rien ne gère le mot de passe, et la valeur en clair reste valable.', 'Effacer l’attribut en clair sans changer le mot de passe : il a pu être lu.', 'Chercher les applets du module AdmPwd.PS : elles appartiennent à l’ancien LAPS, à installer à part.'],
   steps: ['GPO_LAPS_Ancien'],
   optimal: ['Get-LapsADPassword : Source LegacyLapsCleartextPassword', 'Journal LAPS du poste : Legacy LAPS', 'Lien de GPO_LAPS désactivé sur Postes', 'Réactiver le lien, gpupdate /force', 'Relire : EncryptedPassword'] });

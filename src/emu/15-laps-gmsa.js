@@ -57,7 +57,7 @@ laps('Update-LapsADSchema', { p: [], sw: ['verbose', 'confirm', 'force'] }, (ctx
   const q = () => [L(''), L('The \'' + missing[i] + '\' schema attribute needs to be added to the AD schema.'), L('Do you want to proceed?')];
   const ask = () => ({ prompt: YES, echo: true, cb: line => {
     const a = lc(String(line || '').trim());
-    if (a === '' || a === 'o') { note(); add(missing[i]); i++; } else if (a === 't') { for (; i < missing.length; i++) { note(); add(missing[i]); } } else if (a === 'n') i++; else if (a === 'u') i = missing.length;
+    if (a === '' || a === 'o') { add(missing[i]); note(); i++; } else if (a === 't') { for (; i < missing.length; i++) { add(missing[i]); note(); } } else if (a === 'n') i++; else if (a === 'u') i = missing.length;
     return i < missing.length ? { out: q(), ask: ask(), ok: true } : { out: [L('')], ok: true };
   } });
   return { objs: [], raw: verb.concat(q().map(x => x.t)), ask: ask() };

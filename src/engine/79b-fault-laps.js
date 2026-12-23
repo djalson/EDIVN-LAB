@@ -12,8 +12,10 @@ S.winfile = (W, s) => { const d = W.d(s.dev); d._rt.userFiles = d._rt.userFiles 
 S.ntfsdir = (W, s) => { const d = W.d(s.dev); d.win.ntfs = d.win.ntfs || {}; d.win.files = d.win.files || {}; if (s.acl) d.win.ntfs[s.path] = { inherit: !!s.inherit, owner: 'BUILTIN\\Administrateurs', acl: U.clone(s.acl) }; if (!d.win.files[s.path]) d.win.files[s.path] = []; };
 /* fige les groupes que le serveur connaît de lui-même (ticket en cours) ; without : groupe ajouté depuis, que le ticket ignore encore */
 S.comptoken = (W, s) => { const d = W.d(s.dev); const A = AD.byDomain(W, d.win.domain).win.ad; d._rt.compGroups = [...AD.token(W, d.win.domain, d.name + '$', { computer: true })].filter(x => !s.without || x !== lc(AD.pid(A, s.without))); };
-/* mot de passe LAPS sauvegardé il y a s.days jours, valable 30 jours */
-S.lapsage = (W, s) => { const A = AD.byDomain(W, W.d(s.dev).win.domain).win.ad; const c = AD.compOf(A, s.dev); if (!c.laps) return; c.laps.updated = W.now().getTime() - s.days * 86400000; c.laps.expires = c.laps.updated + 30 * 86400000; };
+/* mot de passe LAPS sauvegardé il y a s.days jours, valable 30 jours ; le journal LAPS du poste recule d'autant */
+S.lapsage = (W, s) => { const A = AD.byDomain(W, W.d(s.dev).win.domain).win.ad; const c = AD.compOf(A, s.dev); const at = W.now().getTime() - s.days * 86400000; if (!c.laps && !c.admPwd) return; if (c.laps) c.laps.updated = at; (c.laps || c.admPwd).expires = at + 30 * 86400000; W.logs(s.dev, 'evt:LAPS').forEach(e => { e.t = at; }); };
+/* LAPS n'a jamais fonctionné sur ce poste : journal vierge */
+S.lapsnever = (W, s) => { const L = (W.d(s.dev)._rt.logs || {}); delete L['evt:LAPS']; };
 S.gpocomputer = (W, s) => { AD.applyGP(W, s.dev, null, { user: false }); };                       // actualisation de la partie ordinateur seule
 S.laps = (W, s) => { LP.process(W, s.dev, { reset: !!s.reset }); };
 /* night : exécution programmée de la veille au soir */

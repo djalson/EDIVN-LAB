@@ -62,6 +62,8 @@ function openEditor(desk, owner, t, gpo, changed, need) {
   const roots = () => [{ key: 'root', label: gpo.name + ' [' + W_.fqdn(t.dev).toUpperCase() + '] Stratégie', icon: 'gpo', expanded: true, children: [{ key: 'computer', label: 'Configuration ordinateur', icon: 'folder', expanded: true, children: mkNodes('computer') }, { key: 'user', label: 'Configuration utilisateur', icon: 'folder', expanded: true, children: mkNodes('user') }] }];
   let win, api;
   const valTxt = (c, s) => { if (c.audit) return UI.audit.valTxt(c, s); if (c.fields) return c.fields.some(f => find(f.id)) ? 'Activé' : 'Non configuré'; if (!s) return /^sec/.test(c.kind) ? 'Non défini' : 'Non configuré'; if (/bool$/.test(c.kind)) return onOff(s.value) ? 'Activé' : 'Désactivé'; if (c.kind === 'sec-num') return s.value + ' ' + (c.id === 'acct.lockoutThreshold' ? (s.value === 0 ? 'tentatives d’ouverture de session non valides' : 'tentatives d’ouverture de session non valides') : c.unit); if (c.kind === 'rule') return s.value === 'enabled' ? 'Oui' : 'Non'; if (c.kind === 'adm-num') return 'Activé'; return 'Activé'; };
+  /* les options restent grises tant que le paramètre n'est pas défini ou activé : sinon un choix fait dessous serait perdu sans bruit */
+  const gate = (host, on, ctls) => { const sync = () => ctls.forEach(x => { x.disabled = !on.querySelector('input').checked; }); host.addEventListener('change', sync); sync(); return host; };
   const editEntry = (c) => {
     if (!need()) return; const s = find(c.id);
     if (c.audit) { UI.audit.edit({ desk, win, gpo, A, entry: c, setting: s, done: txt => { changed('GPO « ' + gpo.name + ' » : ' + txt); redraw(); } }); return; }
@@ -80,7 +82,7 @@ function openEditor(desk, owner, t, gpo, changed, need) {
     if (c.fields) {
       const any = c.fields.some(f => find(f.id)); const nc = UI.w.radio('stf', 'Non configuré', !any, () => { }), en = UI.w.radio('stf', 'Activé', any, () => { }); const err1 = h('div', { style: { color: '#b00020', minHeight: '16px' } });
       const ctl = c.fields.map(f => { const x = find(f.id); const v = x ? x.value : f.def; return f.options ? UI.w.select(f.options.map(o => ({ value: String(o[0]), label: o[1] })), String(v), () => { }, { w: 300 }) : UI.w.text(v, { w: f.text ? 300 : 80 }); });
-      UI.dialog(desk, win, { title: c.label, w: 600, h: 230 + 34 * c.fields.length, body: h('div', nc, en, h('div', { style: { margin: '10px 0 4px', fontWeight: 600 } }, 'Options :'), c.fields.map((f, i) => UI.w.field(f.label, ctl[i], { lw: 230 })), err1), buttons: [{ label: 'OK', def: true, fn: () => {
+      UI.dialog(desk, win, { title: c.label, w: 600, h: 230 + 34 * c.fields.length, body: gate(h('div', nc, en, h('div', { style: { margin: '10px 0 4px', fontWeight: 600 } }, 'Options :'), c.fields.map((f, i) => UI.w.field(f.label, ctl[i], { lw: 230 })), err1), en, ctl), buttons: [{ label: 'OK', def: true, fn: () => {
         if (!en.querySelector('input').checked) { if (any) { c.fields.forEach(f => setVal(c, c.scope, f.id, null)); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = non configuré'); redraw(); } return; }
         const vals = []; for (let i = 0; i < c.fields.length; i++) { const f = c.fields[i]; let v = String(ctl[i].value).trim(); if (f.text) { if (!v) { err1.textContent = 'Entrez une valeur : ' + f.label + '.'; return false; } } else { if (!/^\d+$/.test(v) || (f.min !== undefined && (+v < f.min || +v > f.max))) { err1.textContent = f.label + ' : entrez un nombre entre ' + f.min + ' et ' + f.max + '.'; return false; } v = +v; } vals.push(v); }
         const diff = c.fields.filter((f, i) => { const x = find(f.id); return !x || x.value !== vals[i]; }); if (diff.length) { c.fields.forEach((f, i) => setVal(c, c.scope, f.id, vals[i])); changed('GPO « ' + gpo.name + ' » : ' + c.label + ' = ' + vals.join(', ')); redraw(); } } }, { label: 'Annuler' }] }); return;
@@ -88,7 +90,7 @@ function openEditor(desk, owner, t, gpo, changed, need) {
     const numeric = c.kind !== 'adm-text'; const sec = c.kind === 'sec-num';
     const def = UI.w.check('Définir ce paramètre de stratégie', !!s); const rNC = UI.w.radio('st', 'Non configuré', !s, () => { }), rEn = UI.w.radio('st', 'Activé', !!s, () => { });
     const v = UI.w.text(s ? s.value : '', { w: numeric ? 90 : 300 }); const err = h('div', { style: { color: '#b00020', minHeight: '16px' } });
-    UI.dialog(desk, win, { title: sec ? 'Propriétés de ' + c.label : c.label, w: 520, h: 300, body: h('div', sec ? h('div', def, h('div', { style: { margin: '8px 0' } }, v, ' ' + c.unit)) : h('div', rNC, rEn, h('div', { style: { margin: '8px 0 4px' } }, c.kind === 'adm-num' ? 'Attente (en secondes) :' : 'Nom du papier peint :'), v), err),
+    UI.dialog(desk, win, { title: sec ? 'Propriétés de ' + c.label : c.label, w: 520, h: 300, body: gate(h('div', sec ? h('div', def, h('div', { style: { margin: '8px 0' } }, v, ' ' + c.unit)) : h('div', rNC, rEn, h('div', { style: { margin: '8px 0 4px' } }, c.kind === 'adm-num' ? 'Attente (en secondes) :' : 'Nom du papier peint :'), v), err), sec ? def : rEn, [v]),
       buttons: [{ label: 'OK', def: true, fn: () => {
         const on = sec ? def.querySelector('input').checked : rEn.querySelector('input').checked;
         if (!on) { if (s) { setVal(c, c.scope, c.id, null); changed('GPO « ' + gpo.name + ' » : ' + c.id + ' supprimé (non configuré)'); redraw(); } return; }
@@ -112,7 +114,7 @@ function openEditor(desk, owner, t, gpo, changed, need) {
     api.setMid(el); api.setActions([{ title: n.label, items: [{ label: 'Actualiser', fn: redraw }] }]);
   };
   const redraw = () => { api.tree.setRoots(roots()); const s = api.tree.selected(); if (s) show(s); };
-  win = UI.w.mmc({ wm: desk.wm, owner, title: 'Éditeur de gestion des stratégies de groupe', icon: 'gpo', w: 940, h: 540, menu: [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: [{ label: 'Actualiser', fn: redraw }] }, { label: 'Affichage', items: [{ label: 'Actualiser', fn: redraw }] }, { label: '?', items: [{ label: 'À propos', disabled: true }] }], roots: roots(), select: 'root', onSelect: (n, a) => { api = a; show(n); }, onRefresh: redraw, noActions: true });
+  win = UI.w.mmc({ wm: desk.wm, owner, title: 'Éditeur de gestion des stratégies de groupe', icon: 'gpo', w: 960, h: 540, wideTree: true, menu: [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: [{ label: 'Actualiser', fn: redraw }] }, { label: 'Affichage', items: [{ label: 'Actualiser', fn: redraw }] }, { label: '?', items: [{ label: 'À propos', disabled: true }] }], roots: roots(), select: 'root', onSelect: (n, a) => { api = a; show(n); }, onRefresh: redraw, noActions: true });
   api = win.mmc; return win;
 }
 
@@ -225,7 +227,7 @@ UI.app('gpmc', {
       if (n.key === 'results') return [{ label: 'Assistant Résultats de stratégie de groupe…', fn: gpresult }, '-', { label: 'Actualiser', fn: refresh }];
       return [{ label: 'Actualiser', fn: refresh }];
     };
-    win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de stratégie de groupe', icon: 'gpo', w: 1040, h: 600, menu: [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: () => { const n = api.tree.selected(); return n ? treeCtx(n) : []; } }, { label: 'Affichage', items: [{ label: 'Actualiser', fn: refresh }] }, { label: 'Fenêtre', items: [] }, { label: '?', items: [{ label: 'À propos', disabled: true }] }], roots: roots(), select: 'c:' + rootDn, onSelect: (n, a) => { api = a; show(n); }, onRefresh: refresh, onTreeContext: treeCtx });
+    win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de stratégie de groupe', icon: 'gpo', w: 1060, h: 600, wideTree: true, menu: [{ label: 'Fichier', items: [{ label: 'Quitter', fn: () => win.close() }] }, { label: 'Action', items: () => { const n = api.tree.selected(); return n ? treeCtx(n) : []; } }, { label: 'Affichage', items: [{ label: 'Actualiser', fn: refresh }] }, { label: 'Fenêtre', items: [] }, { label: '?', items: [{ label: 'À propos', disabled: true }] }], roots: roots(), select: 'c:' + rootDn, onSelect: (n, a) => { api = a; show(n); }, onRefresh: refresh, onTreeContext: treeCtx });
     api = win.mmc; win.appId = 'gpmc'; desk.act('Ouverture de la Gestion de stratégie de groupe (' + A.domain + ')', { kind: 'ui' });
     return win;
   }

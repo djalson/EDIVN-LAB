@@ -81,7 +81,7 @@ P.open = function (spec) {
   el.addEventListener('pointerdown', () => { if (!win.owner || true) self.focus(win); }, true);
   /* écran étroit : une fenêtre agrandissable s'ouvre en plein écran, il n'y a pas la place pour deux */
   if (UI.device && UI.device.phone() && !spec.owner && spec.maximizable !== false && spec.resizable !== false) win.toggleMax();
-  if (spec.owner && spec.resizable === false && spec.className !== 'msgbox') dialogKeys(win, spec);
+  if (spec.className === 'uac' || (spec.owner && spec.resizable === false && spec.className !== 'msgbox')) dialogKeys(win, spec);
   this.focus(win); this.emit('change');
   return win;
 };
@@ -96,7 +96,7 @@ function dialogKeys(win, spec) {
   }, 20);
   el.addEventListener('keydown', e => {
     if (e.defaultPrevented || win.closed || win.children.length) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = btn(/^(Annuler|Fermer)$/i); if (b) b.click(); else win.close(true); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = btn(/^(Annuler|Fermer|Non)$/i); if (b) b.click(); else win.close(true); return; }
     if (e.key !== 'Enter' || !/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
     const d = [...el.querySelectorAll('.w10btn.def')].pop(); if (d && !d.disabled && d.offsetParent) { e.preventDefault(); d.click(); }
   });
