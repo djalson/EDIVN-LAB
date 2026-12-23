@@ -2,11 +2,11 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**377 entrées** — 85 Debian 13 · 26 Cisco IOS · 38 pfSense · 57 Windows Server · 70 Windows · 21 Windows Client · 12 Observateur d'événements · 68 Autre.
+**394 entrées** — 89 Debian 13 · 27 Cisco IOS · 38 pfSense · 59 Windows Server · 70 Windows · 22 Windows Client · 13 Observateur d'événements · 76 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
-## Debian 13 (SRV-LNX / SRV-WEB) (85)
+## Debian 13 (SRV-LNX / SRV-WEB) (89)
 
 Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de capture graphique nécessaire.
 
@@ -25,6 +25,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `boot-emergency` | You are in emergency mode. After logging in, type "journalctl -xb" to view system logs, "systemctl reboot" to reboot, or "exit" to continue bootup. |
 | `cron-insecure` | Message de cron pour un fichier de /etc/cron.d modifiable par le groupe ou les autres : « INSECURE MODE (group/other writable) » — libellé à vérifier sur Debian 13. |
 | `cron-nomta` | Ligne syslog de cron quand la tâche produit une sortie et qu’aucun MTA n’est installé : « (CRON) info (No MTA installed, discarding output) » — à vérifier sur Debian 13. |
+| `deluser-text` | deluser (Debian 13) : « fatal: The user `x' does not exist. » est relevé ; les lignes « info: Removing … » d’une suppression réussie sont reconstituées sur le même modèle. |
 | `df-format` | Sortie de df -h (noms de périphériques /dev/sda1, lignes udev/tmpfs et tailles de tmpfs) : valeurs plausibles d’une VM Debian 13, non issues d’une capture. |
 | `dig-format` | Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé). |
 | `dmesg-lines` | [    0.000000] Linux version … (20-bash.js) |
@@ -47,6 +48,8 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `l2-stp-portid` | Numéros de ports STP (Prio.Nbr) : Fa0/n = n, Gi0/n après les ports Fast Ethernet, Port-channel N = 64 + N — valeurs indicatives, à vérifier sur capture. |
 | `l2-stp-show` | Mise en page de « show spanning-tree » (Root ID / Bridge ID, colonnes Interface / Role / Sts / Cost / Prio.Nbr / Type, durée de vieillissement) : reconstituée de mémoire pour IOS 12.2 / 15.0, à comparer à une capture (C1). |
 | `l2-stp-syslog` | Message %SPANTREE-5-ROOTCHANGE (changement de racine) : formulation reconstituée de mémoire, à comparer à une capture. |
+| `l2sec-show-dai` | « show ip arp inspection », « … interfaces » et « … statistics » : tableaux de la documentation Cisco 222274 ; largeur des colonnes à comparer à une capture. Tous les compteurs du tableau (DHCP Permits, ACL Permits, Probe Permits…) ne sont pas affichés. |
+| `l2sec-show-snoop` | « show ip dhcp snooping » et « … binding » : textes de la documentation Cisco 217055 / 222274 (Catalyst récents) ; ordre des lignes et ligne « circuit-id » sur un 2960 en IOS 15.0 à comparer à une capture. |
 | `laps-output` | Module LAPS : colonnes et valeurs de Get-LapsADPassword, Set-LapsADComputerSelfPermission et Set-LapsADReadPasswordPermission relevées sur les captures du TP LAPS ; Find-LapsADExtendedRights, Set-LapsADPasswordExpirationTime et l’erreur « isolated name » vienn… |
 | `laps-schema-prompt` | Update-LapsADSchema : question posée pour chaque attribut manquant, relevée sur capture pour les premiers attributs ; ordre des suivants et question d’ajout à la classe « computer » non relevés. |
 | `linux-issue` | Bannière de connexion console (/etc/issue) : « Debian GNU/Linux 13 <hôte> tty1 » — libellé reconstitué ; à vérifier sur une installation réelle. |
@@ -77,6 +80,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `repadmin-syncall` | repadmin /syncall : « Synchronisation totale terminée. » et le bloc « Le serveur suivant n’a pas pu être atteint (topologie incomplète) » viennent d’une capture ; « SyncAll s’est terminé sans erreur. » et la ligne d’erreur « Erreur lors de l’émission de la rép… |
 | `rndc-perm` | rndc: neither /etc/bind/rndc.conf nor /etc/bind/rndc.key was found (21-bash-sys.js) |
 | `sec-principals-prefix` | Boîte « Sélectionner des utilisateurs… » : saisie d’un principal intégré avec son préfixe (BUILTIN\\…, NT AUTHORITY\\…) acceptée ; comportement exact de la vraie boîte (noms localisés, résolution) à vérifier par capture. |
+| `sfc-fr` | sfc /scannow et /verifyonly en français : phrases relevées sur un tutoriel (lecrabeinfo.net) ; retours à la ligne et phrase de fin (« … Les détails sont inclus dans CBS.Log ») à comparer à une capture. Un fichier de System32 remplacé est remis d’origine par /s… |
 | `snort-default-passlist` | Snort sous pfSense : contenu exact de la liste de passage « default » et de la valeur « default » de HOME_NET (ici : adresses et sous-réseaux des interfaces, passerelles, serveurs DNS, routes statiques et réseaux VPN) — à vérifier sur capture (écrans Pass List… |
 | `snort-rule-syntax` | Snort : liste des options de règle reconnues, messages d’erreur au démarrage (texte propre à ce jeu, pas celui de Snort) et variables $HOME_NET / $EXTERNAL_NET seules prises en charge — à comparer à une capture du journal de démarrage de Snort sous pfSense. |
 | `ss-format` | Colonnes de « ss -tulpn » (largeurs, alignement de l’adresse locale, colonne Process) : approximation d’iproute2 6.x. |
@@ -98,7 +102,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `wtask-results` | Résultat de la dernière exécution d’une tâche (LastTaskResult) : 0 et le code de sortie du script sont certains ; 2147943726 (0x8007052E, nom d’utilisateur ou mot de passe incorrect) quand le serveur ne peut pas récupérer le mot de passe du gMSA, 4294770688 (0… |
 | `wtask-robocopy` | robocopy dans la tâche de sauvegarde : codes de retour de la documentation Microsoft (1, 2, 4, 8, 16, cumulables). Le code 16 pour une source, une destination ou un journal inaccessible et pour /B sans les privilèges de sauvegarde, et l’échec 8 quand /MIR veut… |
 
-## Cisco IOS (Packet Tracer / matériel Ramonville) (26)
+## Cisco IOS (Packet Tracer / matériel Ramonville) (27)
 
 IOS — copier la sortie console exacte de chaque commande show/debug citée.
 
@@ -119,6 +123,7 @@ IOS — copier la sortie console exacte de chaque commande show/debug citée.
 | `ios-switchport` | show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier. (32-ios-show.js) |
 | `ios-type7-bad` | Invalid encrypted password: (31-ios-cmds.js) |
 | `ios-unsupported` | Commandes IOS réelles non modélisées : le terminal répond « non gérée par le simulateur » au lieu de « Invalid input ». La liste (src/emu/36-ios-real.js) est volontairement limitée aux commandes sûres ; les abréviations acceptées sont approximatives. |
+| `ios-user-both` | Please choose one or the other. (31-ios-cmds.js) |
 | `ios-version-text` | Texte de « show version » (version d’IOS, dates de compilation, matériel, numéro de série) : valeurs plausibles pour l’image supposée du laboratoire, à vérifier. |
 | `l2-ec-modechange` | Ré-saisie de « channel-group N mode … » sur un port déjà membre avec un autre mode (par ex. on → active, desirable → active) : le simulateur remplace le mode sans message ; IOS réel peut exiger de retirer d’abord le port du groupe (« no channel-group ») — comp… |
 | `l2-no-po` | « no interface port-channel N » : le simulateur supprime l’interface logique ET la ligne « channel-group » des membres ; le comportement réel d’IOS (membres conservés, interface recréée) n’est pas vérifié. |
@@ -176,7 +181,7 @@ pfSense — captures de l'interface web (Firewall > Rules, NAT, VPN > IPsec, Sta
 | `pfsense-gui-vpn` | Interface web pfSense, VPN : intitulés des pages IPsec (Tunnels, Phase 1, Phase 2) et OpenVPN (Servers), listes d’algorithmes et de groupes DH, libellés de colonnes — à vérifier. Le tableau des serveurs OpenVPN omet la colonne « Crypto » (le modèle ne porte pa… |
 | `snort-block-legacy` | Snort sous pfSense, mode Legacy : toute alerte d’une interface avec « Block Offenders » inscrit l’adresse source (ou destination, ou les deux) dans la table snort2c, sauf adresse de la liste de passage ; libellé du journal de pare-feu pour ce blocage reconstit… |
 
-## Windows Server — consoles graphiques (SRV-DC1 / SRV-FIC) (57)
+## Windows Server — consoles graphiques (SRV-DC1 / SRV-FIC) (59)
 
 Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue citée (taille normale, thème par défaut).
 
@@ -206,6 +211,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `dsac-gui` | Centre d’administration Active Directory : arborescence, formulaire « Créer Paramètres de mot de passe » et fenêtre des paramètres résultants reconstitués ; les autres objets y sont en lecture seule. À vérifier par capture. |
 | `evt-gui` | Observateur d’événements : arborescence, colonnes, volet Détail et libellés des actions reconstitués (version française) ; noms des journaux d’applications et de services (DHCP-Server, DNS Server, GroupPolicy) à vérifier par capture. |
 | `explorer-ui` | Explorateur : libellés des colonnes, de la barre d’outils, des volets de navigation et messages d’erreur d’accès (« n’est pas accessible », 0x80070035, 0x80070043, « Accès au dossier refusé ») reconstitués de mémoire en français ; à vérifier par capture. |
+| `filehash` | Get-FileHash : colonnes Algorithm, Hash, Path de la documentation Microsoft ; empreintes simulées (stables et égales pour deux fichiers identiques, mais pas de vraies valeurs). |
 | `fsprops-ui` | Propriétés de dossier (Partage / Sécurité / Paramètres de sécurité avancés / Accès effectif) : libellés français, noms des autorisations et textes des boîtes reconstitués de mémoire ; la liste détaillée des autorisations de l’onglet « Accès effectif » est une … |
 | `gpmc-after-delete` | GPMC : après la suppression du GPO affiché, la console revient à la liste « Objets de stratégie de groupe » (ou au conteneur parent d’un lien supprimé) ; la sélection et l’arbre exacts de la vraie console après suppression ne sont pas sourcés : à vérifier par … |
 | `gpmc-gui` | GPMC : arborescence (Forêt, Domaines, Objets de stratégie de groupe, Filtres WMI, Sites, Modélisation, Résultats), onglets « Objets de stratégie de groupe liés / Héritage / Étendue / Détails / Paramètres / Délégation », colonnes, menus contextuels et libellés … |
@@ -228,6 +234,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `repadmin-replsummary` | repadmin /replsummary : en-têtes, colonnes et lignes sans erreur relevés sur un Windows Server 2022 français. Reconstitués d’après la version anglaise : la ligne en échec « 5 /   5  100  (code) texte », les durées de plus d’une heure (« 03h:12m:05s », « 1d.02h… |
 | `rig-printer-lcd` | Panneau de l’imprimante : arborescence de menus générique (Informations / Réseau / Redémarrer) ; les libellés réels dépendent du constructeur — à vérifier si un modèle précis doit être imité. |
 | `servermgr-ui` | Gestionnaire de serveur : arborescence, libellés des tuiles (« Facilité de gestion », « Événements », « Services »), menus Gérer / Outils / Afficher / Aide, volet « Propriétés » du serveur local — reconstitués de mémoire en français ; les lignes Performances e… |
+| `smb-sessions` | Get-SmbSession (SessionId, ClientComputerName, ClientUserName, NumOpens) et Get-SmbOpenFile (FileId, SessionId, Path, ShareRelativePath, ClientComputerName, ClientUserName) : colonnes de la documentation Microsoft ; largeur des colonnes et identifiants simulés… |
 | `squid-log-cols` | Squid (Services > Squid Proxy Server > Real Time) : colonnes du tableau « Squid - Access Logs » (Date, IP, Status, Address, Destination) et formats TCP_TUNNEL/200, TCP_MISS/200, TCP_DENIED/403 : les statuts viennent de la fiche de TP ; les colonnes et l’ordre … |
 | `svc-gui` | Services (services.msc) : libellés des colonnes, du menu contextuel, des boîtes « Propriétés » et « Contrôle de service », message d’erreur « Windows n’a pas pu démarrer le service… » reconstitués ; descriptions des services volontairement absentes (non vérifi… |
 | `sysprops-remote` | Propriétés système › onglet « Utilisation à distance » : libellés des options (« Ne pas autoriser… », « Autoriser les connexions à distance à cet ordinateur », authentification au niveau du réseau) reconstitués de mémoire ; l’option NLA n’est pas modélisée (ca… |
@@ -277,7 +284,7 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `ps-addsdc` | Install-ADDSDomainController : invites SafeModeAdministratorPassword et de confirmation, avertissements et objet de résultat reconstitués ; le vrai assistant affiche plusieurs avertissements (algorithmes compatibles Windows NT 4.0, délégation DNS) que le simul… |
 | `ps-addsdc-prereq` | (texte composé dans 15-ad-repl-cmd.js) |
 | `ps-adpriv-output` | Get-ADObject (racine du domaine, ms-DS-MachineAccountQuota), Get-/New-/Set-ADFineGrainedPasswordPolicy, Add-ADFineGrainedPasswordPolicySubject, Get-ADUserResultantPasswordPolicy et New-ADComputer : propriétés et ordre reconstitués de mémoire (liste alphabétiqu… |
-| `ps-adremove-confirm` | Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy : opération (« Set » ou « Remove ») et cible affichées dans l’invite de confirmation, de mémoire. Captures à faire sans -Confirm:$false. |
+| `ps-adremove-confirm` | Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy demandent confirmation (documentation Microsoft : -Confirm:$false pour l’éviter) ; opération « Set » ou « Remove » et nom distinctif de la cible de mémoire, à comparer avec un Window… |
 | `ps-adreplication` | Get-ADReplicationPartnerMetadata et Get-ADReplicationFailure : noms des propriétés d’après Microsoft Learn (sous-ensemble), une ligne par partenaire entrant ; valeurs calculées par le simulateur, mise en page non relevée. |
 | `ps-confirm` | Invite de confirmation PowerShell de Remove-SmbShare, Revoke-SmbShareAccess et Disable-NetAdapter : structure « Confirmer / Voulez-vous vraiment effectuer cette action ? / Opération « … » en cours sur la cible « … » » et ligne de choix « [O] Oui  [T] Oui pour … |
 | `ps-dhcp-remove-option` | L’option spécifiée est introuvable … (16-wds-cmd.js) |
@@ -317,7 +324,7 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `wdsutil-unsupported` | Option réelle de wdsutil non gérée par le simulateur. Gérées : /Initialize-Server, /Uninitialize-Server, /Get-Server, /Set-Server (/AnswerClients, /UseDhcpPorts, /DhcpOption60, /NewMachineNamingPolicy, /WdsUnattend), /Start-Server, /Stop-Server, /Add-Image, /S… |
 | `win-fr-syntax-errors` | Messages d’erreur cmd.exe en français : « n’est pas reconnu en tant que commande interne ou externe, un programme exécutable ou un fichier de commandes. », « Le chemin d’accès spécifié est introuvable. », « Accès refusé. » — reconstitués de mémoire, à valider … |
 
-## Windows Client (PC-01 / PC-02) — ouverture de session et messages système (21)
+## Windows Client (PC-01 / PC-02) — ouverture de session et messages système (22)
 
 Poste Windows 10 en français — capture de l'écran de connexion et des boîtes de message (une par cas), texte exact.
 
@@ -343,9 +350,10 @@ Poste Windows 10 en français — capture de l'écran de connexion et des boîte
 | `win-logon-ui` | Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture. |
 | `win-nosignal` | Écran « aucun signal » : le texte exact varie selon le moniteur (marque inconnue) ; le simulateur affiche un message générique en français avec le nom de l’entrée active. |
 | `win-start-icon` | Légal : le bouton Démarrer utilise un pictogramme original (grille de points), et non le logo Windows protégé. |
+| `win-sysfile-size` | Taille des fichiers cmd.exe, Utilman.exe et sethc.exe de Windows 10 22H2 : valeurs indicatives, à relever sur une vraie machine (dir C:\Windows\System32\utilman.exe). |
 | `win-ui-texts` | Libellés de l’interface Windows reproduits de mémoire (boîtes UAC, Exécuter, menu Démarrer, info-bulles réseau) : à vérifier par capture (Windows 10 22H2 / Server 2022 en français). |
 
-## Observateur d'événements (Event ID) (12)
+## Observateur d'événements (Event ID) (13)
 
 Observateur d'événements — pour chaque ID : journal, source, niveau, texte exact du message en français.
 
@@ -361,10 +369,11 @@ Observateur d'événements — pour chaque ID : journal, source, niveau, texte e
 | `evt-gp-1502` | Le traitement de la stratégie de groupe de l’ordinateur / de l’utilisateur a réussi. (35-ad.js) |
 | `evt-sec-4724` | 4724 : première phrase relevée sur un Windows Server 2022 français (compte rendu de TP) ; disposition des champs réduite à l’essentiel. |
 | `evt-sec-accounts` | Événements 4720 (créé), 4722 (activé), 4725 (désactivé) et 4726 (supprimé) : première phrase reconstituée de mémoire en français. |
+| `l2sec-srcbind` | « ip source binding MAC vlan N IP interface X » : syntaxe de la documentation Cisco ; position de la ligne dans le running-config reconstituée. |
 | `rig-osd` | Menu OSD de l’écran : libellés génériques (Luminosité, Contraste, Source d’entrée, Langue, Réinitialiser) et noms de sources (DisplayPort, HDMI 1, HDMI 2, VGA) ; les menus réels varient selon le constructeur — à vérifier si un modèle précis doit être imité. |
 | `wsim-ui` | Assistant Gestion d’installation (WSIM) : menus et volets reconstitués. Le message « Le fichier image spécifié ne contenait pas de section ressource » vient du compte rendu WDS ; la liste des composants est abrégée et leur édition n’est pas simulée (le fichier… |
 
-## Autre (à ranger) (68)
+## Autre (à ranger) (76)
 
 | Tag | À confirmer |
 |---|---|
@@ -384,13 +393,19 @@ Observateur d'événements — pour chaque ID : journal, source, niveau, texte e
 | `bare-w11` | Message du boot.wim de Windows 11 en mode WDS : texte anglais exact (Microsoft Learn, « WDS boot.wim support ») ; sa version française n’est pas connue. |
 | `bare-wdsclient` | Client WDS dans Windows PE (paramètres régionaux, connexion, choix de l’image et du disque, étapes de l’installation) : écrans et libellés français reconstitués. Message d’absence d’adresse IP : texte anglais documenté. |
 | `browser-gui-proxy` | Navigateur, erreurs liées au proxy : ERR_PROXY_CONNECTION_FAILED, ERR_TUNNEL_CONNECTION_FAILED (titre « Désolé, impossible d’accéder à cette page », cité par la fiche de TP) et ERR_SSL_PROTOCOL_ERROR (titre « La connexion de ce site n’est pas sécurisée », cité… |
+| `dsa-multi-names` | Noms multiples trouvés (67-app-aduc.js) |
+| `fsmgmt-stop` | Voulez-vous vraiment arrêter le partage de … (78-app-servermgr.js) |
+| `fsmgmt-sys` | (texte composé dans 78-app-servermgr.js) |
 | `getmac-format` | Sortie getmac : en-têtes « Adresse physique / Nom de transport » et GUID de transport, mise en forme à valider. (10-winshell.js) |
 | `gmsa-klist` | klist -li 0x3e7 purge : textes « ID de connexion ciblé », « Suppression de tous les tickets : », « Ticket(s) purgé(s) ! » reconstitués de l’anglais (« Targeted LogonId is 0:0x3e7 », « Deleting all tickets: », « Ticket(s) purged! »). Effet : le serveur redemand… |
+| `gpo-editor-ch17` | Éditeur de GPO : « Désactiver la résolution de noms multidiffusion » (Modèles d’administration > Réseau > Client DNS) relevé dans un article français ; « Services système > Spouleur d’impression » d’après le TP HARDEN PingCastle. Seul le Spouleur est proposé, … |
+| `gpo-svc-stop` | GPO « Services système » : le type de démarrage est écrit à l’actualisation ; le simulateur arrête aussi tout de suite un service passé à « Désactivé ». Selon les versions, l’arrêt peut n’avoir lieu qu’au redémarrage : à confirmer sur une vraie machine (sc que… |
 | `l2-po-create` | Création automatique de l’interface « Port-channel N » par « channel-group » : ligne « Creating a port-channel interface Port-channel N » reprise du cours (Packet Tracer) ; la recopie du mode / VLAN / VLAN autorisés du premier membre vers la nouvelle interface… |
 | `l2-root-macro` | « spanning-tree vlan N root primary / secondary » : le simulateur applique la règle publiée (24576 / 28672, ou 4096 de moins que la racine actuelle si sa priorité est inférieure) et affiche la priorité résultante dans le running-config ; les messages exacts en… |
 | `l2-stp-none` | Messages « Spanning tree instance(s) for vlan N does not exist. » et « No spanning tree instance exists. » (STP désactivé pour le VLAN) : reconstitués de mémoire. |
 | `l2-stp-portfast-warn` | Avertissements affichés par « spanning-tree portfast » en mode interface (« %Warning: portfast should only be enabled on ports connected to a single host… » et « %Portfast has been configured on … ») : texte reconstitué de mémoire. |
 | `l2-stp-prio-err` | Message d’erreur de « spanning-tree vlan N priority X » quand X n’est pas un multiple de 4096 (« % Bridge Priority must be in increments of 4096. » et liste des valeurs permises) : reconstitué de mémoire. |
+| `l2sec-syslog` | Messages %DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT et %SW_DAI-4-DHCP_SNOOPING_DENY : texte de la documentation Cisco ; suite du message snooping (message type, MAC sa) reconstituée. |
 | `laps-events-lang` | Journal Microsoft-Windows-LAPS/Operational : numéros et textes ANGLAIS relevés dans la documentation Microsoft (« Use Windows LAPS event logs », « Windows LAPS troubleshooting guidance »). Le texte français d’un Windows en français reste à relever. Le détail d… |
 | `localgroup-errors` | net localgroup /add et /delete : messages « La commande s’est terminée correctement. », erreurs système 1376, 1378, 1377 et 1332 (textes français reconstitués). Seuls les groupes locaux Administrateurs, Opérateurs de sauvegarde, Utilisateurs et Utilisateurs du… |
 | `ovpn-log-authfail` | AUTH: Received control message: AUTH_FAILED (50-pf.js) |
@@ -428,7 +443,9 @@ Observateur d'événements — pour chaque ID : journal, source, niveau, texte e
 | `squid-errpage` | Squid : page d’erreur par défaut en anglais (« ERROR / The requested URL could not be retrieved / Access Denied. / Access control configuration prevents your request from being allowed at this time. / Generated … by <hôte> (squid/6.3) ») et textes ERR_DNS_FAIL… |
 | `squid-log-sg-explicit` | Squid, mode explicite : ligne du journal d’accès quand squidGuard refuse un CONNECT — la fiche de TP ne la montre pas (seul le journal « Blocked » de squidGuard est documenté) ; TCP_DENIED/403 est une hypothèse. |
 | `squid-trans-blacklist-err` | Squid, mode transparent + Splice All : code d’erreur du navigateur quand un site de la Blacklist de Squid est refusé — la fiche de TP ne le précise que pour squidGuard (ERR_SSL_PROTOCOL_ERROR) ; le même code est repris par hypothèse. |
+| `ssh-host-changed` | Bloc « REMOTE HOST IDENTIFICATION HAS CHANGED! » : texte d’OpenSSH relevé dans le compte rendu MITM SSH. Une clé acceptée de force (StrictHostKeyChecking=no) désactive l’authentification par mot de passe : documentation OpenSSH. |
 | `ssh-hostkey-fpr` | Empreintes de clé d’hôte : valeurs synthétiques stables par équipement, ce ne sont pas de vraies empreintes. |
+| `ssh-keygen-text` | ssh-keygen -R / -F / -l -f : textes d’OpenSSH 9.x ; numéro de ligne du fichier known_hosts simulé. Les autres usages (création de clés) ne sont pas gérés. |
 | `wds-errors` | Messages d’erreur du rôle WDS (image, groupe, fichier ou pilote refusé) : causes documentées par Microsoft, textes français reconstitués. |
 | `wds-fw-group` | Services de déploiement Windows (38-wds.js) |
 | `wds-fw-rpc` | Services de déploiement Windows (RPC-Entrée) (38-wds.js) |

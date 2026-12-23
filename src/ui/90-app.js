@@ -107,8 +107,11 @@ P.home = function () {
 
 P.themeModal = function () {
   const self = this; const cur = UI.themes.saved(); let mm = null; const prof = Game.profile();
+  /* aperçu : l'écran de jeu en miniature, aux couleurs du thème (habillage d'origine : simples bandes de couleur) */
+  const mini = () => { const n = (k, c) => UI.artImg('node_' + k, '.' + c); return document.documentElement.classList.contains('v3ui') && UI.ART && UI.ART.node_pc ? h('div.thmini', { 'aria-hidden': 'true' },
+    h('div.tm-bar', h('b', 'EDIVN'), h('i'), h('u')), h('div.tm-tk', h('b'), h('i'), h('i'), h('i')), h('div.tm-map', h('s.l1'), h('s.l2'), h('s.l3'), n('cloud', 'n1'), n('firewall', 'n2'), n('server', 'n3'), n('pc', 'n4'))) : null; };
   const card = t => h('div.thcard' + (t.id === cur ? '.on' : ''), { style: '--t1:' + t.vars['--bg'] + ';--t2:' + t.vars['--panel2'] + ';--t3:' + t.vars['--hv'] + ';--t4:' + t.vars['--hc'] + ';--t5:' + t.vars['--text'] },
-    h('div.thprev', h('i'), h('i'), h('i'), h('i'), h('i')), h('b', t.name), t.id === cur ? h('span.tag.ok', 'actuel') : null, h('div.muted', t.desc),
+    mini() || h('div.thprev', h('i'), h('i'), h('i'), h('i'), h('i')), h('b', t.name), t.id === cur ? h('span.tag.ok', 'actuel') : null, h('div.muted', t.desc),
     h('div.row', { style: { marginTop: '8px' } }, SIM.prog.themeOwned(prof, t.id) ? h('button.btn.small.primary', { on: { click: () => { UI.themes.apply(t.id, true); if (mm) mm.close(); self.home(); } } }, t.id === cur ? 'Garder' : 'Appliquer') : (SIM.rewards.THEMES[t.id] !== undefined ? h('button.btn.small', { title: 'Thème de prestige : se débloque en atteignant ce niveau', on: { click: () => { if (mm) mm.close(); UI.prog.screen(self, 'rewards'); } } }, '🔒 Niveau ' + SIM.rewards.THEMES[t.id]) : h('button.btn.small', { title: 'Se débloque dans l’arbre de compétences (branche Style)', on: { click: () => { if (mm) mm.close(); UI.prog.screen(self, 'tree'); } } }, '🔒 Débloquer dans l’arbre')), h('button.btn.small', { title: 'Aperçu de l’animation affichée pour une note de 100 / 100', on: { click: () => UI.themes.celebrate(t.id, 100) } }, 'Voir l’animation du 100')));
   mm = UI.modal('Thème de l’interface', h('div', h('p.muted', 'Le thème change l’accueil, la barre de jeu, le ticket et le débrief. Les consoles (Windows, Cisco, pfSense, terminaux) ne changent jamais : elles restent fidèles aux vrais systèmes.'), h('div.thgrid', UI.themes.list.map(card))), [{ label: 'Fermer', primary: true }]);
 };
