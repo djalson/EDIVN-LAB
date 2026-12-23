@@ -265,7 +265,7 @@ def('C', 'username <word> *rest', 'Establish User Name Authentication', function
   if (pwd !== undefined) { u.pwd = pwd; if (enc) u.enc = enc; else delete u.enc; if (kind === 'password') u.kind = 'password'; else delete u.kind; }
   this.mut(r, 'user');
 });
-def('C', 'no username <word>', 'Establish User Name Authentication', function (a, rest, o, r) { this.d.users = (this.d.users || []).filter(x => x.name !== a[0]); this.mut(r, 'user'); });
+def('C', 'no username <word> *rest', 'Establish User Name Authentication', function (a, rest, o, r) { this.d.users = (this.d.users || []).filter(x => x.name !== a[0]); this.mut(r, 'user'); });
 def('C', 'banner motd *rest', 'Set Message of the Day banner', function (a, rest, o, r, line) {
   const body = line.replace(/^\s*banner\s+\S+\s*/i, ''); if (!body) { o.l('% Incomplete command.'); return; }
   const delim = body[0]; const inner = body.slice(1); const end = inner.indexOf(delim);
