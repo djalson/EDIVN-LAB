@@ -130,12 +130,12 @@ X.tick = function (W) {
   if (L2S.any(W, 'dai')) for (const id of Object.keys(W.dev)) {
     const d = W.dev[id]; if ((d.kind !== 'win' && d.kind !== 'printer') || now < (d._rt.daiSay || 0)) continue; d._rt.daiSay = now + 60; const l = N.l3up(W, d)[0]; if (!l) continue;
     const e = N.l2Endpoints(W, d, l.name)[0]; const mac = L2S.macOf(d, l.name); const dr = e && L2S.arpDrop(W, e.path, mac, l.ip); if (!dr) continue;
-    L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 4); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + l.ip + '/0000.0000.0000/' + ((l.cfg && l.cfg.gw) || '0.0.0.0') + '])' });
+    L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 4); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + l.ip + '/0000.0000.0000/' + ((l.cfg && l.cfg.gw) || l.ip) + '])' });
   }
   for (const it of X.intruders(W)) {
     if (!N.linkUp(W, it, 'eth0')) continue; it._rt.say = it._rt.say === undefined ? now : it._rt.say; if (now < it._rt.say) continue; it._rt.say = now + 60; const mac = L2S.macOf(it, 'eth0');
     if (it.arp && it.arp.length) { const e = seen(W, it)[0]; const dr = e && L2S.arpDrop(W, e.path, mac, it.arp[0]); if (dr) { L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 30); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Res) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + it.arp[0] + '/0000.0000.0000/' + it.arp[0] + '])' }); } }
-    if (it.rogue) for (const e of seen(W, it)) { const c = W.dev[e.dev]; const i = c.ifaces && c.ifaces[e.iface]; if (!i || !i.dhcp) continue; const b = L2S.offerBlocked(W, it, 'eth0', c, e.iface); if (b) { L2S.count(W.dev[b.sw], b.vlan, 'dhcp'); W.log(b.sw, 'syslog', { msg: '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: ' + dot(mac) }); } break; }
+    if (it.rogue) for (const e of seen(W, it)) { const c = W.dev[e.dev]; const i = c.ifaces && c.ifaces[e.iface]; if (!i || !i.dhcp) continue; const b = L2S.offerBlocked(W, it, 'eth0', c, e.iface); if (b) L2S.sayDrop(W, Object.assign({}, b, { mac: L2S.hex(it.mac) })); break; }
   }
 };
 

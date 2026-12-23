@@ -436,7 +436,7 @@ N.dhcpRenew = function (W, hostId, ifn) {
   const d = W.d(hostId); const i = d.ifaces[ifn];
   if (!N.linkUp(W, d, ifn)) return { ok: false, reason: 'nolink' };
   const r = N.dhcpDiscover(W, hostId, ifn);
-  if (r.none) { i._lease = null; i._apipa = N.apipaOf(d); return { ok: false, reason: 'noserver', trace: r.trace }; }
+  if (r.none) { const b = (r.trace || []).find(x => x.snoop && x.snoop.why === 'untrusted'); if (b) SIM.l2sec.sayDrop(W, b.snoop); i._lease = null; i._apipa = N.apipaOf(d); return { ok: false, reason: 'noserver', trace: r.trace }; }
   // détection de conflit d'adresse : un autre équipement du domaine utilise déjà l'IP offerte
   const ends = N.l2Endpoints(W, d, ifn);
   for (const e of ends) {
