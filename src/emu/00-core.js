@@ -26,6 +26,7 @@ E.Out = Out;
 function Env(W, hooks) { this.W = W; this.hooks = hooks || {}; }
 /* Trace d'une action du joueur (mission.act en jeu, W.trace sinon) */
 Env.prototype.act = function (e) {
+  this.acts = (this.acts || 0) + 1;
   if (this.hooks.act) return this.hooks.act(e);
   this.W.trace({ kind: e.kind, dev: e.dev, text: e.text, mutates: !!e.mutates });
   return null;
@@ -51,14 +52,19 @@ Session.prototype.normalize = function (res) {
   return res;
 };
 /* Exécute une ligne de saisie. Retour : { out:[Line], ask?, push?, pop?, clear?, launch?:[{app,arg}], stream?, pager?, mutated?, exit? } */
+/* Une commande qui pose une question (mot de passe de sudo, confirmation…) n'est notée qu'une fois la réponse donnée : c'est là qu'elle agit,
+   et c'est à elle, pas à la commande suivante, que la modification est comptée. Une commande qui note elle-même son action n'est pas notée deux fois. */
 Session.prototype.exec = function (line) {
-  let res;
+  let res; const note = (p, r) => this.env.act({ kind: 'cmd', dev: this.devId, text: p.text, mutates: !!(r.mutated || p.mutated), shell: this.kind, danger: r.danger || p.danger, impact: r.impact || p.impact });
   if (this.ask) {
-    const a = this.ask; this.ask = null; res = this.normalize(a.cb(line));
+    const a = this.ask, p = this._asked, n = this.env.acts; this.ask = null; res = this.normalize(a.cb(line));
+    if (p) { if (this.env.acts !== n) p.done = true; if (res.ask) { ['mutated', 'danger', 'impact'].forEach(k => { if (res[k]) p[k] = res[k]; }); } else { this._asked = null; if (!p.done) note(p, res); } }
   } else {
+    if (this._asked) { const p = this._asked; this._asked = null; if (!p.done) note(p, {}); }   // question abandonnée par Ctrl+C
     if (line.trim()) this.history.push(line);
     res = this.normalize(this.run(line));
-    if (line.trim() || res.mutated) this.env.act({ kind: 'cmd', dev: this.devId, text: line.trim(), mutates: !!res.mutated, shell: this.kind, danger: res.danger, impact: res.impact });
+    if (res.ask) this._asked = { text: line.trim(), mutated: res.mutated, danger: res.danger, impact: res.impact, done: false };
+    else if (line.trim() || res.mutated) note({ text: line.trim() }, res);
   }
   if (res.ask) this.ask = res.ask;
   return res;
