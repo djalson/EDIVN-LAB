@@ -105,7 +105,7 @@ function ransomTick(W, d, now) {
 
 /* ------------------------------------------------------------------ persistance Linux */
 const cronRun0 = LX.cronRun;
-LX.cronRun = function (W, d, job, atMs) { const r = cronRun0(W, d, job, atMs); if (d.implant && r.ok && lc(job.cmd).split(/\s+/)[0] === lc(d.implant.script)) X.implantRun(W, d); return r; };
+LX.cronRun = function (W, d, job, atMs) { const r = cronRun0(W, d, job, atMs); if (d.implant && r.ok && d.fs[d.implant.script] && lc(job.cmd).split(/\s+/)[0] === lc(d.implant.script)) X.implantRun(W, d); return r; };
 const addMember = (d, grp, u) => LX.readFile(d, '/etc/group').split('\n').map(l => { const f = l.split(':'); if (f[0] !== grp) return l; const m = f[3] ? f[3].split(',') : []; if (m.indexOf(u) < 0) m.push(u); f[3] = m.join(','); return f.join(':'); }).join('\n');
 X.implantRun = function (W, d) {
   const i = d.implant; const keep = p => { const n = d.fs[p]; return n ? { m: n.m, o: n.o, g: n.g } : {}; };
@@ -124,6 +124,12 @@ const dot = m => String(m).toLowerCase().replace(/[^0-9a-f]/g, '').replace(/(...
 X.tick = function (W) {
   const now = W.clock.elapsed;
   for (const id of Object.keys(W.dev)) { const d = W.dev[id]; if (d.malware) ransomTick(W, d, now); }
+  /* un poste légitime sans liaison (adresse fixe, ou bail pris avant l'activation) : ses questions ARP sont jetées, le commutateur le dit */
+  if (L2S.any(W, 'dai')) for (const id of Object.keys(W.dev)) {
+    const d = W.dev[id]; if ((d.kind !== 'win' && d.kind !== 'printer') || now < (d._rt.daiSay || 0)) continue; d._rt.daiSay = now + 60; const l = N.l3up(W, d)[0]; if (!l) continue;
+    const e = N.l2Endpoints(W, d, l.name)[0]; const mac = L2S.macOf(d, l.name); const dr = e && L2S.arpDrop(W, e.path, mac, l.ip); if (!dr) continue;
+    L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 4); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + l.ip + '/0000.0000.0000/' + ((l.cfg && l.cfg.gw) || '0.0.0.0') + '])' });
+  }
   for (const it of X.intruders(W)) {
     if (!N.linkUp(W, it, 'eth0')) continue; it._rt.say = it._rt.say === undefined ? now : it._rt.say; if (now < it._rt.say) continue; it._rt.say = now + 60; const mac = L2S.macOf(it, 'eth0');
     if (it.arp && it.arp.length) { const e = seen(W, it)[0]; const dr = e && L2S.arpDrop(W, e.path, mac, it.arp[0]); if (dr) { L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 30); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Res) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + it.arp[0] + '/0000.0000.0000/' + it.arp[0] + '])' }); } }
@@ -168,7 +174,7 @@ P['sec.arp'] = (W, p) => { const d = W.d(p.from); const s = X.arpSpoof(W, d, p.i
 P['sec.contained'] = (W, p) => { const it = W.dev[p.intrus || 'INTRUS']; const l = it ? seen(W, it) : []; return l.length ? no('l’équipement inconnu atteint encore ' + l.map(x => x.dev).join(', ')) : yes('isolé'); };
 P['sec.pwdsafe'] = (W, p) => { const it = W.dev[p.intrus || 'INTRUS']; if (!it) return yes('aucun intrus'); const need = (it.loot || []).filter(e => e.need); const b = need.find(e => cur(W, e) === e.pwd); return b ? no('mot de passe de ' + (b.sam || b.user) + ' connu de l’intrus') : yes('mots de passe changés'); };
 P['sec.iosuser'] = (W, p) => { for (const id of [].concat(p.dev)) { const u = (W.d(id).users || []).find(x => x.name === p.user); if (!u) { if (p.gone) continue; return no(id + ' : compte absent'); } if (p.secret && u.kind === 'password') return no(id + ' : mot de passe réversible (type 7 ou clair)'); if (p.leaked && u.pwd === p.leaked) return no(id + ' : mot de passe divulgué'); } return yes('compte protégé'); };
-P['sec.sshd'] = (W, p) => { const c = LX.parseSshd(W.d(p.dev)); return c.passwordAuth ? no('mot de passe accepté') : c.pubkeyAuth ? yes('clés seulement') : no('aucune méthode'); };
+P['sec.sshd'] = (W, p) => { const c = LX.parseSshd(W.d(p.dev)); if (c.passwordAuth) return no('mot de passe accepté'); if (!c.pubkeyAuth) return no('aucune méthode'); const f = P.lxfresh(W, { dev: p.dev, svc: 'ssh' }); return f.ok ? yes('clés seulement') : no('sshd_config modifié, ssh pas redémarré'); };
 /* port : port de la machine visée ; changer le port public ne dépublie rien */
 P['sec.nofwd'] = (W, p) => { const r = ((W.d(p.dev).nat || {}).portfwd || []).find(x => !x.disabled && !x.dis && String(x.tport || x.dport) === String(p.port)); return r ? no('port ' + p.port + ' redirigé vers ' + r.target) : yes('port non publié'); };
 P['sec.rootshare'] = (W, p) => { const s = (W.d(p.dev).win.shares || []).find(x => /^[a-z]:\\?$/i.test(x.path)); return s ? no('le partage ' + s.name + ' expose ' + s.path) : yes('aucun disque entier partagé'); };

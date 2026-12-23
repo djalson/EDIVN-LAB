@@ -34,6 +34,7 @@ const hostkey = (dev, k) => ({ do: 'lx.write', dev, path: '/etc/ssh/ssh_host_ed2
 
 /* ------------------------------------------------------------------ point de départ */
 const START = [
+  set(PF + '.snort.ifaces[iface=wan].block', false),   // Snort alerte sur le WAN sans bloquer : sinon un simple test depuis PCEXT coupe PCEXT, et l'attaque SSH s'arrête au premier paquet
   ...[DC, FIC, 'PC-01', 'PC-02', ADM].map(d => set(d + '.win.svc.Spooler', { state: 'running', start: 'auto' })),
   { do: 'ntfsdir', dev: FIC, path: 'E:\\Sauvegardes' },
   { do: 'sec.backup', dev: FIC, src: 'D:\\Partages', dst: 'E:\\Sauvegardes' },
