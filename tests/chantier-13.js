@@ -1,5 +1,5 @@
 /* ============================================================================
-   Chapitre 13 (pilote) : le moindre privilège. Voir docs/CHANTIERS.md.
+   Chapitre 13 : le moindre privilège. Voir docs/CHANTIERS.md.
    Contrôles :
      A. isolation : le parcours de sécurisation n'entre dans AUCUN tirage d'origine, les chapitres 1 à 11 sont inchangés ;
      B. campagne : ouverture après la campagne, mise en place d'abord, examen, enregistrement ;
@@ -266,7 +266,7 @@ const probesKO = m => m.parts[0].rt.probes.filter(p => !p.ok).map(p => p.id).joi
   ok(!/Le nombre maximal/.test(t.out) && st(m) === 'active', 'quota_n1 : s.roux crée bien un compte ordinateur sans délégation (symptôme reproductible)');
   const q1 = o.run(o.ps('SRV-DC1'), 'Get-ADObject -Identity "' + ROOT + '" -Properties ms-DS-MachineAccountQuota');
   ok(/ms-DS-MachineAccountQuota\s*:\s*10/.test(q1), 'quota_n1 : Get-ADObject montre un quota à 10');
-  o.run(o.ps('SRV-DC1'), 'Remove-ADComputer -Identity PC-TEST-N1'); m.check();
+  { const dc = o.ps('SRV-DC1'); const q = o.run(dc, 'Remove-ADComputer -Identity PC-TEST-N1'); ok(/Voulez-vous vraiment[\s\S]*« Remove »[\s\S]*CN=PC-TEST-N1,/.test(q) && AD.compOf(AD.byDomain(m.W, 'toulouse.local').win.ad, 'PC-TEST-N1'), 'quota_n1 : Remove-ADComputer demande confirmation avant de supprimer'); o.run(dc, 'O'); m.check(); }
   ok(st(m) === 'active', 'quota_n1 : supprimer le compte de test ne ferme rien');
   o.run(o.ps('SRV-DC1'), 'Set-ADDomain -Identity toulouse.local -Replace @{"ms-DS-MachineAccountQuota"="0"}'); m.check();
   ok(st(m) === 'fixed', 'quota_n1 : quota à 0, « réparée » (' + st(m) + ')');

@@ -221,9 +221,10 @@ F.evaluate = function (W, inst, base) {
   /* verifyAll : toutes les vérifications sont exigées (cahier de tests d'une mission de mise en place), sinon une seule suffit */
   /* verifyAnyTime : la preuve garde sa valeur même si un AUTRE objectif du chantier a été terminé après elle (les sondes continuent de surveiller l'état) */
   const since = inst.verifyAnyTime ? 0 : rt.okVer;
-  const verified = allOk && (inst.verifyAll ? pats.every(pt => W.observedOk(pt, since)) : pats.some(pt => W.observedOk(pt, since)));
+  const missing = inst.verifyAll ? pats.map((pt, i) => i).filter(i => !W.observedOk(pats[i], since)) : [];
+  const verified = allOk && (inst.verifyAll ? !missing.length : pats.some(pt => W.observedOk(pt, since)));
   rt.status = !allOk ? 'active' : !rootsFixed ? 'workaround' : verified ? 'resolved' : 'fixed';
-  rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified;
+  rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified; rt.missing = missing;
   return rt;
 };
 

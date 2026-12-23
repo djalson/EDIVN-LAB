@@ -261,7 +261,7 @@ console.log('== G. note : compte de test et étapes de GPO');
   });
   p = play('audit_wef_source'); p.A.groups.find(x => x.name === 'Admins du domaine').members.push('j.lambert'); ui(p, 'AD : j.lambert ajouté'); ok(p.m.dangers.some(d => d.id === 'ad-priv' && /j\.lambert/.test(d.detail[0])), 'un compte ajouté aux Admins du domaine est signalé comme action dangereuse');
   p = play('priv_mise_en_place'); p.A.groups.find(x => x.name === 'Admins du domaine').members.push('adm-tssr'); ui(p, 'AD : adm-tssr ajouté'); ok(!p.m.dangers.length, 'sauf quand le cahier des charges le demande (chapitre 13, adm-tssr)');
-  p = play(SETUP); AU.gpoSet(p.A, DDCP, 'audit.adv.cptuser', 'SF'); ok(ui(p, 'GPO : audit') === 'diagnostic' && p.m.counters.detour === 0, 'mise en place : un réglage fait avant gpupdate n’est pas une fausse manipulation');
+  p = play(SETUP); AU.gpoSet(p.A, DDCP, 'audit.adv.cptuser', 'SF'); ok(ui(p, 'GPO : audit') === 'step' && p.m.counters.detour === 0, 'mise en place : un réglage fait avant gpupdate n’est pas une fausse manipulation');
 }
 
 console.log('\n' + n + ' contrôles, ' + bad + ' échec' + (bad > 1 ? 's' : ''));

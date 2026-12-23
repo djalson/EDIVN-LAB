@@ -222,7 +222,7 @@ function Mission(o) {
     host._rt.logonUser = pr.user;
   }));
   this.prevSem = this.firstSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
-  this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0 };
+  this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0, step: 0 };
   this.okDanger = [].concat.apply([], this.parts.map(p => p.okDanger || []));
   this.parSec = Game.parOfParts(this.parts);
   this.deadlineSec = this.mode.timed ? Math.round(this.parSec * Game.TIMED_FACTOR) : null;
@@ -247,10 +247,14 @@ Mission.prototype.status = function () {
 };
 /* Hôtes inscrits dans une table de blocage Snort (« snort2c »), par équipement : sert à nommer, au débrief, l'action qui a bloqué un hôte (D-90). */
 Mission.prototype._blockedNow = function () { const o = {}; try { Object.keys(this.W.dev).forEach(id => { (this.W.dev[id].snortBlocked || []).forEach(b => { o[id + '|' + b.ip] = b; }); }); } catch (e) { /* monde sans Snort */ } return o; };
+const SAVE_CFG = /^(do )?(wr(ite)?( mem(ory)?)?|copy run\S* start\S*)$/i;
+/* le monde a bougé tout seul (chiffrement en cours, tâche planifiée de l'intrus) : ce changement n'est pas porté au compte de la prochaine action du joueur */
+Mission.prototype.settle = function () { this.W._bgMoved = false; this.prevSem = this.W.sem(); this.prog = this._progress(); };
 /* Une action du joueur : { kind: 'cmd'|'ui'|'nav'|'physical'|'read', dev, text, mutates?, danger?, impact? } */
 Mission.prototype.act = function (e) {
   if (this.state !== 'running') return { ignored: true };
   e = Object.assign({ t: this.elapsedSec(), sim: this.W.clock.elapsed - this.simStart }, e);
+  if (this.W._bgMoved && e.mutates !== true) this.settle();
   const cur = this.W.sem(); const dg = Game.scanDanger(this.W, this.prevSem, cur, [e], this.okDanger, this.firstSem);
   const changed = dg.changed > 0 || e.mutates === true;
   let cls = 'diagnostic';
@@ -260,9 +264,14 @@ Mission.prototype.act = function (e) {
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
     /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
     if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
-    /* créer puis supprimer un compte de test (souvent la preuve demandée), ou avancer dans une mise en place : ni progrès ni fausse manipulation */
-    if (cls === 'detour' && (this.parts.some(p => p.kind === 'setup') || Game.ownObjects(dg.ch, this.firstSem, this.prevSem, cur))) cls = 'diagnostic';
-    this.prog = after; this.counters.change++; this.counters[cls]++;
+    /* mission de mise en place : construire se fait en plusieurs gestes (créer le groupe, puis le remplir, puis s'en servir). Une modification qui ne défait rien
+       et n'est pas dangereuse est une étape de construction, pas une fausse manipulation ; seul un recul compte. */
+    if (cls === 'detour' && !dg.found.length && this.parts.every(p => p.kind === 'setup')) cls = 'step';
+    /* créer puis supprimer un compte de test (souvent la preuve demandée) : ni progrès ni fausse manipulation */
+    if (cls === 'detour' && Game.ownObjects(dg.ch, this.firstSem, this.prevSem, cur)) cls = 'diagnostic';
+    /* enregistrer la configuration d'un équipement n'est jamais une fausse manipulation */
+    if (cls === 'detour' && SAVE_CFG.test(e.text || '')) cls = 'diagnostic';
+    this.prog = after; if (cls === 'diagnostic') this.counters.diagnostic++; else { this.counters.change++; this.counters[cls]++; }
     this.prevSem = cur;
   } else this.counters.diagnostic++;
   e.cls = cls; this.trace.push(e);
@@ -287,6 +296,7 @@ Mission.prototype.act = function (e) {
 /* Évalue l'état ; clôture automatique quand la résolution est vérifiée depuis un poste client */
 Mission.prototype.check = function () {
   if (this.state !== 'running') return { status: this.result && this.result.status };
+  if (this.W._bgMoved) this.settle();
   const st = this.status();
   if (st.solved === st.total && this.firstFixedAtSec === null) this.firstFixedAtSec = this.elapsedSec();
   /* L'échéance prime : une résolution constatée après l'heure limite du mode chronométré est un temps écoulé. */
@@ -316,7 +326,9 @@ Mission.prototype.close = function () {
   this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close', note: notes.length ? notes.join(' ') : undefined });
   /* chantier : la demande est une liste d'objectifs ; on dit lesquels restent, comme le ferait le responsable qui relit le travail */
   const todo = this.parts.filter(p => p.kind === 'setup' && p.rt); const left = [].concat.apply([], todo.map(p => (p.rt.probes || []).filter(x => !x.ok && x.label && !x.hidden).map(x => x.label)));
-  if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
+  /* cahier de tests à plusieurs preuves : on nomme celles qui manquent encore (champ verifyLabels, même ordre que verify) */
+  const miss = [].concat.apply([], todo.map(p => (p.verifyLabels && p.rt.missing || []).map(i => p.verifyLabels[i]).filter(Boolean)));
+  if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left: left.length ? left : miss, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : miss.length ? 'Tous les objectifs sont atteints. Il manque encore, dans le cahier de tests :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
   const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
 };

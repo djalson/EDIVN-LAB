@@ -14,7 +14,7 @@ if [ "$HAS_AV" = 1 ]; then
   set -- $DEF; DH="$1"; DS="$2"; DC="$3"
   chk() { [ -f "$SRC/$1" ] && [ -f "$SRC/av/$2" ] && ! cmp -s "$SRC/$1" "$SRC/av/$2" && echo "AVERTISSEMENT : $1 diffère de av/$2 (look par défaut) ; la variante av/ est utilisée." >&2 || true; }
   chk avatar_body.webp "body_$DH.webp"; chk avatar_head.webp "head_${DC}_$DS.webp"
-  for i in 0 1 2 3; do chk "avatar_arm_$i.webp" "arm_${DH}_${DS}_$i.webp"; done
+  for i in 0; do chk "avatar_arm_$i.webp" "arm_${DH}_${DS}_$i.webp"; done
 fi
 mkdir -p "$DST"; find "$DST" -mindepth 1 -delete
 cp "$SRC"/manifest.json "$DST"/

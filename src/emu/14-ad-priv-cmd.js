@@ -30,7 +30,7 @@ C.runas = (s, a, o) => {
   if (who.indexOf('\\') >= 0) { dom = who.split('\\')[0]; sam = who.split('\\')[1]; } else if (who.indexOf('@') >= 0) { sam = who.split('@')[0]; dom = who.split('@')[1]; }
   const app = /^(powershell)(\.exe)?$/i.test(prog) ? 'powershell' : /^(cmd)(\.exe)?$/i.test(prog) ? 'cmd' : null;
   if (!app) { o.e(U.av('adpriv-runas-prog', 'Le simulateur n’ouvre par runas qu’une invite de commandes (cmd) ou une console PowerShell (powershell).')); return { ok: false }; }
-  const shown = (dom ? (dom.indexOf('.') >= 0 ? dom.split('.')[0].toUpperCase() : dom.toUpperCase()) + '\\' : '') + sam;
+  const shown = (dom === '.' ? '.\\' : dom ? (dom.indexOf('.') >= 0 ? dom.split('.')[0].toUpperCase() : dom.toUpperCase()) + '\\' : '') + sam;
   /* compte local du poste : .\compte ou NOM-DU-POSTE\compte */
   const local = dom === '.' || (dom && lc(dom) === lc(d.name)) || (!dom && !d.win.domain);
   const fail = code => { const out = new E.Out(); out.e('ERREUR DE RUNAS : impossible d’exécuter - ' + prog); const n = RUNAS_ERR[code]; out.e(n ? n + ' : ' + AD.MSG[code] : code === 'disabled' ? U.av('runas-1331', '1331 : Cet utilisateur ne peut pas se connecter car ce compte est actuellement désactivé.') : '1326 : Nom d’utilisateur ou mot de passe incorrect.'); out.blank(); return { out: out.lines, ok: false }; };

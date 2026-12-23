@@ -25,7 +25,7 @@ function roles(d) {
 }
 function toolList(desk) {
   const d = desk.d, s = d.win.svc || {}; const t = [];
-  if (s.NTDS) { t.push(['aduc', 'Utilisateurs et ordinateurs Active Directory']); t.push(['domain', 'Domaines et approbations Active Directory']); t.push(['dns', 'DNS']); }
+  if (s.NTDS) { t.push(['aduc', 'Utilisateurs et ordinateurs Active Directory']); t.push(['dsac', 'Centre d’administration Active Directory']); t.push(['domain', 'Domaines et approbations Active Directory']); t.push(['dns', 'DNS']); }
   else if (s.DNS) t.push(['dns', 'DNS']);
   if (s.DHCPServer) t.push(['dhcp', 'DHCP']);
   if (s.NTDS || d.win.domain) t.push(['gpmc', 'Gestion de stratégie de groupe']);
@@ -70,7 +70,8 @@ UI.app('servermgr', {
   open: (desk) => {
     const d = desk.d, W = desk.W; let win, content = h('div.smmain'); let page = 'dash';
     const nav = h('div.smnav'); let rl = roles(d);
-    const open = (id, arg) => desk.open(id, arg);
+    /* le Gestionnaire de serveur tourne déjà avec élévation : les outils qu'il ouvre n'affichent pas de nouvelle invite UAC */
+    const open = (id, arg) => desk.open(id, arg, { elevated: true });
     const count = (r) => {
       const stopped = r.svcs.filter(k => d.win.svc[k] && d.win.svc[k].start !== 'disabled' && d.win.svc[k].state !== 'running' && d.win.svc[k].start !== 'manual').length;
       let ev = 0; r.chan.forEach(c => (W.logs(d.id, 'evt:' + c) || []).forEach(e => { if (e.level === 'Erreur' || e.level === 'Avertissement') ev++; }));
@@ -160,7 +161,11 @@ UI.app('compmgmt', {
   title: 'Gestion de l’ordinateur', icon: 'gear', admin: true, single: true,
   open: (desk) => {
     const d = desk.d; let api;
-    const shares = () => [{ id: 'ADMIN$', name: 'ADMIN$', path: 'C:\\Windows', type: 'Windows', cl: 0, desc: 'Administration à distance' }, { id: 'C$', name: 'C$', path: 'C:\\', type: 'Windows', cl: 0, desc: 'Partage par défaut' }, { id: 'IPC$', name: 'IPC$', path: '', type: 'Windows', cl: 0, desc: 'IPC distant' }].concat((d.win.shares || []).map(s => ({ id: s.name, name: s.name, path: s.path, type: 'Windows', cl: 0, desc: s.comment || '' })));
+    const sys = new Set(W_.adminShares(d).map(x => x.name)); const shares = () => W_.adminShares(d).map(x => ({ id: x.name, name: x.name, path: x.path, type: 'Windows', cl: 0, desc: x.desc })).concat((d.win.shares || []).map(s => ({ id: s.name, name: s.name, path: s.path, type: 'Windows', cl: 0, desc: s.comment || '' })));
+    const stop = r => {
+      if (sys.has(r.name)) { desk.msg({ title: 'Dossiers partagés', icon: 'warning', owner: win, text: U.av('fsmgmt-sys', r.name + ' est un partage administratif, créé par Windows. Il reviendrait au prochain redémarrage : le simulateur ne le retire pas.') }); return; }
+      UI.confirm(desk, win, { title: 'Dossiers partagés', text: U.av('fsmgmt-stop', 'Voulez-vous vraiment arrêter le partage de ' + r.name + ' ?'), onYes: () => { d.win.shares = d.win.shares.filter(x => x.name !== r.name); desk.env.touch('acl'); desk.change('Partage « ' + r.name + ' » arrêté'); api.refresh(); } });
+    };
     const launch = { evt: 'eventvwr', svc: 'services', lusr: 'lusrmgr' };
     const win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de l’ordinateur', icon: 'gear', w: 900, h: 520, roots: [{ key: 'root', label: 'Gestion de l’ordinateur (local)', icon: 'gear', expanded: true, children: [
       { key: 'sys', label: 'Outils système', icon: 'folder', expanded: true, children: [{ key: 'evt', label: 'Observateur d’événements', icon: 'list' }, { key: 'shared', label: 'Dossiers partagés', icon: 'folder', expanded: true, children: [{ key: 'shares', label: 'Partages', icon: 'folder' }] }, { key: 'lusr', label: 'Utilisateurs et groupes locaux', icon: 'users' }] },
@@ -169,8 +174,9 @@ UI.app('compmgmt', {
     onSelect: (n, a) => {
       api = a;
       if (n.key === 'shares') {
-        const lv = UI.w.listView({ columns: [{ key: 'name', label: 'Nom du partage', w: 160, icon: () => 'folder' }, { key: 'path', label: 'Chemin d’accès du dossier', w: 280 }, { key: 'type', label: 'Type', w: 80 }, { key: 'cl', label: '# connexions clientes', w: 140 }, { key: 'desc', label: 'Description', w: 220 }], rows: shares(), key: r => r.id });
-        a.setMid(lv.el); a.status(shares().length + ' élément(s)');
+        const lv = UI.w.listView({ columns: [{ key: 'name', label: 'Nom du partage', w: 160, icon: () => 'folder' }, { key: 'path', label: 'Chemin d’accès du dossier', w: 280 }, { key: 'type', label: 'Type', w: 80 }, { key: 'cl', label: '# connexions clientes', w: 140 }, { key: 'desc', label: 'Description', w: 220 }], rows: shares(), key: r => r.id,
+          onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Arrêter le partage', fn: () => stop(r) }]) });
+        a.setMid(lv.el); desk.run.observe('shares:' + d.id, true); a.status(shares().length + ' élément(s)');
       } else if (launch[n.key]) { a.setMid(h('div.pad', h('div', 'Ouverture de « ' + n.label + ' » dans sa propre console.'), h('div', { style: { marginTop: '10px' } }, UI.w.btn('Ouvrir', () => desk.open(launch[n.key]))))); a.status(''); }
       else if (n.key === 'disk') { a.setMid(h('div.pad.muted', 'Gestion des disques : non simulé dans cette version (le modèle ne décrit pas les volumes physiques).')); }
       else a.setMid(h('div.pad.muted', 'Sélectionnez un nœud de l’arborescence.'));

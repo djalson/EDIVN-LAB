@@ -42,7 +42,7 @@ function wizard(desk, owner, o) {
   const draw = () => { const p = o.pages[i]; err.textContent = ''; UI.clear(head); head.append(h('b', p.title)); UI.clear(body); body.append(p.body(st)); prev.disabled = i === 0 || !!p.last; next.textContent = p.last ? 'Terminer' : p.go || 'Suivant >'; cancel.disabled = !!p.last; if (win && win.first) win.first(); };
   const go = (skip) => { const p = o.pages[i]; if (p.last) { win.close(true); return; } if (!skip && p.next) { const r = p.next(st, () => go(true)); if (typeof r === 'string') { err.textContent = r; return; } if (r === false) return; } if (i < o.pages.length - 1) { i++; draw(); } };
   win = desk.wm.open({ title: o.title, icon: o.icon || 'server', w: o.w || 600, h: o.h || 430, owner, resizable: false, minimizable: false, maximizable: false, className: 'wizard', body: () => h('div.wzw', head, body, err, h('div.mbbtns', prev, next, cancel)) });
-  UI.dialogKeys(win, prev.parentElement); draw(); return win;
+  UI.dialogKeys(win); draw(); return win;
 }
 
 /* ------------------------------------------------------------------ Gestionnaire de serveur : ajout du rôle */

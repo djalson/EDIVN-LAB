@@ -333,7 +333,7 @@ AD.shareAccess = function (W, hostId, unc, want) {
   const sr = AD.shareRights(share, tok);
   const wantBit = want === 'write' ? 2 : 1;
   if (!(sr & wantBit)) return { ok: false, code: 'denied', layer: 'partage' };
-  const sub = m[3] ? '\\' + m[3] : ''; const nr = AD.ntfsEffective(srv, share.path + sub, tok);
+  const sub = m[3] ? '\\' + m[3] : ''; const nr = AD.ntfsEffective(srv, sub ? share.path.replace(/\\$/, '') + sub : share.path, tok);
   if (!(nr.rights & wantBit)) return { ok: false, code: 'denied', layer: 'ntfs', folder: nr.folder };
   return { ok: true, rights: sr & nr.rights, server: srv.id };
 };

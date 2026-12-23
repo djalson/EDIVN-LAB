@@ -57,7 +57,7 @@ laps('Update-LapsADSchema', { p: [], sw: ['verbose', 'confirm', 'force'] }, (ctx
   const q = () => [L(''), L('The \'' + missing[i] + '\' schema attribute needs to be added to the AD schema.'), L('Do you want to proceed?')];
   const ask = () => ({ prompt: YES, echo: true, cb: line => {
     const a = lc(String(line || '').trim());
-    if (a === '' || a === 'o') { note(); add(missing[i]); i++; } else if (a === 't') { for (; i < missing.length; i++) { note(); add(missing[i]); } } else if (a === 'n') i++; else if (a === 'u') i = missing.length;
+    if (a === '' || a === 'o') { add(missing[i]); note(); i++; } else if (a === 't') { for (; i < missing.length; i++) { add(missing[i]); note(); } } else if (a === 'n') i++; else if (a === 'u') i = missing.length;
     return i < missing.length ? { out: q(), ask: ask(), ok: true } : { out: [L('')], ok: true };
   } });
   return { objs: [], raw: verb.concat(q().map(x => x.t)), ask: ask() };
@@ -278,13 +278,15 @@ def('Enable-LocalUser', { p: ['name'], pos: ['name'], sw: [] }, luSet(true)); de
 U.av('gpo-ps', 'Get-GPO, New-GPO, New-GPLink, Set-GPLink, Remove-GPLink, Get-GPInheritance, Set-GPRegistryValue, Get-GPRegistryValue, Remove-GPRegistryValue : propriétés affichées reconstituées de la documentation Microsoft. Set-GPRegistryValue ne comprend que les clés de Windows LAPS et de l’ancien LAPS (AdmPwd).');
 const KEY_LAPS = 'hklm\\software\\microsoft\\windows\\currentversion\\policies\\laps', KEY_ADM = 'hklm\\software\\policies\\microsoft services\\admpwd';
 K.LISTS.add('gpobj'); K.LISTS.add('gplink'); K.LISTS.add('gpreg'); K.LISTS.add('gpinh');
+/* date « Modifié le » de la console GPMC (src/ui/68-app-gpmc.js) : la modification faite en PowerShell compte aussi */
+const stampGpo = (ctx, x) => { x._mod = ctx.W.now().getTime(); delete x._seen; };
 const gpObj = (ctx, A, x) => ({ __t: 'gpobj', DisplayName: x.name, DomainName: A.domain, Owner: A.netbios + '\\Admins du domaine', Id: W_.gpoGuid(x).replace(/[{}]/g, '').toLowerCase(), GpoStatus: x.enabled === false ? 'AllSettingsDisabled' : x.compEnabled === false ? 'ComputerSettingsDisabled' : x.userEnabled === false ? 'UserSettingsDisabled' : 'AllSettingsEnabled', Description: '' });
 const gpFind = (ctx, A, P) => { const n = idOf(P.name) || (ctx.input[0] && ctx.input[0].DisplayName); const x = A.gpos.find(q => lc(q.name) === lc(n)); return x ? { x } : { err: psError(ctx.name, 'La stratégie de groupe « ' + (n || '') + ' » est introuvable dans le domaine ' + A.domain + '.', 'ObjectNotFound: (Microsoft.Group...tGpoByName:' + cls(ctx) + ') [' + ctx.name + '], ArgumentException', 'GpoWithNameNotFound,Microsoft.GroupPolicy.Commands.' + cls(ctx) + 'Command', ctx.text) }; };
 const gp = (name, spec, write, fn) => def(name, spec, (ctx, P) => { const c = adCtx(ctx); if (c.err) return c; if (write && !adAdmin(ctx, c.A)) return adDenied(ctx); return fn(ctx, P, c.A); });
 gp('New-GPO', { p: ['name', 'comment', 'domain'], pos: ['name'], sw: [] }, true, (ctx, P, A) => {
   const n = String(P.name || ''); if (!n) return badArg(ctx, 'le paramètre -Name est obligatoire'); if (A.gpos.some(x => lc(x.name) === lc(n))) return { err: psError(ctx.name, 'Un objet de stratégie de groupe nommé « ' + n + ' » existe déjà dans le domaine ' + A.domain + '.', 'InvalidArgument: (:) [New-GPO], ArgumentException', 'GpoAlreadyExists,Microsoft.GroupPolicy.Commands.NewGpoCommand', ctx.text) };
   const num = Math.max(0, ...A.gpos.map(x => +String(x.id).replace(/\D/g, '') || 0)) + 1; const x = { id: 'GPO' + num, name: n, enabled: true, userEnabled: true, compEnabled: true, links: [], secFilter: ['Utilisateurs authentifiés'], readers: ['Utilisateurs authentifiés'], settings: [] };
-  A.gpos.push(x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, x)], mutated: true };
+  x._made = x._mod = ctx.W.now().getTime(); A.gpos.push(x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, x)], mutated: true };
 });
 gp('Get-GPO', { p: ['name', 'guid', 'domain'], pos: ['guid'], sw: ['all'] }, false, (ctx, P, A) => {
   if (P.all) return { objs: A.gpos.map(x => gpObj(ctx, A, x)) }; if (P.guid !== undefined) { const x = A.gpos.find(q => lc(W_.gpoGuid(q).replace(/[{}]/g, '')) === lc(P.guid).replace(/[{}]/g, '')); return x ? { objs: [gpObj(ctx, A, x)] } : gpFind(ctx, A, { name: P.guid }); }
@@ -302,24 +304,26 @@ gp('Set-GPLink', { p: ['name', 'target', 'linkenabled', 'enforced', 'domain'], p
   const f = gpFind(ctx, A, P); if (f.err) return f; const l = (f.x.links || []).find(q => lc(q.target) === lc(P.target)); if (!l) return adNotFound(ctx, P.target || '');
   if (P.linkenabled !== undefined) l.enabled = yn(P.linkenabled); if (P.enforced !== undefined) l.enforced = yn(P.enforced); ctx.s.env.touch('gpo'); return { objs: [linkObj(A, f.x, l)], mutated: true };
 });
-const regKey = ctx => { const k = lc(ctx.P.key || '').replace(/^hkey_local_machine/, 'hklm').replace(/\\+$/, ''); return k === KEY_LAPS ? { pre: 'laps.', vals: LP.VALUES } : k === KEY_ADM ? { pre: 'admpwd.', vals: LP.LEGACY_VALUES } : null; };
-const NOKEY = 'cette clé de registre. Clés comprises : HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS (Windows LAPS) et HKLM\\Software\\Policies\\Microsoft Services\\AdmPwd (ancien LAPS). Les autres paramètres se règlent dans la console « Gestion de stratégie de groupe ».';
+/* client DNS : EnableMulticast = 0 est la valeur écrite par « Désactiver la résolution de noms multidiffusion » = Activé (chapitre 17) */
+const KEY_DNS = 'hklm\\software\\policies\\microsoft\\windows nt\\dnsclient', DNSREG = { pre: 'dns.llmnr', vals: ['EnableMulticast'], id: 'dns.llmnrOff', to: v => (v === 0 ? 'enabled' : 'disabled'), from: v => (v === 'enabled' ? 0 : 1) };
+const regKey = ctx => { const k = lc(ctx.P.key || '').replace(/^hkey_local_machine/, 'hklm').replace(/\\+$/, ''); return k === KEY_LAPS ? { pre: 'laps.', vals: LP.VALUES } : k === KEY_ADM ? { pre: 'admpwd.', vals: LP.LEGACY_VALUES } : k === KEY_DNS ? DNSREG : null; };
+const NOKEY = 'cette clé de registre. Clés comprises : HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\LAPS (Windows LAPS), HKLM\\Software\\Policies\\Microsoft Services\\AdmPwd (ancien LAPS) et HKLM\\Software\\Policies\\Microsoft\\Windows NT\\DNSClient (EnableMulticast). Les autres paramètres se règlent dans la console « Gestion de stratégie de groupe ».';
 gp('Set-GPRegistryValue', { p: ['name', 'key', 'valuename', 'type', 'value', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
   const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const vn = k.vals.find(v => lc(v) === lc(P.valuename)); if (!vn) return notHandled('la valeur « ' + (P.valuename || '') + ' ». Valeurs de cette clé : ' + k.vals.join(', ') + '.');
   const str = /Principal$|AccountName$/.test(vn); if (lc(P.type) !== (str ? 'string' : 'dword')) return badArg(ctx, '« ' + vn + ' » est de type ' + (str ? 'String' : 'DWord')); if (P.value === undefined) return badArg(ctx, 'le paramètre -Value est obligatoire'); if (!str && !/^\d+$/.test(String(P.value))) return badArg(ctx, '« ' + P.value + ' » n’est pas un entier');
-  const v = str ? String(P.value) : +P.value; const id = k.pre + vn; const s = (f.x.settings = f.x.settings || []).find(q => q.id === id); if (s) s.value = v; else f.x.settings.push({ scope: 'computer', id, value: v });
-  ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
+  const v = k.to ? k.to(+P.value) : str ? String(P.value) : +P.value; const id = k.id || k.pre + vn; const s = (f.x.settings = f.x.settings || []).find(q => q.id === id); if (s) s.value = v; else f.x.settings.push({ scope: 'computer', id, value: v });
+  stampGpo(ctx, f.x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
 });
 gp('Get-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], sw: [] }, false, (ctx, P, A) => {
-  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const l = (f.x.settings || []).filter(s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(s.id.slice(k.pre.length)) === lc(P.valuename)));
+  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const l = (f.x.settings || []).filter(s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(k.id ? k.vals[0] : s.id.slice(k.pre.length)) === lc(P.valuename)));
   if (!l.length) return { err: psError(ctx.name, 'Le chemin d’accès au Registre suivant est introuvable : « ' + P.key + ' ».', 'InvalidArgument: (:) [Get-GPRegistryValue], ArgumentException', 'UnableToRetrievePolicyRegistryItem,Microsoft.GroupPolicy.Commands.GetGPRegistryValueCommand', ctx.text) };
-  return { objs: l.map(s => ({ __t: 'gpreg', KeyPath: String(P.key).replace(/^[^\\]+\\/, ''), FullKeyPath: String(P.key).replace(/^hklm/i, 'HKEY_LOCAL_MACHINE'), Hive: 'LocalMachine', PolicyState: 'Set', Value: s.value, Type: typeof s.value === 'number' ? 'DWord' : 'String', ValueName: s.id.slice(k.pre.length), HasValue: true })) };
+  return { objs: l.map(s => ({ __t: 'gpreg', KeyPath: String(P.key).replace(/^[^\\]+\\/, ''), FullKeyPath: String(P.key).replace(/^hklm/i, 'HKEY_LOCAL_MACHINE'), Hive: 'LocalMachine', PolicyState: 'Set', Value: k.from ? k.from(s.value) : s.value, Type: k.from || typeof s.value === 'number' ? 'DWord' : 'String', ValueName: k.id ? k.vals[0] : s.id.slice(k.pre.length), HasValue: true })) };
 });
 
 gp('Remove-GPRegistryValue', { p: ['name', 'key', 'valuename', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
-  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const hit = s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(s.id.slice(k.pre.length)) === lc(P.valuename));
+  const f = gpFind(ctx, A, P); if (f.err) return f; const k = regKey(ctx); if (!k) return notHandled(NOKEY); const hit = s => s.id.indexOf(k.pre) === 0 && (!P.valuename || lc(k.id ? k.vals[0] : s.id.slice(k.pre.length)) === lc(P.valuename));
   if (!(f.x.settings || []).some(hit)) return { err: psError(ctx.name, 'Le chemin d’accès au Registre suivant est introuvable : « ' + P.key + ' ».', 'InvalidArgument: (:) [Remove-GPRegistryValue], ArgumentException', 'UnableToRetrievePolicyRegistryItem,Microsoft.GroupPolicy.Commands.RemoveGPRegistryValueCommand', ctx.text) };
-  f.x.settings = f.x.settings.filter(s => !hit(s)); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
+  f.x.settings = f.x.settings.filter(s => !hit(s)); stampGpo(ctx, f.x); ctx.s.env.touch('gpo'); return { objs: [gpObj(ctx, A, f.x)], mutated: true };
 });
 gp('Remove-GPLink', { p: ['name', 'target', 'domain'], pos: [], sw: [] }, true, (ctx, P, A) => {
   const f = gpFind(ctx, A, P); if (f.err) return f; const l = (f.x.links || []).find(q => lc(q.target) === lc(P.target)); if (!l) return adNotFound(ctx, P.target || '');
@@ -339,7 +343,7 @@ def('New-Item', { p: ['path', 'itemtype', 'name', 'type', 'value'], pos: ['path'
   if (ty !== 'directory') return notHandled('New-Item ne crée ici que des dossiers (-ItemType Directory). Pour un fichier, utilise le Bloc-notes.');
   const ex = W_.dirNode(ctx.W, ctx.d, p); if (ex && !P.force) return { err: psError(ctx.name, 'Un élément avec le nom spécifié ' + p + ' existe déjà.', 'ResourceExists: (' + p + ':String) [New-Item], IOException', 'DirectoryExist,Microsoft.PowerShell.Commands.NewItemCommand', ctx.text) };
   const up = p.slice(0, p.lastIndexOf('\\')); if (!(W_.localRights(ctx.W, ctx.d, up) & 2)) return { err: psError(ctx.name, 'L’accès au chemin d’accès « ' + p + ' » est refusé.', 'PermissionDenied: (' + p + ':String) [New-Item], UnauthorizedAccessException', 'CreateDirectoryUnauthorizedAccessError,Microsoft.PowerShell.Commands.NewItemCommand', ctx.text) };
-  if (!ex) { TK.mkdir(ctx.d, p); ctx.s.env.touch('mkdir'); }
+  if (!ex) { TK.mkdir(ctx.d, p, ctx.W.now()); ctx.s.env.touch('mkdir'); }
   return { objs: [{ __t: 'item', Mode: 'd-----', LastWriteTime: ctx.W.now(), Length: '', Name: p.slice(p.lastIndexOf('\\') + 1) }], head: '    Répertoire : ' + (up.length === 2 ? up + '\\' : up), table: ['Mode', 'LastWriteTime', 'Length', 'Name'], fmt: { LastWriteTime: v => E.frDate(v) + '   ' + E.frTime(v).slice(0, 5) }, mutated: !ex };
 });
 
@@ -407,6 +411,7 @@ def('Register-ScheduledTask', { p: ['taskname', 'action', 'trigger', 'principal'
 const taskOf = (ctx, P) => { const n = P.taskname !== undefined ? P.taskname : P.inputobject !== undefined ? P.inputobject : ctx.input[0]; const t = TK.find(ctx.d, n && typeof n === 'object' ? n.TaskName : n); return t ? { t } : tErr(ctx, 'Le fichier spécifié est introuvable.', 'HRESULT 0x80070002', 'ObjectNotFound'); };
 const TP = { p: ['taskname', 'taskpath', 'inputobject'], pos: ['taskname'], sw: [] };
 def('Get-ScheduledTask', TP, (ctx, P) => {
+  if (P.taskname === undefined && !TK.list(ctx.d).length) return { raw: notHandled('aucune tâche créée par un administrateur ici ; les tâches livrées avec Windows (dossier \\Microsoft\\Windows) ne sont pas simulées.').err.map(x => x.t), objs: [] };
   if (P.taskname === undefined) return { objs: TK.list(ctx.d).map(tObj) }; const l = TK.list(ctx.d).filter(t => U.globToRe(lc(P.taskname)).test(lc(t.name)));
   return l.length || /\*/.test(P.taskname) ? { objs: l.map(tObj) } : { err: psError(ctx.name, 'Aucun objet MSFT_ScheduledTask trouvé dont la propriété « TaskName » est égale à « ' + P.taskname + ' ». Vérifiez la valeur de la propriété et réessayez.', 'ObjectNotFound: (' + P.taskname + ':String) [Get-ScheduledTask], CimJobException', 'CmdletizationQuery_NotFound_TaskName,Get-ScheduledTask', ctx.text) };
 });

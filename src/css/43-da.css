@@ -108,7 +108,7 @@
 .hspot.found .hspot-cat { opacity: 1; }
 /* pied d'accueil : le dessous du bureau */
 .v3ui .hfloor.hf3 { height: clamp(150px, 15.6vw, 300px); border-top: 0; margin-top: 10px; }
-.hf3 .hf3-in { position: absolute; left: 0; bottom: 0; width: 100%; min-width: 960px; opacity: 0; transition: opacity .6s ease; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 45%); mask-image: linear-gradient(180deg, transparent 0, #000 45%); }
+.hf3 .hf3-in { position: absolute; left: 0; bottom: 0; width: 100%; min-width: 960px; opacity: 0; transition: opacity .3s ease; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 45%); mask-image: linear-gradient(180deg, transparent 0, #000 45%); }
 .hf3.hb3-on .hf3-in { opacity: 1; }
 
 /* ---------- accueil : onglets, carte du chapitre, parcours ---------- */
@@ -135,7 +135,7 @@
 .v3ui .screen.home .hmd.on { border-color: var(--hc); background: color-mix(in srgb, var(--hc) 16%, var(--panel2)); box-shadow: var(--da-glow); }
 /* maquettes 3D des chapitres : la grande déborde un peu de sa carte, les petites font du parcours une galerie */
 .v3ui .ccard.art { min-height: 290px; padding: 20px 28px 18px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
-.cart { position: absolute; right: 10px; top: 50%; width: min(41%, 430px); height: auto; transform: translateY(-53%); pointer-events: none; animation: da-float .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+.cart { position: absolute; right: 10px; top: 50%; width: min(41%, 430px); height: auto; transform: translateY(-53%); pointer-events: none; animation: da-float .35s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes da-float { from { opacity: 0; transform: translateY(-47%) scale(.95); } }
 .v3ui .ccard.art > :not(.cart) { position: relative; max-width: 100%; }
 .v3ui .ccard.art .cact .cgo { min-width: 270px; } .v3ui .ccard.art .cact, .v3ui .ccard.art .ctitle, .v3ui .ccard.art .ckick { max-width: 60%; }
@@ -156,6 +156,15 @@
 .v3ui .xpbar, .v3ui .hbar, .v3ui .hbar i { border-radius: 999px; }
 .v3ui .screen.home .tag { border-radius: 999px; }
 .v3ui .pdaily { border-width: 1px; border-radius: var(--da-r); box-shadow: var(--da-shadow); }
+/* choix du thème : l'écran de jeu en miniature, aux couleurs de chaque thème */
+.thmini { position: relative; height: 104px; margin-bottom: 10px; border-radius: 8px; overflow: hidden; background: var(--t1); border: 1px solid color-mix(in srgb, var(--t3) 45%, transparent); }
+.thmini .tm-bar { position: absolute; inset: 0 0 auto; height: 18px; display: flex; align-items: center; gap: 6px; padding: 0 7px; background: var(--t2); border-bottom: 1px solid var(--t3); }
+.thmini .tm-bar b { margin: 0; font: 800 8px var(--mono); letter-spacing: .1em; color: var(--t5); } .thmini .tm-bar i { flex: 1; } .thmini .tm-bar u { width: 34px; height: 9px; border-radius: 3px; background: var(--t3); }
+.thmini .tm-tk { position: absolute; left: 6px; top: 24px; bottom: 6px; width: 27%; padding: 6px; border-radius: 5px; background: var(--t2); border: 1px solid color-mix(in srgb, var(--t4) 40%, transparent); }
+.thmini .tm-tk b, .thmini .tm-tk i { display: block; height: 3px; margin: 0 0 6px; border-radius: 2px; background: var(--t5); opacity: .45; } .thmini .tm-tk b { width: 60%; height: 4px; background: var(--t4); opacity: 1; } .thmini .tm-tk i:last-child { width: 70%; }
+.thmini .tm-map { position: absolute; left: calc(27% + 14px); right: 6px; top: 24px; bottom: 6px; }
+.thmini .tm-map img { position: absolute; width: 38px; height: 38px; transform: translate(-50%, -50%); } .thmini .n1 { left: 16%; top: 30%; } .thmini .n2 { left: 52%; top: 30%; } .thmini .n3 { left: 34%; top: 78%; } .thmini .n4 { left: 82%; top: 74%; }
+.thmini .tm-map s { position: absolute; height: 2px; background: var(--t4); transform-origin: 0 50%; opacity: .8; } .thmini .l1 { left: 16%; top: 30%; width: 36%; } .thmini .l2 { left: 52%; top: 30%; width: 22%; transform: rotate(131deg); } .thmini .l3 { left: 52%; top: 30%; width: 33%; transform: rotate(25deg); }
 .v3ui .thprev { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 
 /* ---------- partie : barre du haut, colonne, onglets de site ---------- */
@@ -216,7 +225,7 @@ html[data-theme=paper].v3ui .main { background: var(--bg); }
 .v3ui .dhero.ok, .v3ui .dhero.perfect { background: linear-gradient(var(--da-glass), var(--da-glass)) padding-box, linear-gradient(140deg, var(--ok), var(--line) 45%, var(--hc)) border-box; }
 .v3ui .dhero.ko { background: linear-gradient(var(--da-glass), var(--da-glass)) padding-box, linear-gradient(140deg, var(--bad), var(--line) 45%, var(--hv)) border-box; }
 /* la coupe gagnée (or, argent, bronze selon les étoiles), ou le serveur à reprendre */
-.dhcup { display: block; width: 128px; height: 128px; margin: -18px auto 2px; animation: da-cup .7s cubic-bezier(.2, 1.5, .4, 1) .1s backwards; }
+.dhcup { display: block; width: 128px; height: 128px; margin: -18px auto 2px; animation: da-cup .45s cubic-bezier(.2, 1.5, .4, 1) .05s backwards; }
 @keyframes da-cup { from { opacity: 0; transform: translateY(18px) scale(.6) rotate(-10deg); } }
 .v3ui .dhnote { text-shadow: 0 0 24px color-mix(in srgb, var(--hv) 60%, transparent); }
 .v3ui .dchip { border-radius: 999px; }
@@ -230,12 +239,12 @@ html[data-theme=paper].v3ui .main { background: var(--bg); }
 .v3ui .screen, .v3ui .side, .v3ui .modal, .v3ui .pgscr * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hv) 55%, var(--line)) transparent; }
 
 /* ---------- apparition des écrans : un seul mouvement, court ---------- */
-.v3ui .hcols > *, .v3ui .htuto, .v3ui .dsimple > * { animation: da-rise .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.v3ui .hcols > *, .v3ui .htuto, .v3ui .dsimple > * { animation: da-rise .26s cubic-bezier(.2, .8, .2, 1) backwards; }
 /* la carte Carrière suit le défilement : sinon la colonne reste vide à côté du parcours ; outils dépliés, elle défile avec la page */
 @media (min-width: 1181px) and (min-height: 600px) { .v3ui .hcols > .hside:not(:has(.htools[open])) { position: sticky; top: 16px; } }
-.v3ui .hcols > :nth-child(2), .v3ui .dsimple > :nth-child(2) { animation-delay: .07s; }
-.v3ui .dsimple > :nth-child(n+3) { animation-delay: .13s; }
-.v3ui .modal { animation: da-rise .22s cubic-bezier(.2, .8, .2, 1); }
+.v3ui .hcols > :nth-child(2), .v3ui .dsimple > :nth-child(2) { animation-delay: .03s; }
+.v3ui .dsimple > :nth-child(n+3) { animation-delay: .06s; }
+.v3ui .modal { animation: da-rise .16s cubic-bezier(.2, .8, .2, 1); }
 @keyframes da-rise { from { opacity: 0; transform: translateY(12px); } }
 
 /* ---------- carrière : insignes de grade, objets 3D ---------- */
@@ -309,3 +318,11 @@ html.gfx-light.v3ui .cact .cgo::after, html.gfx-light.v3ui .hgo::after, html.gfx
   .v3ui .fmodal .ffoot { flex-direction: column; align-items: stretch; gap: 10px; text-align: center; } .v3ui .fmodal .ffoot .actions .btn { width: 100%; }
   .v3ui details > summary { flex-wrap: wrap; }
 }
+
+/* ---------- onglets de la fiche d'infrastructure : même forme que les autres onglets ---------- */
+.v3ui .credtab { border: 1px solid var(--line); border-radius: 10px; padding: 7px 16px; transition: background-color .12s ease; } .v3ui .credtab:hover { background: var(--panel3, var(--panel2)); }
+
+/* ---------- relevé d'images par seconde (87b-fps.js) : éteint par défaut ---------- */
+.fpsbox { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); z-index: 200001; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 12px; border-radius: 999px; background: #0b0724; border: 1px solid #4a3d8c; color: #e8e2ff; font: 12px/1.4 system-ui, "Segoe UI", sans-serif; white-space: nowrap; }
+.fpsbox.bad { border-color: #f59e0b; } .fpsn { min-width: 190px; font-variant-numeric: tabular-nums; }
+.fpsb { border: 0; border-radius: 999px; padding: 3px 10px; background: #2b1f6b; color: #fff; font: inherit; cursor: pointer; } .fpsb:hover { background: #3d2f8c; }

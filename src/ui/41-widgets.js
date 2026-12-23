@@ -198,10 +198,13 @@ w.propertySheet = function (spec) {
 /* ------------------------------------------------------------------ cadre console MMC */
 /* spec : { wm, title, icon, w, h, menu, tree:{roots, onSelect}, actions:(node)=>[{section, items}] } */
 w.mmc = function (spec) {
-  const wm = spec.wm; let win; const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
-  const tree = w.tree({ roots: spec.roots, onSelect: n => { if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
+  const wm = spec.wm; let win; const trail = []; let at = -1, hopping = false;
+  /* Précédent / Suivant : dossiers déjà visités dans l'arborescence */
+  const hop = d => { if (at + d < 0 || at + d >= trail.length) return; at += d; hopping = true; try { tree.select(trail[at], true); } finally { hopping = false; } };
+  const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
+  const tree = w.tree({ roots: spec.roots, onSelect: n => { if (!hopping && trail[at] !== n.key) { trail.splice(at + 1); trail.push(n.key); at = trail.length - 1; } if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
   const left = h('div.mmcleft', tree.el); if (spec.leftW && !UI.device.phone()) left.style.flexBasis = spec.leftW + 'px';
-  const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => { } } }, '◀'), h('button.tb', { title: 'Suivant' }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
+  const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => hop(-1) } }, '◀'), h('button.tb', { title: 'Suivant', on: { click: () => hop(1) } }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
   const main = h('div.mmcbody', left, info.listHost, spec.noActions ? null : info.actHost);
   const api = {
     tree, win: null, mid: info.listHost, setActions(sections) {
@@ -209,7 +212,7 @@ w.mmc = function (spec) {
     },
     status(t) { info.status.textContent = t || ''; }, refresh() { if (spec.onRefresh) spec.onRefresh(api); else if (spec.onSelect && tree.selected()) spec.onSelect(tree.selected(), api); }, setMid(el) { UI.clear(info.listHost); info.listHost.append(el); }
   };
-  win = wm.open({ title: spec.title, icon: spec.icon, w: spec.w || 860, h: spec.h || 520, menu: spec.menu, className: 'mmc', minW: 520, minH: 300, onClose: spec.onClose, body: () => h('div.mmcwrap', tools, main, h('div.mmcstw', info.status)) });
+  win = wm.open({ title: spec.title, icon: spec.icon, w: spec.w || 860, h: spec.h || 520, menu: spec.menu, className: 'mmc' + (spec.wideTree ? '.wtree' : spec.wideMid ? '.wmid' : ''), minW: 520, minH: 300, onClose: spec.onClose, body: () => h('div.mmcwrap', tools, main, h('div.mmcstw', info.status)) });
   /* double-clic dans le volet central sur un élément qui est aussi un dossier de l'arbre (« Pool d'adresses », une OU, une zone…) : on l'ouvre, comme la vraie MMC */
   info.listHost.addEventListener('dblclick', e => {
     const row = e.target.closest && e.target.closest('.lvr'); const cur = tree.selected(); if (!row || !cur) return;

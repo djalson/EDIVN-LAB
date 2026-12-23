@@ -1,13 +1,14 @@
 /* ============================================================================
    Écran d'entrée : « le bureau de l'administrateur, la nuit », avant l'accueil. Trois parcours :
-   - première visite (aucun look enregistré) : écran « Commencer » par-dessus la scène (pseudo, « Jouer », « Personnaliser » : sweat, teint, cheveux avec aperçu en direct), puis cinématique complète (~5 s) ;
-   - visites suivantes (une fois par session de navigation) : cinématique raccourcie (~2,5 s) avec le look et le pseudo enregistrés ; mouvement réduit : accueil direct ;
+   - première visite (aucun look enregistré) : écran « Commencer » par-dessus la scène (pseudo, « Jouer », « Personnaliser » : sweat, teint, cheveux avec aperçu en direct), puis cinématique complète (~3,4 s) ;
+   - visites suivantes (une fois par session de navigation) : cinématique raccourcie (~1,9 s) avec le look et le pseudo enregistrés ; mouvement réduit : accueil direct ;
    - depuis l'accueil, « Changer d'avatar » rouvre le sélecteur (mode `edit`), sans cinématique.
    « Passer » est un vrai bouton visible dès le premier affichage (avant même le décodage des images) ; Échap fait de même. Passer mémorise le look par défaut.
    Cinématique : le conteneur de trame est translaté et mis à l'échelle pour que le quadrilatère de l'écran principal remplisse la fenêtre ; chaque calque reçoit en plus un facteur d'échelle
    propre selon sa profondeur (les calques proches grandissent plus vite : parallaxe de travelling). La page de l'écran (« Session de <pseudo> », barre de progression, aucun texte de commande)
    grossit avec lui ; l'accueil réel, construit dessous, apparaît en fondu quand l'écran couvre la fenêtre.
    Calques : assets/entry/ (embarqués en data: URI dans UI.ENTRY par build.js). Les variantes d'avatar (`av/`, manifest.looks) ne sont décodées qu'au choix de l'utilisateur (Image.decode()).
+   Affichage : par la carte graphique (86c-scene-gl.js, une seule surface) quand WebGL 2 est disponible ; sinon les calques HTML décrits ici, avec les mêmes mouvements.
    Les écrans sont du vrai HTML plaqué sur les quadrilatères du manifeste (CSS matrix3d). Aucune sortie de commande n'est écrite à l'avance (règle du dépôt).
    Ne s'affiche pas : navigator.webdriver (tests automatisés), #legacy, #sans-entree, déjà vue dans cette session (sessionStorage). #entree la force.
    Le même module fournit le recadrage du bandeau de l'accueil (UI.entry.banner), qui montre le look choisi.
@@ -25,8 +26,8 @@ const MOB_W = 1000;           /* mobile portrait : largeur de la trame montrée 
 const MOB_X = 240;            /* … à partir de cette abscisse de la trame */
 const NAME_MAX = 24, NAME_DEFAULT = 'Technicien';
 /* chronologie de la cinématique, en secondes : écran allumé (on), barre de connexion (b0→b1), zoom (z0→z1), construction de l'accueil (home), fondu vers l'accueil (f0→end) */
-const TL_FULL = { on: 0.55, b0: 0.9, b1: 2.7, z0: 0.7, z1: 4.4, home: 0.25, f0: 4.0, end: 5.0 };
-const TL_SHORT = { on: 0.05, b0: 0.1, b1: 1.0, z0: 0.15, z1: 1.95, home: 0.2, f0: 1.7, end: 2.45 };
+const TL_FULL = { on: 0.1, b0: 0.3, b1: 2.0, z0: 0.15, z1: 3.3, home: 0.25, f0: 2.75, end: 3.35 };
+const TL_SHORT = { on: 0.02, b0: 0.05, b1: 0.85, z0: 0.08, z1: 1.75, home: 0.2, f0: 1.4, end: 1.85 };
 const HAIR_HEX = { noir: '#1a1620', brun: '#5a3a28', blond: '#d8b36a', roux: '#b5532a', gris: '#aaa6b4' };
 
 const hash = () => String((g.location && g.location.hash) || '');
@@ -46,7 +47,8 @@ E.defaultLook = () => { const L = LOOKS(), o = {}; if (!L) return null; keysOf()
 E.cleanLook = raw => { const L = LOOKS(); if (!L) return null; const d = E.defaultLook(), o = {}; keysOf().forEach(k => { o[k] = raw && typeof raw === 'object' && L[k].some(x => x.id === raw[k]) ? raw[k] : d[k]; }); return o; };
 /* look enregistré (clé `look` du stockage du jeu) ; null = première visite */
 E.savedLook = () => { if (!LOOKS()) return null; const r = Game.store.get(LOOK_KEY); return r && typeof r === 'object' && !Array.isArray(r) ? E.cleanLook(r) : null; };
-E.currentLook = () => E.savedLook() || E.defaultLook();
+let previewLook = null;   /* look choisi mais pas encore enregistré : l'accueil se prépare avec lui sous l'écran d'entrée */
+E.currentLook = () => (previewLook && E.cleanLook(previewLook)) || E.savedLook() || E.defaultLook();
 const cleanName = v => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) || NAME_DEFAULT;
 const saveIdentity = (name, look) => {
   const p = Game.profile(); p.name = cleanName(name); Game.saveProfile(p);
@@ -126,12 +128,13 @@ function partsOf(look) {
   const M = UI.ENTRY.manifest, A = M.avatar || {}, by = {}; M.layers.forEach(l => { by[l.id] = l; });
   if (look && LOOKS()) {
     const b = M.av_boxes;
-    return { body: 'body_' + look.hoodie, head: 'head_' + look.hair + '_' + look.skin, cat: look.cat && b.cat ? 'cat_' + look.cat : null, arms: [0, 1, 2, 3].map(i => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
+    const layered = (M.looks.hair_layer || []).indexOf(look.hair.split('-')[0]) >= 0;   /* cheveux en mèches : un calque posé sur la tête rasée du teint choisi */
+    return { body: 'body_' + look.hoodie, head: 'head_' + (layered ? 'rase' : look.hair) + '_' + look.skin, hair: layered ? 'cheveux_' + look.hair : null, cat: look.cat && b.cat ? 'cat_' + look.cat : null, arms: A.arm.frames.map((f, i) => 'arm_' + look.hoodie + '_' + look.skin + '_' + i), boxes: b };
   }
   return { body: 'avatar_body', head: 'avatar_head', arms: A.arm.frames.map(baseName), boxes: { body: by.avatar_body, head: by.avatar_head, arm: A.arm } };
 }
 /* seules les pièces du look demandé sont décodées (cache `decoded`) */
-E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.cat ? E.img(P.cat) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], cat: r[2], arms: r.slice(3), boxes: P.boxes })); };
+E.lookImages = look => { const P = partsOf(look); return Promise.all([E.img(P.body), E.img(P.head), P.cat ? E.img(P.cat) : null, P.hair ? E.img(P.hair) : null].concat(P.arms.map(E.img))).then(r => ({ body: r[0], head: r[1], cat: r[2], hair: r[3], arms: r.slice(4), boxes: P.boxes })); };
 E.decodedCount = () => Object.keys(decoded).length;
 
 /* ------------------------------------------------------------------ textes */
@@ -149,6 +152,37 @@ const facts = () => {
 const HOOK = ['Le ticket est flou, la panne est réelle. ', 'À toi de la trouver.'];
 const FOOT = 'Projet personnel conçu pendant une formation TSSR option cybersécurité';
 
+/* ------------------------------------------------------------------ frappe au clavier : le rythme d'une vraie personne */
+/* Des notes de dépannage s'écrivent lettre par lettre ; chaque lettre fait descendre le doigt, la main glisse d'une touche à l'autre et se repose entre deux phrases.
+   Ce sont des questions de méthode, jamais une commande ni une sortie de commande. pose(t) renvoie des valeurs continues : le mouvement est fluide quelle que soit la fréquence de l'écran. */
+const NOTES = ['Qui est touché ? Depuis quand ?', 'Un seul poste ou tout l’étage ?', 'Qu’est-ce qui a changé hier ?', 'Tester depuis le poste de l’utilisateur', 'Une seule modification à la fois', 'Noter la cause, pas le symptôme'];
+function typist() {
+  let k = 0, n = 0, mode = 'pause', next = 0.9, keys = [], dx = 0, to = 0, up = 0, last = 0, serial = 0;
+  const bump = v => v <= 0 || v >= 1 ? 0 : v < .32 ? ease(v / .32) : 1 - ease((v - .32) / .68);
+  return {
+    get text() { return NOTES[k].slice(0, n); }, get serial() { return serial; },
+    pose(t) {
+      const dt = clamp(t - last, 0, 0.1); last = t;
+      while (t >= next) {
+        const T = NOTES[k];
+        if (mode === 'pause') { mode = 'type'; }
+        else if (mode === 'type') {
+          const ch = T[n]; n++; serial++; keys.push({ t: next, soft: ch === ' ' }); to = ch === ' ' ? -1.5 : (Math.random() * 2 - 1) * 3.6;
+          if (n >= T.length) { mode = 'read'; next += 1.5; continue; }
+          next += (ch === ' ' ? .13 : /[?.,]/.test(ch) ? .3 : .085) + Math.random() * .085; continue;
+        } else if (mode === 'read') { mode = 'erase'; }
+        else { n = Math.max(0, n - 1); serial++; if (n % 3 === 0) keys.push({ t: next, soft: true }); to = 5; if (!n) { mode = 'pause'; k = (k + 1) % NOTES.length; next += .55; continue; } next += .024; continue; }
+        next += .02;
+      }
+      keys = keys.filter(q => t - q.t < .2);
+      const busy = mode === 'type' || mode === 'erase' ? 1 : 0; up += (busy - up) * (1 - Math.exp(-dt * 9)); dx += (to * busy - dx) * (1 - Math.exp(-dt * 13));
+      let press = 0; keys.forEach(q => { press = Math.max(press, bump((t - q.t) / .15) * (q.soft ? .7 : 1)); });
+      return { lift: -2.6 * up + 1.5 * press, tap: -3.4 * up + 4.6 * press, dx, key: press, caret: busy || t % 1 < .55 };
+    }
+  };
+}
+E.typist = typist;
+
 /* ------------------------------------------------------------------ écran d'entrée */
 /* opts.edit : sélecteur rouvert depuis l'accueil (pas de cinématique : « Enregistrer » reconstruit l'accueil avec le nouveau look, « Annuler » le laisse tel quel) */
 E.show = function (app, opts) {
@@ -160,8 +194,7 @@ E.show = function (app, opts) {
   const prof = Game.profile();
   let look = edit ? E.currentLook() : (saved || E.defaultLook()), phase = first || edit ? 'start' : 'cine';
   let done = false, raf = 0, scene = null, imgsBase = null, homeBuilt = false, tl = TL_FULL, cine = null, custom = edit && hasLooks;
-  const marks = facts();
-  const quick = !!opts.quick;
+  E.gl = null; const marks = facts(); const hands = typist(); let gl = null, homeSig = null, preT = 0; const cam = { s: 0, x: 0, y: 0 };
 
   /* ---------- carte « Commencer » ---------- */
   const nameIn = h('input.en-name#en-name', { type: 'text', value: prof.name, maxlength: NAME_MAX, autocomplete: 'off', spellcheck: false, enterkeyhint: 'go' });
@@ -187,7 +220,7 @@ E.show = function (app, opts) {
   const mainScr = h('div.en-scr.en-scr-main', { 'aria-hidden': 'true' }, lg, h('div.en-task', h('i.en-start'), h('i'), h('i'), h('i'), h('b'), h('em')));
   const sideCv = h('canvas', { width: 360, height: 270 });
   const sideScr = h('div.en-scr.en-scr-side', { 'aria-hidden': 'true' }, sideCv);
-  const setWho = () => { who.textContent = cleanName(nameIn.value); };
+  const setWho = () => { who.textContent = cleanName(nameIn.value); if (gl) { gl.setWho(cleanName(nameIn.value)); redraw(); } };
   nameIn.addEventListener('input', setWho);
 
   /* ---------- pile de calques ---------- */
@@ -196,6 +229,7 @@ E.show = function (app, opts) {
   el.classList.add(phase === 'start' ? 'en-start' : 'en-cine'); if (first) el.classList.add('en-first'); if (edit) el.classList.add('en-edit'); if (still) el.classList.add('en-still');
   el.classList.toggle('en-hasp', hasLooks);
   doc.body.appendChild(el);
+  if (!edit) doc.documentElement.classList.add('en-over', 'en-hide');   /* l'accueil, dessous : animations en attente, et masqué jusqu'au fondu (même recouvert, le navigateur l'assemblait à chaque image) */
   if (app && app.root) app.root.inert = true;   /* le jeu dessous (construit pendant la cinématique) n'est ni focalisable ni lu tant que l'entrée est ouverte */
 
   /* ---------- panneau de personnalisation : groupes radio (sweat, teint, cheveux), pastilles et vignettes ---------- */
@@ -289,7 +323,7 @@ E.show = function (app, opts) {
     }
     if (phase !== 'cine' || !cine) stage.style.transform = 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
     if (phase !== 'cine') dock(q);
-    el.classList.add('en-ready');
+    el.classList.add('en-ready'); if (gl) { gl.resize(vw, vh, g.devicePixelRatio || 1); redraw(); }
   };
   /* « Commencer » sur grand écran : la carte se range sous l'écran principal (le titre est alors affiché sur la dalle), la fenêtre et l'avatar restent visibles.
      Fenêtre trop petite, personnalisation, mobile : la carte garde sa place en haut à gauche. */
@@ -315,27 +349,39 @@ E.show = function (app, opts) {
   if (custom) { el.classList.add('en-custom'); panel.hidden = false; layout(); }
 
   /* ---------- sortie ---------- */
-  const home = () => { if (homeBuilt) return; homeBuilt = true; if (app && app.root) app.root.inert = false; try { app.home(); } catch (e) { if (typeof console !== 'undefined') console.error(e); } };
-  function cleanup() { cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey, true); }
+  /* L'accueil se construit d'avance, sous l'écran d'entrée, juste avant que la scène apparaisse : au clic sur « Jouer », il n'y a plus rien à calculer (avant : une image de 170 ms, visible).
+     `homeSig` : le look avec lequel il a été bâti ; s'il change, l'accueil est rebâti pendant une pause. Le pseudo, lui, n'apparaît que dans son champ : il suffit de l'y recopier. */
+  const sigOf = () => JSON.stringify(look), putName = v => { const n = app.root && app.root.querySelector('.hname'); if (n) n.value = v; };
+  function prebuild() {
+    if (done || edit || phase !== 'start' || !app || !app.home || homeSig === sigOf()) return; const sg = sigOf(), P0 = Game.profile(), n0 = P0.name;
+    previewLook = look; try { app.home(); const sr = app.root && app.root.querySelector('.screen.home'); if (sr) sr.classList.add('posed'); homeSig = sg; } catch (e) { homeSig = null; } P0.name = n0; previewLook = null; if (app.root) app.root.inert = true;
+  }
+  function prebuildSoon() { if (edit || phase !== 'start') return; clearTimeout(preT); preT = setTimeout(() => { if (g.requestIdleCallback) g.requestIdleCallback(prebuild, { timeout: 800 }); else prebuild(); }, 700); }
+  const home = () => {
+    if (homeBuilt) return; homeBuilt = true; clearTimeout(preT); if (app && app.root) app.root.inert = false; if (homeSig && homeSig === lastSig && app.root.querySelector('.screen.home')) { putName(Game.profile().name); return; }
+    try { app.home(); const sr = app.root && app.root.querySelector('.screen.home'); if (sr) sr.classList.add('posed'); } catch (e) { if (typeof console !== 'undefined') console.error(e); }
+  };
+  let lastSig = null;   /* look au moment de quitter « Commencer » */
+  function cleanup() { clearTimeout(preT); doc.documentElement.classList.remove('en-over', 'en-hide'); cancelAnimationFrame(raf); cancelAnimationFrame(rt); g.removeEventListener('resize', onResize); g.removeEventListener('pointermove', onMove); g.removeEventListener('deviceorientation', onTilt); doc.removeEventListener('visibilitychange', onVis); g.removeEventListener('keydown', onKey, true); }
   /* fast : fondu court (Passer, images indisponibles, mouvement réduit) ; sinon : le fondu a déjà eu lieu pendant la cinématique */
   function leave(o) {
-    if (done) return; done = true; phase = 'out'; markSeen(); cleanup(); home();
+    if (done) return; done = true; phase = 'out'; markSeen(); cleanup(); home(); if (UI.resume && !edit) UI.resume.ask(app);
     if (app && app.root) app.root.inert = false;
     el.classList.remove('en-cine'); el.classList.add('en-leaving');
     const ms = o && o.instant ? 0 : 220; el.style.transition = 'opacity ' + ms + 'ms ease'; el.style.opacity = '0'; el.style.pointerEvents = 'none';
-    setTimeout(() => el.remove(), ms + 30);
+    setTimeout(() => { el.remove(); if (gl) gl.dispose(); }, ms + 30);
   }
-  function cancel() { if (done) return; done = true; cleanup(); if (app && app.root) app.root.inert = false; el.remove(); }
+  function cancel() { if (done) return; done = true; cleanup(); if (app && app.root) app.root.inert = false; el.remove(); if (gl) gl.dispose(); }
   /* « Passer » : mémorise le look (par défaut ou déjà choisi) et le pseudo, va à l'accueil sans cinématique */
   function skip() {
     if (edit) { cancel(); return; }
-    if (phase === 'start') saveIdentity(nameIn.value, look); leave({});
+    if (phase === 'start') { lastSig = sigOf(); saveIdentity(nameIn.value, look); } leave({});
   }
   /* « Jouer » : enregistre l'identité puis lance la cinématique (complète à la première visite) ; sans images, ou mouvement réduit : fondu direct vers l'accueil */
   function play() {
     if (done || phase !== 'start') return;
-    saveIdentity(nameIn.value, look);
-    if (edit) { done = true; cleanup(); if (app && app.root) app.root.inert = false; home(); el.style.transition = 'opacity .2s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 230); return; }
+    lastSig = sigOf(); saveIdentity(nameIn.value, look);
+    if (edit) { done = true; cleanup(); if (app && app.root) app.root.inert = false; home(); el.style.transition = 'opacity .2s'; el.style.opacity = '0'; setTimeout(() => { el.remove(); if (gl) gl.dispose(); }, 230); return; }
     if (still || !scene) { leave({}); return; }
     startCine(false);
   }
@@ -345,7 +391,7 @@ E.show = function (app, opts) {
     setWho(); layout();
     if (doc.activeElement && doc.activeElement !== skipBtn && el.contains(doc.activeElement)) skipBtn.focus({ preventScroll: true });
     if (!raf && !done) raf = requestAnimationFrame(tick);
-    /* L'accueil se construit AVANT que la cinématique démarre (≈ 0,2 s de travail du navigateur, mesuré : une image de 230 ms en plein zoom, visible sur les lettres de l'écran) :
+    /* L'accueil se construit AVANT que la cinématique démarre (déjà fait le plus souvent, voir prebuild ; sinon ≈ 0,2 s de travail du navigateur, qui se verrait en plein zoom) :
        l'interface s'efface d'abord (une image peinte), puis l'accueil est bâti sous le voile, puis le temps de la cinématique commence (cine.t0 est pris à la première image qui suit). */
     requestAnimationFrame(() => setTimeout(() => { if (done) return; home(); markSeen(); cine.wait = false; if (!raf) raf = requestAnimationFrame(tick); }, 0));
   }
@@ -371,15 +417,16 @@ E.show = function (app, opts) {
   function setLook(next) {
     look = E.cleanLook(next); syncPanel(); live.textContent = summary();
     const tok = ++lookTok;
-    E.lookImages(look).then(I => { if (tok !== lookTok || done || !scene) return; applyLook(I); }, () => { /* décodage impossible : on garde l'avatar affiché */ });
+    prebuildSoon(); E.lookImages(look).then(I => { if (tok !== lookTok || done || !scene) return; applyLook(I); }, () => { /* décodage impossible : on garde l'avatar affiché */ });
   }
   const mkImg = (im, b, cls) => { const n = im.cloneNode(); n.alt = ''; n.draggable = false; Object.assign(n.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); n.className = 'en-img' + (cls ? ' ' + cls : ''); return n; };
   function applyLook(I) {
-    const S = scene, b = I.boxes;
+    const S = scene, b = I.boxes; if (gl) { gl.setLook(I); redraw(); return; }
     const body = mkImg(I.body, b.body, 'en-body'); S.body.replaceWith(body); S.body = body;
     const head = mkImg(I.head, b.head, 'en-head'); S.head.replaceWith(head); S.head = head;
+    const hair = I.hair && b.cheveux ? mkImg(I.hair, b.cheveux, 'en-hair3') : null; if (S.hair) S.hair.remove(); if (hair) S.headG.appendChild(hair); S.hair = hair;
     if (I.cat && b.cat) { const n = mkImg(I.cat, b.cat, 'en-cat'); if (S.cat) S.cat.replaceWith(n); else S.deskG.appendChild(n); S.cat = n; }
-    I.arms.forEach((im, i) => { const n = mkImg(im, b.arm, 'en-arm'); n.style.visibility = S.armImgs[i].style.visibility; S.armImgs[i].replaceWith(n); S.armImgs[i] = n; });
+    I.arms.forEach((im, i) => { const n = mkImg(im, b.arm, 'en-arm'); n.style.transform = S.armImgs[i].style.transform; S.armImgs[i].replaceWith(n); S.armImgs[i] = n; });
   }
 
   /* ---------- construction de la scène quand les calques sont décodés ; sinon la carte seule reste utilisable ---------- */
@@ -395,7 +442,30 @@ E.show = function (app, opts) {
   function onVis() { visible = !doc.hidden; if (visible && !raf && !done && (scene && (!still || cine))) raf = requestAnimationFrame(tick); }
   doc.addEventListener('visibilitychange', onVis);
 
-  function build(I) {
+  /* carte graphique : une seule surface ; en cas d'échec (pas de WebGL 2, rendu émulé, contexte perdu), les calques HTML prennent le relais */
+  function buildGL(I) {
+    if (still || !UI.sceneGL || /sans-gl/.test(hash())) return false; const base = {}; ['bg', 'desk', 'fg'].forEach(id => { const l = M.layers.find(x => x.id === id); base[id] = l && imgsBase[baseName(l.file)]; });
+    if (!base.bg || !base.desk || !base.fg) return false; try { gl = UI.sceneGL.make({ M, base, boxes: I.boxes, force: /-gl/.test(hash()) }); } catch (e) { gl = null; } if (!gl) return false;
+    gl.setLook(I); gl.setWho(cleanName(nameIn.value)); gl.setLine('', false); gl.setStatus('Connexion en cours'); stage.style.display = 'none'; el.querySelector('.en-scene').appendChild(gl.el); el.classList.add('en-isgl'); E.gl = gl;
+    gl.el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (done || !gl) return; gl.el.remove(); gl = null; E.gl = null; stage.style.display = ''; el.classList.remove('en-isgl'); scene = null; E.lookImages(look).then(J => { if (!done) build(J, true); }); });
+    scene = { gl: true }; return true;
+  }
+  let lastT = 0, serial = -1;
+  function redraw() { if (gl && !raf && scene) drawGL(lastT, 0); }
+  function drawGL(t, dt) {
+    const A = M.avatar, br = A.breathe, hd = A.head, per = hd.period_s || 7, c = cine && !cine.wait ? cine : null; let z = 1, k = 1;
+    if (c) { const u = E.cineU || 0, zz = Math.exp(Math.log(Zend) * u), cx0 = ox + C.x * sc, cy0 = oy + C.y * sc, s1 = sc * zz; cam.s = s1; cam.x = cx0 + (vw / 2 - cx0) * u - s1 * C.x; cam.y = cy0 + (vh / 2 - cy0) * u - s1 * C.y; z = zz; k = 1 - u; }
+    else { const e = cam.s && dt ? 1 - Math.exp(-dt * 11) : 1; cam.s += (sc - cam.s) * e; cam.x += (ox - cam.x) * e; cam.y += (oy - cam.y) * e; }
+    const H = hands.pose(t), dockd = el.classList.contains('en-dock'); if (!cine) { const n = hands.serial + (H.caret ? .5 : 0); if (n !== serial) { serial = n; gl.setLine(hands.text, H.caret); } }
+    const st = cine || custom ? 0 : dockd ? 1 : .35, cs = c ? E.cineS || {} : {};
+    gl.draw({ t, cam, C, z, par: { x: cur.x * AMP * k, y: cur.y * AMP * k }, breathe: 1 + (br.scale || .006) * (.5 + .5 * Math.sin(2 * Math.PI * t / (br.period_s || 4.5))),
+      head: ((hd.rot_deg || 3) * .7 * (.65 * Math.sin(2 * Math.PI * t / per) + .35 * Math.sin(2 * Math.PI * t / (per * .43) + 1.3)) + (H.key ? .25 * H.key : 0)) * Math.PI / 180,
+      hand: H, title: c ? cs.lg : (dockd || cine ? 1 : .35), note: st, barA: c ? cs.bar : 0, bar: cs.p || 0 });
+    lastT = t;
+  }
+
+  function build(I, noGL) {
+    if (!noGL && buildGL(I)) { layout(); requestAnimationFrame(() => { el.classList.add('en-pic'); if (!done) layout(); }); arm(); return; }
     const byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
     const mk = l => { const im = imgsBase[baseName(l.file)].cloneNode(); im.alt = ''; im.draggable = false; Object.assign(im.style, { left: l.x + 'px', top: l.y + 'px', width: l.w + 'px', height: l.h + 'px' }); im.className = 'en-img'; return im; };
     const dDesk = (byId.desk && byId.desk.depth) || 0.45;
@@ -421,18 +491,22 @@ E.show = function (app, opts) {
     const body = mkImg(I.body, I.boxes.body, 'en-body'); hostFor('avatar_body').appendChild(body);
     const hd = A.head || {}; const hp = hd.pivot || [0, 0];
     const headG = h('div.en-grp.en-fill', { style: { transformOrigin: hp[0] + 'px ' + hp[1] + 'px', willChange: 'transform' } });   /* rotation de la tête : couche à part */ hostFor('avatar_head').appendChild(headG);
-    const head = mkImg(I.head, I.boxes.head, 'en-head'); headG.appendChild(head);
-    const ar = A.arm || { frames: [] }; const armImgs = I.arms.map((im, i) => { const n = mkImg(im, I.boxes.arm, 'en-arm'); n.style.visibility = i ? 'hidden' : 'visible'; return n; });
+    const head = mkImg(I.head, I.boxes.head, 'en-head'); headG.appendChild(head); const hair = I.hair && I.boxes.cheveux ? mkImg(I.hair, I.boxes.cheveux, 'en-hair3') : null; if (hair) headG.appendChild(hair);
+    const ar = A.arm || { frames: [] }; const armImgs = I.arms.map((im, i) => { const n = mkImg(im, I.boxes.arm, 'en-arm'); n.style.willChange = 'transform'; return n; });
     const armHost = hostFor('avatar_arm'); armImgs.forEach(n => armHost.appendChild(n));
     /* chat endormi : calque du bureau (même profondeur, même parallaxe), une image par robe */
     const cat = I.cat && I.boxes.cat ? mkImg(I.cat, I.boxes.cat, 'en-cat') : null; if (cat) deskG.appendChild(cat);
     fgG.appendChild(mk(byId.fg));
     ambience(bgG, deskG);
     parts.forEach(p => { p.el.style.willChange = 'transform'; });
-    scene = { brG, headG, body, head, armImgs, hd, br, ar, cat, deskG };
+    scene = { brG, headG, body, head, hair, armImgs, hd, br, ar, cat, deskG };
     layout();
     requestAnimationFrame(() => { el.classList.add('en-pic'); if (!done) layout(); });
-    drawSide(0);
+    drawSide(0); arm();
+  }
+  /* scène posée : boucle, parallaxe, et cinématique raccourcie aux visites suivantes */
+  function arm() {
+    if (raf) return; if (!homeSig) prebuild();
     if (phase === 'cine') { if (still) { leave({}); return; } startCine(true); return; }   /* visite suivante : la cinématique raccourcie démarre dès que tout est décodé */
     if (still) return;
     g.addEventListener('pointermove', onMove, { passive: true });
@@ -453,7 +527,8 @@ E.show = function (app, opts) {
   function measure(gap) {
     if (measured || !UI.gfx) return; gaps.push(gap); if (gaps.length < 90) return; measured = true;
     const mid = gaps.slice(20).sort((a, b) => a - b)[35];
-    if (mid > 25 && UI.gfx.reportSlow()) { still = true; el.classList.add('en-still'); cancelAnimationFrame(raf); raf = 0; parts.forEach(p => { p.el.style.transform = ''; p.el.style.willChange = 'auto'; }); g.removeEventListener('pointermove', onMove); }
+    if (mid > 25 && gl && gl.lower()) { measured = false; gaps.length = 0; return; }   /* carte graphique lente : d'abord moins de points, puis la scène figée */
+    if (mid > 25 && UI.gfx.reportSlow()) { still = true; el.classList.add('en-still'); cancelAnimationFrame(raf); raf = 0; parts.forEach(p => { p.el.style.transform = ''; p.el.style.willChange = 'auto'; }); g.removeEventListener('pointermove', onMove); redraw(); }
   }
 
   /* ---- cinématique : le conteneur de trame est translaté / mis à l'échelle pour que le quadrilatère de l'écran principal remplisse la fenêtre ;
@@ -474,7 +549,8 @@ E.show = function (app, opts) {
     const p = clamp((ct - T.b0) / (T.b1 - T.b0), 0, 1); barFill.style.transform = 'scaleX(' + p.toFixed(3) + ')';
     const st = p >= 1 ? 'Session ouverte' : 'Connexion en cours'; if (st !== lastSt) { status.textContent = st; lastSt = st; }
     if (!homeBuilt && ct >= T.home) home();
-    zoomTo(u, 1 - u);
+    E.cineS = { lg: +lg.style.opacity, bar: ease((ct - T.on) / 0.3) * (1 - ease((ct - T.f0) / ((T.end - T.f0) * 0.5))), p }; if (gl) { gl.setStatus(st); vig.style.opacity = (1 - Math.min(1, u * 1.6)).toFixed(3); if (portrait) el.style.setProperty('--hs', Math.round(hs0 + (vh * 1.6 - hs0) * Math.min(1, u * 2.5)) + 'px'); } else zoomTo(u, 1 - u);
+    if (ct > T.f0 - 0.2 && !shown) { shown = true; doc.documentElement.classList.remove('en-hide'); }   /* l'accueil est peint juste avant de transparaître */
     el.style.opacity = (1 - ease((ct - T.f0) / (T.end - T.f0))).toFixed(3);
     E.cineT = ct; E.cineU = u;
     if (ct >= T.end) leave({ instant: true });
@@ -499,21 +575,22 @@ E.show = function (app, opts) {
 
 
   /* ---- boucle d'animation (< 4 ms par image, en pause quand l'onglet est caché) : avatar, courbes, parallaxe ou cinématique ---- */
-  let armState = { mode: 'rest', until: 1.2, frame: 0, nextFrame: 0 };
-  let lastSide = 0, odd = false;
+  let shown = false, lastSide = 0, odd = false, drawn = 0;
   function tick(now) {
     raf = 0; if (done || !visible) return;
     const s0 = performance.now(); if (!t0) { t0 = now; last = now; }
     const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000);
     if (now > last && phase === 'start' && !still) { measure(now - last); if (still) return; }
-    last = now;
-    /* au repos (ni cinématique ni souris en mouvement), une image sur deux suffit : la respiration et la tête bougent lentement */
-    if (!(cine && !cine.wait) && Math.abs(tgt.x - cur.x) + Math.abs(tgt.y - cur.y) < 0.002) { odd = !odd; if (odd) { raf = requestAnimationFrame(tick); return; } }
+    /* carte graphique : une image sur deux au-delà de 110 Hz (60 à 100 images par seconde suffisent, et la carte se repose) */
+    if (gl && now - drawn < 9) { raf = requestAnimationFrame(tick); return; } drawn = now; last = now;
+    /* calques HTML, au repos (ni cinématique ni souris en mouvement), une image sur deux suffit : la respiration et la tête bougent lentement */
+    if (!gl && !(cine && !cine.wait) && Math.abs(tgt.x - cur.x) + Math.abs(tgt.y - cur.y) < 0.002) { odd = !odd; if (odd) { raf = requestAnimationFrame(tick); return; } }
     /* parallaxe lissée (souris / inclinaison) */
     const k = 1 - Math.exp(-dt * 5); cur.x += (tgt.x - cur.x) * k; cur.y += (tgt.y - cur.y) * k;
     if (cine && !cine.wait) { if (!cine.t0) cine.t0 = now; stepCine((now - cine.t0) / 1000); if (done) return; }
-    else parts.forEach(p => { const v = 'translate3d(' + (-cur.x * AMP * p.depth).toFixed(2) + 'px,' + (-cur.y * AMP * 0.6 * p.depth).toFixed(2) + 'px,0)'; if (v !== p.last) { p.el.style.transform = v; p.last = v; } });
-    if (scene) {
+    else if (!gl) parts.forEach(p => { const v = 'translate3d(' + (-cur.x * AMP * p.depth).toFixed(2) + 'px,' + (-cur.y * AMP * 0.6 * p.depth).toFixed(2) + 'px,0)'; if (v !== p.last) { p.el.style.transform = v; p.last = v; } });
+    if (gl) drawGL(t, dt);
+    else if (scene) {
       const S = scene, br = S.br, hd = S.hd;
       /* respiration : léger scale du corps et de la tête autour du pivot */
       const bs = 1 + (br.scale || 0.006) * (0.5 + 0.5 * Math.sin(2 * Math.PI * t / (br.period_s || 4.5)));
@@ -521,19 +598,15 @@ E.show = function (app, opts) {
       /* tête : oscillation de quelques degrés autour du pivot (deux périodes mêlées) ; à 70 % de rot_deg du manifeste : à +3° un filet sombre de 1 px apparaît entre la capuche de la tête et celle du corps */
       const per = hd.period_s || 7, rot = (hd.rot_deg || 3) * 0.7 * (0.65 * Math.sin(2 * Math.PI * t / per) + 0.35 * Math.sin(2 * Math.PI * t / (per * 0.43) + 1.3));
       const r = 'rotate(' + rot.toFixed(3) + 'deg)'; if (r !== S.rLast) { S.headG.style.transform = r; S.rLast = r; }
-      /* avant-bras : 4 poses à ~6 images/s, par rafales irrégulières séparées de pauses */
-      const A = armState;
-      if (t > A.until) {
-        if (A.mode === 'rest') { A.mode = 'type'; A.until = t + 1 + Math.random() * 2.5; A.nextFrame = t; } else { A.mode = 'rest'; A.until = t + 0.8 + Math.random() * 3.2; setArm(S, 0); }
-      }
-      if (A.mode === 'type' && t >= A.nextFrame) { let f; do { f = 1 + Math.floor(Math.random() * (S.armImgs.length - 1 || 1)); } while (f === A.frame && S.armImgs.length > 2); if (Math.random() < 0.18) f = 0; setArm(S, f); A.nextFrame = t + (1 / (S.ar.fps || 6)) * (0.8 + Math.random() * 0.5); }
+      /* avant-bras : la main se lève, tape et glisse, en continu (pivot : le coude) */
+      const H = hands.pose(t); if (!cine) { const n = hands.serial + (H.caret ? .5 : 0); if (n !== serial) { serial = n; status.textContent = hands.text + (H.caret ? '|' : '\u2007'); lastSt = ''; } }   /* la note s'écrit au rythme du doigt */
+      const v = 'translate(0,' + (H.tap * .2).toFixed(2) + 'px) rotate(' + ((H.lift + H.tap) * .55).toFixed(2) + 'deg)'; if (v !== S.aLast) { S.armImgs[0].style.transform = v; S.aLast = v; }
     }
     /* courbes : ~5 images/s */
-    if (t - lastSide > 0.2) { lastSide = t; drawSide(t); }
+    if (!gl && t - lastSide > 0.2) { lastSide = t; drawSide(t); }
     const ms = performance.now() - s0; frames.n++; frames.avg += (ms - frames.avg) * 0.05; if (ms > frames.max) frames.max = ms;
     raf = requestAnimationFrame(tick);
   }
-  function setArm(S, f) { if (armState.frame === f) return; S.armImgs[armState.frame].style.visibility = 'hidden'; S.armImgs[f].style.visibility = 'visible'; armState.frame = f; }
   return el;
 };
 
@@ -571,7 +644,7 @@ const paintScene = (ctx, c, L, I, withCat) => {
   const put = (im, b) => { if (im && b) ctx.drawImage(im, b.x - c.x, b.y - c.y, b.w, b.h); };
   ['bg', 'desk'].forEach(id => put(L[baseName(byId[id].file)], byId[id]));
   if (withCat) put(I.cat, B.cat);
-  put(I.body, B.body); put(I.head, B.head); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
+  put(I.body, B.body); put(I.head, B.head); put(I.hair, B.cheveux); put(I.arms[0], B.arm);   /* même ordre que la scène ; boîtes du manifeste (tête : av_boxes.head) */
   if (byId.fg && L[baseName(byId.fg.file)]) put(L[baseName(byId.fg.file)], byId.fg);
   const scr = (id, w, hh, paint) => { const q = (M.screens || []).find(x => x.id === id); if (!q) return; const Q = q.quad; ctx.save(); ctx.beginPath(); Q.forEach((p, i) => { if (i) ctx.lineTo(p[0] - c.x, p[1] - c.y); else ctx.moveTo(p[0] - c.x, p[1] - c.y); }); ctx.closePath(); ctx.clip();
     ctx.setTransform((Q[1][0] - Q[0][0]) / w, (Q[1][1] - Q[0][1]) / w, (Q[3][0] - Q[0][0]) / hh, (Q[3][1] - Q[0][1]) / hh, Q[0][0] - c.x, Q[0][1] - c.y); paint(ctx, w, hh); ctx.restore(); };

@@ -21,11 +21,12 @@ const cp = (text, what, cls) => text ? h('span.cp' + (cls ? '.' + cls : ''), { t
 INF.cp = cp;
 
 /* ------------------------------------------------------------------ identifiants */
-INF.credsView = function (scope) {
+INF.credsView = function (scope, W) {
   /* campagne : seuls les comptes des équipements déjà au programme. Deux onglets : les comptes pour administrer, et ceux des utilisateurs (pour reproduire leur problème). */
-  const all = SIM.VAULT.filter(c => !scope || !c.ch || c.ch <= scope.n); const isUser = c => /^Utilisat/.test(c.note || '');
-  const row = c => h('tr', h('td', c.scope), h('td', cp(c.user, 'Identifiant')), h('td', cp(c.secret, 'Mot de passe', 'mono')),
-    h('td.nowrap', h('button.btn.small', { title: 'Copier l’identifiant', on: { click: () => UI.copyText(c.user, 'Identifiant') } }, 'Copier id'), ' ', h('button.btn.small', { title: 'Copier le mot de passe', on: { click: () => UI.copyText(c.secret, 'Mot de passe') } }, 'Copier mdp')), h('td.muted', c.note));
+  const all = SIM.vaultFor(W).filter(c => !scope || !c.ch || c.ch <= scope.n); const isUser = c => /^Utilisat/.test(c.note || '');
+  const noId = c => c.user.charAt(0) === '(';   /* « enable » n'a pas d'identifiant */
+  const row = c => h('tr', h('td', c.scope), h('td', noId(c) ? c.user : cp(c.user, 'Identifiant')), h('td', cp(c.secret, 'Mot de passe', 'mono')),
+    h('td.nowrap', noId(c) ? null : h('button.btn.small', { title: 'Copier l’identifiant', on: { click: () => UI.copyText(c.user, 'Identifiant') } }, 'Copier id'), ' ', h('button.btn.small', { title: 'Copier le mot de passe', on: { click: () => UI.copyText(c.secret, 'Mot de passe') } }, 'Copier mdp')), h('td.muted', c.note));
   let tab = 'adm'; const box = h('div');
   const draw = () => { UI.clear(box); const list = all.filter(c => (tab === 'usr') === isUser(c));
     box.append(h('div.credtabs', { role: 'tablist' }, [['adm', 'Administration', all.filter(c => !isUser(c)).length], ['usr', 'Utilisateurs', all.filter(isUser).length]].map(t => h('button.credtab' + (tab === t[0] ? '.on' : ''), { role: 'tab', 'data-tab': t[0], 'aria-selected': String(tab === t[0]), on: { click: () => { tab = t[0]; draw(); } } }, t[1], h('small', ' ' + t[2])))),
@@ -103,7 +104,7 @@ INF.modal = function (app, tab) {
   const seed = app && app.run && app.run.m ? app.run.m.seed : 1; const scope = app && app.run && !app.run.ended && app.run.scope ? app.run.scope : (app && app.infraScope ? app.infraScope() : null); const base = app && app.run && app.run.m && !app.run.ended && SIM.camp ? SIM.camp.worldOf(app.run.m) : ''; let cur = tab || 'creds'; const body = h('div.infoscroll'); const tabs = h('div.pgtabs', { style: { padding: '0 0 8px' } }); let mm = null;
   const draw = () => {
     UI.clear(tabs); [['creds', 'Identifiants'], ['plan', 'Plan d’adressage'], ['patch', 'Brassage']].forEach(t => tabs.append(h('button.pgtab' + (cur === t[0] ? '.on' : ''), { on: { click: () => { cur = t[0]; draw(); } } }, t[1])));
-    UI.clear(body); body.append(cur === 'creds' ? INF.credsView(scope) : cur === 'patch' ? INF.patchView(seed, scope, base) : INF.planView(seed, scope, base));
+    UI.clear(body); body.append(cur === 'creds' ? INF.credsView(scope, app && app.run && !app.run.ended ? app.run.W : null) : cur === 'patch' ? INF.patchView(seed, scope, base) : INF.planView(seed, scope, base));
     if ((cur === 'plan' || cur === 'patch') && app && app.run && app.run.m && app.run.m.aid) app.run.m.aid('plan');   /* D-94 : ouverture tracée, sans malus */
     if (mm) { mm.el.style.maxWidth = cur !== 'creds' ? 'min(1240px, 96vw)' : '860px'; mm.el.style.width = cur !== 'creds' ? '96vw' : 'auto'; }
   };

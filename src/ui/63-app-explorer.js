@@ -39,7 +39,7 @@ function locate(desk, input) {
     }
     const srv = W.d(r.server); const sh = (srv.win.shares || []).find(s => lc(s.name) === lc(m[2])); const sp = sh.path.replace(/\\$/, '') + (m[3] ? '\\' + m[3] : '');
     const node = W_.dirNode(W, srv, sp); if (!node) return { err: { kind: 'name', title: unc, code: '0x80070043' } };
-    return { dev: srv, path: sp, unc, node };
+    return { dev: srv, path: sp, unc: '\\\\' + m[1] + '\\' + m[2], node };   // unc = racine du partage ; le sous-dossier se déduit de path
   }
   if (!/^[A-Za-z]:/.test(raw)) return { err: { kind: 'name', title: raw, code: '0x80070002' } };
   let p = W_.normPath('C:\\', raw); const node = W_.dirNode(W, d, p);
@@ -76,7 +76,7 @@ UI.app('explorer', {
     const user = () => desk.user() || 'Public';
     const home = 'C:\\Users\\' + user();
     /* volumes locaux : C: toujours, les autres d'après les dossiers déclarés sur le serveur */
-    const volumes = () => { const has = l => Object.keys(d.win.ntfs || {}).concat(Object.keys(d.win.files || {})).some(k => k.slice(0, 2).toUpperCase() === l); return [{ l: 'C:', name: 'Disque local (C:)' }].concat([{ l: 'D:', name: 'Données (D:)' }, { l: 'E:', name: 'Sauvegardes (E:)' }].filter(v => has(v.l))); };
+    const VOL = { 'C:': 'Disque local (C:)', 'D:': 'Données (D:)', 'E:': 'Sauvegardes (E:)' }; const volumes = () => W_.volumes(d).map(l => ({ l, name: VOL[l] }));
     const nodes = () => {
       const kids = (p) => W_.userDirs.map(n => ({ key: p + '\\' + n, label: n, icon: 'folder', path: p + '\\' + n }));
       const maps = W_.driveMaps ? W_.driveMaps(d) : [];
@@ -97,7 +97,7 @@ UI.app('explorer', {
       }
       if (L.special === 'network') return [];
       if (L.root) return L.shares.map(s => ({ name: s.name, kind: 'dir', path: L.unc + '\\' + s.name, type: 'Dossier partagé', size: '' }));
-      const node = L.node; const dt = W.nowOf(d.id); const dirs = [...node.dirs].sort((a, b) => a.localeCompare(b, 'fr')).map(n => ({ name: n, kind: 'dir', path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n, type: 'Dossier de fichiers', date: new Date(dt.getTime() - 86400000 * (7 + U.hash8(n).charCodeAt(0) % 90)), size: '' }));
+      const node = L.node; const dirs = [...node.dirs].sort((a, b) => a.localeCompare(b, 'fr')).map(n => ({ name: n, kind: 'dir', path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n, type: 'Dossier de fichiers', date: W_.dirDate(W, d, node.name.replace(/\\$/, '') + '\\' + n), size: '' }));
       const files = [...node.files.keys()].sort((a, b) => a.localeCompare(b, 'fr')).map(n => { const f = node.files.get(n); return { name: n, kind: 'file', type: typeOf(n), date: f.date, size: fmtSize(f.size), bytes: f.size, path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n }; });
       return dirs.concat(files);
     };
@@ -108,7 +108,7 @@ UI.app('explorer', {
         const r = locate(desk, input); if (r.err) { if (r.err.kind === 'localdenied') return localDenied(r.err); showErr(r); return false; }
         L = r; if (L.unc && !L.root) { const m = String(input).replace(/\//g, '\\').match(/^(\\\\[^\\]+\\[^\\]+)/); const sh = (L.dev.win.shares || []).find(s => lc(s.name) === lc(m[1].split('\\')[3])); L.shareBase = sh.path.replace(/\\$/, ''); }
         L.text = L.root ? L.unc : (L.unc ? L.unc + L.path.slice(L.shareBase.length) : L.path); L.title = L.root ? L.unc.slice(2) : (L.path.replace(/\\$/, '').split('\\').pop() || L.path);
-        if (L.root) { desk.env.obs('share:' + d.id + ':' + L.unc, true); } else if (L.unc) desk.env.obs('share:' + d.id + ':' + L.unc.replace(/\\[^\\]*$/, '').split('\\').slice(0, 4).join('\\'), true);
+        if (L.root) { desk.env.obs('share:' + d.id + ':' + L.unc, true); } else if (L.unc) { desk.env.obs('share:' + d.id + ':' + L.unc.replace(/\\[^\\]*$/, ''), true); desk.env.obs('share:' + d.id + ':' + L.unc, true); }
       }
       loc = L; if (push !== false) { hist = hist.slice(0, hi + 1); hist.push(input); hi = hist.length - 1; }
       addr.value = L.text || ''; win.setTitle(L.title); draw(); desk.run.act(desk.devId, 'Explorateur : ouverture de ' + (L.text || L.title), { kind: 'ui' }); return true;
@@ -145,7 +145,7 @@ UI.app('explorer', {
     const newFolder = () => {
       if (!loc || !loc.node) return;
       const target = loc.dev; const base = loc.path.replace(/\\$/, '');
-      const rights = loc.unc ? AD.shareAccess(W, d.id, loc.unc, 'write') : { ok: !!(W_.localRights(W, d, base) & 2) };
+      const rights = loc.unc ? AD.shareAccess(W, d.id, loc.text, 'write') : { ok: !!(W_.localRights(W, d, base) & 2) };
       if (!rights.ok) { desk.msg({ title: 'Destination du dossier inaccessible', icon: 'warning', owner: win, text: 'Vous avez besoin d’une autorisation pour effectuer cette action.\nVous avez besoin de l’autorisation d’effectuer cette opération.\nEssayez à nouveau en demandant à votre administrateur.' }); return; }
       let n = 'Nouveau dossier', k = 1; while (loc.node.dirs.has(n)) n = 'Nouveau dossier (' + (++k) + ')';
       const np = base + '\\' + n; target._rt.userFiles = target._rt.userFiles || {}; target._rt.userFiles[np + '\\.keep'] = ''; target._rt.userFilesVer = (target._rt.userFilesVer || 0) + 1; target._rt.userDirs = (target._rt.userDirs || []).concat([np]);

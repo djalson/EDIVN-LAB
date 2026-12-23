@@ -81,8 +81,29 @@ P.open = function (spec) {
   el.addEventListener('pointerdown', () => { if (!win.owner || true) self.focus(win); }, true);
   /* écran étroit : une fenêtre agrandissable s'ouvre en plein écran, il n'y a pas la place pour deux */
   if (UI.device && UI.device.phone() && !spec.owner && spec.maximizable !== false && spec.resizable !== false) win.toggleMax();
+  if (spec.className === 'uac' || (spec.owner && spec.resizable === false && spec.className !== 'msgbox')) UI.dialogKeys(win, { focus: spec.className !== 'propsheet' });
   this.focus(win); this.emit('change');
   return win;
+};
+/* boîte de dialogue au clavier, comme sous Windows : le premier champ est prêt à la saisie (texte sélectionné), Entrée valide le bouton par défaut, Échap annule.
+   Une boîte qui gère elle-même la touche (preventDefault, ou fermeture) garde la main.
+   win.first() replace le curseur quand le contenu change (page suivante d'un assistant) ; win.refocus() seulement si aucun champ n'est déjà actif. */
+UI.dialogKeys = function (win, o) {
+  if (win.first) return; const el = win.el; const seen = x => !x.disabled && !!x.offsetParent;
+  const def = () => { const d = [...el.querySelectorAll('.w10btn.def')].pop(); return d && seen(d) ? d : null; };
+  win.first = () => {
+    if (win.closed || UI.device.touch()) return;   /* au doigt, le clavier virtuel ne s'ouvre pas tout seul */
+    const f = [...el.querySelectorAll('input.w10in, select.w10in, textarea.w10in, input[type=text], input[type=password]')].find(x => seen(x) && !x.readOnly); if (f) { f.focus(); if (f.select) f.select(); return; }
+    const d = def(); if (d) d.focus();
+  };
+  win.refocus = () => setTimeout(() => { const cur = document.activeElement; if (win.closed || win.children.length || (el.contains(cur) && cur !== el && cur.tagName !== 'BUTTON')) return; win.first(); }, 20);
+  if (!o || o.focus !== false) setTimeout(() => { if (!el.contains(document.activeElement)) win.first(); }, 20);
+  el.addEventListener('keydown', e => {
+    if (e.defaultPrevented || win.closed || win.children.length) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = [...el.querySelectorAll('.w10btn')].find(x => seen(x) && /^(Annuler|Fermer|Non)$/i.test(x.textContent.trim())); if (b) b.click(); else win.close(true); return; }
+    if (e.key !== 'Enter' || e.target.closest('textarea, button, .lvb, .tv, .term')) return;
+    const d = def(); if (d) { e.preventDefault(); d.click(); }
+  });
 };
 WM.seq = 0;
 P.top = function () { const vis = this.wins.filter(w => w.state !== 'min' && !w.closed && !w.owner); vis.sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex)); return vis[0] || null; };

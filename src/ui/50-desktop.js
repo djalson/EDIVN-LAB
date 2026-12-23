@@ -88,16 +88,17 @@ P.uac = function (progLabel, cb) {
     win = dlg(body);
     return;
   }
-  let win; const u = UI.w.text('', { w: 220 }), p = UI.w.text('', { w: 220, password: true }); const err = h('div.uacerr'); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] });
+  let win; const u = UI.w.text('', { w: 220, placeholder: 'Nom d’utilisateur' }), p = UI.w.text('', { w: 220, password: true, placeholder: 'Mot de passe' }); const err = h('div.uacerr'); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] });
   const go = () => {
     const raw = u.value.trim(); const name = raw.replace(/^.*\\/, '').replace(/@.*$/, '');
     /* même grammaire que l'écran de connexion : nom, DOMAINE\nom, nom@domaine, .\nom, HÔTE\nom (compte local utilisable même si le contrôleur de domaine est injoignable) */
-    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) r = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true });
-    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { err.textContent = r.code === 'disabled' ? r.msg : 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
+    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) { const lo = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true }); if (lo.ok || r.code !== 'nologon') r = lo; }
+    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { /* un domaine injoignable n'est pas un mauvais mot de passe : sinon le joueur cherche l'erreur au mauvais endroit */
+      err.textContent = /^(disabled|locked|nologon)$/.test(r.code) ? r.msg : 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
     if (r.local) this.env.obs('locallogin:' + this.devId + ':' + r.user, true);   /* élévation avec le compte local (mot de passe LAPS) : preuve d’usage */
     vf.submit(); win.close(true); cb({ elevated: true, as: name });
   };
-  const body = h('div.uacw', h('div.uach', 'Pour continuer, entrez un nom d’utilisateur et un mot de passe d’administrateur.'), h('div.uacb', UI.icon('shield', 40), h('div', h('div.uacn', progLabel))), h('div', { style: { padding: '0 16px' } }, u, h('div', { style: { height: '6px' } }), p, vf.btn, err), h('div.uacf', w2('Oui', go, true), w2('Non', () => { win.close(true); cb(null); })));
+  const body = h('div.uacw', h('div.uach', 'Pour continuer, entrez un nom d’utilisateur et un mot de passe d’administrateur.'), h('div.uacb', UI.icon('shield', 40), h('div', h('div.uacn', progLabel))), h('div', { style: { padding: '0 16px' } }, u, h('div', { style: { height: '6px' } }), p, vf.btn, this.d.win.domain ? h('div.muted', { style: { marginTop: '6px' } }, 'Domaine : ' + W_.netbios(this.W, this.d)) : null, err), h('div.uacf', w2('Oui', go, true), w2('Non', () => { win.close(true); cb(null); })));
   win = dlg(body); setTimeout(() => u.focus(), 30);
   function w2(l, f, d) { return UI.w.btn(l, f, { def: d }); }
 };
@@ -198,7 +199,7 @@ P.openStart = function (focusSearch) {
   const items = [['explorer', 'folder', 'Explorateur de fichiers'], ['browser', 'globe', 'Navigateur'], ['cmd', 'terminal', 'Invite de commandes'], ['powershell', 'terminal', 'Windows PowerShell'], ['notepad', 'file', 'Bloc-notes'], ['control', 'gear', 'Panneau de configuration'], ['ncpa', 'network', 'Connexions réseau'], ['inetcpl', 'globe', 'Options Internet'], ['mstsc', 'monitor', 'Connexion Bureau à distance'], ['taskmgr', 'chart', 'Gestionnaire des tâches'], ['eventvwr', 'list', 'Observateur d’événements'], ['services', 'gear', 'Services']];
   if (this.d.vpn) items.push(['openvpn', 'vpn', 'OpenVPN GUI']);
   if (this.d.sshPub) items.push(['putty', 'terminal', 'PuTTY']);
-  const admin = [['servermgr', 'server', 'Gestionnaire de serveur'], ['aduc', 'users', 'Utilisateurs et ordinateurs Active Directory'], ['gpmc', 'shield', 'Gestion de stratégie de groupe'], ['domain', 'network', 'Domaines et approbations Active Directory'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['dhcp', 'network', 'DHCP'], ['dns', 'globe', 'DNS'], ['iis', 'globe', 'Gestionnaire des services Internet (IIS)'], ['taskschd', 'clock', 'Planificateur de tâches'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['compmgmt', 'gear', 'Gestion de l’ordinateur']];
+  const admin = [['servermgr', 'server', 'Gestionnaire de serveur'], ['aduc', 'users', 'Utilisateurs et ordinateurs Active Directory'], ['gpmc', 'shield', 'Gestion de stratégie de groupe'], ['dsac', 'users', 'Centre d’administration Active Directory'], ['domain', 'network', 'Domaines et approbations Active Directory'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['dhcp', 'network', 'DHCP'], ['dns', 'globe', 'DNS'], ['iis', 'globe', 'Gestionnaire des services Internet (IIS)'], ['taskschd', 'clock', 'Planificateur de tâches'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['compmgmt', 'gear', 'Gestion de l’ordinateur']];
   if (this.server && this.d.win.svc.WDSServer) admin.push(['wds', 'server', 'Services de déploiement Windows']); if (this.d.win.adk) admin.push(['wsim', 'gear', 'Assistant Gestion d’installation (WSIM)']);
   const kept = items.filter(x => UI.apps[x[0]]); const adm = this.server ? admin.filter(x => UI.apps[x[0]]) : [];
   const list = h('div.slist');
@@ -229,7 +230,7 @@ P.openStart = function (focusSearch) {
   /* Échap ferme le menu, où que soit le curseur */
   const esc = e => { if (self.start !== m) { document.removeEventListener('keydown', esc, true); return; } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.removeEventListener('keydown', esc, true); self.closeStart(); } };
   document.addEventListener('keydown', esc, true);
-  this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch) setTimeout(() => search.focus(), 20);
+  this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch || !(UI.device && UI.device.touch())) setTimeout(() => search.focus(), 20);
 };
 
 /* ------------------------------------------------------------------ session */

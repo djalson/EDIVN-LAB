@@ -94,7 +94,7 @@ Architecture : `src/engine` (moteur sans DOM) · `src/content` (monde + pannes +
 Lire `docs/PROGRESS.md` (état), `docs/LIMITES.md` (limites), `docs/A-VERIFIER.md` (détails non confirmés), `docs/ASSETS-ENTREE.md` (écran d'entrée), `docs/CREDITS.md` (modèles 3D).
 
 ## Crédits
-Les modèles 3D de l'écran d'entrée viennent de deux packs de **Quaternius**, indiqués sous licence **CC0** (domaine public) : « Universal Base Characters » (version gratuite « Standard ») pour la tête, les cheveux et la main de l'avatar, et « Animal Pack Vol.2 » pour le chat endormi. Ils sont retouchés, rendus sous Blender et ne sont pas redistribués dans le dépôt. Détail, liens et modifications : `docs/CREDITS.md`.
+Les modèles 3D de l'écran d'entrée viennent de deux packs de **Quaternius**, indiqués sous licence **CC0** (domaine public) : « Universal Base Characters » (version gratuite « Standard ») pour la tête, la main et les cheveux courts de l'avatar, et « Animal Pack Vol.2 » pour le chat endormi. Ils sont retouchés, rendus sous Blender et ne sont pas redistribués dans le dépôt. Détail, liens et modifications : `docs/CREDITS.md`.
 
 ## Licence
 [CC BY-NC 4.0](LICENSE) : tu peux utiliser, partager et adapter le jeu (par exemple pour créer tes propres scénarios) en créditant l'auteur, mais pas en faire un usage commercial.

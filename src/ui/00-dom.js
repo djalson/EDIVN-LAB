@@ -28,7 +28,7 @@ UI.h = function h(sel, attrs) {
       else el.setAttribute(k, v === true ? '' : v);
     }
   }
-  const add = c => { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c))); };
+  const add = c => { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c).replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'))); };   /* guillemets français : espace insécable, jamais un « seul en fin de ligne */
   for (; i < arguments.length; i++) add(arguments[i]);
   return el;
 };

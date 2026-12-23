@@ -151,7 +151,7 @@ UI.app('putty', {
         desk.act('PuTTY : ' + name + ':' + pt + ' — ' + (probe.err || 'échec'), { kind: 'ui' });
         fatal(probe.err === 'resolve' ? 'Unable to open connection to\n' + name + '\nHost does not exist' : probe.err === 'refused' ? 'Network error: Connection refused' : probe.err === 'noroute' ? 'Network error: No route to host' : probe.err === 'kex' ? 'Unable to negotiate with ' + (probe.ip || name) + ' port ' + pt + ': no matching key exchange method found.' : 'Network error: Connection timed out'); return;
       }
-      const dev = W.d(probe.dev); const known = (desk.d._rt.puttyHosts = desk.d._rt.puttyHosts || {}); const kt = E.sshKeyType(dev); const fpr = E.sshFp(dev.id, kt);
+      const dev = W.d(probe.dev); const known = (desk.d._rt.puttyHosts = desk.d._rt.puttyHosts || {}); const hk = E.sshHostKey(W, desk.devId, probe.ip, dev); const kt = hk.type; const fpr = hk.fpr;
       const go = () => terminal(dev, name, pt, probe);
       if (known[probe.ip] === fpr) { go(); return; }
       const fp = (kt === 'ED25519' ? 'ssh-ed25519 255 ' : 'ssh-rsa 2048 ') + fpr;
@@ -162,7 +162,7 @@ UI.app('putty', {
       const sess = new E.Session(desk.env, desk.devId, { user: null }); sess.kind = 'putty'; let tries = 0;
       const askUser = () => ({ prompt: 'login as: ', echo: true, cb: line => { const user = line.trim(); return { out: [], ask: askPwd(user) }; } });
       const askPwd = (user) => ({ prompt: user + '@' + name + '\'s password: ', echo: false, cb: line => {
-        tries++; const att = SIM.ssh.attempt(W, desk.devId, probe.ip, user, { pwd: line }, { port: pt, dry: false });
+        tries++; const att = SIM.ssh.attempt(W, desk.devId, probe.ip, user, { pwd: line }, { port: pt, dry: false }); const im = E.sshHostKey(W, desk.devId, probe.ip, dev).mitm; if (im) SIM.sec.steal(im, dev.kind === 'linux' ? { lx: dev.id, user, pwd: line } : { ios: dev.id, user, pwd: line });
         if (att.ok || probe.ok) { const cip = E.sshClientIpTo(sess, probe.ip); const r = E.sshOpenRemote(sess, dev, user, name, cip, probe, null, 'win'); if (r.push) { desk.act('PuTTY : session SSH ouverte sur ' + name + ' (' + user + ')', { kind: 'ui' }); } return r; }
         if (tries >= 3) { desk.act('PuTTY : échec d’authentification sur ' + name + ' (' + user + ')', { kind: 'ui' }); return { out: [{ t: 'Access denied', k: 'e', d: 0 }, { t: 'Disconnected: No more authentication methods available', k: 'e', d: 0 }], exit: true }; }
         return { out: [{ t: 'Access denied', k: 'e', d: 0 }], ask: askUser() };

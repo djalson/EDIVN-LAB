@@ -57,7 +57,7 @@ function WinSurface(run, devId) {
 UI.WinSurface = WinSurface;
 const P = WinSurface.prototype;
 /* retour sur l'onglet : la fenêtre au premier plan reprend le clavier (la console montre un curseur, on doit pouvoir y taper) */
-P.focus = function () { const wm = this.mode === 'desk' && this.desk && this.desk.wm, w = wm && wm.active; if (w && w.state !== 'min' && w.onFocus && !(w.children && w.children.length)) w.onFocus(); };
+P.focus = function () { const wm = this.mode === 'desk' && this.desk && this.desk.wm; if (!wm) return; const w = wm.active; if (w && !w.closed && w.state !== 'min' && w.onFocus) { if (!(w.children && w.children.length)) w.onFocus(); } else if (this.desk.el.focus) this.desk.el.focus(); };
 P.destroy = function () { this.dropKey(); this.killDesk(); if (this.bootTimer) clearTimeout(this.bootTimer); };
 P.killDesk = function () { if (this.desk) { this.desk.destroy(); this.desk = null; } };
 
