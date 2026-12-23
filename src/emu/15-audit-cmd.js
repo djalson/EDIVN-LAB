@@ -87,6 +87,21 @@ C.wevtutil = (s, a, o) => {
   s.changed(null, 'wevtutil'); return { ok: true, mutated: true };
 };
 
+/* Get-WinEvent -ListLog : mode, taille maximale en octets, nombre d'événements */
+U.av('audit-listlog', 'Get-WinEvent -ListLog : colonnes LogMode, MaximumSizeInBytes, RecordCount, LogName ; la taille des journaux autres que Security est la valeur par défaut (20 971 520 octets).');
+AU.listLog = function (ctx, P, T) {
+  const d = ctx.d; if (P.computername && lc(P.computername) !== lc(d.name)) return { raw: T.psNotHandled('Get-WinEvent -ListLog sur un autre ordinateur').map(x => x.t), objs: [] };
+  const objs = []; AU.sync(ctx.W);
+  for (const n of T.listOf(P.listlog).map(String)) {
+    if (n.indexOf('*') >= 0) return { raw: T.psNotHandled('Get-WinEvent -ListLog ' + n + ' (avec un joker)').map(x => x.t), objs: [] };
+    const k = lc(n) === 'sécurité' || lc(n) === 'système' ? null : lc(n); const info = LOGS[k];
+    if (!info || !T.CHAN[k]) return { err: T.psError(ctx.name, 'Aucun journal d’événements n’a été trouvé pour « ' + n + ' ».', 'ObjectNotFound: (' + n + ':String) [Get-WinEvent], Exception', 'NoMatchingLogsFound,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
+    if (k === 'security' && !ctx.s.elevated) return { err: T.psError(ctx.name, 'Tentative d’accès au journal « Security » non autorisée.', 'NotSpecified: (:) [Get-WinEvent], UnauthorizedAccessException', 'System.UnauthorizedAccessException,Microsoft.PowerShell.Commands.GetWinEventCommand', ctx.text) };
+    objs.push({ __t: 'evtchan', LogMode: 'Circular', MaximumSizeInBytes: (k === 'security' && AU.has(d) ? AU.logKB(d) : 20480) * 1024, RecordCount: ctx.W.logs(d.id, 'evt:' + T.CHAN[k]).length, LogName: info[0] }); ctx.s.env.obs('evtlog:' + d.id + ':' + info[0], true);
+  }
+  return { objs };
+};
+
 /* ------------------------------------------------------------------ wecutil */
 const MODES = { normal: 'Normal', minlatency: 'MinLatency', minbandwidth: 'MinBandwidth', custom: 'Custom' };
 /* identifiants d'événements d'une requête : « EventID=4720 » ou une liste ; null = aucune restriction */

@@ -22,6 +22,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **audit-gui-gpo** — Éditeur de GPO, audit : nœuds, colonnes (« Sous-catégorie », « Événements d’audit »), « Réussite, Échec », taille en kilo-octets et « Configurer le Gestionnaire d’abonnements cible » viennent de captures ; valeur affichée d’une sous-catégorie (« Succès et échec »), textes des cases à cocher, bornes de la taille (64 à 4 194 240 Ko) reconstitués.
 - **audit-gui-limites** — Abonnements : seul le type « initialisé par l’ordinateur source », le journal Sécurité et la destination Événements transférés sont simulés ; le filtre n’accepte que des ID (listes et plages).
 - **audit-hors-chapitre** — Le simulateur ne modélise « … (15-audit-cmd.js)
+- **audit-listlog** — Get-WinEvent -ListLog : colonnes LogMode, MaximumSizeInBytes, RecordCount, LogName ; la taille des journaux autres que Security est la valeur par défaut (20 971 520 octets).
 - **audit-net-dc** — net user /add et /delete, net localgroup sur un contrôleur de domaine : messages d’erreur 5, 1332, 1377, 1378 et 2224, commentaire du groupe des lecteurs de journaux reconstitués (la ligne « La commande s’est terminée correctement. » vient d’une capture).
 - **audit-ns-redemarrage** — Droit de SERVICE RÉSEAU reçu par le groupe Lecteurs des journaux d’événements : pris en compte au redémarrage du serveur source (constaté dans le compte rendu du TP et sur Server Fault, question 769282 : redémarrer WinRM ne suffit pas) ; la documentation Microsoft ne précise rien.
 - **audit-regle-winrm** — Gestion à distance de Windows (HTTP-Entrée)
@@ -278,6 +279,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ps-wds-output** — Module WDS : noms d’applets et de paramètres d’après Microsoft Learn ; propriétés affichées réduites à celles que le simulateur tient à jour (ImageName, FileName, Architecture, Enabled…), ordre et mise en page non relevés.
 - **ps-wds-overwrite** — Un fichier d’installation sans assistance est déjà associé à cette image. Utilisez -OverwriteUnattend pour le remplacer. (16-wds-cmd.js)
 - **ps-windows-image** — Get-WindowsImage : propriétés ImageIndex, ImageName et ImageDescription exactes (Microsoft Learn) ; ImageSize n’est pas affichée, le simulateur ne connaît pas la taille des images.
+- **ps-winevent-hash** — Impossible de lier le paramètre « FilterHashtable ». Il attend une table entre accolades : @{LogName="Security";Id=4720}. (13-powershell.js)
 - **putty-ui** — PuTTY : fenêtre de configuration (catégories, champs Host Name / Port / Connection type), boîte « PuTTY Security Alert », messages « Network error: Connection timed out / refused », « Unable to open connection », invites « login as: » — à vérifier par capture. Les clés .ppk / Pageant ne sont pas simulées (authentification par mot de passe).
 - **pxe-nbp-size** — 1154976 (38-wds.js)
 - **reg-exe** — reg query, add et delete : mise en page de reg query et « L’opération a réussi. » conformes à l’usage ; texte français de l’erreur « clé ou valeur introuvable » reconstitué.
@@ -317,7 +319,6 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **sshd-bad-option** — /etc/ssh/sshd_config: line … (60-linux.js)
 - **sshd-bad-port** — /etc/ssh/sshd_config line … (60-linux.js)
 - **sshd-terminating** — /etc/ssh/sshd_config: terminating, … (60-linux.js)
-- **sudo-not-in-sudoers** — (texte composé dans 20-bash.js)
 - **svc-gui** — Services (services.msc) : libellés des colonnes, du menu contextuel, des boîtes « Propriétés » et « Contrôle de service », message d’erreur « Windows n’a pas pu démarrer le service… » reconstitués ; descriptions des services volontairement absentes (non vérifiées).
 - **svc-nlasvc-name** — Connaissance des emplacements réseau
 - **svc-wds-name** — Serveur des services de déploiement Windows
