@@ -1,5 +1,21 @@
 # Historique des versions
 
+## Non publié — chapitre 15 joué en entier à l'écran
+
+### Corrigé
+- **Note plus juste** : créer puis supprimer le compte de test demandé par un ticket ne coûte plus rien, les étapes intermédiaires d'une GPO ne comptent plus comme de fausses manipulations. La règle « ajout à un groupe à privilèges », qui ne se déclenchait jamais, fonctionne.
+- **Clôture refusée** : le message nomme la demande arrivée en cours de route quand c'est elle qui reste ouverte. Le ticket du filtre trop étroit demande exactement ce que sa clôture exige.
+- **`runas` est une vraie ouverture de session** : événements 4624 et 4625, compteur de verrouillage, codes d'erreur.
+- **Filtre d'abonnement** : les plages d'ID (`EventID >= 4727 and EventID <= 4730`) sont comprises ; les autres filtres XPath sont annoncés comme non gérés au lieu d'être ignorés.
+- **Sélecteur d'objets** : le début du nom suffit, sans accent ; si plusieurs objets correspondent, la liste est proposée.
+- **Journal Sécurité** : colonne « Mots clés », vraie catégorie de la tâche, `LevelDisplayName` « Information » ; un événement transféré garde le nom de son journal d'origine.
+- `gpresult /r` met la GPO qui l'emporte en tête ; `whoami /groups` ne liste plus le compte lui-même ; `Test-NetConnection` affiche le ping ; `Get-ADUser` connaît `BadLogonCount`.
+- **Clavier** : il revient à la fenêtre parente quand une boîte se ferme, et au terminal quand on revient sur l'onglet d'une machine.
+- Fenêtres : colonnes et arbres assez larges (GPMC, Observateur d'événements, Services, abonnements), dossiers de l'éditeur de GPO parcourus sans erreur, fiche de fin sans débordement.
+
+### Tests
+- `tests/chantier-15.js` (note, plages d'ID, sorties), `tests/ui/chantier-15.js` (clavier, champ grisé, sélecteur), `tests/events.js` (message de clôture).
+
 ## Non publié — Active Directory à la souris, chapitre 13 joué à l'écran
 
 ### Nouveau

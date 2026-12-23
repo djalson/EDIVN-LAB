@@ -224,7 +224,7 @@ AU.forward = function (W, d) {
   if (fresh) {
     st.next = t + (mgr ? mgr.refresh : 900); const c = AU.contact(W, d, mgr);
     if (!c.ok) {
-      const key = c.code + '|' + v; if (st.err !== key || t - (st.errAt || 0) >= 900) { const m = MSG105[c.code]; plug(W, d, 105, 'Avertissement', 'Le redirecteur rencontre un problème de communication avec le gestionnaire d’abonnements à l’adresse ' + (mgr ? mgr.url : v) + '.' + (m[0] ? ' Le code d’erreur est ' + m[0] + ' et' : '') + ' le message d’erreur est : ' + m[1]); st.err = key; st.errAt = t; }
+      const key = c.code + '|' + v; if (st.err !== key || t - (st.errAt || 0) >= 900) { const m = MSG105[c.code]; plug(W, d, 105, 'Avertissement', 'Le redirecteur rencontre un problème de communication avec le gestionnaire d’abonnements à l’adresse ' + (mgr ? mgr.url : v) + '.' + (m[0] ? ' Le code d’erreur est ' + m[0] + ' et le' : ' Le') + ' message d’erreur est : ' + m[1]); st.err = key; st.errAt = t; }
       st.state = c.code; st.dev = null;
     } else {
       st.err = null; st.state = 'ok'; st.dev = st.was = c.dev.id; const seen = {};
@@ -292,7 +292,7 @@ const text4625 = (W, A, s) => {
 };
 S['audit.ev'] = function (W, s) {
   const d = W.d(s.dev), A = domA(W, d); let e;
-  if (s.id === 4625) e = { id: 4625, level: 'Audit des échecs', source: SRC_AUDIT, msg: text4625(W, A, s) };
+  if (s.id === 4625) e = { id: 4625, level: 'Échec de l’audit', source: SRC_AUDIT, msg: text4625(W, A, s) };
   else e = { id: s.id, level: 'Succès de l’audit', source: s.id === 1102 ? SRC_LOG : SRC_AUDIT, msg: AU.text(A, s.id, s) };
   const n = s.n || 1; for (let i = 0; i < n; i++) {
     const age = Math.max(0, s.ageSec - i * (s.every || 2));
