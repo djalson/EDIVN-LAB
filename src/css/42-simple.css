@@ -104,10 +104,10 @@
 .dhxpl { font-size: 13px; color: var(--muted); }
 .dhxp .xpbar { height: 10px; }
 .dhup { font: 700 13px var(--mono); color: var(--hc); }
-.dhact { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.dhact { display: flex; flex-direction: column; gap: 10px; align-items: stretch; } @media (min-width: 1151px) { .dhact { width: 290px; } }
 .btn.dgo { font: 700 19px var(--mono); padding: 16px 26px; min-height: 58px; white-space: nowrap; justify-content: center; box-shadow: 5px 5px 0 var(--shadow), 0 0 22px color-mix(in srgb, var(--hv) 55%, transparent); }
-.dhact2 { display: flex; gap: 8px; justify-content: stretch; }
-.dhact2 .btn { flex: 1; justify-content: center; font-size: 13px; }
+.dhact2 { display: flex; flex-wrap: wrap; gap: 8px; justify-content: stretch; }
+.dhact2 .btn { flex: 1 1 auto; justify-content: center; font-size: 13px; }
 @media (max-width: 1150px) { .dhero { grid-template-columns: 150px minmax(0, 1fr); } .dhxp, .dhact { grid-column: span 1; } }
 @media (max-width: 700px) { .dhero { grid-template-columns: 1fr; text-align: left; } .dhres { text-align: left; } }
 .dsimple .dcamp { margin-top: 16px; }

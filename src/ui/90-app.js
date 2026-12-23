@@ -17,7 +17,7 @@ UI.App = App;
 const P = App.prototype;
 
 /* ------------------------------------------------------------------ accueil */
-const randomSeed = () => String(Math.floor(Math.random() * 900000000) + 100000000);
+const randomSeed = UI.randomSeed = () => String(Math.floor(Math.random() * 900000000) + 100000000);
 P.home = function () {
   if (!this._customLoaded) { this._customLoaded = true; this.loadCustom(); }
   if (this.run) { this.run.stop(); this.run = null; }

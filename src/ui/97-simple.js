@@ -34,9 +34,14 @@ US.debrief = function (app, m, rec, d, r, B) {
       pg.levelUps.length ? h('div.dhup', '★ Niveau ' + pg.levelUps[pg.levelUps.length - 1] + ' atteint') : null);
   }
   /* actions : une principale, deux discrètes */
-  const main = m.camp ? B.next : B.replay;
+  /* hors campagne : ticket réussi, on propose la suite ; ticket raté, on propose de le refaire. Un incident unique (défi, mystère, astreinte) n'a pas de « suivant ». */
+  const btn = (label, fn) => h('button.btn', { on: { click: fn } }, label); const home = () => { app.lastSeed = ''; app.home(); };
+  const once = m.daily || m.mystery || m.challenge || app.homeTab === 'duty';
+  const after = m.camp ? null : once ? btn('Retour à l’astreinte', () => { app.homeTab = 'duty'; Game.store.set('hometab', 'duty'); home(); })
+    : btn('Ticket suivant ▶', () => app.begin({ level: m.lv.level, mode: m.mode.id, seed: UI.randomSeed(), skill: m.opts.skill, parts: m.opts.parts }));
+  const main = m.camp ? B.next : r.passed ? after : B.replay;
   if (main && main.classList) { main.classList.add('primary', 'dgo'); }
-  const second = [m.camp ? B.replay : null, B.home].filter(Boolean);
+  const second = m.camp ? [B.replay, B.home].filter(Boolean) : [r.passed ? B.replay : after, once ? null : btn('Retour à l’accueil', home)].filter(Boolean);
   second.forEach(b => { if (b.classList) b.classList.remove('primary'); });
   const hero = h('section.dhero.' + state,
     h('div.dhres',

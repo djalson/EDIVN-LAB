@@ -8,7 +8,7 @@
 const SIM = g.SIM, UI = SIM.ui, Game = SIM.game, C = SIM.camp, h = UI.h;
 const UC = UI.camp = {};
 const P = UI.App.prototype;
-const randomSeed = () => String(Math.floor(Math.random() * 900000000) + 100000000);
+const randomSeed = UI.randomSeed;
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 /* libellé « Chapitre n / 11 » ; un chapitre de sécurisation (docs/CHANTIERS.md) n'est pas compté dans les 11 */
