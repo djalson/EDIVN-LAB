@@ -293,6 +293,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ps-install-feature-client** — Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client. (15-ad-repl-cmd.js)
 - **ps-install-feature-unknown** — Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : … (15-ad-repl-cmd.js)
 - **ps-missing-param** — Paramètre attendu et absent : - … (13-powershell.js)
+- **ps-needarg** — PowerShell demanderait ici, ligne par ligne, la valeur de … (16-wds-cmd.js)
 - **ps-netadapter-admin** — Enable-NetAdapter / Disable-NetAdapter : Enable s’exécute sans invite, Disable demande confirmation sans -Confirm:$false (voir ps-confirm) ; Get-NetAdapter affiche « Disabled » pour une carte désactivée (LinkSpeed 0 bps) — à confirmer par capture.
 - **ps-netconnectionprofile** — Get-NetConnectionProfile : nom du réseau affiché quand le domaine n’est pas détecté (« Réseau ») et valeurs IPv4Connectivity / IPv6Connectivity reconstitués ; à vérifier par capture.
 - **ps-newadcomputer-exists** — Le compte spécifié existe déjà (13-powershell.js)

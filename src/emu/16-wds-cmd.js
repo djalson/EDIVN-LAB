@@ -2,7 +2,7 @@
    Commandes du chapitre 16 (déploiement de postes), au-dessus de src/engine/38-wds.js :
    - wdsutil : /Initialize-Server, /Uninitialize-Server, /Get-Server, /Set-Server, /Start-Server, /Stop-Server, /Add-Image, /Set-Image ; le reste répond « non géré » ;
    - module WDS (Import-, Get-, Set-, Export-, Remove-, Enable-, Disable-Wds…) ; Install-WindowsFeature WDS, Get-WindowsFeature ;
-   - reg.exe (clés du chapitre), copy et Copy-Item (vraies copies), Remove-DhcpServerv4OptionValue ;
+   - reg.exe (clés du chapitre), copy et Copy-Item (vraies copies), del et Remove-Item (fichiers), Remove-DhcpServerv4OptionValue ;
    - console de Windows PE (Maj+F10) sur un poste nu : ipconfig, ping, type, wpeutil reboot.
    Noms de paramètres : Microsoft Learn. Libellés français des sorties : reconstitués (docs/A-VERIFIER.md, clés wdsutil-*, ps-wds*, winpe-*).
    ============================================================================ */
@@ -33,10 +33,31 @@ WD.copy = function (W, d, src, dst) {
   if (!W_.dirNode(W, d, to.slice(0, to.lastIndexOf('\\')))) return 'path'; if (!(W_.localRights(W, d, to.slice(0, to.lastIndexOf('\\'))) & 2)) return 'denied';
   const t = WD.text(d, src), w = WD.wim(d, src); if (t !== null) WD.write(d, to, t); else { WD.addFile(d, to); if (w) { d.win.wims = d.win.wims || {}; d.win.wims[to] = U.clone(w); } } W.touch('file'); return true;
 };
+/* suppression d'un fichier : true ; 'nofile' | 'path' | 'denied' ; null : réel, mais hors du modèle (dossier, joker, partage, fichier d'un autre rôle) */
+WD.remove = function (W, d, path, o) {
+  if (/^\\\\|[*?]/.test(path) || W_.dirNode(W, d, path)) return null; const i = path.lastIndexOf('\\'), dir = path.slice(0, i) || path.slice(0, 3), nd = W_.dirNode(W, d, dir); if (!nd) return 'path';
+  if (![...nd.files.keys()].some(x => lc(x) === lc(path.slice(i + 1)))) return 'nofile'; if (!(o && o.rights) && !(W_.localRights(W, d, dir) & 2)) return 'denied';
+  const mem = Object.keys(d._rt.userFiles || {}).some(x => lc(x) === lc(path)); if (!mem && (!d.win.wims || /^c:\\windows(\\|$)/i.test(path))) return null;
+  WD.delFile(d, path); Object.keys(d.win.wims || {}).filter(x => lc(x) === lc(path)).forEach(x => delete d.win.wims[x]); d._rt.userFilesVer = (d._rt.userFilesVer || 0) + 1; W.touch('file'); return true;
+};
+const needArg = n => U.av('ps-needarg', 'PowerShell demanderait ici, ligne par ligne, la valeur de ' + n + ' ; le simulateur attend la commande complète.');
+const notDel = f => U.av('del-unsupported', 'Suppression réelle, non gérée par le simulateur pour cet élément : ' + f + '. Un fichier précis, désigné par son chemin local, se supprime.');
+C.del = C.erase = (s, a, o, r) => {
+  const fs = a.filter(x => !/^\/[a-z](:.*)?$/i.test(x)); if (!fs.length) { o.e('La syntaxe de la commande n’est pas correcte.'); r.ok = false; return; }
+  fs.map(x => W_.normPath(s.cwd, x)).forEach(f => { const x = WD.remove(s.W, s.d, f); if (x === true) { r.mutated = true; return; } r.ok = false; if (x === null) o.w(notDel(f)); else if (x === 'denied') { o.l(f); o.e('Accès refusé.'); } else o.e(x === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Impossible de trouver ' + f); });
+};
+K.def('Remove-Item', { p: ['path', 'literalpath'], pos: ['path'], sw: ['force', 'recurse', 'confirm', 'whatif'] }, (ctx, P) => {
+  const raw = P.path === undefined ? P.literalpath : P.path; if (raw === undefined) return { objs: [], raw: [needArg('-Path')] }; const errLines = []; let mutated = false;
+  if (P.whatif) return { objs: [], raw: [notDel('-WhatIf')] };
+  [].concat(raw).map(String).forEach(q => { const f = /^[A-Za-z]{3,}:/.test(q) ? q : W_.normPath(ctx.s.cwd, q); const x = f === q && /^[A-Za-z]{3,}:/.test(q) ? null : WD.remove(ctx.W, ctx.d, f); if (x === true) { mutated = true; return; }
+    if (x === null) errLines.push(L(notDel(f), 'w'), L('')); else if (x === 'denied') errLines.push(...K.psError(ctx.name, 'Impossible de supprimer l’élément ' + f + ' : L’accès au chemin d’accès « ' + f + ' » est refusé.', 'PermissionDenied: (' + f + ':FileInfo) [Remove-Item], UnauthorizedAccessException', 'RemoveFileSystemItemUnAuthorizedAccess,Microsoft.PowerShell.Commands.RemoveItemCommand', ctx.text));
+    else errLines.push(...K.psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + f + ' », car il n’existe pas.', 'ObjectNotFound: (' + f + ':String) [Remove-Item], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand', ctx.text)); });
+  return { objs: [], errLines, mutated };
+});
 const copy0 = C.copy;
 C.copy = (s, a, o, r, text) => { const f = a.filter(x => !/^\//.test(x)); if (!f.length) { o.e('La syntaxe de la commande n’est pas correcte.'); r.ok = false; return; } if (f.length < 2) return copy0(s, a, o, r, text); const x = WD.copy(s.W, s.d, W_.normPath(s.cwd, f[0]), W_.normPath(s.cwd, f[1])); if (x === null) return copy0(s, a, o, r, text); if (x !== true) { o.e(x === 'denied' ? 'Accès refusé.' : 'Le chemin d’accès spécifié est introuvable.'); r.ok = false; return; } o.l('        1 fichier(s) copié(s).'); r.mutated = true; };
 K.def('Copy-Item', { p: ['path', 'destination'], pos: ['path', 'destination'], sw: ['force', 'recurse', 'passthru'] }, (ctx, P) => {
-  if (P.path === undefined || P.destination === undefined) return K.badArg(ctx, 'les paramètres -Path et -Destination sont obligatoires'); const src = W_.normPath(ctx.s.cwd, String(P.path)); const x = WD.copy(ctx.W, ctx.d, src, W_.normPath(ctx.s.cwd, String(P.destination)));
+  if (P.path === undefined || P.destination === undefined) return { objs: [], raw: [needArg('-Path et -Destination')] }; const src = W_.normPath(ctx.s.cwd, String(P.path)); const x = WD.copy(ctx.W, ctx.d, src, W_.normPath(ctx.s.cwd, String(P.destination)));
   if (x === true) return { objs: [], mutated: true }; if (x === 'denied') return { err: K.psError(ctx.name, 'L’accès au chemin d’accès est refusé.', 'PermissionDenied: (' + src + ':FileInfo) [Copy-Item], UnauthorizedAccessException', 'CopyFileInfoItemUnauthorizedAccessError,Microsoft.PowerShell.Commands.CopyItemCommand', ctx.text) };
   return { err: K.psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + (x === 'path' ? P.destination : src) + ' », car il n’existe pas.', 'ObjectNotFound: (' + src + ':String) [Copy-Item], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.CopyItemCommand', ctx.text) };
 });
