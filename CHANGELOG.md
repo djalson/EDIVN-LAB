@@ -168,6 +168,7 @@
 - **« Jouer » répond tout de suite** : l'accueil est préparé d'avance, l'arrivée passe de 5 à 3,4 secondes (1,9 aux visites suivantes) et l'accueil est déjà en place quand l'entrée s'efface.
 - **Queue, Carré, Long et Chignon refaits** en vraies mèches. Une seule pose d'avant-bras au lieu de quatre : 142 images d'avatar au lieu de 372.
 - Animations d'apparition des écrans raccourcies de moitié. La question « Ticket interrompu » ne s'affiche plus par-dessus l'écran d'entrée.
+- **Cahier des charges** des mises en place présenté point par point dans le ticket ; la fiche de chantier tient en entier sur un écran de 768 pixels de haut.
 - **Relevé d'images par seconde** dans « Outils et options » (ou `#fps`), avec un bouton pour le copier. Les thèmes se choisissent sur une vignette du jeu.
 
 ### Direction artistique 3D sur tout le jeu
