@@ -135,7 +135,7 @@ X.tick = function (W) {
   for (const it of X.intruders(W)) {
     if (!N.linkUp(W, it, 'eth0')) continue; it._rt.say = it._rt.say === undefined ? now : it._rt.say; if (now < it._rt.say) continue; it._rt.say = now + 60; const mac = L2S.macOf(it, 'eth0');
     if (it.arp && it.arp.length) { const e = seen(W, it)[0]; const dr = e && L2S.arpDrop(W, e.path, mac, it.arp[0]); if (dr) { L2S.count(W.dev[dr.sw], dr.vlan, 'dai', 30); W.log(dr.sw, 'syslog', { msg: '%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Res) on ' + SIM.emu.ios.shortIf(dr.port) + ', vlan ' + dr.vlan + '.([' + dot(mac) + '/' + it.arp[0] + '/0000.0000.0000/' + it.arp[0] + '])' }); } }
-    if (it.rogue) for (const e of seen(W, it)) { const c = W.dev[e.dev]; const i = c.ifaces && c.ifaces[e.iface]; if (!i || !i.dhcp) continue; const b = L2S.offerBlocked(W, it, 'eth0', c, e.iface); if (b) L2S.sayDrop(W, Object.assign({}, b, { mac: L2S.hex(it.mac) })); break; }
+    if (it.rogue) for (const e of seen(W, it)) { const c = W.dev[e.dev]; const i = c.ifaces && c.ifaces[e.iface]; if (!i || !i.dhcp) continue; const b = L2S.offerBlocked(W, it, 'eth0', c, e.iface); if (b) L2S.sayDrop(W, b); break; }
   }
 };
 

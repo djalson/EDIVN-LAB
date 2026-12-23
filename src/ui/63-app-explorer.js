@@ -97,7 +97,7 @@ UI.app('explorer', {
       }
       if (L.special === 'network') return [];
       if (L.root) return L.shares.map(s => ({ name: s.name, kind: 'dir', path: L.unc + '\\' + s.name, type: 'Dossier partagé', size: '' }));
-      const node = L.node; const dt = W.nowOf(d.id); const dirs = [...node.dirs].sort((a, b) => a.localeCompare(b, 'fr')).map(n => ({ name: n, kind: 'dir', path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n, type: 'Dossier de fichiers', date: new Date(dt.getTime() - 86400000 * (7 + U.hash8(n).charCodeAt(0) % 90)), size: '' }));
+      const node = L.node; const dirs = [...node.dirs].sort((a, b) => a.localeCompare(b, 'fr')).map(n => ({ name: n, kind: 'dir', path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n, type: 'Dossier de fichiers', date: W_.dirDate(W, d, node.name.replace(/\\$/, '') + '\\' + n), size: '' }));
       const files = [...node.files.keys()].sort((a, b) => a.localeCompare(b, 'fr')).map(n => { const f = node.files.get(n); return { name: n, kind: 'file', type: typeOf(n), date: f.date, size: fmtSize(f.size), bytes: f.size, path: (L.unc ? L.unc + L.path.slice(L.shareBase.length) : node.name.replace(/\\$/, '')) + '\\' + n }; });
       return dirs.concat(files);
     };

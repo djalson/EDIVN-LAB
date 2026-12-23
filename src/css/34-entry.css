@@ -5,8 +5,12 @@
 .en-root.en-leaving { pointer-events: none; }
 
 /* scène : trame 1920x1080 mise à l'échelle par le script, apparition en fondu quand les calques sont décodés */
-.en-scene { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+.en-scene { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 .en-pic .en-scene { opacity: 1; }
+.en-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.en-img.en-arm { transform-origin: 32% 92%; }
+html.en-over .screen.home *, html.en-over .screen.home *::before, html.en-over .screen.home *::after { animation-play-state: paused !important; }
+.screen.home.posed .hcols > *, .screen.home.posed .htuto, .screen.home.posed .cart { animation: none !important; }   /* accueil préparé d'avance : il est déjà en place quand l'écran d'entrée s'efface */
 .en-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 .en-grp { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 .en-img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; transition: opacity .5s ease; }
@@ -45,7 +49,7 @@
 .en-start .en-vig { background: linear-gradient(90deg, rgba(12, 8, 32, .62) 0, rgba(12, 8, 32, .18) 34%, rgba(12, 8, 32, 0) 52%), linear-gradient(0deg, rgba(12, 8, 32, .88) 0, rgba(12, 8, 32, 0) 15%), radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, rgba(5, 3, 16, .6)); }
 .en-cine .en-vig, .en-edit .en-vig { background: radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, rgba(5, 3, 16, .6)); }
 .en-edit .en-vig { background: linear-gradient(90deg, rgba(12, 8, 32, .62) 0, rgba(12, 8, 32, .18) 34%, rgba(12, 8, 32, 0) 52%), radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, rgba(5, 3, 16, .6)); }
-.en-ready.en-start .en-stage { transition: transform .55s cubic-bezier(.2, .7, .2, 1); }
+.en-ready.en-start .en-stage { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
 
 /* ---- carte « Commencer » : titre, accroche, pseudo, « Jouer », « Personnaliser » et le panneau (sweat, teint, cheveux) ---- */
 .en-card { position: absolute; z-index: 2; left: clamp(18px, 3.2vw, 60px); top: clamp(14px, 3.4vh, 44px); width: 500px; max-width: calc(100vw - 36px); display: flex; flex-direction: column; gap: 10px; padding: 17px 23px 21px; border: 1px solid transparent; border-radius: 18px; background: linear-gradient(rgba(12, 8, 32, .88), rgba(12, 8, 32, .9)) padding-box, linear-gradient(140deg, rgba(34, 211, 238, .75), rgba(96, 80, 190, .35) 32%, rgba(96, 80, 190, .25) 66%, rgba(168, 85, 247, .85)) border-box; box-shadow: 0 30px 70px -26px #000, 0 0 50px -12px rgba(124, 58, 237, .5); }
@@ -189,7 +193,7 @@
 .en-dock .en-hook { text-align: center; font-size: 16px; } .en-dock .en-hook b { display: inline; margin-left: .25em; }
 .en-dock .en-field { margin-top: 2px; } .en-dock .en-name { height: 52px; font-size: 22px; }
 .en-dock .en-actions { flex-wrap: nowrap; } .en-dock .en-go { flex: 1 1 auto; justify-content: center; }
-.en-start.en-dock .en-lg { opacity: 1; } .en-start.en-dock .en-lg-bar, .en-start.en-dock .en-lg-st { visibility: hidden; }
+.en-start.en-dock .en-lg { opacity: 1; } .en-start.en-dock .en-lg-bar { visibility: hidden; } .en-start.en-dock .en-lg-st { font-size: 17px; } .en-start.en-still .en-lg-st { visibility: hidden; }
 .en-dock .en-lg-logo { font-size: 56px; color: #f4f1ff; }
 /* fenêtre moyenne : panneau de personnalisation en une colonne, plus étroit, pour ne jamais couvrir le personnage */
 @media (min-width: 900px) and (max-width: 1420px) and (min-height: 620px) { .en-hasp.en-custom:not(.en-portrait):not(.en-short):not(.en-nopic) .en-card { width: 470px; row-gap: 9px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "k" "f" "a" "p"; } .en-hasp.en-custom:not(.en-portrait):not(.en-short) .en-panel { margin-top: 6px; } }

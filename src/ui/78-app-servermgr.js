@@ -25,7 +25,7 @@ function roles(d) {
 }
 function toolList(desk) {
   const d = desk.d, s = d.win.svc || {}; const t = [];
-  if (s.NTDS) { t.push(['aduc', 'Utilisateurs et ordinateurs Active Directory']); t.push(['domain', 'Domaines et approbations Active Directory']); t.push(['dns', 'DNS']); }
+  if (s.NTDS) { t.push(['aduc', 'Utilisateurs et ordinateurs Active Directory']); t.push(['dsac', 'Centre d’administration Active Directory']); t.push(['domain', 'Domaines et approbations Active Directory']); t.push(['dns', 'DNS']); }
   else if (s.DNS) t.push(['dns', 'DNS']);
   if (s.DHCPServer) t.push(['dhcp', 'DHCP']);
   if (s.NTDS || d.win.domain) t.push(['gpmc', 'Gestion de stratégie de groupe']);
@@ -70,7 +70,8 @@ UI.app('servermgr', {
   open: (desk) => {
     const d = desk.d, W = desk.W; let win, content = h('div.smmain'); let page = 'dash';
     const nav = h('div.smnav'); let rl = roles(d);
-    const open = (id, arg) => desk.open(id, arg);
+    /* le Gestionnaire de serveur tourne déjà avec élévation : les outils qu'il ouvre n'affichent pas de nouvelle invite UAC */
+    const open = (id, arg) => desk.open(id, arg, { elevated: true });
     const count = (r) => {
       const stopped = r.svcs.filter(k => d.win.svc[k] && d.win.svc[k].start !== 'disabled' && d.win.svc[k].state !== 'running' && d.win.svc[k].start !== 'manual').length;
       let ev = 0; r.chan.forEach(c => (W.logs(d.id, 'evt:' + c) || []).forEach(e => { if (e.level === 'Erreur' || e.level === 'Avertissement') ev++; }));
@@ -188,7 +189,7 @@ UI.app('compmgmt', {
 /* ------------------------------------------------------------------ applications non simulées */
 const NOT_SIM = { taskmgr: ['Gestionnaire des tâches', 'wrench'], devmgmt: ['Gestionnaire de périphériques', 'gear'], diskmgmt: ['Gestion des disques', 'gear'], msinfo: ['Informations système', 'info'], regedit: ['Éditeur du Registre', 'gear'], gpedit: ['Éditeur de stratégie de groupe locale', 'shield'], mmc: ['Console de gestion Microsoft', 'gear'], ise: ['Windows PowerShell ISE', 'terminal'] };
 Object.keys(NOT_SIM).forEach(id => {
-  UI.app(id, { title: NOT_SIM[id][0], icon: NOT_SIM[id][1], open: (desk) => { desk.msg({ title: NOT_SIM[id][0], icon: 'info', text: NOT_SIM[id][0] + ' n’est pas simulé dans cette version : aucun scénario n’en dépend. Utilisez les consoles et les commandes disponibles.' }); return null; } });
+  UI.app(id, { notSim: true, title: NOT_SIM[id][0], icon: NOT_SIM[id][1], open: (desk) => { desk.msg({ title: NOT_SIM[id][0], icon: 'info', text: NOT_SIM[id][0] + ' n’est pas simulé dans cette version : aucun scénario n’en dépend. Utilisez les consoles et les commandes disponibles.' }); return null; } });
 });
 
 /* hook public : Propriétés système depuis l'invite (sysdm.cpl) ou le Panneau de configuration */

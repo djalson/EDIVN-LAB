@@ -1,5 +1,35 @@
 # Historique des versions
 
+## Non publié — Active Directory à la souris, chapitre 13 joué à l'écran
+
+### Nouveau
+- **Assistant Délégation de contrôle** (clic droit sur une OU, un conteneur ou le domaine), **Nouveau > Ordinateur**, **Affichage > Fonctionnalités avancées** avec les onglets Sécurité et Éditeur d'attributs (quota `ms-DS-MachineAccountQuota`).
+- **Centre d'administration Active Directory** (`dsac`, menu Outils) : créer, modifier et supprimer une stratégie de mot de passe affinée, afficher la stratégie résultante d'un compte.
+- Consoles : les boutons Précédent et Suivant reviennent vraiment aux dossiers visités.
+
+### Modifié
+- Boîtes de dialogue Windows : le premier champ est actif à l'ouverture, Entrée valide, Échap annule.
+- Les outils ouverts depuis le Gestionnaire de serveur ne redemandent plus l'élévation.
+- Chapitre 13 : les mots de passe des deux techniciens sont dans Identifiants, plus dans le ticket ; indices et solutions citent aussi les fenêtres.
+- Plus de guillemet français seul en début ou en fin de ligne, dans tout le jeu ; dans les tickets, pas de deux-points seul non plus.
+
+### Tests
+- `tests/ui/ad-windows.js` : le chapitre 13 et ses quatre pannes, à la souris.
+
+## Non publié — chapitre 14 joué en entier à l'écran
+
+### Corrigé
+- **Mise en place du chapitre 14** : construire dans l'ordre ne compte plus de fausses manipulations. Une clôture refusée cite les tests qui manquent encore.
+- **Terminaux Windows** : le texte se sélectionne à la souris et `Ctrl + C` le copie (le mot de passe LAPS se recopie sans le retaper).
+- **Boîtes de dialogue au clavier** : premier champ prêt à la saisie, `Entrée` valide, `Échap` annule. Le contrôle de compte d'utilisateur nomme ses champs et affiche le domaine. Le menu Démarrer cherche dès la première frappe.
+- **Éditeur de stratégie de groupe** : options grisées tant que le paramètre n'est pas défini, état « Désactivé » annoncé comme non géré quand il l'est, commande « Renommer », date de modification réelle, arbres plus larges.
+- **Active Directory** : `Remove-ADGroupMember`, `Remove-ADComputer` et `Remove-ADFineGrainedPasswordPolicy` demandent confirmation. L'onglet « Membres » donne le chemin complet du dossier.
+- **Journal LAPS et mots de passe** : dates cohérentes avec le ticket, plus de succès affiché quand le schéma n'a jamais été étendu, événement 10066 à la place d'un numéro masqué.
+- Dates des fichiers et dossiers fixes, `net user Administrateur`, invite de `runas`, soulignement des erreurs PowerShell, colonne « Résultat » du Planificateur visible.
+
+### Tests
+- `tests/chantier-14.js` (212 contrôles) et `tests/ui/chantier-14.js` : un contrôle par défaut trouvé, quand il s'y prête.
+
 ## Non publié — commandes Cisco contrôlées une par une
 
 ### Modifié
@@ -131,6 +161,14 @@
 - **Gestes** : deux appuis valent un double-clic, un appui long vaut un clic droit. Les consoles d'administration se lisent debout : l'arbre au-dessus, le contenu dessous.
 - **Clavier seul** : carte, onglets, câblage, menus et fenêtres du jeu se pilotent sans souris, avec un repère visible. `Maj + Tab` sort d'un terminal, `Échap` ferme une fenêtre.
 - Tests : `tests/ui/phone.js` et `tests/ui/keyboard.js`.
+
+### Fluidité et coiffures (retours d'essai)
+- **Entrée affichée par la carte graphique** (WebGL 2, une seule surface) : le texte de l'écran reste net à toutes les tailles et pendant le zoom. Sans carte graphique, les calques HTML d'avant prennent le relais.
+- **Les mains tapent vraiment** : mouvement continu, un appui par lettre, et la note s'écrit sur l'écran au même rythme.
+- **« Jouer » répond tout de suite** : l'accueil est préparé d'avance, l'arrivée passe de 5 à 3,4 secondes (1,9 aux visites suivantes) et l'accueil est déjà en place quand l'entrée s'efface.
+- **Queue, Carré, Long et Chignon refaits** en vraies mèches. Une seule pose d'avant-bras au lieu de quatre : 142 images d'avatar au lieu de 372.
+- Animations d'apparition des écrans raccourcies de moitié. La question « Ticket interrompu » ne s'affiche plus par-dessus l'écran d'entrée.
+- **Relevé d'images par seconde** dans « Outils et options » (ou `#fps`), avec un bouton pour le copier. Les thèmes se choisissent sur une vignette du jeu.
 
 ### Direction artistique 3D sur tout le jeu
 

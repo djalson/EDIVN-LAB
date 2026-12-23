@@ -18,7 +18,7 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | SQL (mysql) | 27 | 16 | 11 | 0 | 0 |
 | Cisco IOS (SW-CA) | 66 | 32 | 33 | 1 | 0 |
 | Cisco IOS (R-LB3) | 66 | 34 | 17 | 15 | 0 |
-| Cisco IOS config (SW-CA) | 38 | 25 | 10 | 0 | 3 |
+| Cisco IOS config (SW-CA) | 38 | 27 | 8 | 0 | 3 |
 | Cisco IOS config (R-LB3) | 32 | 19 | 10 | 0 | 3 |
 
 ## Écarts (à corriger : plateforme, commande, réponse actuelle, réponse cible)
@@ -195,8 +195,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - Cisco IOS config (SW-CA) : `errdisable recovery cause psecure-violation`
 - Cisco IOS config (SW-CA) : `vtp mode transparent`
 - Cisco IOS config (SW-CA) : `lldp run`
-- Cisco IOS config (SW-CA) : `ip dhcp snooping`
-- Cisco IOS config (SW-CA) : `ip arp inspection vlan 10`
 - Cisco IOS config (SW-CA) : `udld enable`
 - Cisco IOS config (SW-CA) : `mls qos`
 - Cisco IOS config (SW-CA) : `ip igmp snooping`

@@ -312,7 +312,7 @@ C.net = C.net1 = (s, a, o, r) => {
       P('Appartient aux groupes locaux', ''); P('Appartient aux groupes globaux', groups.join('  ')); o.l('La commande s’est terminée correctement.'); return;
     }
     const P = (k, v) => o.l(E.padR(k, 37) + v);
-    P('Nom d’utilisateur', u.name); P('Nom complet', ''); P('Commentaire', ''); P('Compte : actif', u.enabled === false ? 'Non' : 'Oui'); P('Le compte expire', 'Jamais'); P('Appartient aux groupes locaux', u.admin ? '*Administrateurs  *Utilisateurs' : '*Utilisateurs'); o.l('La commande s’est terminée correctement.'); return;
+    P('Nom d’utilisateur', u.name); P('Nom complet', ''); P('Commentaire', ''); P('Compte : actif', u.enabled === false ? 'Non' : 'Oui'); P('Le compte expire', 'Jamais'); P('Appartient aux groupes locaux', u.admin || lc(u.name) === 'administrateur' ? (lc(u.name) === 'administrateur' ? '*Administrateurs' : '*Administrateurs  *Utilisateurs') : '*Utilisateurs'); o.l('La commande s’est terminée correctement.'); return;
   }
   /* ---- net group (domaine) / localgroup ---- */
   if (verb === 'group' || verb === 'localgroup') {
@@ -374,7 +374,7 @@ C.gpresult = (s, a, o, r) => {
     o.l('    ' + (comp ? 'CN=' + d.name.toUpperCase() + ',' + ((cobj || {}).ou || '') : 'CN=' + ((uobj || {}).name || user) + ',' + ((uobj || {}).ou || '')));
     o.l('    Dernière application de la stratégie de groupe : ' + (gpu ? E.frDateTime(new Date(W.clock.base + gpu.at * 1000)) : 'Jamais')); o.l('    La stratégie de groupe a été appliquée à partir de : ' + (d._rt.session && d._rt.session.dc ? d._rt.session.dc : (A ? A.name : ''))); o.l('    Seuil de liaison lente de la stratégie de groupe : 500 kbits/s'); o.l('    Nom de domaine : ' + W_.netbios(W, d)); o.l('    Type de domaine : Windows 2008 ou version ultérieure'); o.blank();
     const list = (info && info[kind] && info[kind].gpos) || []; const applied = list.filter(x => x.applied), skipped = list.filter(x => !x.applied);
-    o.l('    Objets de stratégie de groupe appliqués'); o.l('    -----------------------------------'); if (!applied.length) o.l('        N/A'); applied.forEach(x => o.l('        ' + x.name)); o.blank();
+    o.l('    Objets de stratégie de groupe appliqués'); o.l('    -----------------------------------'); if (!applied.length) o.l('        N/A'); applied.slice().reverse().forEach(x => o.l('        ' + x.name));   /* la première de la liste est celle qui l'emporte */ o.blank();
     o.l('    Les objets de stratégie de groupe suivants n’ont pas été appliqués, car ils ont été filtrés'); o.l('    ----------------------------------------------------------------------------------------'); if (!skipped.length) o.l('        N/A');
     skipped.forEach(x => { o.l('        ' + x.name); o.l('            Filtrage :  ' + (/sécurité|lecture/.test(x.reason) ? 'Refusé (Sécurité)' : /désactiv/.test(x.reason) ? 'Désactivé (' + (/lien/.test(x.reason) ? 'Lien' : /configuration/.test(x.reason) ? 'Configuration' : 'GPO') + ')' : x.reason)); o.blank(); });
     o.blank();

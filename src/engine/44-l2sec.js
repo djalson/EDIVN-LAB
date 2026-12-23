@@ -28,7 +28,7 @@ S.any = function (W, what) {
 /* confiance d'un port (un membre d'EtherChannel suit son interface Port-channel) */
 S.trusted = function (sw, port, key) { const p = sw.ports[port] || {}; const po = p.chan && sw.ports['Port-channel' + p.chan.group]; return !!(p[key] || (po && po[key])); };
 const U_MAC = m => String(m || '').toUpperCase().replace(/[^0-9A-F]/g, '');
-S.hex = U_MAC;
+
 S.macOf = function (d, ifn) { const i = (d.ifaces && d.ifaces[ifn]) || (d.svi && d.svi[ifn]); return U_MAC((i && i.mac) || U.mac(d.id + ifn)); };
 const list = path => { const l = []; for (let n = path; n; n = n.up) l.unshift(n); return l; };   // du départ vers l'arrivée
 

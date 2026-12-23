@@ -116,6 +116,16 @@ M.status = function () {
   const status = s.every(x => x === 'resolved') ? 'resolved' : s.some(x => x === 'active') ? 'active' : s.some(x => x === 'workaround') ? 'workaround' : 'fixed';
   return Object.assign({}, st, { status, parts, solved: parts.filter(p => p.rt.allOk).length, total: parts.length });
 };
+/* clôture refusée : on dit QUEL ticket reste ouvert, sinon le joueur relit une réparation déjà bonne */
+const close0 = M.close;
+M.close = function () {
+  const r = close0.apply(this, arguments); if (!r || r.ok || r.already || !(this.extras || []).length) return r;
+  const parts = this.status().parts; const n = parts.length - this.extras.length; const mainOk = parts.slice(0, n).every(p => p.rt.status === 'resolved');
+  const left = this.extras.map((x, i) => ({ x, s: parts[n + i].rt.status })).filter(q => q.s !== 'resolved'); if (!left.length) return r;
+  const col = this.event && this.event.type === 'colleague';
+  const say = left.map(q => (col ? 'ce qu’un collègue a modifié sur ' + devOf(q.x) : '« ' + q.x.ticket.subject + ' »') + (q.s === 'fixed' ? ' semble réglé, mais n’a pas été vérifié' : q.s === 'workaround' ? ' est contourné, pas corrigé' : ' n’est pas réglé')).join(' ; ');
+  return Object.assign({}, r, { message: mainOk ? 'Ton ticket de départ est bien réglé et vérifié. Il reste la demande arrivée en cours de route : ' + say + '. Relis le panneau « Messages ».' : r.message + ' La demande arrivée en cours de route compte aussi : ' + say + '.' });
+};
 /* note : l'échéance du responsable */
 const finish0 = M._finish;
 M._finish = function (kind, st) {

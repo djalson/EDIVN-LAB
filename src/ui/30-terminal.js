@@ -110,8 +110,19 @@ P.clearScreen = function () { UI.clear(this.out); this._lineCount = 0; };
 /* ------------------------------------------------------------------ événements */
 P._bind = function () {
   const self = this;
-  this.el.addEventListener('mousedown', function (e) { if (window.getSelection && String(window.getSelection()).length) return; setTimeout(() => self.focus(), 0); });
-  this.el.addEventListener('click', function () { if (!(window.getSelection && String(window.getSelection()).length)) self.focus(); });
+  /* clic : la saisie reprend. Glisser ou double-cliquer : le texte reste sélectionné, Ctrl + C le copie puis rend la main, et toute autre touche continue la saisie. */
+  const picked = () => (window.getSelection ? String(window.getSelection()) : '');
+  const typing = e => {
+    const act = document.activeElement;
+    if (!self.el.isConnected || !picked() || (act && act !== document.body && !self.el.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName))) { off(); return; }
+    if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock)$/.test(e.key)) return;
+    off();
+    if ((e.ctrlKey || e.metaKey) && /^(c|insert)$/i.test(e.key)) { setTimeout(() => { window.getSelection().removeAllRanges(); self.focus(); }, 0); return; }
+    window.getSelection().removeAllRanges(); self.focus(); self._key(e);
+  };
+  /* un clic hors du terminal (autre fenêtre, autre appareil) rend le clavier à ce qui est cliqué */
+  const off = e => { if (e && self.el.contains(e.target)) return; document.removeEventListener('keydown', typing, true); document.removeEventListener('mousedown', off, true); if (e && picked()) window.getSelection().removeAllRanges(); };
+  this.el.addEventListener('click', function () { off(); if (!picked()) { self.focus(); return; } document.addEventListener('keydown', typing, true); document.addEventListener('mousedown', off, true); });
   this.ta.addEventListener('input', function () { if (self.soft) { UI.soft.input(self); return; } const v = self.ta.value; self.ta.value = ''; if (v && self._acceptsText()) self._insert(v.replace(/\r?\n/g, ' ').replace(/\t/g, ' ')); });
   this.ta.addEventListener('paste', function (e) {
     const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t) return; e.preventDefault();

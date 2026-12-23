@@ -19,7 +19,7 @@ const rightName = (r) => { const b = AD.rightBits(r); const exact = PERMS.find(p
 const whoLabel = (W, srv, who) => {
   const m = String(who).split('\\'); if (m.length === 1) return who;
   if (lc(m[0]) === 'builtin') return m[1] + ' (' + srv.name.toUpperCase() + '\\' + m[1] + ')';
-  if (lc(m[0]) === 'nt authority') return lc(m[1]) === 'système' ? 'SYSTEM' : m[1];
+  if (lc(m[0]) === 'nt authority') return lc(m[1]) === 'système' ? 'Système' : m[1];
   return m[1] + ' (' + who + ')';
 };
 UI.whoLabel = whoLabel;
@@ -36,6 +36,17 @@ UI.resolvePrincipal = function (W, srv, name) {
     const x = SIM.gmsa && (SIM.gmsa.principalOf(A, sam) || SIM.gmsa.principalOf(A, sam + '$')); if (x) return A.netbios + '\\' + x.name; /* compte de service géré ou ordinateur */ }
   const lu = (srv.win.localUsers || []).find(x => lc(x.name) === lc(sam)); if (lu) return srv.name.toUpperCase() + '\\' + lu.name;
   return null;
+};
+
+/* début de nom : principaux possibles (un seul = résolu, plusieurs = liste à choisir) */
+UI.principalsLike = function (W, srv, name) {
+  const one = UI.resolvePrincipal(W, srv, name); if (one) return [one];
+  const t = lc(String(name || '').trim()); if (!t || /[\\@]/.test(t)) return [];
+  const out = []; const A = (AD.domains(W).find(x => srv.win.domain && lc(x.win.ad.domain) === lc(srv.win.domain)) || { win: {} }).win.ad;
+  const names = ['Tout le monde', 'Utilisateurs authentifiés', 'Système', 'Administrateurs', 'Utilisateurs', 'Opérateurs de sauvegarde'].concat(A ? A.groups.map(x => x.name) : [], (srv.win.localUsers || []).map(x => x.name));
+  names.forEach(n => { if (lc(n).indexOf(t) === 0) out.push(UI.resolvePrincipal(W, srv, n)); });
+  if (A) A.users.forEach(u => { if (lc(u.sam).indexOf(t) === 0 || lc(u.name || '').indexOf(t) === 0) out.push(A.netbios + '\\' + u.sam); });
+  return out.filter((x, i) => x && out.indexOf(x) === i);
 };
 
 /* éditeur de liste d'autorisations (NTFS ou partage) : un principal = une ligne, deux colonnes Autoriser / Refuser.
@@ -60,10 +71,13 @@ function aclDialog(desk, owner, o) {
   };
   const add = () => {
     const t = UI.w.text('', { w: 300 }); let w2;
-    w2 = desk.wm.open({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', w: 500, h: 200, owner: win, resizable: false, minimizable: false, maximizable: false, body: () => h('div.pad', h('div', 'Entrez les noms des objets à sélectionner :'), h('div', { style: { margin: '8px 0' } }, t), h('div.mbbtns', UI.w.btn('OK', () => {
-      const who = UI.resolvePrincipal(W, srv, t.value); if (!who) { desk.msg({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', icon: 'warning', owner: w2, text: 'Aucun objet nommé « ' + t.value.trim() + ' » n’a été trouvé.\nVérifiez les types d’objet, l’emplacement et le nom, puis réessayez.' }); return; }
-      w2.close(true); const ex = groups.findIndex(x => lc(x.who) === lc(who)); if (ex >= 0) { sel = ex; paint(); return; }
-      groups.push({ who, allow: AD.rightBits(o.defaultRight), deny: 0, applies: 'this+sub' }); sel = groups.length - 1; dirty = true; paint();
+    w2 = desk.wm.open({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', w: 500, h: 200, owner: win, resizable: false, minimizable: false, maximizable: false, body: () => h('div.pad.dlgbody', h('div', 'Entrez les noms des objets à sélectionner :'), h('div', { style: { margin: '8px 0' } }, t), h('div.mbbtns', UI.w.btn('OK', () => {
+      const c = UI.principalsLike(W, srv, t.value); if (!c.length) { desk.msg({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', icon: 'warning', owner: w2, text: 'Aucun objet nommé « ' + t.value.trim() + ' » n’a été trouvé.\nVérifiez les types d’objet, l’emplacement et le nom, puis réessayez.' }); return; }
+      const put = who => {
+        w2.close(true); const ex = groups.findIndex(x => lc(x.who) === lc(who)); if (ex >= 0) { sel = ex; paint(); return; }
+        groups.push({ who, allow: AD.rightBits(o.defaultRight), deny: 0, applies: 'this+sub' }); sel = groups.length - 1; dirty = true; paint();
+      };
+      if (c.length === 1) put(c[0]); else UI.multiNames(desk, w2, t.value.trim(), c.map(x => ({ label: x })), x => put(x.label));
     }, { def: true }), UI.w.btn('Annuler', () => w2.close(true)))) });
   };
   const remove = () => { if (!groups[sel]) return; groups.splice(sel, 1); sel = Math.max(0, sel - 1); dirty = true; paint(); };
@@ -73,7 +87,7 @@ function aclDialog(desk, owner, o) {
     groups.forEach(gp => { if (gp.allow) { const a = { who: gp.who, type: 'allow' }; a[o.rightsKey] = nameOf(gp.allow); if (o.applies) a.applies = gp.applies; out.push(a); } });
     o.setAces(out); dirty = false;
   };
-  win = desk.wm.open({ title: o.title, w: 420, h: 540, owner, resizable: false, minimizable: false, maximizable: false, className: 'propsheet', body: () => h('div.pad', h('div', 'Noms de groupes ou d’utilisateurs :'), list, o.canEdit ? h('div', { style: { display: 'flex', gap: '6px', justifyContent: 'flex-end', margin: '6px 0' } }, UI.w.btn('Ajouter…', add), UI.w.btn('Supprimer', remove)) : h('div', { style: { height: '12px' } }), matrix, h('div.mbbtns', UI.w.btn('OK', () => { commit(); win.close(true); }, { def: true }), UI.w.btn('Annuler', () => win.close(true)), UI.w.btn('Appliquer', () => commit(), { disabled: !o.canEdit }))) });
+  win = desk.wm.open({ title: o.title, w: 420, h: 540, owner, resizable: false, minimizable: false, maximizable: false, className: 'propsheet', body: () => h('div.pad.dlgbody', h('div', 'Noms de groupes ou d’utilisateurs :'), list, o.canEdit ? h('div', { style: { display: 'flex', gap: '6px', justifyContent: 'flex-end', margin: '6px 0' } }, UI.w.btn('Ajouter…', add), UI.w.btn('Supprimer', remove)) : h('div', { style: { height: '12px' } }), matrix, h('div.mbbtns', UI.w.btn('OK', () => { commit(); win.close(true); }, { def: true }), UI.w.btn('Annuler', () => win.close(true)), UI.w.btn('Appliquer', () => commit(), { disabled: !o.canEdit }))) });
   paint(); return win;
 }
 
@@ -183,7 +197,7 @@ UI.folderProps = function (desk, owner, o) {
       return h('div.pad', UI.w.field('Utilisateur / groupe :', t, { lw: 130 }), h('div', { style: { margin: '6px 0' } }, UI.w.btn('Afficher l’accès effectif', go)), h('div', { style: { maxHeight: '260px', overflow: 'auto' } }, out));
     };
     const tabs = UI.w.tabs([{ label: 'Autorisations', content: () => host }, { label: 'Audit', content: () => h('div.pad.muted', 'L’audit n’est pas modélisé.') }, { label: 'Accès effectif', content: effTab }]);
-    w2 = desk.wm.open({ title: 'Paramètres de sécurité avancés pour ' + nm, icon: 'shield', w: 720, h: 520, owner, resizable: false, minimizable: false, maximizable: false, body: () => h('div.pad', tabs.el, h('div.mbbtns', UI.w.btn('OK', () => w2.close(true), { def: true }), UI.w.btn('Annuler', () => w2.close(true)))) });
+    w2 = desk.wm.open({ title: 'Paramètres de sécurité avancés pour ' + nm, icon: 'shield', w: 720, h: 520, owner, resizable: false, minimizable: false, maximizable: false, body: () => h('div.pad.dlgbody', tabs.el, h('div.mbbtns', UI.w.btn('OK', () => w2.close(true), { def: true }), UI.w.btn('Annuler', () => w2.close(true)))) });
   };
   secHost = h('div.pad');
   const items = [{ label: 'Général', content: general }];

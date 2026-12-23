@@ -21,6 +21,8 @@ const unq = v => String(v || '').replace(/^"(.*)"$/, '$1');
 W_.runasToken = (W, ra, A) => (ra.local ? new Set(['tout le monde']) : AD.token(W, ra.domain || A.domain, ra.user, !ra.domain || lc(ra.domain) === lc(A.domain) ? { A } : {}));   /* { A } : la copie de l'annuaire du contrôleur interrogé (chapitre 12) */
 U.av('adpriv-runas', 'runas : invite « Entrez le mot de passe de DOMAINE\\compte : », message « Tentative de lancement de … en tant qu’utilisateur « … »… », erreur « ERREUR DE RUNAS : impossible d’exécuter - … » suivie de « 1326 : Nom d’utilisateur ou mot de passe incorrect. », titre de la console ouverte « … (en tant qu’utilisateur DOMAINE\\compte) » : invite, message de lancement et titre relevés sur les captures du TP LAPS (Windows 10 et Server 2022 en français) ; textes d’erreur reconstitués.');
 const RUNAS_USAGE = ['SYNTAXE DE RUNAS :', '', 'RUNAS /user:<nom_utilisateur> programme', '', '   /user       <nom_utilisateur> doit être sous la forme UTILISATEUR@DOMAINE ou DOMAINE\\UTILISATEUR', '   programme   ligne de commande pour EXE. Voir les exemples ci-dessous', '', 'Exemples :', '> runas /user:TOULOUSE\\y.mercier powershell', '> runas /user:y.mercier@toulouse.local cmd', ''];
+/* codes d'erreur Win32 (winerror.h) ; textes français : ceux de l'écran de connexion */
+const RUNAS_ERR = { nologon: 1311, hours: 1328, workstation: 1329, pwdexp: 1330, acctexp: 1793, locked: 1909 };
 C.runas = (s, a, o) => {
   const d = s.d, W = s.W; const ua = a.find(x => /^\/user:/i.test(x)); const prog = unq(a.filter(x => !/^\//.test(x)).join(' ')).trim();
   if (!ua || !prog) { RUNAS_USAGE.forEach(l => o.l(l)); return { ok: false }; }
@@ -28,10 +30,10 @@ C.runas = (s, a, o) => {
   if (who.indexOf('\\') >= 0) { dom = who.split('\\')[0]; sam = who.split('\\')[1]; } else if (who.indexOf('@') >= 0) { sam = who.split('@')[0]; dom = who.split('@')[1]; }
   const app = /^(powershell)(\.exe)?$/i.test(prog) ? 'powershell' : /^(cmd)(\.exe)?$/i.test(prog) ? 'cmd' : null;
   if (!app) { o.e(U.av('adpriv-runas-prog', 'Le simulateur n’ouvre par runas qu’une invite de commandes (cmd) ou une console PowerShell (powershell).')); return { ok: false }; }
-  const shown = (dom ? (dom.indexOf('.') >= 0 ? dom.split('.')[0].toUpperCase() : dom.toUpperCase()) + '\\' : '') + sam;
+  const shown = (dom === '.' ? '.\\' : dom ? (dom.indexOf('.') >= 0 ? dom.split('.')[0].toUpperCase() : dom.toUpperCase()) + '\\' : '') + sam;
   /* compte local du poste : .\compte ou NOM-DU-POSTE\compte */
   const local = dom === '.' || (dom && lc(dom) === lc(d.name)) || (!dom && !d.win.domain);
-  const fail = code => { const out = new E.Out(); out.e('ERREUR DE RUNAS : impossible d’exécuter - ' + prog); out.e(code === 'disabled' ? U.av('runas-1331', '1331 : Cet utilisateur ne peut pas se connecter car ce compte est actuellement désactivé.') : '1326 : Nom d’utilisateur ou mot de passe incorrect.'); out.blank(); return { out: out.lines, ok: false }; };
+  const fail = code => { const out = new E.Out(); out.e('ERREUR DE RUNAS : impossible d’exécuter - ' + prog); const n = RUNAS_ERR[code]; out.e(n ? n + ' : ' + AD.MSG[code] : code === 'disabled' ? U.av('runas-1331', '1331 : Cet utilisateur ne peut pas se connecter car ce compte est actuellement désactivé.') : '1326 : Nom d’utilisateur ou mot de passe incorrect.'); out.blank(); return { out: out.lines, ok: false }; };
   return { ok: true, ask: { prompt: 'Entrez le mot de passe de ' + shown + ' :', echo: false, cb: pw => {
     if (local) {
       const l = SIM.laps.localLogon(d, sam, pw); s.env.obs('locallogin:' + d.id + ':' + (l.user || sam), l.ok); if (!l.ok) return fail(l.code);
@@ -39,7 +41,7 @@ C.runas = (s, a, o) => {
       return { out: o3.lines, ok: true, launch: [{ app, arg: '', cmd: prog, as: l.user, runas: { user: l.user, domain: null, local: true } }] };
     }
     if (!d.win.domain || (dom && lc(dom) !== lc(d.win.domain) && lc(dom) !== lc(W_.netbios(W, d)))) return fail();
-    const r = AD.logon(W, d.id, sam, pw, { dry: true }); if (!r.ok) return fail();
+    const r = AD.logon(W, d.id, sam, pw); if (!r.ok) return fail(r.code);   /* vraie authentification : 4624 ou 4625 journalisé, échec compté pour le verrouillage */
     const out = new E.Out(); out.l('Tentative de lancement de ' + prog + ' en tant qu’utilisateur "' + W_.netbios(W, d) + '\\' + r.user + '" ...'); out.blank();
     return { out: out.lines, ok: true, launch: [{ app, arg: '', cmd: prog, as: r.user, runas: { user: r.user, domain: d.win.domain } }] };
   } } };
