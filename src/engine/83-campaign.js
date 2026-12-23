@@ -101,8 +101,9 @@ C.examPassed = (p, n) => (campOf(p).exams[n] || 0) >= Game.PASS;
 /* chapitre le plus avancé ouvert : 1 + nombre d'examens réussis à la suite */
 C.unlocked = function (p) { let n = 1; while (n < C.last() && C.examPassed(p, n)) n++; return n; };
 C.finished = p => C.examPassed(p, C.last());
-/* un chapitre de sécurisation s'ouvre quand la campagne d'origine est terminée et que les chapitres de sécurisation précédents le sont */
-C.extUnlocked = function (p, n) { return C.finished(p) && C.ext().filter(c => c.n < n).every(c => C.examPassed(p, c.n)); };
+/* un chapitre de sécurisation s'ouvre quand la campagne d'origine est terminée et que les chapitres de sécurisation précédents le sont.
+   Un chapitre dont la mise en place est déjà réussie reste ouvert : le 13 était jouable avant l'arrivée du 12, une partie commencée ne se referme pas. */
+C.extUnlocked = function (p, n) { return C.finished(p) && ((!!C.setupOf(n) && C.setupDone(p, n)) || C.ext().filter(c => c.n < n).every(c => C.examPassed(p, c.n))); };
 C.chapterState = function (p, n) {
   const ch = C.chapter(n), pool = C.pool(n), c = campOf(p);
   const validated = pool.filter(d => (c.ok[d.id] || 0) >= Game.PASS).length;
