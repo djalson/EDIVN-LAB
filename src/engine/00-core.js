@@ -25,7 +25,14 @@ U.fmtDateFR = d => U.pad2(d.getDate()) + '/' + U.pad2(d.getMonth() + 1) + '/' + 
 U.fmtTimeFR = d => U.pad2(d.getHours()) + ':' + U.pad2(d.getMinutes()) + ':' + U.pad2(d.getSeconds());
 
 /* ---------- PRNG sfc32 + hash cyrb128 (déterminisme D-43) ---------- */
+/* mêmes textes hachés en boucle (fichiers de configuration, adresses MAC) : résultats gardés, mémoire bornée */
+let hashes = new Map();
 function cyrb128(str) {
+  let r = hashes.get(str); if (r) return r;
+  if (hashes.size > 3000) hashes = new Map();
+  r = cyrb128raw(str); hashes.set(str, r); return r;
+}
+function cyrb128raw(str) {
   let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
   for (let i = 0, k; i < str.length; i++) {
     k = str.charCodeAt(i);
@@ -129,8 +136,9 @@ U.flat = function (obj, prefix, out) {
       obj.forEach((x, i) => { const k = x.id !== undefined ? x.id : x.name !== undefined ? x.name : i; U.flat(x, prefix + '[' + k + ']', out); });
     } else out[prefix] = JSON.stringify(obj);
   } else if (U.isObj(obj)) {
-    for (const k of Object.keys(obj)) { if (k[0] === '_') continue; U.flat(obj[k], prefix ? prefix + '/' + k : k, out); }
-    if (!Object.keys(obj).filter(k => k[0] !== '_').length) out[prefix] = '{}';
+    let empty = true;
+    for (const k of Object.keys(obj)) { if (k[0] === '_') continue; empty = false; U.flat(obj[k], prefix ? prefix + '/' + k : k, out); }
+    if (empty) out[prefix] = '{}';
   } else out[prefix] = obj === undefined ? null : obj;
   return out;
 };

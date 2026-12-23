@@ -709,20 +709,20 @@ E.floor = function (floor, wire) {
   sceneAssets().then(R => { paintScene(cv.getContext('2d'), c, R[0], R[1], true); grade(cv.getContext('2d'), c.w, c.h); floor.classList.add('hb3-on'); }, () => { /* décodage impossible : pied vide, les chats restent trouvables */ });
   return true;
 };
-/* fond flouté du décor pour le reste du jeu (variable CSS --da-room) : calculé une seule fois, en tout petit, puis étiré par le navigateur (aucun flou CSS) */
+/* fond flouté du décor pour le reste du jeu (variable CSS --da-room) : calculé une seule fois par thème, en tout petit, puis étiré par le navigateur (aucun flou CSS).
+   Le flou est fait de copies décalées, superposées à parts égales : 1 ms, contre 100 ms et plus quand les points étaient lus et moyennés en JavaScript.
+   Il attend un moment libre : l'accueil s'affiche d'abord. */
 let backdropDone = '';
 E.backdrop = function () {
   const tid = UI.themes ? UI.themes.saved() : 'neon'; if (backdropDone === tid || !doc || !E.hasAssets()) return; backdropDone = tid;
-  sceneAssets().then(R => {
-    const full = doc.createElement('canvas'); full.width = 480; full.height = 270; const fx = full.getContext('2d');
-    fx.setTransform(.25, 0, 0, .25, 0, 0); const M = UI.ENTRY.manifest, byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
-    ['bg', 'desk'].forEach(id => { const l = byId[id]; fx.drawImage(R[0][baseName(l.file)], l.x, l.y, l.w, l.h); });
-    const small = doc.createElement('canvas'); small.width = 160; small.height = 90; const sx = small.getContext('2d'); sx.drawImage(full, 0, 0, 160, 90); grade(sx, 160, 90);
-    const img = sx.getImageData(0, 0, 160, 90), d = img.data, tmp = new Uint8ClampedArray(d.length);
-    const pass = (from, to, dx, dy) => { for (let y = 0; y < 90; y++) for (let x = 0; x < 160; x++) for (let k = 0; k < 4; k++) { let t = 0; for (let j = -2; j <= 2; j++) { const xx = clamp(x + j * dx, 0, 159), yy = clamp(y + j * dy, 0, 89); t += from[(yy * 160 + xx) * 4 + k]; } to[(y * 160 + x) * 4 + k] = t / 5; } };
-    for (let i = 0; i < 2; i++) { pass(d, tmp, 1, 0); pass(tmp, d, 0, 1); }
-    sx.putImageData(img, 0, 0);
-    doc.documentElement.style.setProperty('--da-room', 'url(' + small.toDataURL('image/png') + ')');
-  }).catch(() => { backdropDone = ''; });
+  const idle = g.requestIdleCallback ? f => g.requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 200);
+  sceneAssets().then(R => idle(() => {
+    if (backdropDone !== tid) return;   /* thème changé entre-temps : l'autre demande s'en charge */
+    const W = 160, H = 90, mk = () => { const c = doc.createElement('canvas'); c.width = W; c.height = H; return c; }, ctx = c => c.getContext('2d', { willReadFrequently: true });
+    let a = mk(), b = mk(); const ax = ctx(a), M = UI.ENTRY.manifest, byId = {}; M.layers.forEach(l => { byId[l.id] = l; });
+    ax.imageSmoothingQuality = 'medium'; ax.setTransform(1 / 12, 0, 0, 1 / 12, 0, 0); ['bg', 'desk'].forEach(id => { const l = byId[id]; ax.drawImage(R[0][baseName(l.file)], l.x, l.y, l.w, l.h); }); ax.setTransform(1, 0, 0, 1, 0, 0); grade(ax, W, H);
+    [[1, 0], [0, 1], [1, 0], [0, 1]].forEach(d => { const x = ctx(b); [0, -2, -1, 1, 2].forEach((o, n) => { x.globalAlpha = 1 / (n + 1); x.drawImage(a, o * d[0], o * d[1]); }); const t = a; a = b; b = t; });
+    doc.documentElement.style.setProperty('--da-room', 'url(' + a.toDataURL('image/png') + ')');
+  })).catch(() => { backdropDone = ''; });
 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -109,6 +109,9 @@ console.log('== B. campagne : ouverture, mise en place d’abord, examen');
   /* l'ordre des chapitres est conservé : les chapitres de sécurisation qui précèdent le 13 se terminent d'abord */
   C.ext().filter(c => c.n < 13).forEach(c => { ok(!C.chapterState(p, 13).unlocked, 'chapitre 13 verrouillé tant que l’examen du chapitre ' + c.n + ' n’est pas réussi'); p.camp.exams[c.n] = 80; });
   const st = C.chapterState(p, 13);
+  { const q = G.cleanProfile(JSON.parse(JSON.stringify(p))); C.ext().filter(c => c.n < 13).forEach(c => { delete q.camp.exams[c.n]; });
+    ok(!C.extUnlocked(q, 13), 'sans l’examen du chapitre 12 : chapitre 13 fermé'); q.camp.ok.priv_mise_en_place = 90;
+    ok(C.extUnlocked(q, 13) && C.extUnlocked(q, 12) && !C.extUnlocked(q, 14), 'chapitre 13 déjà commencé avant l’arrivée du 12 : il reste ouvert, le 14 attend'); }
   ok(C.finished(p) && st.unlocked && st.setup === 'priv_mise_en_place' && !st.setupDone && !st.examReady && st.pool === 4 && st.need === 3, 'campagne terminée : le chapitre 13 s’ouvre, mise en place à faire, 4 pannes, 3 à valider');
   const nx = C.next(p, 13, 's1');
   ok(nx.faultId === 'priv_mise_en_place' && nx.camp.setup === true && nx.camp.ch === 13, 'le premier ticket du chapitre est la mise en place');

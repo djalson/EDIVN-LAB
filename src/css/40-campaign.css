@@ -60,6 +60,9 @@
 .pill.campill { border-color: var(--hc); }
 
 /* fiche d'intervention */
+/* la fiche laisse voir 0,9 s le résultat de la dernière commande (nouvelle adresse, page qui s’ouvre…) avant de le couvrir */
+.overlay.frep { animation: frepin .25s .9s both; }
+@keyframes frepin { from { opacity: 0; } }
 .modal.fmodal { max-width: 760px; width: min(760px, 94vw); }
 .fhead { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
 .fq { margin-top: 16px; }
