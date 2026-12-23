@@ -20,7 +20,8 @@ const { chromium } = require('playwright');
         const run = SIM_APP.run; if (!run) { out.notes.push('aucune partie'); return out; }
         const txt = document.body.innerText;
         if (/\{\{|\}\}|undefined|\[object/.test(txt)) out.notes.push('texte brut parasite à l’écran : ' + (txt.match(/.{0,30}(\{\{|\}\}|undefined|\[object).{0,30}/) || [''])[0]);
-        if (!txt.includes(run.m.fault.ticket.subject)) out.notes.push('sujet du ticket absent de l’écran');
+        const sp = t => t.replace(/[\u00a0\u202f]/g, ' ');   /* l'écran met des espaces insécables autour des guillemets */
+        if (!sp(txt).includes(sp(run.m.fault.ticket.subject))) out.notes.push('sujet du ticket absent de l’écran');
         const devs = Object.keys(run.W.dev); const blob = JSON.stringify([run.m.fault.probes, run.m.fault.inject, run.m.fault.fix]);
         const used = devs.filter(d => blob.indexOf('"' + d + '"') >= 0 || blob.indexOf(d + '.') >= 0 || blob.indexOf(d + ':') >= 0 || blob.indexOf(d + '/') >= 0).slice(0, 4);
         for (const d of used) { for (const w of ['main', 'rig']) { try { SIM_APP.openDev(d, w); } catch (e) { out.notes.push('openDev ' + d + ' ' + w + ' : ' + e.message); } await new Promise(r => setTimeout(r, 30)); } }
