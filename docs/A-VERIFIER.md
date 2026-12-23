@@ -22,6 +22,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **audit-gui-gpo** — Éditeur de GPO, audit : nœuds, colonnes (« Sous-catégorie », « Événements d’audit »), « Réussite, Échec », taille en kilo-octets et « Configurer le Gestionnaire d’abonnements cible » viennent de captures ; valeur affichée d’une sous-catégorie (« Succès et échec »), textes des cases à cocher, bornes de la taille (64 à 4 194 240 Ko) reconstitués.
 - **audit-gui-limites** — Abonnements : seul le type « initialisé par l’ordinateur source », le journal Sécurité et la destination Événements transférés sont simulés ; le filtre n’accepte que des ID (listes et plages).
 - **audit-hors-chapitre** — Le simulateur ne modélise « … (15-audit-cmd.js)
+- **audit-listlog** — Get-WinEvent -ListLog : colonnes LogMode, MaximumSizeInBytes, RecordCount, LogName ; la taille des journaux autres que Security est la valeur par défaut (20 971 520 octets).
 - **audit-net-dc** — net user /add et /delete, net localgroup sur un contrôleur de domaine : messages d’erreur 5, 1332, 1377, 1378 et 2224, commentaire du groupe des lecteurs de journaux reconstitués (la ligne « La commande s’est terminée correctement. » vient d’une capture).
 - **audit-ns-redemarrage** — Droit de SERVICE RÉSEAU reçu par le groupe Lecteurs des journaux d’événements : pris en compte au redémarrage du serveur source (constaté dans le compte rendu du TP et sur Server Fault, question 769282 : redémarrer WinRM ne suffit pas) ; la documentation Microsoft ne précise rien.
 - **audit-regle-winrm** — Gestion à distance de Windows (HTTP-Entrée)
@@ -263,6 +264,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ps-pso-exists** — Un objet portant ce nom existe déjà (13-powershell.js)
 - **ps-set-netconnectionprofile** — Set-NetConnectionProfile : refus de changer un réseau authentifié par le domaine, ou de choisir DomainAuthenticated à la main (Windows le décide seul, d’après Microsoft Learn) ; texte français de l’erreur reconstitué.
 - **ps-smb-write** — New-SmbShare / Remove-SmbShare / Grant-SmbShareAccess / Revoke-SmbShareAccess : paramètres, objets retournés et messages d’erreur reconstitués de mémoire (l’invite de confirmation de Remove-/Revoke- sans -Force est émulée : voir ps-confirm).
+- **ps-winevent-hash** — Impossible de lier le paramètre « FilterHashtable ». Il attend une table entre accolades : @{LogName="Security";Id=4720}. (13-powershell.js)
 - **putty-ui** — PuTTY : fenêtre de configuration (catégories, champs Host Name / Port / Connection type), boîte « PuTTY Security Alert », messages « Network error: Connection timed out / refused », « Unable to open connection », invites « login as: » — à vérifier par capture. Les clés .ppk / Pageant ne sont pas simulées (authentification par mot de passe).
 - **repadmin-kcc** — repadmin /kcc : trois lignes relevées dans un tutoriel français (it-connect.fr), pas sur une capture du projet.
 - **repadmin-noserver** — Le simulateur ne joint pas ce contrôleur : … (15-ad-repl-cmd.js)

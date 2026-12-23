@@ -191,7 +191,7 @@ add({ id: 'gpo_order', level: 3, title: 'Deux GPO en conflit : ordre de liaison'
   fix: [{ do: 'del', path: gpo('GPO5') }, { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }],
   fixes: { ordre: [{ do: 'set', path: gpo('GPO5') + '.links[0].order', value: 4 }, { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }], 'lien-desactive': [{ do: 'set', path: gpo('GPO5') + '.links[0].enabled', value: false }, { do: 'relogon', dev: '{{u.host}}', user: '{{u.sam}}' }] },
   traps: ['Modifier GPO_Fond_Ecran ne sert à rien : elle est correcte, c’est une autre GPO qui la masque.'],
-  optimal: ['gpresult /r : repérer les GPO appliquées', 'GPMC : OU Utilisateurs → ordre de liaison', 'Supprimer ou rétrograder la GPO de test', 'gpupdate /force + rouvrir la session'] });
+  optimal: ['gpresult /r : repérer la GPO de trop dans la liste', 'GPMC : OU Utilisateurs → ordre de liaison', 'Supprimer ou rétrograder la GPO de test', 'gpupdate /force + rouvrir la session'] });
 
 add({ id: 'gpo_enforced', level: 4, title: 'GPO « Appliqué » au niveau du domaine qui écrase la politique des postes', skills: ['gpo-heritage', 'diag-gpo', 'diag'],
   ticket: tk('Responsable sécurité', 'Audit : écran de verrouillage non conforme sur les postes', 'Bonjour, l’audit de conformité remonte que les postes ne verrouillent plus l’écran au bout de 15 minutes, alors que la GPO de sécurité des postes est configurée correctement (je viens de la vérifier). Ça touche tous les postes de l’OU Postes. Merci de trouver ce qui la contredit.'),
