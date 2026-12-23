@@ -70,7 +70,7 @@ const BUILD = [
   { do: 'wds.image', dev: S, group: 'Postes', path: W10 + 'install.wim', names: [PRO], unattend: TPL },
   push(HELP, IPW)
 ];
-SIM.WORLDS.ch16 = { ch: 16, title: 'Déployer les postes : services de déploiement Windows', steps: START.concat(BUILD) };
+SIM.WORLDS.ch16 = { ch: 16, title: 'Déployer les postes : services de déploiement Windows', steps: START.concat(BUILD), start: START };
 
 const LOGIN = 'TOULOUSE\\' + TECH + ' (mot de passe Depl0y#Poste)';
 const PROOF = 'Déploie ' + N + ' par le réseau jusqu’au bout, avec le compte ' + LOGIN + ' : le poste doit finir installé et joint à toulouse.local.';
@@ -80,7 +80,7 @@ const unattOk = { t: 'wdsunattend', dev: S, tz: 'Romance Standard Time' };
 /* ======================= MISSION DE MISE EN PLACE ======================= */
 add({ id: 'wds_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2700, title: 'Mise en place : installer Windows par le réseau', skills: ['dhcp-relay', 'dhcp', 'ad-install', 'diag'],
   ticket: tk('Responsable informatique', 'Chantier : ne plus installer les postes à la clé USB',
-    'Bonjour, trente postes neufs arrivent la semaine prochaine. SRV-WDS (10.10.10.40, membre du domaine, disque D: vide) attend. Le premier poste neuf, PC-NEUF, est branché sur la prise T-115, dans le VLAN 20 des postes. À faire :\n' +
+    'Bonjour, trente postes neufs arrivent la semaine prochaine. SRV-WDS (10.10.10.40, membre du domaine) attend ; son disque D: est réservé au déploiement. Le premier poste neuf, PC-NEUF, est branché sur la prise T-115, dans le VLAN 20 des postes. À faire :\n' +
     '1. Installer le rôle Services de déploiement Windows sur SRV-WDS et le configurer, avec le dossier RemoteInstall sur D: (jamais sur le disque système).\n' +
     '2. Répondre à tous les ordinateurs clients : les postes neufs ne sont pas connus de l’annuaire.\n' +
     '3. Ajouter l’image de démarrage et l’image d’installation « Windows 10 Professionnel » (sources dans D:\\Sources). Range l’image d’installation dans un groupe d’images « Postes ».\n' +

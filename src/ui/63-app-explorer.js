@@ -68,6 +68,14 @@ UI.resolvePath = function (desk, p) {
   return { dev: d, path: p };
 };
 
+/* le volume D: existe dès qu'un dossier s'y trouve : droits NTFS déclarés, fichiers du serveur ou fichiers créés en jeu */
+const hasD = (W, d) => !!W_.dirNode(W, d, 'D:\\');
+/* contenu d'un fichier texte, chemin local ou UNC ; null si la simulation ne le connaît pas */
+const readText = (desk, dev, path) => {
+  const r = UI.resolvePath(desk, path), fp = r ? r.path : path; if (lc(fp) === lc(W_.HOSTS_PATH) && dev.id === desk.d.id) return W_.hostsText(dev);
+  const m = dev._rt.userFiles || {}; const k = Object.keys(m).find(x => lc(x) === lc(fp)); return k === undefined ? null : m[k];
+};
+
 /* ------------------------------------------------------------------ Explorateur */
 UI.app('explorer', {
   title: 'Explorateur de fichiers', icon: 'folder',
@@ -80,7 +88,7 @@ UI.app('explorer', {
       const maps = W_.driveMaps ? W_.driveMaps(d) : [];
       return [
         { key: 'quick', label: 'Accès rapide', icon: 'home', expanded: true, children: ['Bureau', 'Téléchargements', 'Documents', 'Images'].map(n => ({ key: 'q:' + n, label: n, icon: 'folder', path: home + '\\' + n })) },
-        { key: 'thispc', label: 'Ce PC', icon: 'monitor', expanded: true, path: 'thispc', children: kids(home).map(k => Object.assign(k, { key: 'pc:' + k.key })).concat([{ key: 'C:', label: 'Disque local (C:)', icon: 'folder', path: 'C:\\' }]).concat((d.win.ntfs && Object.keys(d.win.ntfs).some(k => /^D:/i.test(k))) ? [{ key: 'D:', label: 'Données (D:)', icon: 'folder', path: 'D:\\' }] : []) },
+        { key: 'thispc', label: 'Ce PC', icon: 'monitor', expanded: true, path: 'thispc', children: kids(home).map(k => Object.assign(k, { key: 'pc:' + k.key })).concat([{ key: 'C:', label: 'Disque local (C:)', icon: 'folder', path: 'C:\\' }]).concat(hasD(W, d) ? [{ key: 'D:', label: 'Données (D:)', icon: 'folder', path: 'D:\\' }] : []) },
         { key: 'net', label: 'Réseau', icon: 'network', path: 'network' }
       ].concat(maps.length ? [] : []);
     };
@@ -90,7 +98,7 @@ UI.app('explorer', {
       if (L.special === 'thispc') {
         const out = W_.userDirs.map(n => ({ name: n, kind: 'dir', path: home + '\\' + n, type: 'Dossier système', size: '' }));
         out.push({ name: 'Disque local (C:)', kind: 'dir', path: 'C:\\', type: 'Disque local', size: '' });
-        if (d.win.ntfs && Object.keys(d.win.ntfs).some(k => /^D:/i.test(k))) out.push({ name: 'Données (D:)', kind: 'dir', path: 'D:\\', type: 'Disque local', size: '' });
+        if (hasD(W, d)) out.push({ name: 'Données (D:)', kind: 'dir', path: 'D:\\', type: 'Disque local', size: '' });
         const maps = W_.driveMaps ? W_.driveMaps(d) : []; maps.forEach(m => out.push({ name: m.letter + ' → ' + m.unc, kind: 'dir', path: m.unc, type: 'Lecteur réseau', size: '' }));
         return out;
       }
@@ -130,7 +138,7 @@ UI.app('explorer', {
       if (/\.(txt|log|ini|cfg|conf|csv|xml|bat|ps1|html?)$/i.test(r.name)) { const content = fileText(r); if (content === null) { desk.msg({ title: 'Bloc-notes', icon: 'info', owner: win, text: 'Le contenu de ce fichier n’est pas disponible dans la simulation.' }); return; } desk.open('notepad', { path: r.path, name: r.name, text: content, dev: loc.dev }); return; }
       desk.msg({ title: 'Explorateur de fichiers', icon: 'info', owner: win, text: 'Le contenu de ce fichier n’est pas disponible dans la simulation.' });
     };
-    const fileText = (r) => { const dv = loc.dev; const fp = r.path; if (lc(fp) === lc(W_.HOSTS_PATH) && dv.id === d.id) return W_.hostsText(d); const uf = dv._rt.userFiles && dv._rt.userFiles[fp]; return uf === undefined ? null : uf; };
+    const fileText = r => readText(desk, loc.dev, r.path);
     const props = (r) => {
       if (r.kind === 'dir' && UI.resolvePath(desk, r.path)) UI.folderProps(desk, win, { display: r.name, path: r.path });
       else desk.msg({ title: 'Propriétés de ' + r.name, icon: 'info', owner: win, text: 'Nom : ' + r.name + '\nType : ' + r.type + (r.size ? '\nTaille : ' + r.size : '') + (r.date ? '\nModifié le : ' + fmtDT(r.date) : '') });
@@ -174,20 +182,24 @@ UI.app('notepad', {
     const elevated = !!(o && o.elevated);
     ta = h('textarea', { spellcheck: false, wrap: 'off', on: { input: () => { dirty = true; setT(); } } });
     /* fichier donné sans son contenu (« notepad <chemin> » en ligne de commande) : on le lit comme la boîte « Ouvrir » */
-    if (file && arg.text === undefined) { const fd = file.dev; if (lc(file.path) === lc(W_.HOSTS_PATH) && fd.id === d.id) arg.text = W_.hostsText(d); else if (fd._rt.userFiles && fd._rt.userFiles[file.path] !== undefined) arg.text = fd._rt.userFiles[file.path]; }
+    if (file && arg.text === undefined) { const t = readText(desk, file.dev, file.path); if (t !== null) arg.text = t; }
     if (arg.text !== undefined) ta.value = String(arg.text).replace(/\r\n/g, '\n');
     const setT = () => win && win.setTitle((dirty ? '*' : '') + (file ? file.name : 'Sans titre') + ' - Bloc-notes');
     const canWrite = (p) => {
       if (lc(p) === lc(W_.HOSTS_PATH)) return elevated;
+      if (/^\\\\/.test(p)) return AD.shareAccess(W, d.id, p.slice(0, p.lastIndexOf('\\')), 'write').ok;
       return !!(W_.localRights(W, d, p.slice(0, p.lastIndexOf('\\')) || p) & 2) || elevated;
     };
+    const refused = () => desk.msg({ title: 'Bloc-notes', icon: 'warning', owner: win, text: 'Vous n’avez pas l’autorisation d’enregistrer dans ce dossier.\nContactez l’administrateur pour obtenir l’autorisation.\n\nEnregistrez le fichier dans un autre emplacement.' });
     const save = () => {
       if (!file) { saveAs(); return; }
       if (lc(file.path) === lc(W_.HOSTS_PATH)) {
-        if (!canWrite(file.path)) { desk.msg({ title: 'Bloc-notes', icon: 'warning', owner: win, text: 'Vous n’avez pas l’autorisation d’enregistrer dans ce dossier.\nContactez l’administrateur pour obtenir l’autorisation.\n\nEnregistrez le fichier dans un autre emplacement.' }); return; }
+        if (!canWrite(file.path)) { refused(); return; }
         W_.setHostsText(W, d, ta.value); desk.env.advance(1); desk.change('Bloc-notes : enregistrement du fichier hosts', { dev: desk.devId }); dirty = false; setT(); return;
       }
-      const dv = file.dev; dv._rt.userFiles = dv._rt.userFiles || {}; dv._rt.userFiles[file.path] = ta.value; dv._rt.userFilesVer = (dv._rt.userFilesVer || 0) + 1; dirty = false; setT(); desk.change('Bloc-notes : enregistrement de ' + file.path, { dev: desk.devId });
+      const dv = file.dev; const at = UI.resolvePath(desk, file.path), fp = at ? at.path : file.path;
+      if (!canWrite(file.path)) { refused(); return; }
+      const m = dv._rt.userFiles = dv._rt.userFiles || {}; m[Object.keys(m).find(x => lc(x) === lc(fp)) || fp] = ta.value; dv._rt.userFilesVer = (dv._rt.userFilesVer || 0) + 1; dirty = false; setT(); desk.change('Bloc-notes : enregistrement de ' + file.path, { dev: desk.devId });
     };
     const saveAs = () => {
       const t = UI.w.text(file ? file.path : 'C:\\Users\\' + desk.user() + '\\Documents\\Sans titre.txt', { w: 340 }); let w2;
@@ -198,16 +210,16 @@ UI.app('notepad', {
       const doOpen = () => {
         const p = nm.value.trim() ? W_.normPath(t.value.trim() || 'C:\\', nm.value.trim()) : null; if (!p) return;
         const node = W_.dirNode(W, d, p.slice(0, p.lastIndexOf('\\')) || p); const fn = p.split('\\').pop();
-        let text = null; if (lc(p) === lc(W_.HOSTS_PATH)) text = W_.hostsText(d); else if (d._rt.userFiles && d._rt.userFiles[p] !== undefined) text = d._rt.userFiles[p];
+        const text = readText(desk, d, p);
         if (text === null) { desk.msg({ title: 'Bloc-notes', icon: 'warning', owner: w2, text: (node && node.files.has(fn)) ? 'Le contenu de ce fichier n’est pas disponible dans la simulation.' : 'Le fichier ' + p + '\nest introuvable.\nVérifiez le nom du fichier et réessayez.' }); return; }
-        w2.close(true); ta.value = text.replace(/\r\n/g, '\n'); file = { path: p, name: fn, dev: d }; dirty = false; setT();
+        w2.close(true); ta.value = text.replace(/\r\n/g, '\n'); ta.setSelectionRange(0, 0); ta.scrollTop = 0; file = { path: p, name: fn, dev: d }; dirty = false; setT();
       };
       w2 = desk.wm.open({ title: 'Ouvrir', w: 500, h: 200, owner: win, resizable: false, minimizable: false, maximizable: false, body: () => h('div.pad', UI.w.field('Regarder dans :', t, { lw: 110 }), UI.w.field('Nom du fichier :', nm, { lw: 110 }), h('div.muted', { style: { margin: '6px 0' } }, 'Tapez le chemin du dossier et le nom du fichier.'), h('div.mbbtns', UI.w.btn('Ouvrir', doOpen, { def: true }), UI.w.btn('Annuler', () => w2.close(true)))) });
     };
     const menu = [{ label: 'Fichier', items: [{ label: 'Nouveau', key: 'Ctrl+N', fn: () => { ta.value = ''; file = null; dirty = false; setT(); } }, { label: 'Ouvrir…', key: 'Ctrl+O', fn: openDlg }, { label: 'Enregistrer', key: 'Ctrl+S', fn: save }, { label: 'Enregistrer sous…', fn: saveAs }, '-', { label: 'Quitter', fn: () => win.close() }] }, { label: 'Edition', items: [{ label: 'Sélectionner tout', key: 'Ctrl+A', fn: () => { ta.focus(); ta.select(); } }] }, { label: 'Format', items: [{ label: 'Retour automatique à la ligne', checked: false }] }, { label: 'Affichage', items: [{ label: 'Barre d’état', checked: true }] }, { label: '?', items: [{ label: 'À propos du Bloc-notes', disabled: true }] }];
     win = desk.wm.open({ title: 'Sans titre - Bloc-notes', icon: 'file', w: 720, h: 460, menu, className: 'notepad', body: () => ta, onClose: () => { if (dirty) { desk.msg({ title: 'Bloc-notes', icon: 'question', owner: win, text: 'Voulez-vous enregistrer les modifications apportées à ' + (file ? file.path : 'Sans titre') + ' ?', buttons: [{ label: 'Enregistrer', default: true, fn: () => { save(); if (!dirty) win.close(true); } }, { label: 'Ne pas enregistrer', fn: () => win.close(true) }, { label: 'Annuler' }] }); return false; } } });
     ta.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); } });
-    win.appId = 'notepad'; setT(); setTimeout(() => ta.focus(), 30); desk.run.act(desk.devId, 'Ouverture du Bloc-notes' + (elevated ? ' (administrateur)' : '') + (file ? ' : ' + file.path : ''), { kind: 'ui' });
+    win.appId = 'notepad'; setT(); ta.setSelectionRange(0, 0); setTimeout(() => { ta.focus(); ta.scrollTop = 0; }, 30); desk.run.act(desk.devId, 'Ouverture du Bloc-notes' + (elevated ? ' (administrateur)' : '') + (file ? ' : ' + file.path : ''), { kind: 'ui' });
     return win;
   }
 });

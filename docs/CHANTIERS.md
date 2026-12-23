@@ -26,7 +26,7 @@ L'ordre alphabétique de `build.js` compte : le contenu des pannes (`28…`) se 
 
 ## Ajouter un chapitre de sécurisation (pas à pas)
 
-1. **Monde de référence.** Dans un nouveau fichier `src/content/28x-chantier-NN.js`, écrire `SIM.WORLDS.chNN = { ch: NN, title, steps: START.concat(BUILD) }`.
+1. **Monde de référence.** Dans un nouveau fichier `src/content/28x-chantier-NN.js`, écrire `SIM.WORLDS.chNN = { ch: NN, title, steps: START.concat(BUILD) }`. Ajouter `start: START` si le plan d’adressage du monde fini donnerait la solution de la mise en place : pendant cette mission, la fiche de l’infra montre alors l’état de départ.
    - `START` : ce qui existe **avant** la mise en place (comptes, groupes, état hérité). La mise en place l'utilise comme `inject`.
    - `BUILD` : ce que la mise en place doit construire. C'est aussi la `fix` de la mise en place.
    - Les étapes sont celles des pannes (`set`, `push`, `del`, `svc`…, liste : `Object.keys(SIM.steps)`).
