@@ -123,6 +123,7 @@ Détails techniques (Event ID, formats de sortie, libellés, chemins…) reconst
 - **ios-secret-format** — Format des secrets IOS affichés dans running-config (type 5 « $1$xxxx$… ») : valeur dérivée du mot de passe, le sel et la longueur du condensat sont indicatifs.
 - **ios-show-format** — Mise en page exacte de certains « show » (cdp, port-security, dhcp, nat, interfaces) : approximation d’IOS 15.0 (2960) / 15.2 (2911).
 - **ios-ssh-disabled** — %Please create RSA keys to enable SSH (and of at least 768 bits for SSH v2). (32-ios-show.js)
+- **ios-standby-timers** — « show standby » : les délais affichés (prochain hello, expiration du voisin) sont tirés de l’horloge du jeu dans les bornes réelles (hello 3 s, hold 10 s) ; ils ne pilotent pas la bascule, qui est immédiate dans le simulateur.
 - **ios-status-cols** — Alignement exact des colonnes Duplex/Speed de « show interfaces status » pour les débits à 6 caractères (a-1000) : à vérifier.
 - **ios-switchport** — show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier. (32-ios-show.js)
 - **ios-type7-bad** — Invalid encrypted password: (31-ios-cmds.js)

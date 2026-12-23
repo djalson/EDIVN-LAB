@@ -412,13 +412,13 @@ function macTable(s) {
             seen.add(peer.id); const vp = viaPort; walkFrom(peer, cur.id === sw.id ? pn : vp); continue;
           }
           /* routeur sur le trunk : sous-interface portant ce VLAN */
-          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort }); });
+          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort, router: peer, rif: n }); });
           continue;
         }
         if ((p.vlan || 1) !== v) continue;
         if (N.isSwitch(peer)) continue;
         const i = peer.ifaces && peer.ifaces[pe.port]; if (!i || i.adminDown || !N.powered(peer)) continue;
-        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort });
+        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort, router: peer, rif: pe.port });
       }
     };
     const walkFrom = (cur, firstPort) => {
@@ -429,18 +429,20 @@ function macTable(s) {
         if (p.mode === 'trunk') {
           if (!N.portAllows(p, v)) continue;
           if (N.isSwitch(peer)) { if (seen.has(peer.id) || peer.kind === 'sw-dumb') continue; const q = peer.ports[pe.port]; if (!q || q.mode !== 'trunk' || !N.portAllows(q, v) || !N.vlanActive(peer, v)) continue; seen.add(peer.id); walkFrom(peer, firstPort); continue; }
-          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: firstPort }); });
+          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: firstPort, router: peer, rif: n }); });
           continue;
         }
         if ((p.vlan || 1) !== v) continue; if (N.isSwitch(peer)) continue;
         const i = peer.ifaces && peer.ifaces[pe.port]; if (!i || i.adminDown || !N.powered(peer)) continue;
-        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: firstPort });
+        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: firstPort, router: peer, rif: pe.port });
       }
       /* SVI des commutateurs distants */
       if (cur.id !== sw.id && cur.svi && cur.svi['Vlan' + v] && !cur.svi['Vlan' + v].shut) rows.push({ vlan: v, mac: baseMac(cur), port: firstPort });
     };
     walk(sw, null);
   }
+  /* HSRP : le routeur Active émet ses hellos avec l'adresse MAC virtuelle, le commutateur l'apprend sur le même port (note technique Cisco 10583) */
+  if (SIM.hsrp && SIM.hsrp.macs) rows.slice().forEach(r => SIM.hsrp.macs(W, r.router, r.rif).forEach(m => rows.push({ vlan: r.vlan, mac: m, port: r.port })));
   rows.forEach(r => { r.port = H.repPort(W, sw, r.port); });
   /* dédoublonnage par (vlan, mac) : la première liaison trouvée l'emporte */
   const seenK = new Set(); const out = [];

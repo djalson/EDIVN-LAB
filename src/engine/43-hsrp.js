@@ -146,7 +146,7 @@ H.state = function (W) {
       const r = st.roles[k]; const m = r.member; const d = W.dev[m.dev];
       d._rt.hsrp = d._rt.hsrp || {};
       const rk = rtKey(m.iface, m.grp); const old = d._rt.hsrp[rk];
-      if (!old) { d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed - (first ? 3600 * 26 : 0), changes: r.state === 'Init' ? 0 : 1 }; return; }
+      if (!old) { d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed - (first ? 3600 * 26 : 0), changes: r.state === 'Init' ? 0 : r.state === 'Active' ? 2 : 1 }; return; }   /* un vrai Active est passé par Standby : deux changements */
       if (old.state === r.state) return;
       d._rt.hsrp[rk] = { state: r.state, since: W.clock.elapsed, changes: (old.changes || 0) + 1 };
       if (N.powered(d)) H.path(old.state, r.state).forEach(st => H.emit(W, m.dev, '%HSRP-5-STATECHANGE: ' + m.iface + ' Grp ' + m.grp + ' state ' + st[0] + ' -> ' + st[1]));
@@ -181,6 +181,8 @@ H.answers = function (W, d, iface, ip) {
   }
   return null;
 };
+/* adresses MAC virtuelles que l'appareil utilise en ce moment sur une interface (il y est Active) */
+H.macs = function (W, d, iface) { if (!d || d.kind !== 'ios-rt' || !iface) return []; return (H.state(W).vips[d.id + '|' + iface] || []).map(v => H.vmacDotted(v.grp, v.ver)); };
 H.ownsVip = (W, d, ip) => H.answers(W, d, null, ip);
 H.role = function (W, devId, iface, grp) { return H.state(W).roles[devId + '|' + iface + '|' + grp] || null; };
 H.rolesOf = function (W, d) {
