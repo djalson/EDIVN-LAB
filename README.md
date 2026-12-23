@@ -17,11 +17,12 @@ Aucune installation, aucun compte : la progression est enregistrée dans le navi
 
 | | |
 |---|---|
-| ![Accueil : campagne en 11 chapitres](docs/img/accueil.jpg) | ![Carte de l'infrastructure du site de Toulouse](docs/img/carte.jpg) |
+| ![Accueil : campagne en 11 chapitres, puis six chapitres de sécurisation](docs/img/accueil.jpg) | ![Carte de l'infrastructure du site de Toulouse](docs/img/carte.jpg) |
 | ![Poste Windows : invite de commandes calculée depuis l'état du réseau](docs/img/poste.jpg) | ![Baie de brassage : prises murales et commutateurs](docs/img/baie.jpg) |
 
 ## En bref
 - **191 pannes** (poste, réseau, DHCP, DNS, Active Directory, GPO, partages, web, Linux, Cisco, pare-feu, proxy, VPN, haute disponibilité), réparties en **11 chapitres** de campagne, de l'étage de bureaux à l'infrastructure complète sur 5 sites.
+- **Parcours Sécurisation** : six chapitres de plus (12 à 17), soit 61 missions. On construit d'abord le service (deuxième contrôleur de domaine, moindre privilège, LAPS et gMSA, audit et collecte des journaux, déploiement WDS, réponse à incident), puis on dépanne ce qu'on vient de construire.
 - **Le monde simulé fait foi** : chaque sortie de commande (`ipconfig`, `nslookup`, `show vlan brief`, `systemctl status`…) est calculée depuis l'état de l'infrastructure, jamais écrite à l'avance.
 - **Ce qu'aurait un vrai technicien** : documentation d'exploitation (identifiants, plan d'adressage, tableau de brassage), consoles, accès physique aux postes et à la baie.
 - **Notation** sur 100 (validée à 75) : indices, actions dangereuses, clôture trop tôt, contournement pris pour une résolution, temps au-delà de la cible, fiche d'intervention (cause racine + correction durable).
@@ -37,8 +38,19 @@ Projet personnel conçu pendant ma formation **TSSR (Technicien Supérieur Syst�
 
 **Téléphone et clavier.** Sous 760 px de large, le jeu passe en une colonne : ticket, liste des équipements, puis chaque console en plein écran, avec une barre de touches (Tab, flèches, Ctrl, `?`) dans les terminaux. Sur ordinateur, la carte, la baie et les fenêtres du jeu se pilotent aussi sans souris.
 
-## Trois façons de jouer
-- **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`. Un second parcours **Sécurisation** (chapitre 12, « Deux contrôleurs de domaine », chapitre 13, « Le moindre privilège », chapitre 14, « Secrets et comptes de service » : Windows LAPS, gMSA, tâche planifiée, chapitre 15, « Voir et prouver » : audit et centralisation des journaux, et chapitre 16, « Déployer les postes » : WDS) fait d'abord construire un service (mission de mise en place), puis le dépanner ; il s'ouvre après la campagne. Détail : `docs/CHANTIERS.md`.
+## Quatre façons de jouer
+- **Campagne** (mise en avant) : 11 chapitres. Tu commences avec un étage de bureaux ; chaque examen réussi ajoute des équipements à ton périmètre, jusqu'à l'infrastructure complète (5 sites). Détail : `docs/CAMPAGNE.md`. Il se prolonge par le parcours **Sécurisation**, ouvert après la campagne.
+- **Sécurisation** : chaque chapitre commence par une mission de mise en place, puis tire ses pannes sur ce qui vient d'être construit. Détail : `docs/CHANTIERS.md`.
+
+  | Chapitre | Contenu | Pannes |
+  |---|---|---|
+  | 12. Deux contrôleurs de domaine | promotion, DNS croisés, réplication | 6 |
+  | 13. Le moindre privilège | délégation, quota de jonction, PSO | 4 |
+  | 14. Secrets et comptes de service | Windows LAPS, gMSA, tâche planifiée | 13 |
+  | 15. Voir et prouver | stratégie d'audit, transfert d'événements (WEF) | 9 |
+  | 16. Déployer les postes | WDS, démarrage PXE, fichier de réponses | 11 |
+  | 17. Incidents de sécurité | constater, contenir, garder les preuves, remettre en service | 12 |
+
 - **Astreinte** : ticket du jour et incidents à plusieurs pannes.
 - **Bac à sable** : tout est ouvert, tu choisis niveau, mode et panne (c'est le jeu de la V2, inchangé).
 
@@ -62,6 +74,8 @@ les postes et serveurs ont aussi leur vue « poste physique ».
 Niveaux, XP, arbre de compétences, maîtrise par compétence, succès, série, **ticket du jour**, thèmes à débloquer, coffre-fort d'identifiants et carnet de bord : voir `docs/PROGRESSION.md`. Rien de ce qui se gagne ne change la note.
 
 ## Contenu
+Les chiffres de cette section concernent la campagne d'origine ; les 61 missions de sécurisation n'entrent dans aucun de ses tirages.
+
 191 pannes de base réparties sur 4 niveaux (29 / 68 / 72 / 22) ; Junior et Confirmé = 1 panne, **Admin = 2 pannes, Cyber = 3, Chaos = 4** assemblées par le moteur (pannes de natures différentes, validées par simulation ; tirées parmi 140 pannes combinables en Admin et 161 en Cyber et Chaos), dont 21 pannes proxy Squid/SquidGuard (`docs/PANNES-PROXY.md`) et des chaînes multi-causes scriptées de niveau 4, rattachées aux 51 compétences de la fiche
 v21 (voir `docs/COUVERTURE-UI.md`). Les mêmes graines rejouent les mêmes incidents.
 
