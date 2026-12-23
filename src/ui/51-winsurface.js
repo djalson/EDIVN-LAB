@@ -30,7 +30,8 @@ UI.winLogon = function (W, d, raw, pwd, opts) {
   if (p.kind === 'unknown') return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
   if (p.kind === 'local') {
     const u = (d.win.localUsers || []).find(x => lc(x.name) === lc(p.sam));
-    if (!u || (u.pwd !== undefined && u.pwd !== pwd) || u.enabled === false) return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
+    if (!u || (u.pwd !== undefined && u.pwd !== pwd)) return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
+    if (u.enabled === false) return { ok: false, code: 'disabled', msg: AD.MSG.disabled };
     return { ok: true, code: 'local', user: u.name, local: true };
   }
   return AD.logon(W, d.id, p.sam, pwd, opts);

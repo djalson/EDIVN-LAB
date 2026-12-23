@@ -88,12 +88,12 @@ P.uac = function (progLabel, cb) {
     win = dlg(body);
     return;
   }
-  let win; const u = UI.w.text('', { w: 220 }), p = UI.w.text('', { w: 220, password: true }); const err = h('div.uacerr'); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] });
+  let win; const u = UI.w.text('', { w: 220 }), p = UI.w.text('', { w: 220, password: true }); u.placeholder = 'Nom d’utilisateur'; p.placeholder = 'Mot de passe'; const err = h('div.uacerr'); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] });
   const go = () => {
     const raw = u.value.trim(); const name = raw.replace(/^.*\\/, '').replace(/@.*$/, '');
     /* même grammaire que l'écran de connexion : nom, DOMAINE\nom, nom@domaine, .\nom, HÔTE\nom (compte local utilisable même si le contrôleur de domaine est injoignable) */
-    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) r = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true });
-    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { err.textContent = 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
+    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) { const l = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true }); if (l.ok || l.code !== 'badpwd') r = l; }
+    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { err.textContent = (!r.ok && r.msg) || 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
     vf.submit(); win.close(true); cb({ elevated: true, as: name });
   };
   const body = h('div.uacw', h('div.uach', 'Pour continuer, entrez un nom d’utilisateur et un mot de passe d’administrateur.'), h('div.uacb', UI.icon('shield', 40), h('div', h('div.uacn', progLabel))), h('div', { style: { padding: '0 16px' } }, u, h('div', { style: { height: '6px' } }), p, vf.btn, err), h('div.uacf', w2('Oui', go, true), w2('Non', () => { win.close(true); cb(null); })));

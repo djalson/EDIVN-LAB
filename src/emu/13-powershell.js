@@ -760,11 +760,16 @@ const nicSet = (down) => (ctx, P) => {
 };
 def('enable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confirm'] }, nicSet(false));
 def('disable-netadapter', { p: ['name'], pos: ['name'], sw: ['passthru', 'confirm'] }, nicSet(true));
-def('get-childitem', { p: ['path'], pos: ['path'], sw: ['recurse', 'force'] }, (ctx, P) => {
-  const s = ctx.s; const p = W_.normPath(s.cwd, String(P.path || '.')); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
+def('get-childitem', { p: ['path', 'filter', 'include'], pos: ['path', 'filter'], sw: ['recurse', 'force', 'file', 'directory'] }, (ctx, P) => {
+  const s = ctx.s; let p = W_.normPath(s.cwd, String(P.path || '.')), last = '';
+  if (/[*?][^\\]*$/.test(p)) { last = p.slice(p.lastIndexOf('\\') + 1); p = p.slice(0, p.lastIndexOf('\\')) || p; if (/^[A-Za-z]:$/.test(p)) p += '\\'; }   /* joker sur le dernier élément : D:\Pilotes\*.inf */
+  const pats = [last, P.filter, P.include].filter(Boolean).map(String), keep = x => pats.every(q => wild(q, x.Name)) && !(P.file && x.Mode[0] === 'd') && !(P.directory && x.Mode[0] !== 'd'); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Get-ChildItem], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
   if (!(W_.localRights(ctx.W, ctx.d, node.name) & 1)) return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + p + ' » refusé.', 'PermissionDenied: (' + p + ':String) [Get-ChildItem], UnauthorizedAccessException', 'DirUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text) };
-  const rows = [...node.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: ctx.W.now(), Length: '', Name: n })).concat([...node.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: node.files.get(n).date, Length: node.files.get(n).size, Name: n })));
-  return { objs: rows, head: '    Répertoire : ' + node.name, table: ['Mode', 'LastWriteTime', 'Length', 'Name'], fmt: { LastWriteTime: v => E.frDate(v) + '   ' + E.frTime(v).slice(0, 5) } };
+  const list = nd => [...nd.dirs].sort().map(n => ({ __t: 'item', Mode: 'd-----', LastWriteTime: ctx.W.now(), Length: '', Name: n, FullName: nd.name.replace(/\\$/, '') + '\\' + n, __dir: nd.name }))
+    .concat([...nd.files.keys()].sort().map(n => ({ __t: 'item', Mode: '-a----', LastWriteTime: nd.files.get(n).date, Length: nd.files.get(n).size, Name: n, FullName: nd.name.replace(/\\$/, '') + '\\' + n, __dir: nd.name })));
+  /* -Recurse : un tableau par dossier, un dossier illisible donne une erreur sans arrêter le parcours */
+  const rows = [], errLines = []; const walk = nd => { list(nd).filter(keep).forEach(x => rows.push(x)); if (P.recurse) [...nd.dirs].sort().forEach(n => { const c = W_.dirNode(ctx.W, ctx.d, nd.name.replace(/\\$/, '') + '\\' + n); if (!c) return; if (!(W_.localRights(ctx.W, ctx.d, c.name) & 1)) { errLines.push(...psError(ctx.name, 'L’accès au chemin d’accès « ' + c.name + ' » est refusé.', 'PermissionDenied: (' + c.name + ':String) [Get-ChildItem], UnauthorizedAccessException', 'DirUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand', ctx.text)); return; } walk(c); }); }; walk(node);
+  return { objs: rows, errLines, head: '    Répertoire : ' + node.name, table: ['Mode', 'LastWriteTime', 'Length', 'Name'], fmt: { LastWriteTime: v => E.frDate(v) + '   ' + E.frTime(v).slice(0, 5) } };
 });
 def('get-content', { p: ['path'], pos: ['path'], sw: [] }, (ctx, P) => { const path = W_.normPath(ctx.s.cwd, String(P.path || '')); const x = ctx.s.readFile(path); if (x.err === 'denied') return { err: psError(ctx.name, 'Accès au chemin d’accès « ' + path + ' » refusé.', 'PermissionDenied: (' + path + ':String) [Get-Content], UnauthorizedAccessException', 'GetContentReaderUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetContentCommand', ctx.text) }; if (x.err) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + path + ' », car il n’existe pas.', 'ObjectNotFound: (' + path + ':String) [Get-Content], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand', ctx.text) }; return { objs: x.text.replace(/\r\n$/, '').split(/\r?\n/) }; });
 def('set-location', { p: ['path'], pos: ['path'], sw: [] }, (ctx, P) => { const p = W_.normPath(ctx.s.cwd, String(P.path || '')); const node = W_.dirNode(ctx.W, ctx.d, p); if (!node) return { err: psError(ctx.name, 'Impossible de trouver le chemin d’accès « ' + p + ' », car il n’existe pas.', 'ObjectNotFound: (' + p + ':String) [Set-Location], ItemNotFoundException', 'PathNotFound,Microsoft.PowerShell.Commands.SetLocationCommand', ctx.text) }; ctx.s.cwd = node.name.length === 2 ? node.name + '\\' : node.name; return { objs: [] }; });
@@ -1052,8 +1057,12 @@ function render(res, fmt) {
   lines.forEach(x => out.push(typeof x === 'string' ? L(x) : x));
   return out;
 }
+const dirTitle = x => (/^[A-Za-z]:$/.test(x) ? x + '\\' : x);
 function defaultFmt(objs, res) {
   if (res.head && res.table) {
+    const dirs = [...new Set(objs.map(o => o && o.__dir).filter(Boolean))];   /* Get-ChildItem -Recurse : un titre et un tableau par dossier */
+    if (dirs.length > 1) return [].concat(...dirs.map(x => defaultFmt(objs.filter(o => o.__dir === x), Object.assign({}, res, { head: '    Répertoire : ' + dirTitle(x) }))));
+    if (dirs.length === 1) res = Object.assign({}, res, { head: '    Répertoire : ' + dirTitle(dirs[0]) });
     const cols = res.table; const f = res.fmt || {};
     const rows = objs.map(o => cols.map(c => (f[c] ? f[c](propOf(o, c)) : fmtVal(propOf(o, c)))));
     const w = cols.map((c, i) => Math.max(c.length, ...rows.map(r => String(r[i]).length)));

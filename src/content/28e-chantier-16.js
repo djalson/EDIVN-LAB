@@ -127,7 +127,7 @@ add({ id: 'wds_relais_remplace', base: 'ch16', track: SEC, level: 2, origin: 'cl
   hints: ['Quelle adresse a PC-01 ? D’où aurait-elle dû venir ?', 'Le serveur DHCP est dans un autre VLAN que les postes. Regarde ce que SW-T1 fait de leurs demandes, et ce qui a changé hier soir.', 'show running-config interface vlan 20 : il reste l’adresse de SRV-WDS, celle de SRV-DC1 a disparu. Il faut les deux.'],
   inject: [set(HELP, [IPW]), { do: 'release', dev: 'PC-01' }, { do: 'renew', dev: 'PC-01' }],
   probes: [{ t: 'lease', host: 'PC-01', net: '10.10.20.0/24' }, deploy], roots: [{ path: HELP, has: IPDC }, { path: HELP, has: IPW }], fix: [set(HELP, [IPDC, IPW]), { do: 'renew', dev: 'PC-01' }],
-  verify: ['ipconfig:PC-01:renew'], verifyText: 'Sur PC-01 : ipconfig /renew doit rendre une adresse en 10.10.20.x. Le déploiement de PC-NEUF doit marcher aussi.',
+  verify: ['ipconfig:PC-01:renew'], verifyText: 'Sur PC-01 : ipconfig /renew, dans une invite de commandes ouverte en administrateur, doit rendre une adresse en 10.10.20.x. Le déploiement de PC-NEUF doit marcher aussi.',
   traps: ['Remettre 10.10.10.10 en retirant 10.10.10.40 : PC-01 revient, le déploiement tombe. Il faut les deux.', 'Mettre une adresse fixe à PC-01 : le prochain poste qui rentre de congé, ou qui sort du carton, tombera dans la même panne.'],
   optimal: ['ipconfig /all sur PC-01 : 169.254.x.x', 'Vérifier l’étendue sur SRV-DC1 : saine', 'show running-config interface vlan 20 sur SW-T1', 'ip helper-address 10.10.10.10 en plus de 10.10.10.40', 'ipconfig /renew'] });
 
