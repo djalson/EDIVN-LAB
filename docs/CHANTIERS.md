@@ -219,3 +219,44 @@ Source SRV-DC1, collecteur SRV-FIC. Rien n'est modélisé tant que `dev.win.audi
 `origin` : `vécue` = incident écrit dans un compte rendu de TP ; `constat` = relevé dans un rapport d'audit, sans incident ; `classique` = piège documenté par Microsoft ou courant en production.
 
 Étapes ajoutées : `audit.gpo`, `audit.ev` (événement passé ; `live` = partira au prochain contact), `audit.member.del`, `audit.sub`, `audit.local`, `audit.age`. Sondes : `audit.pol`, `audit.gpcover`, `audit.gpval`, `audit.gpkeep`, `audit.keep`, `audit.reader`, `audit.collector`, `audit.contact`, `audit.sub`, `audit.flow`, `audit.acct`. Preuves : `fwd:<collecteur>:<id>` (événement réellement arrivé par le transfert et affiché), `auditpol:<machine>`, `evtlog:<machine>:Security`, `netacc:*`.
+
+## Chapitre 17 : incidents de sécurité
+
+Le joueur est **du côté de la défense** : détecter, contenir, corriger, prouver. Aucune commande d'attaque n'est jouable, et l'équipement de l'intrus n'est pas dessiné sur la carte : on le trouve par ses traces (table ARP, table MAC, baux, journaux).
+
+| Rôle | Fichier |
+|---|---|
+| Monde de référence, mise en place, 12 incidents | `src/content/28f-chantier-17.js` |
+| Chapitre, aide-mémoire | `src/content/31f-chapter-17.js`, `src/content/17d-cmdhelp-ch17.js` |
+| Moteur : DHCP snooping, inspection ARP | `src/engine/44-l2sec.js` |
+| Moteur : intrus, LLMNR, services par GPO, chiffrement, persistance (étapes et sondes `sec.*`) | `src/engine/79c-incidents.js` |
+| Commandes | `src/emu/37-ios-l2sec.js`, `src/emu/16-incidents-cmd.js`, `src/emu/25-incidents-lx.js`, `src/emu/17-curl.js`, `src/emu/40-ssh.js` (clé d'hôte changée, `ssh-keygen`) |
+| Tests | `tests/chantier-17.js`, `tests/ui/chantier-17.js` |
+
+Mise en place (`sec_mise_en_place`, niveau 3) : couper LLMNR sur les postes, désactiver le Spouleur du contrôleur de domaine, DHCP snooping et inspection ARP sur SW-T2, mot de passe réversible remplacé par « secret », SSH par clé sur SRV-WEB. Chaque incident part ensuite de ce monde protégé, sur lequel **une** protection manque ou a été défaite.
+
+| Incident | Niv. | Origine | Ce qu'il apprend |
+|---|---|---|---|
+| `sec_partage_e` | 1 | **vécue** | un partage posé « pour dépanner » publie tout le disque ; `net share` montre le dossier publié |
+| `sec_spouleur` | 2 | **vécue** | une bonne GPO liée à la mauvaise OU ne protège rien ; Spouleur et contrôleur de domaine |
+| `sec_type7` | 2 | classique | `password 7` se déchiffre, `secret` non ; un mot de passe publié se change |
+| `sec_ssh_expose` | 2 | classique | trois portes à refermer (redirection, UFW, mot de passe) et lire qui est vraiment entré |
+| `sec_snooping_casse` | 3 | classique | la protection mal réglée coupe le service : option 82 ou port non approuvé (2 variantes) |
+| `sec_dhcp_pirate` | 3 | classique | du bail au port du commutateur : `ipconfig /all`, `arp -a`, `show mac address-table` |
+| `sec_dmz_contournee` | 3 | **vécue** | une seconde carte évite le pare-feu ; suivre le chemin du retour |
+| `sec_utilman` | 3 | classique | un fichier système remplacé depuis une clé USB : empreinte, `sfc`, compte à supprimer |
+| `sec_llmnr` | 3 | classique | un nom mal tapé demandé aux voisins : isoler, corriger la GPO, changer le mot de passe |
+| `sec_arp` | 4 | **vécue** | interception : deux IP, une MAC ; une empreinte SSH ne s'accepte pas sans la lire |
+| `sec_rancon` | 4 | classique | trouver le poste et le compte, contenir **avant** de restaurer, ne pas éteindre |
+| `sec_web_persistance` | 4 | classique | ce qui revient a une cause : traiter la tâche planifiée avant le compte et la clé |
+
+Examen ouvert à 7 incidents validés sur 12.
+
+**L'ordre compte** : restaurer avant d'avoir isolé, ou changer un mot de passe pendant l'écoute, ne clôt pas le ticket (`sec.pwdsafe`, `sec.contained`). Les remèdes incomplets (supprimer seulement le compte, restaurer trop tôt, isoler sans changer le mot de passe) sont testés.
+
+Preuves : `snoopbind:<commutateur>`, `svc:<machine>:Spooler`, `ssh:<client>:<ip>`, `sfc:<poste>`, `filehash:<poste>`, `utilman:<poste>`, `noname:<poste>:<nom>` (le nom n'est plus trouvé), `connect:<poste>:<ip>:<port>` (page affichée après une alerte de certificat acceptée).
+
+**Écartés**, et pourquoi :
+- effacement du journal (1102) : déjà au chapitre 15 (`audit_effacement`) ;
+- pulvérisation de mots de passe : ses traces recouvrent celles du chapitre 15 ;
+- FTP en clair : aucun serveur FTP dans l'infrastructure du jeu.

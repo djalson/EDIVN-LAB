@@ -12,7 +12,8 @@ add('ps', 'Partages et sessions SMB', {
 add('ps', 'Fichiers', { 'Get-FileHash': ['Empreinte d’un fichier (SHA256 par défaut) : deux fichiers identiques ont la même', 'Get-FileHash C:\\Windows\\System32\\cmd.exe'] });
 add('ps', 'Comptes et groupes locaux', { 'Remove-LocalUser': ['Supprime un compte local', 'Remove-LocalUser'] });
 add('bash', 'Utilisateurs et sessions', {
-  'ssh-keygen': ['Empreinte d’une clé (-l -f fichier), oubli d’une clé d’hôte (-R hôte), recherche (-F hôte)', 'ssh-keygen -F 10.10.10.30'],
-  deluser: ['Supprime un compte, version Debian (--remove-home : avec son dossier personnel)', 'deluser']
+  'ssh-keygen': ['Empreinte d’une clé (-l -f fichier), oubli d’une clé d’hôte (-R hôte), recherche (-F hôte)', 'ssh-keygen -F 10.10.10.30']
 });
+add('bash', 'Comptes : créer et supprimer', { deluser: ['Supprime un compte, version Debian (--remove-home : avec son dossier personnel)', 'deluser'] });
+add('bash', 'Système, disques et journaux', { dpkg: ['Quel paquet a installé ce fichier (-S chemin) ; aucun paquet : le fichier a été posé à la main', 'dpkg -S /etc/crontab'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
