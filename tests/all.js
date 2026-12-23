@@ -52,7 +52,9 @@ t('Moteur', 'validate', ['tests/validate.js'], { expect: /double import refusé/
 t('Moteur', 'game', ['tests/game.js'], { expect: /OK/ });
 t('Moteur', 'chantier-12 (deux contrôleurs de domaine : réplication sens par sens, KCC, PDC, mise en place et 6 pannes jouées au terminal avec neutralisations)', ['tests/chantier-12.js'], { timeout: 300, expect: /, 0 échec/ });
 t('Moteur', 'chantier-13 (chapitre 13 pilote : isolation des tirages d’origine, campagne, quota / redircmp / délégation / PSO, mise en place et 4 pannes jouées au terminal avec neutralisations, runas)', ['tests/chantier-13.js'], { timeout: 300, expect: /, 0 échec/ });
+t('Moteur', 'chantier-14 (chapitre 14 : isolation, campagne, moteur LAPS / gMSA / robocopy, mise en place et 13 pannes jouées au terminal, contournements, chemin conseillé sans fausse manipulation)', ['tests/chantier-14.js'], { timeout: 180, expect: /✓ \d+\/\d+ contrôles du chapitre 14/ });
 t('Moteur', 'chantier-15 (chapitre 15 : isolation, campagne, stratégie d’audit gagnante, taille du journal, transfert d’événements ; mise en place et 9 pannes jouées au terminal avec contournements et neutralisations)', ['tests/chantier-15.js'], { timeout: 300, expect: /, 0 échec/ });
+t('Moteur', 'chantier-16 (déploiement WDS : codes PXE, relais, option 60, images, pilotes, jonction, mains libres ; mise en place et 11 pannes jouées au terminal avec neutralisations)', ['tests/chantier-16.js'], { timeout: 600, expect: /, 0 échec/ });
 t('Moteur', 'campaign (chapitres, périmètre, tirage, examen, déblocage, révision espacée ; campagne jouée en entier)', ['tests/campaign.js'], { timeout: 600, expect: /, 0 échec/ });
 t('Moteur', 'rewards (récompenses de niveau : piste, contrats en XP seulement, outils coupés en évaluation et en examen, second avis, cosmétiques, prestige)', ['tests/rewards.js'], { timeout: 120, expect: /, 0 échec/ });
 t('Moteur', 'report (fiche d’intervention : une fiche bien formée par panne, barème, plancher au seuil, mode guidé)', ['tests/report.js'], { timeout: 600, expect: /, 0 échec/ });
@@ -82,6 +84,7 @@ t('Réparation au terminal', 'sweep-coverage (neutralisation des balayages termi
 t('Réparation au terminal', 'audit-win-cli (commandes réelles Windows : émulées, signalées ou absentes à tort)', ['tests/audit-win-cli.js'], { expect: /0 absentes/ });
 t('Émulateurs', 'cmdhelp (aide-mémoire : index issu des registres réels, descriptions complètes, chaque exemple exécuté sans « commande introuvable »)', ['tests/cmdhelp.js'], { expect: /0 échec/ });
 t('Émulateurs', 'lx-groups (usermod / gpasswd / adduser, masque ACL de setfacl)', ['tests/lx-groups.js'], { expect: /0 échec/ });
+t('Émulateurs', 'lx-debian13 (commandes jouées sur un vrai Debian 13.8 : même sortie, mot pour mot)', ['tests/lx-debian13.js'], { timeout: 400, expect: /, 0 échec/ });
 t('Émulateurs', 'sql-cli (console MariaDB : comptes, GRANT, réparation de lx_db_access)', ['tests/sql-cli.js'], { expect: /0 échec/ });
 
 /* --- 3. Interface (Chromium / Playwright) --- */
@@ -112,7 +115,9 @@ t('Interface', 'entry (écran d’entrée 3D : absent en navigateur piloté / #l
 t('Interface', 'rewards-ui (piste, apparence, contrats, voyants de liaison, ping rapide, historique, second avis, paliers d’astreinte, prestige, #legacy)', ['tests/ui/rewards.js'], { timeout: 300, expect: /^OK récompenses$/m });
 t('Interface', 'chantier-12-ui (chapitre 12 : SRV-DC3 sur la carte de ses missions et nulle part ailleurs, promotion et journaux à l’écran, clôture)', ['tests/ui/chantier-12.js'], { timeout: 300, expect: /^OK chapitre 12/m });
 t('Interface', 'chantier-13-ui (chapitre 13 : parcours de sécurisation à part, mise en place, console runas depuis PC-ADM, clôture par le cahier de tests)', ['tests/ui/chantier-13.js'], { timeout: 300, expect: /^OK chapitre 13/m });
+t('Interface', 'chantier-14-ui (chapitre 14 : éditeur de stratégie, connexion « .\\Administrateur », Planificateur de tâches, Bloc-notes, onglet LAPS)', ['tests/ui/chantier-14.js'], { timeout: 300, expect: /^OK chapitre 14/m });
 t('Interface', 'chantier-15-ui (chapitre 15 : la mise en place entière à la souris, éditeur de GPO, abonnements, journal Événements transférés, clôture)', ['tests/ui/chantier-15.js'], { timeout: 300, expect: /^OK chapitre 15/m });
+t('Interface', 'chantier-16-ui (chapitre 16 : console WDS, WSIM et PC-NEUF, mise en place à la souris jusqu’au poste dans le domaine, pannes à l’écran)', ['tests/ui/chantier-16.js'], { timeout: 400, expect: /OK chapitre 16/ });
 t('Interface', 'campaign-ui (accueil à trois entrées, chantier, carte du périmètre, fiche d’intervention, examen, déblocage, #legacy)', ['tests/ui/campaign.js'], { timeout: 300, expect: /^OK campagne$/m });
 t('Interface', 'themes-debrief (accueil, 8 thèmes, animations du 100, débrief, liens de cours)', ['tests/ui/themes-debrief.js'], { timeout: 300, expect: /^OK$/m });
 t('Interface', 'scenario-import', ['tests/ui/scenario-import.js']);

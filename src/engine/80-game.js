@@ -240,6 +240,8 @@ Mission.prototype.act = function (e) {
     const before = this.prog; const after = this._progress();
     const gain = (after.probesOk - before.probesOk) + (after.rootsOk - before.rootsOk), loss = (before.probesOk - after.probesOk) + (before.rootsOk - after.rootsOk);
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
+    /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
+    if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
     this.prog = after; this.counters.change++; this.counters[cls]++;
     this.prevSem = cur;
   } else this.counters.diagnostic++;
@@ -292,6 +294,9 @@ Mission.prototype.close = function () {
   /* panne « silencieuse » (D-93) : la clôture sur un test qui réussit est refusée ; la panne dit POURQUOI (champ closeNote), sans nommer la cause ni la commande */
   const notes = this.parts.filter(p => p.rt && p.rt.status !== 'resolved' && p.closeNote).map(p => p.closeNote);
   this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close', note: notes.length ? notes.join(' ') : undefined });
+  /* chantier : la demande est une liste d'objectifs ; on dit lesquels restent, comme le ferait le responsable qui relit le travail */
+  const todo = this.parts.filter(p => p.kind === 'setup' && p.rt); const left = [].concat.apply([], todo.map(p => (p.rt.probes || []).filter(x => !x.ok && x.label && !x.hidden).map(x => x.label)));
+  if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
   const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
 };

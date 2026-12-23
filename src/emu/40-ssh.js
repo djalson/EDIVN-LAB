@@ -19,7 +19,7 @@ function fingerprint(devId, type) {
 }
 function keyTypeOf(dev) { return dev.kind === 'linux' ? 'ED25519' : 'RSA'; }
 
-const USAGE = ['usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]', '           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]', '           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]', '           [-J destination] [-L address] [-l login_name] [-m mac_spec]', '           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]', '           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]', '           destination [command [argument ...]]'];
+const USAGE = ['usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]', '           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]', '           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]', '           [-J destination] [-L address] [-l login_name] [-m mac_spec]', '           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]', '           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]', '           destination [command [argument ...]]', '       ssh [-Q query_option]'];
 
 function parseSsh(a) {
   const o = { port: 22, user: null, host: null, cmd: [], opts: {}, quiet: false, identity: null };
@@ -82,7 +82,7 @@ function openRemote(s, dev, user, host, cip, probe, cmd, flavor) {
 
 E.sshCommand = function (s, a, o, r, flavor) {
   const W = s.W; const opt = parseSsh(a);
-  if (opt.err) { o.l('ssh: ' + opt.err, 'e'); USAGE.forEach(t => o.l(t)); return 255; }
+  if (opt.err) { o.l(flavor === 'lx' ? opt.err.replace(/^O/, 'o') : 'ssh: ' + opt.err, 'e'); USAGE.forEach(t => o.l(t)); return 255; }
   if (!opt.host) { USAGE.forEach(t => o.l(t)); return 255; }
   const host = opt.host; const port = opt.port || 22;
   const user = opt.user || (flavor === 'win' ? String(s.user || 'user').replace(/^.*\\/, '') : s.user);

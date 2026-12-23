@@ -26,7 +26,7 @@ SIM.plan = function (W) {
   const add = (d, o) => rows.push(Object.assign({ dev: d.id, kind: d.kind, iface: '', ip: '', mask: '', cidr: '', gw: '', dns: [], suffix: '', mode: '', vlan: '', mac: '', note: '' }, o, { cidr: cidr(o.ip, o.mask) }));
   for (const id of Object.keys(W.dev)) {
     const d = W.dev[id]; devices.push(id);
-    if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'printer') {
+    if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'printer' || d.kind === 'bare') {
       for (const nm of Object.keys(d.ifaces || {})) {
         const f = d.ifaces[nm]; const l = f.dhcp ? f._lease : null; const v = portVlan(W, f.cable);
         add(d, { iface: nm, ip: f.dhcp ? (l ? l.ip : '') : f.ip, mask: f.dhcp ? (l ? l.mask : f.mask) : f.mask, gw: f.dhcp ? (l ? l.gw : '') : (f.gw || ''), dns: (f.dhcp ? (l ? l.dns : []) : f.dns) || [], suffix: f.suffix || (l && l.suffix) || '', mode: f.dhcp ? 'DHCP' : 'statique', vlan: v ? v.label : '', mac: f.mac || '',

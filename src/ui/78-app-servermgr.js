@@ -19,6 +19,7 @@ function roles(d) {
   if (s.DNS) out.push({ id: 'dns', name: 'DNS', svcs: ['DNS'], chan: ['DNS-Server'], tool: 'dns' });
   if (s.DHCPServer) out.push({ id: 'dhcp', name: 'DHCP', svcs: ['DHCPServer'], chan: ['DHCP-Server'], tool: 'dhcp' });
   if (s.W3SVC) out.push({ id: 'iis', name: 'IIS', svcs: ['W3SVC', 'WAS'].filter(x => s[x]), chan: ['Application'], tool: 'iis' });
+  if (s.WDSServer) out.push({ id: 'wds', name: 'Services de déploiement Windows', svcs: ['WDSServer'], chan: [], tool: 'wds' });
   out.push({ id: 'file', name: 'Services de fichiers et de stockage', svcs: ['LanmanServer'].filter(x => s[x]), chan: [], tool: 'compmgmt' });
   return out;
 }
@@ -28,8 +29,10 @@ function toolList(desk) {
   else if (s.DNS) t.push(['dns', 'DNS']);
   if (s.DHCPServer) t.push(['dhcp', 'DHCP']);
   if (s.NTDS || d.win.domain) t.push(['gpmc', 'Gestion de stratégie de groupe']);
+  if (s.WDSServer) t.push(['wds', 'Services de déploiement Windows']);
+  if (d.win.adk) t.push(['wsim', 'Assistant Gestion d’installation (WSIM)']);
   if (s.W3SVC) t.push(['iis', 'Gestionnaire des services Internet (IIS)']);
-  t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
+  t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['taskschd', 'Planificateur de tâches']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
   return t.filter(x => UI.apps[x[0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
 }
 
@@ -66,7 +69,7 @@ UI.app('servermgr', {
   title: 'Gestionnaire de serveur', icon: 'server', single: true,
   open: (desk) => {
     const d = desk.d, W = desk.W; let win, content = h('div.smmain'); let page = 'dash';
-    const nav = h('div.smnav'); const rl = roles(d);
+    const nav = h('div.smnav'); let rl = roles(d);
     const open = (id, arg) => desk.open(id, arg);
     const count = (r) => {
       const stopped = r.svcs.filter(k => d.win.svc[k] && d.win.svc[k].start !== 'disabled' && d.win.svc[k].state !== 'running' && d.win.svc[k].start !== 'manual').length;
@@ -80,11 +83,13 @@ UI.app('servermgr', {
         r.svcs.length ? h('div.smtr.lk', { on: { click: () => open('services') } }, h('span', 'Services'), h('b.smn' + (c.stopped ? '.bad' : ''), c.stopped || '')) : null);
     };
     const dash = () => {
-      const c = h('div'); c.append(h('div.smwelcome', h('div.smwt', 'BIENVENUE DANS GESTIONNAIRE DE SERVEUR'), h('div.smwb', h('div.smwq', h('b', 'DÉMARRAGE RAPIDE')), h('div.lnk', { on: { click: () => page = pick('local') } }, '1  Configurer ce serveur local'), h('div.lnk', { on: { click: () => unsim('Ajouter des rôles et des fonctionnalités') } }, '2  Ajouter des rôles et des fonctionnalités'), h('div.lnk', { on: { click: () => unsim('Ajouter d’autres serveurs à gérer') } }, '3  Ajouter d’autres serveurs à gérer'))));
+      const c = h('div'); c.append(h('div.smwelcome', h('div.smwt', 'BIENVENUE DANS GESTIONNAIRE DE SERVEUR'), h('div.smwb', h('div.smwq', h('b', 'DÉMARRAGE RAPIDE')), h('div.lnk', { on: { click: () => page = pick('local') } }, '1  Configurer ce serveur local'), h('div.lnk', { on: { click: () => addRoles() } }, '2  Ajouter des rôles et des fonctionnalités'), h('div.lnk', { on: { click: () => unsim('Ajouter d’autres serveurs à gérer') } }, '3  Ajouter d’autres serveurs à gérer'))));
       c.append(h('div.smsec', h('div.smsh', 'RÔLES ET GROUPES DE SERVEURS'), h('div.smsub', 'Rôles : ' + rl.length + ' | Groupes de serveurs : 1 | Serveurs : 1')), h('div.smtiles', h('div.smtile', h('div.smth', h('b', 'Serveur local'), h('span.muted', ' 1')), h('div.smtr', h('span', 'Facilité de gestion'), h('i.smok', '✔')), h('div.smtr.lk', { on: { click: () => open('eventvwr') } }, h('span', 'Événements'), h('b.smn', '')), h('div.smtr.lk', { on: { click: () => open('services') } }, h('span', 'Services'), h('b.smn', ''))), rl.map(tile)));
       return c;
     };
-    const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : l’assistant n’est pas simulé dans cette version. Les rôles de ce serveur sont déjà installés.' });
+    /* l'assistant n'installe que ce que le simulateur sait faire vivre (WDS, chapitre 16) ; ailleurs, il reste annoncé comme non simulé */
+    const addRoles = () => { if (d.win.volumes && UI.addRoles) UI.addRoles(desk, win, () => { rl = roles(d); pick(page); }); else unsim('Ajouter des rôles et des fonctionnalités'); };
+    const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : cet assistant n’est pas géré par le simulateur.' + (/rôles/.test(what) ? ' Pour ajouter un rôle, passe par PowerShell en administrateur : Get-WindowsFeature, puis Install-WindowsFeature.' : '') });
     const local = () => {
       const net = d.ifaces && d.ifaces.Ethernet0; const cfg = net ? N.effCfg(d, 'Ethernet0') : null;
       const rdpOn = !!(d.win.rdp && d.win.rdp.enabled);
@@ -99,7 +104,7 @@ UI.app('servermgr', {
     const pick = (p) => { page = p; UI.clear(content); content.append(h('div.smhead', h('b', 'Gestionnaire de serveur'), h('span.muted', ' › ' + (p === 'dash' ? 'Tableau de bord' : 'Serveur local'))), p === 'dash' ? dash() : local()); drawNav(); return p; };
     const drawNav = () => { UI.clear(nav); [['dash', 'Tableau de bord', 'home'], ['local', 'Serveur local', 'server']].forEach(([id, l, ic]) => nav.append(h('div.smni' + (page === id ? '.on' : ''), { on: { click: () => pick(id) } }, UI.icon(ic, 16), l))); rl.forEach(r => nav.append(h('div.smni.sub', { on: { click: () => open(r.tool) } }, r.name))); };
     const menu = [
-      { label: 'Gérer', items: [{ label: 'Ajouter des rôles et des fonctionnalités', fn: () => unsim('Ajouter des rôles et des fonctionnalités') }, { label: 'Supprimer des rôles et des fonctionnalités', fn: () => unsim('Supprimer des rôles et des fonctionnalités') }] },
+      { label: 'Gérer', items: [{ label: 'Ajouter des rôles et des fonctionnalités', fn: () => addRoles() }, { label: 'Supprimer des rôles et des fonctionnalités', fn: () => unsim('Supprimer des rôles et des fonctionnalités') }] },
       { label: 'Outils', items: () => toolList(desk).map(([id, l]) => ({ label: l, fn: () => open(id) })) },
       { label: 'Afficher', items: [{ label: 'Actualiser', fn: () => pick(page) }] },
       { label: 'Aide', items: [{ label: 'À propos', fn: () => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: 'Reproduction fonctionnelle, sans logo ni code d’origine.' }) }] }];
@@ -115,10 +120,8 @@ function lusr(desk, owner) {
   const d = desk.d; const W = desk.W;
   if (d.win.svc && d.win.svc.NTDS) { desk.msg({ title: 'Utilisateurs et groupes locaux', icon: 'warning', text: 'Cet outil peut affecter la sécurité de votre ordinateur. L’outil Utilisateurs et groupes locaux n’est pas disponible sur un contrôleur de domaine. Utilisez Utilisateurs et ordinateurs Active Directory.' }); return null; }
   d.win.localUsers = d.win.localUsers || []; let api, lv, mode = 'users';
-  const rdp = () => (d.win.rdp = d.win.rdp || { enabled: false, users: [] });
-  const admins = () => d.win.localUsers.filter(u => u.admin).map(u => u.name).concat(d.win.domain ? ['TOULOUSE\\Admins du domaine'].filter(() => false) : []);
   const userRows = () => d.win.localUsers.map(u => ({ id: u.name, name: u.name, full: u.fullName || '', desc: u.name === 'Administrateur' ? 'Compte d’utilisateur d’administration' : '', st: u.enabled === false ? 'désactivé' : '' }));
-  const groupRows = () => [{ id: 'Administrateurs', name: 'Administrateurs', desc: 'Les membres du groupe Administrateurs disposent d’un accès complet et illimité à l’ordinateur et au domaine' }, { id: 'Utilisateurs', name: 'Utilisateurs', desc: 'Les utilisateurs ne peuvent pas effectuer de modifications accidentelles ou intentionnelles à l’échelle du système' }, { id: 'Utilisateurs du Bureau à distance', name: 'Utilisateurs du Bureau à distance', desc: 'Les membres de ce groupe disposent des autorisations nécessaires pour se connecter à distance' }];
+  const groupRows = () => [{ id: 'Administrateurs', name: 'Administrateurs', desc: 'Les membres du groupe Administrateurs disposent d’un accès complet et illimité à l’ordinateur et au domaine' }, { id: 'Opérateurs de sauvegarde', name: 'Opérateurs de sauvegarde', desc: 'Les opérateurs de sauvegarde peuvent outrepasser les restrictions de sécurité dans le seul but de sauvegarder ou restaurer des fichiers' }, { id: 'Utilisateurs', name: 'Utilisateurs', desc: 'Les utilisateurs ne peuvent pas effectuer de modifications accidentelles ou intentionnelles à l’échelle du système' }, { id: 'Utilisateurs du Bureau à distance', name: 'Utilisateurs du Bureau à distance', desc: 'Les membres de ce groupe disposent des autorisations nécessaires pour se connecter à distance' }];
   const draw = () => {
     const rows = mode === 'users' ? userRows() : groupRows();
     lv = UI.w.listView({ columns: mode === 'users' ? [{ key: 'name', label: 'Nom', w: 190, icon: () => 'user' }, { key: 'full', label: 'Nom complet', w: 190 }, { key: 'desc', label: 'Description', w: 300 }] : [{ key: 'name', label: 'Nom', w: 230, icon: () => 'users' }, { key: 'desc', label: 'Description', w: 480 }], rows, key: r => r.id, onOpen: r => props(r), onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, mode === 'users' ? [{ label: 'Définir le mot de passe…', fn: () => setPwd(r) }, '-', { label: 'Propriétés', def: true, fn: () => props(r) }] : [{ label: 'Propriétés', def: true, fn: () => props(r) }]) });
@@ -132,10 +135,18 @@ function lusr(desk, owner) {
       const ap = () => { u.enabled = !dis; u.admin = admin; desk.env.advance(1); desk.change('Utilisateurs et groupes locaux : compte ' + u.name + (dis ? ' désactivé' : ' activé') + (admin ? ', administrateur' : ''), { dev: desk.devId }); draw(); };
       const pw = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + u.name, icon: 'user', w: 400, h: 340, tabs: [{ label: 'Général', content: h('div.pad', h('b', u.name), h('div', { style: { margin: '10px 0' } }, c1), c2) }], onOk: ap, onApply: ap });
     } else {
-      const rd = rdp(); const lines = r.id === 'Administrateurs' ? d.win.localUsers.filter(u => u.admin).map(u => d.name.toUpperCase() + '\\' + u.name) : r.id === 'Utilisateurs' ? ['NT AUTHORITY\\Utilisateurs authentifiés', 'NT AUTHORITY\\INTERACTIF'].concat(d.win.localUsers.filter(u => !u.admin).map(u => d.name.toUpperCase() + '\\' + u.name)) : (rd.users || []).slice();
-      const ta = h('textarea', { spellcheck: false, style: { width: '100%', height: '170px' }, readOnly: r.id !== 'Utilisateurs du Bureau à distance' }); ta.value = lines.join('\n');
-      const ap = () => { if (r.id === 'Utilisateurs du Bureau à distance') { rd.users = ta.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); desk.env.advance(1); desk.change('Utilisateurs et groupes locaux : membres du groupe Utilisateurs du Bureau à distance modifiés', { dev: desk.devId }); draw(); } };
-      UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'users', w: 420, h: 360, tabs: [{ label: 'Général', content: h('div.pad', h('div', { style: { marginBottom: '6px' } }, 'Membres :'), ta, r.id === 'Utilisateurs du Bureau à distance' ? h('div.muted', { style: { marginTop: '4px' } }, 'Un compte par ligne (DOMAINE\\compte).') : h('div.muted', { style: { marginTop: '4px' } }, 'Liste en lecture seule dans cette version ; modifiez le compte lui-même.')) }], onOk: ap, onApply: ap });
+      /* même liste de membres que « net localgroup » et Get-LocalGroupMember ; rien n'est écrit avant OK ou Appliquer */
+      const LG = W_.localGroups, ctx = { d, W, env: desk.env }; const full = m => (m.indexOf('\\') < 0 ? d.name.toUpperCase() + '\\' + m : m); let cur = LG.members(W, d, r.id).filter((x, i, l) => l.indexOf(x) === i), sel = -1;
+      const box = h('div.cmplist', { style: { height: '170px' } }); const paint = () => { UI.clear(box); cur.forEach((m, i) => box.append(h('div.cmpi' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; paint(); } } }, UI.icon('user', 16), h('span', full(m))))); }; paint();
+      const add = () => UI.prompt(desk, win, { title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', label: 'Entrez les noms des objets à sélectionner :', w: 500, h: 200, onOk: v => { const m = LG.find(W, d, String(v || '').trim()) || LG.find(W, d, String(v || '').trim() + '$'); if (!m) return 'Aucun objet de ce nom n’a été trouvé. Vérifiez le nom, puis réessayez.'; if (cur.some(x => x.toLowerCase() === m.toLowerCase())) return 'Cet objet est déjà membre du groupe.'; cur = cur.concat([m]); paint(); ps.markDirty(); } });
+      const rem = () => { if (sel < 0) return; cur = cur.filter((x, i) => i !== sel); sel = -1; paint(); ps.markDirty(); };
+      const ap = () => {
+        const was = LG.members(W, d, r.id); const plus = cur.filter(m => was.indexOf(m) < 0), minus = was.filter(m => cur.indexOf(m) < 0); if (!plus.length && !minus.length) return true;
+        plus.forEach(m => LG.add(ctx, r.id, m)); const kept = minus.filter(m => !LG.del(ctx, r.id, m)); desk.env.advance(1);
+        if (kept.length) desk.msg({ title: 'Utilisateurs et groupes locaux', icon: 'warning', owner: win, text: 'Non géré par le simulateur : retirer un membre d’origine (' + kept.map(full).join(', ') + ').' });
+        desk.change('Utilisateurs et groupes locaux : ' + r.name + (plus.length ? ', ajout de ' + plus.map(full).join(', ') : '') + (minus.length > kept.length ? ', retrait de ' + minus.filter(m => kept.indexOf(m) < 0).map(full).join(', ') : ''), { dev: desk.devId }); draw(); return true;
+      };
+      const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'users', w: 440, h: 380, tabs: [{ label: 'Général', content: h('div.pad', h('div', { style: { marginBottom: '8px' } }, r.desc), h('div', { style: { marginBottom: '6px' } }, 'Membres :'), box, h('div', { style: { display: 'flex', gap: '6px', marginTop: '8px' } }, UI.w.btn('Ajouter…', add), UI.w.btn('Supprimer', rem))) }], onOk: ap, onApply: ap });
     }
   };
   const win = UI.w.mmc({ wm: desk.wm, title: 'Utilisateurs et groupes locaux', icon: 'users', w: 860, h: 480, roots: [{ key: 'root', label: 'Utilisateurs et groupes locaux (local)', icon: 'users', expanded: true, children: [{ key: 'users', label: 'Utilisateurs', icon: 'folder' }, { key: 'groups', label: 'Groupes', icon: 'folder' }] }],

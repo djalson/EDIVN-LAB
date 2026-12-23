@@ -22,7 +22,7 @@ function entryModule() {
   const av = man.avatar || {}, looks = man.looks;
   const need = ['bg', 'desk', 'avatar_body', 'avatar_head', 'fg'].filter(id => !(man.layers || []).some(l => l.id === id));
   if (!man.frame || !Array.isArray(man.layers) || need.length) fail('manifest.json incomplet : calques manquants (' + (need.join(', ') || 'frame/layers') + ').');
-  if (!av.head || !av.head.pivot || !av.arm || !Array.isArray(av.arm.frames) || av.arm.frames.length !== 4 || !av.breathe || !av.breathe.pivot) fail('manifest.json incomplet : avatar.head / avatar.arm (4 poses) / avatar.breathe.');
+  if (!av.head || !av.head.pivot || !av.arm || !Array.isArray(av.arm.frames) || !av.arm.frames.length || !av.breathe || !av.breathe.pivot) fail('manifest.json incomplet : avatar.head / avatar.arm (au moins une pose) / avatar.breathe.');
   if (!Array.isArray(man.screens) || !['main', 'side'].every(id => man.screens.some(s => s.id === id && quad(s.quad)))) fail('manifest.json incomplet : écrans main et side avec leur quadrilatère.');
   if (!man.crops || !box(man.crops.mobile) || !box(man.crops.banner)) fail('manifest.json incomplet : crops.mobile et crops.banner.');
   const isAvatar = f => /^avatar_(body|head|arm_\d)\.webp$/.test(String(f));
@@ -41,8 +41,10 @@ function entryModule() {
     const d = looks.default || {}; for (const k of ['hoodie', 'skin', 'hair']) if (ids(k).indexOf(d[k]) < 0) fail('manifest.json : looks.default.' + k + ' ne désigne aucun élément de looks.' + k + '.');
     const ab = man.av_boxes || {}; if (!box(ab.body) || !box(ab.head) || !box(ab.arm)) fail('manifest.json : av_boxes.body, .head et .arm (x, y, w, h) requis avec looks.');
     avs = {}; const names = [];
-    ids('hoodie').forEach(h => { names.push('body_' + h); ids('skin').forEach(s => { for (let i = 0; i < 4; i++) names.push('arm_' + h + '_' + s + '_' + i); }); });
-    ids('hair').forEach(c => ids('skin').forEach(s => names.push('head_' + c + '_' + s)));
+    ids('hoodie').forEach(h => { names.push('body_' + h); ids('skin').forEach(s => { for (let i = 0; i < av.arm.frames.length; i++) names.push('arm_' + h + '_' + s + '_' + i); }); });
+    /* looks.hair_layer : coiffures livrées en calque séparé (cheveux_<coiffure>-<couleur>), posé sur la tête rasée du teint choisi */
+    const lay = Array.isArray(looks.hair_layer) ? looks.hair_layer : []; if (lay.length && (!box(ab.cheveux) || ids('hair').indexOf('rase') < 0)) fail('manifest.json : looks.hair_layer demande av_boxes.cheveux et la coiffure « rase ».');
+    ids('hair').forEach(c => { if (lay.indexOf(c.split('-')[0]) >= 0) names.push('cheveux_' + c); else ids('skin').forEach(s => names.push('head_' + c + '_' + s)); });
     /* robe du chat (optionnelle) : looks.cat [{id,label,hex}], looks.default.cat, av_boxes.cat ; un calque `av/cat_<robe>.webp` par robe */
     if (looks.cat !== undefined) {
       if (!ids('cat').length || ids('cat').some(x => typeof x !== 'string' || !/^[a-z0-9-]+$/.test(x))) fail('manifest.json : looks.cat invalide.');

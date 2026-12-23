@@ -200,8 +200,8 @@ S['ad.sync'] = (W, s) => { R.syncAll(W, s.domain || 'toulouse.local'); W.touch('
 /* fin d'une construction : tout est répliqué, et rien de ce qui précède ne compte comme « reçu » par le test croisé */
 S['ad.settle'] = (W, s) => { R.syncAll(W, s.domain || 'toulouse.local'); AD.dcs(W, s.domain || 'toulouse.local').forEach(d => Object.keys(COLL).forEach(k => (d.win.ad[k] || []).forEach(o => { delete o._via; }))); W.touch('adsync'); };
 /* âge du dernier succès d'une liaison (la panne dure depuis plusieurs heures) */
-S['ad.lastok'] = (W, s) => { R.st(W.d(s.dst), s.src).lastOk = W.clock.elapsed - s.ago; };
-S['ad.audit'] = (W, s) => { R.audit(W, W.d(s.dev), s.id, s.who, s.target, s.ageSec); };
+S['ad.lastok'] = (W, s) => { R.st(W.d(s.dst), s.src).lastOk = W.clock.elapsed - (s.at ? W.ageAt(s.at, s.ago) : s.ago); };
+S['ad.audit'] = (W, s) => { R.audit(W, W.d(s.dev), s.id, s.who, s.target, s.at ? W.ageAt(s.at, s.ageSec) : s.ageSec); };
 S.observe = (W, s) => { W.observe(s.key, true); };
 /* la copie de p.dst reçoit-elle les changements de p.src ? */
 P.adrepl = (W, p) => {

@@ -17,6 +17,8 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - Cisco IOS : sous-ensemble de commandes (celles du référentiel) ; modèles de matériel (« Catalyst 2960-24TT » etc.)
   descriptifs, sorties `show` calculées depuis l'état mais textes exacts marqués « à vérifier ».
 - Linux : Debian 13 émulé (bash, systemd, apt, ssh, ufw, bind9, apache2, nginx, mariadb, cron, ACL, journalctl) ;
+  - bash : tableaux, `select`, `trap`, `shopt` et coprocessus ne sont pas interprétés (« non gérée ») ;
+  - apt : la taille des téléchargements et les dépendances tirées par un paquet ne sont pas montrées ; la version n'est donnée que si elle a été relevée ;
   `traceroute` limité, quelques journaux de fond absents.
 - Services Windows : seuls les services **modélisés** apparaissent dans `services.msc` (pas la centaine réelle).
 - Bureau à distance (mstsc) : une session par poste ; la reprise de session est simplifiée. Les pannes RDP ne sont pas
@@ -215,8 +217,22 @@ Limites connues :
 - **Seule la délégation « créer des ordinateurs » est modélisée** : `dsacls … /G DOMAINE\groupe:CC;computer`. Les autres droits (`GA`, `CC;user`, réinitialisation de mot de passe…) répondent « non modélisé ». La sortie de `dsacls` est simplifiée (une seule ACE, pas d'ACE héritées).
 - **Jonction réelle non émulée** : `Add-Computer` et l'assistant graphique ne sont pas joués ; `New-ADComputer` depuis une console `runas` sert de preuve du droit.
 - **`runas`** n'ouvre que cmd et PowerShell. `Remove-AD*` (dont `Remove-ADFineGrainedPasswordPolicy`) s'exécute sans invite de confirmation. `Get-ADDomain` n'affiche qu'un sous-ensemble des propriétés. Les autres cmdlets RSAT non listées dans `docs/CHANTIERS.md` ne sont pas émulées (« n'est pas reconnu »).
-- **Limite générale du PowerShell émulé (antérieure à ce chapitre)** : les expressions entre parenthèses suivies d'une propriété, comme `(Get-ADUser x).Name`, ne sont pas évaluées ; utiliser `| Select-Object -ExpandProperty Name`.
 - **Quatre pannes sur les huit du plan** ; AdminSDHolder, la délégation donnée à un utilisateur parti et le ticket « rien à corriger » ne sont pas écrits (voir `docs/CHANTIERS.md`).
+
+## Parcours Sécurisation — chapitre 14, secrets et comptes de service
+
+**Relevé sur les captures des TP de l'auteur** : journal de robocopy, `Register-ScheduledTask` et `Get-ScheduledTaskInfo`, `icacls` (lignes et bilan), lecture d'un mot de passe LAPS, ordre des lignes de `gpupdate`. Le reste vient de la documentation Microsoft ou est reconstitué, et figure dans `docs/A-VERIFIER.md` (clés `laps-*`, `gmsa-*`, `gpo-ps`, `wtask-*`, `robocopy-grave`, `localgroup-errors`, `aduc-laps`, `gpo-editor-laps`).
+
+- **LAPS non modélisé** : historique des mots de passe (`-IncludeHistory`), actions après authentification, mot de passe DSRM des contrôleurs, sauvegarde dans Microsoft Entra ID, `Get-LapsDiagnostics`. Ces demandes répondent « non géré ».
+- **Version de Windows** : Windows LAPS n'existe que sur un système à jour d'avril 2023. Dans le monde de base, les postes ont une version antérieure ; le chapitre 14 les met à jour. Avant cela, les commandes LAPS n'y sont pas reconnues, comme en vrai.
+- **Déchiffrement** : un Admin du domaine n'est pas déchiffreur quand la GPO désigne un autre groupe. C'est le comportement documenté de Windows LAPS.
+- **`Set-GPRegistryValue`** ne comprend que les clés de Windows LAPS et de l'ancien LAPS. Les autres réglages se font dans la console de stratégie de groupe.
+- **Tâches planifiées** : seuls le déclencheur quotidien et l'action `powershell.exe -File script.ps1` sont exécutés. Une tâche avec gMSA se crée en PowerShell ; la fenêtre du Planificateur permet de lire, lancer, modifier, désactiver et supprimer, pas de créer. `schtasks` répond « non gérée ».
+- **Scripts `.ps1`** : le simulateur lit vraiment le fichier, mais ne comprend que les instructions du script de sauvegarde (variables, `New-Item`, `robocopy`, `if ($LASTEXITCODE …)`, `exit`). Toute autre ligne est signalée, avec son numéro, et le script n'est pas exécuté.
+- **robocopy** : une erreur grave (code 16) est expliquée en français par le simulateur ; le vrai texte « ERREUR n (0x…) » n'est pas reproduit.
+- **`icacls`** : droits `F`, `M`, `RX`, `R`, `W` et héritage `(OI)(CI)`, `(IO)`. Les noms sont ceux d'un Windows français : « Administrators » ou « Everyone » sont refusés, comme sur le vrai système ; les SID (`*S-1-5-32-544`) sont acceptés.
+- **Clé KDS** : le délai de 10 heures est appliqué ; antidater la clé n'est juste qu'avec un seul contrôleur de domaine.
+- **Journal LAPS** : lisible ici depuis n'importe quelle console du poste. Les droits réels sur `Microsoft-Windows-LAPS/Operational` n'ont pas été vérifiés.
 
 ## Téléphone, tactile et clavier
 
@@ -233,3 +249,14 @@ Limites connues :
 - **Sorties à confirmer par capture** : mise en page de `wecutil gs` et `gr`, messages d'erreur de `wevtutil` et `wecutil`, textes des 102 et 105, corps de l'événement 111 (laissé vide). Clés `audit-*` de `docs/A-VERIFIER.md`.
 - **PowerShell** : `Set-NetFirewallRule` ne gère que `-Enabled` ; les autres réglages d'une règle répondent « non gérée ».
 - **Signature LDAP** (relevée dans le même rapport d'audit) : non livrée, il faudrait modéliser les liaisons LDAP des clients.
+
+## Parcours Sécurisation — chapitre 16, déployer les postes (WDS)
+- **Textes relevés et textes reconstitués.** Vérifiés à la source : les messages PXE-E12, E16 et E18 (code d'EDK2, micrologiciel UEFI de référence ; celui d'un constructeur peut différer), le message du `boot.wim` de Windows 11 (Microsoft Learn), le nom et l'effet de `AllowHandsFreeFunctionality`, les variables des fichiers de réponses. Reconstitués, et marqués dans `docs/A-VERIFIER.md` : la sortie française de `wdsutil` et des applets WDS, les libellés de la console WDS et de WSIM, les écrans de Windows PE, la mise en forme de `NetSetup.LOG`. Priorité de capture : `wdsutil /Get-Server /Show:Config`, un `NetSetup.LOG` en échec, l'écran de choix d'image, sur un serveur français.
+- **Microsoft abandonne WDS** : le rôle est déprécié (KB5129631, septembre 2026) et l'installation « mains libres » est bloquée par défaut depuis avril 2026 (CVE-2026-0386). Le chapitre l'enseigne comme un service encore présent en entreprise, à durcir, pas comme un choix d'avenir. Windows 11 ne se déploie pas avec le `boot.wim` de son ISO.
+- **`wdsutil`** gère `/Initialize-Server`, `/Uninitialize-Server`, `/Get-Server`, `/Set-Server`, `/Start-Server`, `/Stop-Server`, `/Add-Image`, `/Set-Image`. Le reste répond « non géré » : multidiffusion, images de capture et de découverte, appareils en attente d'approbation, groupes et filtres de pilotes, serveur autonome.
+- **La console WDS** couvre les mêmes gestes ; les autres menus n'apparaissent pas. **WSIM** ne fait qu'ouvrir une image et créer son catalogue : un fichier de réponses ne s'y édite pas, il se rattache ou se corrige dans le Bloc-notes.
+- **L'assistant « Ajouter des rôles »** du Gestionnaire de serveur n'installe que le rôle WDS, sur un serveur qui a un second volume.
+- **Installation de Windows résumée** : quelques secondes, un seul disque, pas de partitionnement, écrans de premier démarrage résumés à « passés automatiquement » ou « à remplir à la main ». Une fois installé, PC-NEUF montre son écran de connexion mais n'ouvre pas de session ; il reste Maj+F10. (En vrai, Maj+F10 ne s'ouvre que pendant l'installation et les écrans de premier démarrage.)
+- **Le technicien devient administrateur local** du poste qu'il installe : c'est ce que fait l'exemple de Microsoft repris par le modèle (`DomainAccounts`). Correct pour l'exercice, à remplacer par LAPS dans une vraie infrastructure.
+- **Le pilote de `wds_pilote`** (carte Realtek 2,5 Gbit/s) sert d'exemple : son absence du `boot.wim` de Windows 10 22H2 n'a pas été relevée sur une vraie image, et des administrateurs signalent un refus d'import de pilotes Realtek par WDS sur Windows Server 2022 (erreur 0xC10408A6), non simulé. La méthode (Maj+F10, `.inf`, bonne architecture, ajout à l'image de démarrage) est celle de Microsoft.
+- **Le poste est en UEFI**, sans Secure Boot modélisé. Le démarrage BIOS (génération 1 sous Hyper-V) n'existe pas.

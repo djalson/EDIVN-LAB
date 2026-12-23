@@ -20,6 +20,7 @@ SIM.sched.advance = function (W, sec) {
   W.tick(sec);
   const now = W.clock.elapsed;
   let changed = false;
+  if (SIM.wtask) SIM.wtask.tick(W, before);                    // tâches planifiées Windows dont l'heure est passée (chapitre 14)
   for (const id of Object.keys(W.dev)) {
     const d = W.dev[id];
     if (d.kind !== 'win' && d.kind !== 'linux') continue;
@@ -43,6 +44,7 @@ SIM.sched.advance = function (W, sec) {
     /* actualisation périodique des stratégies de groupe (toutes les 90 min simulées) */
     for (const id of Object.keys(W.dev)) { const d = W.dev[id]; if (d.kind !== 'win' || !d.win.domain || !d._rt.gp || !d._rt.gp.computer) continue; if (now - d._rt.gp.computer.at >= 5400) SIM.ad.applyGP(W, id, d._rt.session && d._rt.session.user, { logon: false }); }
   }
+  if (SIM.laps) SIM.laps.tick(W);                              // cycle horaire du client Windows LAPS
   W.touch('tick');
   return changed;
 };

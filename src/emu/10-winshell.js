@@ -14,8 +14,8 @@ U.av('win-fr-syntax-errors', 'Messages d’erreur cmd.exe en français : « n’
 
 /* ------------------------------------------------------------------ utilitaires hôte */
 const lc = s => String(s).toLowerCase();
-const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk',
-  'winver', 'where', 'tree', 'attrib', 'reg', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
+const REAL_CMD_UNSUPPORTED = {}; ['nbtstat', 'schtasks', 'taskkill', 'query', 'driverquery', 'certutil', 'ftp', 'diskpart', 'fsutil', 'cipher', 'wmic', 'sfc', 'chkdsk', 'dism',
+  'winver', 'where', 'tree', 'attrib', 'quser', 'takeown', 'cacls', 'secedit', 'openfiles', 'assoc', 'ftype', 'fc', 'comp', 'xcopy', 'robocopy', 'subst', 'label', 'vol', 'path', 'mode', 'msg', 'msconfig', 'dxdiag', 'powercfg', 'bcdedit', 'ren', 'rename', 'move', 'rd', 'rmdir', 'sort', 'clip', 'choice', 'forfiles', 'start', 'rsop', 'secpol'].forEach(c => { REAL_CMD_UNSUPPORTED[c] = 1; });
 E.REAL_CMD_UNSUPPORTED = REAL_CMD_UNSUPPORTED;
 W_.fqdn = d => (d.win && d.win.domain ? d.name.toLowerCase() + '.' + d.win.domain.toLowerCase() : d.name);
 W_.sessionUser = d => (d._rt.session && d._rt.session.user) || d.user || null;
@@ -105,9 +105,11 @@ W_.tree = function (W, d) {
   dir('C:\\Windows\\System32\\drivers\\etc').files.set('hosts', { size: W_.hostsText(d).length, date: new Date(W.clock.base - 86400000 * 30) });
   const nt = d.win.ntfs || {}; Object.keys(nt).forEach(ensure);
   const files = d.win.files || {}; Object.keys(files).forEach(p => { ensure(p); files[p].forEach(f => dir(p).files.set(f, { size: 12288 + U.hash8(p + f).charCodeAt(0) * 211, date: new Date(W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40)) })); });
-  const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), { size: mem[fp].length, date: W.now() }); });
+  const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), Object.assign({ size: mem[fp].length, date: W.now() }, W_.fileMeta(d, fp))); });
   return T;
 };
+/* date et taille connues d'un fichier ou d'un dossier écrit en cours de partie (tâche de sauvegarde, New-Item) */
+W_.fileMeta = (d, p) => { const m = (d._rt.fileMeta || {})[lc(p)]; const o = {}; if (m && m.t) o.date = new Date(m.t); if (m && m.size !== undefined) o.size = m.size; return o; };
 W_.getTree = function (W, d) { const key = W.ver + ':' + (d._rt.userFilesVer || 0); if (d._rt._tree && d._rt._treeKey === key) return d._rt._tree; d._rt._tree = W_.tree(W, d); d._rt._treeKey = key; return d._rt._tree; };
 W_.dirNode = (W, d, p) => W_.getTree(W, d)[lc(p.replace(/\\$/, '') || p)] || null;
 
@@ -334,6 +336,8 @@ WinShell.prototype.runOne = function (text, input) {
     try { r = fn(this, args.slice(1), out, res, text); } catch (e) { out.e('Erreur interne de l’émulateur : ' + e.message); res.ok = false; if (typeof console !== 'undefined' && this.env.hooks.debug) console.error(e); }
     if (r && typeof r === 'object') Object.assign(res, r);
     res.out = (res.out || []).concat(out.lines);
+    /* programme appelé depuis PowerShell (ping, repadmin…) : la vraie console ne met en rouge que les erreurs de PowerShell lui-même */
+    if (this.mode === 'ps') res.out.forEach(l => { if (l && l.k === 'e') l.n = true; });
     return res;
   }
   /* exécutables / consoles MMC → application graphique */
@@ -360,7 +364,7 @@ WinShell.prototype.runOne = function (text, input) {
 
 /* applications graphiques lançables depuis la ligne de commande */
 W_.apps = {
-  notepad: 'notepad', mstsc: 'mstsc', explorer: 'explorer', services: 'services', eventvwr: 'eventvwr', dsa: 'aduc', dhcpmgmt: 'dhcp', dnsmgmt: 'dns', gpmc: 'gpmc', wf: 'wf', inetmgr: 'iis', ncpa: 'ncpa', inetcpl: 'inetcpl',
+  notepad: 'notepad', mstsc: 'mstsc', explorer: 'explorer', services: 'services', eventvwr: 'eventvwr', taskschd: 'taskschd', dsa: 'aduc', dhcpmgmt: 'dhcp', dnsmgmt: 'dns', gpmc: 'gpmc', wf: 'wf', inetmgr: 'iis', ncpa: 'ncpa', inetcpl: 'inetcpl',
   compmgmt: 'compmgmt', lusrmgr: 'lusrmgr', taskmgr: 'taskmgr', control: 'control', devmgmt: 'devmgmt', diskmgmt: 'diskmgmt', certlm: 'certlm', gpedit: 'gpedit', msinfo32: 'msinfo', mmc: 'mmc',
   'server-manager': 'servermgr', servermanager: 'servermgr', msedge: 'browser', iexplore: 'browser', chrome: 'browser', firefox: 'browser', openvpn: 'openvpn', 'openvpn-gui': 'openvpn', putty: 'putty', regedit: 'regedit',
   powershell_ise: 'ise', domain: 'domain', 'domain.msc': 'domain', dsac: 'aduc', 'dnsmgmt.msc': 'dns', 'dsa.msc': 'aduc'
@@ -464,19 +468,21 @@ C.more = (s, a, o, r) => {
   const words = a.filter(x => !/^\//.test(x)); if (!words.length || a.length !== words.length) { notHandled(o, r, 'more sans fichier ou avec une option'); return; }
   words.forEach(f => { const lines = fileLines(s, f, o, r, 'more'); if (lines) lines.forEach(t => o.l(t)); });
 };
+/* un chemin réseau n'a pas de lettre : dir nomme alors le partage */
+const volOf = p => (p.indexOf('\\\\') === 0 ? p.split('\\').slice(0, 4).join('\\') : p[0]);
 C.dir = (s, a, o, r) => {
   const args = a.filter(x => !/^\//.test(x)); const bare = a.some(x => /^\/b$/i.test(x));
   const p = W_.normPath(s.cwd, args[0] || '.'); const node = W_.dirNode(s.W, s.d, p);
-  if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + p[0] + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
+  if (!node) { o.blank(); o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase()); o.blank(); o.l(' Répertoire de ' + p.replace(/\\$/, '')); o.blank(); o.l('Fichier introuvable', 'e'); r.ok = false; return; }
   if (!(W_.localRights(s.W, s.d, node.name) & 1)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
   const dirs = [...node.dirs].sort((x, y) => x.localeCompare(y)); const files = [...node.files.keys()].sort((x, y) => x.localeCompare(y));
   if (bare) { dirs.concat(files).forEach(x => o.l(x)); return; }
   const dt = s.W.nowOf(s.d.id);
-  o.l(' Le volume dans le lecteur ' + p[0] + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
+  o.l(' Le volume dans le lecteur ' + volOf(p) + ' n’a pas de nom.'); o.l(' Le numéro de série du volume est ' + U.hash8(s.d.id + p[0]).slice(0, 4).toUpperCase() + '-' + U.hash8(p[0] + s.d.id).slice(0, 4).toUpperCase());
   o.blank(); o.l(' Répertoire de ' + node.name); o.blank();
   const fmtDate = x => E.frDate(x) + '  ' + U.pad2(x.getUTCHours()) + ':' + U.pad2(x.getUTCMinutes());
   o.l(fmtDate(dt) + '    <DIR>          .'); if (node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
-  dirs.forEach(x => o.l(fmtDate(new Date(dt.getTime() - 86400000 * (7 + U.hash8(x).charCodeAt(0) % 90))) + '    <DIR>          ' + x));
+  dirs.forEach(x => o.l(fmtDate(W_.fileMeta(s.d, node.name.replace(/\\$/, '') + '\\' + x).date || new Date(dt.getTime() - 86400000 * (7 + U.hash8(x).charCodeAt(0) % 90))) + '    <DIR>          ' + x));
   let total = 0;
   files.forEach(x => { const f = node.files.get(x); total += f.size; o.l(fmtDate(f.date) + ' ' + E.padL(f.size.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' ' + x); });
   o.l(E.padL(files.length, 16) + ' fichier(s) ' + E.padL(total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' octets');

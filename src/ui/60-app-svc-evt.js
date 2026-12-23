@@ -117,6 +117,7 @@ UI.app('eventvwr', {
       const app = [{ key: 'GroupPolicy', label: 'GroupPolicy', chan: 'GroupPolicy', icon: 'list', parent: 'Opérationnel' }];
       const kids = []; if (hasDhcp()) kids.push({ key: 'DHCP-Server', label: 'DHCP-Server', chan: 'DHCP-Server', icon: 'list' });
       kids.push({ key: 'GroupPolicy', label: 'GroupPolicy', chan: 'GroupPolicy', icon: 'list' });
+      if (SIM.laps && SIM.laps.hasClient(self.target) && self.target.win.domain) kids.push({ key: 'LAPS', label: 'LAPS', icon: 'folder', children: [{ key: 'LAPS/Operational', label: 'Opérationnel', chan: 'LAPS', icon: 'list' }] });      // Windows LAPS : présent avec les mises à jour d'avril 2023
       if (SIM.audit.has(self.target)) kids.unshift({ key: 'fwdplugin', label: 'Eventlog-ForwardingPlugin', icon: 'folder', children: [{ key: 'Forwarding', label: 'Opérationnel', chan: 'Forwarding', icon: 'list' }] });
       const apps = [{ key: 'ms', label: 'Microsoft', icon: 'folder', children: [{ key: 'win', label: 'Windows', icon: 'folder', children: kids }] }];
       if (hasDns()) apps.unshift({ key: 'DNS-Server', label: 'DNS Server', chan: 'DNS-Server', icon: 'list' });
@@ -143,7 +144,7 @@ UI.app('eventvwr', {
       det.el.append(gen);
     };
     const subsPage = a => UI.audit.subs({ desk, win: a.win || win, api: a, target: self.target });
-    const refresh = () => { if (cur.key === 'subs') { subsPage(api); return; } SIM.audit.sync(desk.W); if (cur.chan === 'ForwardedEvents') UI.audit.onRead(desk, self.target, events()); lv.setRows(events().sort((a, b) => b.t - a.t), true); api.status(events().length + ' événements'); selected = lv.selected(); detail(selected); };
+    const refresh = () => { if (cur.key === 'subs') { subsPage(api); return; } SIM.audit.sync(desk.W); if (cur.chan === 'ForwardedEvents') UI.audit.onRead(desk, self.target, events()); lv.setRows(events().sort((a, b) => b.t - a.t || b._i - a._i), true); api.status(events().length + (events().length > 1 ? ' événements' : ' événement')); selected = lv.selected(); detail(selected); };
     const filterDlg = () => {
       const lvls = ['Critique', 'Avertissement', 'Erreur', 'Information']; const want = new Set(filter ? filter.levels : []); const id = UI.w.text(filter ? filter.ids.join(',') : '', { w: 220 }); const src = UI.w.text(filter ? filter.src : '', { w: 220 }); const txt = UI.w.text(filter ? filter.text : '', { w: 220 }); let w2;
       const ck = lvls.map(l => UI.w.check(l, want.has(l), v => { if (v) want.add(l); else want.delete(l); }));

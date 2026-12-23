@@ -17,7 +17,6 @@ U.av('ss-format', 'Colonnes de « ss -tulpn » (largeurs, alignement de l’adre
 U.av('ip-format', 'Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible).');
 U.av('ping-linux-format', 'Sortie d’iputils-ping sur Debian 13 (ligne d’en-tête, temps avec décimales, statistiques) : approximation.');
 U.av('dig-format', 'Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé).');
-U.av('apt-format', 'Messages d’apt (tailles, numéros de version, lignes Get:/Fetched) : approximation ; seuls les échecs réseau suivent des libellés connus.');
 U.av('ufw-format', 'Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36.');
 U.av('mysql-banner', 'Bannière et numéro de version du client mariadb 11.8 : à vérifier.');
 U.av('mysql-errors', 'Libellés ERROR 2002 / 1045 / 1130 du client mariadb : repris de mémoire.');
@@ -190,6 +189,7 @@ C.service = (s, a, o, r) => {
   const name = a[0], verb = a[1];
   if (a.indexOf('--status-all') >= 0) { Object.keys(s.d.svc).forEach(k => o.l(' [ ' + (s.d.svc[k].state === 'active' ? '+' : '-') + ' ]  ' + k)); return; }
   if (!name || !verb) { o.l('Usage: service < option > | --status-all | [ service_name [ command | --full-restart ] ]', 'e'); return 1; }
+  if (!unitOf(s, name)) { o.l('grep: /etc/init.d/' + name + ': No such file or directory', 'e'); o.l(name + ': unrecognized service', 'e'); return 1; }
   return ctl(s, [verb, name], o, r);
 };
 function doReboot(s, o, r, kind) {
@@ -516,7 +516,9 @@ C.getent = (s, a, o, r) => {
   if (db === 'hosts') { if (!key) return 2; const res = N.resolve(s.W, d.id, key); s.env.obs('resolve:' + d.id + ':' + key, !!res.ok); if (!res.ok) return 2; o.l(B.padR(res.ip, 15) + ' ' + (res.fqdn || key)); return; }
   if (db === 'passwd') { const list = LX.passwd(d).filter(u => !key || u.name === key || String(u.uid) === key); if (!list.length) return 2; list.forEach(u => o.l([u.name, 'x', u.uid, u.gid, u.gecos, u.home, u.shell].join(':'))); return; }
   if (db === 'group') { const list = LX.groups(d).filter(g2 => !key || g2.name === key || String(g2.gid) === key); if (!list.length) return 2; list.forEach(g2 => o.l([g2.name, 'x', g2.gid, g2.members.join(',')].join(':'))); return; }
-  return 2;
+  if (!db) { o.l('getent: wrong number of arguments', 'e'); o.l('Try `getent --help\' or `getent --usage\' for more information.', 'e'); return 1; }
+  if (/^(ahosts|ahostsv4|ahostsv6|aliases|ethers|gshadow|initgroups|netgroup|networks|protocols|rpc|services|shadow)$/.test(db)) { o.l(B.note('getent ' + db), 'w'); return 1; }
+  o.l('Unknown database: ' + db, 'e'); o.l('Try `getent --help\' or `getent --usage\' for more information.', 'e'); return 1;
 };
 C.hostnamectl = (s, a, o) => { const d = s.d; o.l(' Static hostname: ' + d.hostname); o.l('       Icon name: computer-vm'); o.l('         Chassis: vm'); o.l('      Machine ID: ' + U.hash8(d.id) + U.hash8(d.id + 'm') + U.hash8(d.id + 'n') + U.hash8(d.id + 'o')); o.l('Operating System: ' + d.os); o.l('          Kernel: Linux ' + d.kernel); o.l('    Architecture: x86-64'); };
 C.timedatectl = (s, a, o) => { const d = s.d; const dt = s.W.nowOf(d.id); const sync = !d.clockSkewMin; const f = x => DAY[x.getUTCDay()] + ' ' + x.getUTCFullYear() + '-' + U.pad2(x.getUTCMonth() + 1) + '-' + U.pad2(x.getUTCDate()) + ' ' + E.frTime(x) + ' UTC'; o.l('               Local time: ' + f(dt)); o.l('           Universal time: ' + f(dt)); o.l('                 RTC time: ' + f(dt).replace(' UTC', '')); o.l('                Time zone: Etc/UTC (UTC, +0000)'); o.l('System clock synchronized: ' + (sync ? 'yes' : 'no')); o.l('              NTP service: active'); o.l('          RTC in local TZ: no'); };
@@ -647,76 +649,42 @@ E.LxShell.prototype.editorSave = function (path, text) {
 };
 
 /* ------------------------------------------------------------------ apt */
-const APT_KNOWN = { traceroute: 'traceroute', 'net-tools': 'net-tools', tcpdump: 'tcpdump', lsof: 'lsof', 'netcat-openbsd': 'netcat-openbsd', nc: 'netcat-openbsd', telnet: 'telnet', rsync: 'rsync', tree: 'tree', htop: 'htop', 'mtr-tiny': 'mtr-tiny', mtr: 'mtr-tiny', zip: 'zip', unzip: 'unzip', vim: 'vim', wget: 'wget', dnsutils: 'bind9-dnsutils', 'bind9-dnsutils': 'bind9-dnsutils', curl: 'curl', nano: 'nano', ufw: 'ufw', 'iputils-ping': 'iputils-ping' };
-function aptNet(s, o) {
-  const d = s.d; const rs = N.resolve(s.W, d.id, 'deb.debian.org'); s.env.advance(2);
-  if (!rs.ok) { s.env.obs('resolve:' + d.id + ':deb.debian.org', false); o.l('Err:1 http://deb.debian.org/debian trixie InRelease', 'e'); o.l('  Temporary failure resolving \'deb.debian.org\'', 'e'); return { ok: false, w: 'Temporary failure resolving \'deb.debian.org\'' }; }
-  s.env.obs('resolve:' + d.id + ':deb.debian.org', true);
-  const c = N.connect(s.W, d.id, rs.ip, 'tcp', 80);
-  if (c.state !== 'open') { o.l('Err:1 http://deb.debian.org/debian trixie InRelease', 'e'); o.l('  Could not connect to deb.debian.org:80 (' + rs.ip + '). - connect (' + (c.state === 'refused' ? '111: Connection refused' : '110: Connection timed out') + ')', 'e'); s.env.advance(c.state === 'refused' ? 1 : 10); return { ok: false, w: 'Could not connect to deb.debian.org:80 (' + rs.ip + '). - connect (' + (c.state === 'refused' ? '111: Connection refused' : '110: Connection timed out') + ')' }; }
-  return { ok: true, ip: rs.ip };
-}
-function aptCmd(s, a, o, r, name) {
-  const d = s.d; const args = a.filter(x => x[0] !== '-'); const verb = args[0]; const yes = a.some(x => x === '-y' || x === '--yes' || x === '-qq');
-  if (!verb) { o.l('apt 3.0 (amd64)'); o.l('Usage: apt [options] command'); return; }
-  if (['update', 'install', 'upgrade', 'remove', 'purge', 'full-upgrade', 'autoremove', 'dist-upgrade'].indexOf(verb) >= 0 && !isRoot(s)) {
-    if (verb === 'update') { o.l('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)', 'e'); o.l('E: Unable to lock directory /var/lib/apt/lists/', 'e'); o.l('W: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)', 'e'); o.l('W: Problem unlinking the file /var/cache/apt/srcpkgcache.bin - RemoveCaches (13: Permission denied)', 'e'); }
-    else { o.l('E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)', 'e'); o.l('E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?', 'e'); }
-    return 100;
-  }
-  d.pkgs = d.pkgs || B.DEFAULT_PKGS.slice();
-  if (verb === 'update') {
-    const net = aptNet(s, new E.Out()); const out = new E.Out(); const n2 = aptNet.call(null, s, out);
-    out.lines.forEach(l => o.lines.push(l)); if (!n2.ok) { o.l('Reading package lists...', 'o'); o.l('Building dependency tree...'); o.l('Reading state information...'); o.l('All packages are up to date.'); o.l('W: Failed to fetch http://deb.debian.org/debian/dists/trixie/InRelease  ' + n2.w, 'e'); o.l('W: Some index files failed to download. They have been ignored, or old ones used instead.', 'e'); return 100; }
-    o.l('Hit:1 http://deb.debian.org/debian trixie InRelease'); o.l('Hit:2 http://deb.debian.org/debian trixie-updates InRelease'); o.l('Hit:3 http://security.debian.org/debian-security trixie-security InRelease'); o.l('Reading package lists...'); o.l('Building dependency tree...'); o.l('Reading state information...'); o.l('All packages are up to date.'); s.env.advance(4); return 0;
-  }
-  if (verb === 'install' || verb === 'reinstall') {
-    const pk = args.slice(1); if (!pk.length) { o.l('E: Unable to locate package', 'e'); return 100; }
-    const bad = pk.filter(x => !APT_KNOWN[x]); if (bad.length) { bad.forEach(b => o.l('E: Unable to locate package ' + b, 'e')); return 100; }
-    const want = U.uniq(pk.map(x => APT_KNOWN[x])); const fresh = want.filter(x => d.pkgs.indexOf(x) < 0);
-    if (!fresh.length) { want.forEach(x => o.l(x + ' is already the newest version.')); o.l('0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'); return 0; }
-    const out = new E.Out(); const nt = aptNet(s, out);
-    if (!nt.ok) { o.l('Reading package lists...'); o.l('Building dependency tree...'); o.l('Reading state information...'); out.lines.forEach(l => o.lines.push(l)); o.l('E: Failed to fetch http://deb.debian.org/debian/pool/main/' + fresh[0][0] + '/' + fresh[0] + '/' + fresh[0] + '_amd64.deb  ' + nt.w, 'e'); o.l('E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?', 'e'); return 100; }
-    const apply = () => { fresh.forEach(x => d.pkgs.push(x)); s.env.advance(12); s.env.touch('pkg'); const out2 = new E.Out(); out2.l(U.av('apt-format', 'Setting up ' + fresh.join(', ') + ' ...')); return { out: out2.lines, mutated: true }; };
-    o.l('Reading package lists...'); o.l('Building dependency tree...'); o.l('Reading state information...'); o.l('The following NEW packages will be installed:'); o.l('  ' + fresh.join(' ')); o.l('0 upgraded, ' + fresh.length + ' newly installed, 0 to remove and 0 not upgraded.');
-    if (yes) { const x = apply(); x.out.forEach(l => o.lines.push(l)); r.mutated = true; return 0; }
-    r.ask = { prompt: 'Do you want to continue? [Y/n] ', echo: true, cb: l => (/^(y|)$/i.test(l.trim()) ? apply() : { out: [L('Abort.')] }) }; return;
-  }
-  if (verb === 'list' && a.some(x => x === '--installed')) { d.pkgs.forEach(p => o.l(p + '/stable,now installed [installed]')); return; }
-  if (verb === 'remove' || verb === 'purge') { const pk = args.slice(1); pk.forEach(x => { const i = d.pkgs.indexOf(APT_KNOWN[x] || x); if (i < 0) o.l('E: Unable to locate package ' + x, 'e'); else { d.pkgs.splice(i, 1); r.mutated = true; } }); return; }
-  o.l('apt: commande « ' + verb + ' » non prise en charge dans cette simulation', 'e'); return 1;
-}
-C.apt = (s, a, o, r) => aptCmd(s, a, o, r, 'apt'); C['apt-get'] = C.apt;
 
 /* ------------------------------------------------------------------ ssh / scp (client) */
 C.ssh = (s, a, o, r) => { if (!E.sshCommand) { o.l('ssh: command not found', 'e'); return 127; } return E.sshCommand(s, a, o, r, 'lx'); };
-C.scp = (s, a, o, r) => { o.l('scp: transfert non pris en charge dans cette simulation', 'e'); return 1; };
-C['ssh-keygen'] = (s, a, o, r) => { o.l('ssh-keygen: non pris en charge dans cette simulation', 'e'); return 1; };
+C.scp = (s, a, o, r) => { if (a.filter(x => x[0] !== '-').length < 2) { B.usage(o, 'scp'); return 1; } o.l('scp: transfert non pris en charge dans cette simulation', 'e'); return 1; };
+C['ssh-keygen'] = (s, a, o, r) => {
+  const val = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; }; const t = val('-t'), f = val('-f');
+  if (t !== undefined && !/^(rsa|ecdsa|ed25519|ecdsa-sk|ed25519-sk)$/.test(t)) { o.l('unknown key type ' + t, 'e'); return 255; }
+  if (a.indexOf('-l') >= 0 && f && !LX.exists(s.d, s.abs(f))) { o.l('ssh-keygen: ' + f + ': No such file or directory', 'e'); return 255; }
+  o.l(B.note('ssh-keygen'), 'w'); return 1;
+};
 
 /* ------------------------------------------------------------------ appartenance aux groupes : usermod -aG, gpasswd -a/-d, adduser <u> <g>
    Écrit /etc/group (même source que groups / id / les droits de fichiers). Autres options : signalées comme non gérées, jamais ignorées en silence. */
 const grpEdit = (s, o, cmd, user, group, add) => {
-  const d = s.d; if (s.euser() !== 'root') { o.l(cmd + ': Permission denied.', 'e'); return 1; }
-  if (!LX.user(d, user)) { o.l(cmd === 'adduser' ? 'adduser: The user `' + user + '\' does not exist.' : cmd + ': user \'' + user + '\' does not exist', 'e'); return cmd === 'adduser' ? 1 : 6; }
+  const d = s.d; if (s.euser() !== 'root') { if (cmd === 'adduser') o.l('fatal: Only root may add a user or group to the system.', 'e'); else o.l(cmd + ': Permission denied.', 'e'); if (cmd === 'usermod') o.l('usermod: cannot lock /etc/passwd; try again later.', 'e'); return 1; }
+  if (!LX.user(d, user)) { o.l(cmd === 'adduser' ? 'fatal: The user `' + user + '\' does not exist.' : cmd + ': user \'' + user + '\' does not exist', 'e'); return cmd === 'adduser' ? 1 : 6; }
   const txt = LX.readFile(d, '/etc/group') || ''; let hit = false;
   const lines = txt.split('\n').map(l => { const f = l.split(':'); if (l[0] === '#' || f[0] !== group) return l; hit = true; const m = f[3] ? f[3].split(',') : []; const i = m.indexOf(user);
     if (add && i < 0) m.push(user); if (!add && i >= 0) m.splice(i, 1); f[3] = m.join(','); return f.join(':'); });
-  if (!hit) { o.l(cmd === 'adduser' ? 'adduser: The group `' + group + '\' does not exist.' : cmd + ': group \'' + group + '\' does not exist', 'e'); return cmd === 'adduser' ? 1 : 6; }
+  if (!hit) { o.l(cmd === 'adduser' ? 'fatal: The group `' + group + '\' does not exist.' : cmd + ': group \'' + group + '\' does not exist' + (cmd === 'gpasswd' ? ' in /etc/group' : ''), 'e'); return cmd === 'adduser' ? 1 : 6; }
   const e = s.writeFile('/etc/group', lines.join('\n'), false); if (e) { o.l(cmd + ': ' + e, 'e'); return 1; } return 0;
 };
-C.usermod = (s, a, o, r) => {
+B.sbin.usermod = (s, a, o, r) => {
   const args = a.slice(); let groups = null, append = false; let user = null;
   for (let i = 0; i < args.length; i++) { const x = args[i]; if (x === '-a') append = true; else if (x === '-G') groups = args[++i]; else if (x === '-aG' || x === '-Ga') { append = true; groups = args[++i]; } else if (x[0] !== '-') user = x; else { o.l(U.av('usermod-unsupported', 'Option non gérée par le simulateur : ' + x + ' (seuls -aG et -G sont gérés)'), 'w'); return 2; } }
-  if (!user || groups === null) { o.l('Usage: usermod [options] LOGIN', 'e'); return 2; }
+  if (!user || groups === null) { B.usage(o, 'usermod'); return 2; }
   if (!append) { o.l(U.av('usermod-unsupported', 'Option non gérée par le simulateur : -G sans -a (remplacement de la liste) ; utilise -aG'), 'w'); return 2; }
   let st = 0; groups.split(',').filter(Boolean).forEach(g => { if (!st) st = grpEdit(s, o, 'usermod', user, g, true); }); if (!st) s.mut(r); return st;
 };
 C.gpasswd = (s, a, o, r) => {
-  const op = a[0]; if ((op !== '-a' && op !== '-d') || a.length < 3) { o.l(U.av('gpasswd-unsupported', 'Usage géré par le simulateur : gpasswd -a|-d utilisateur groupe'), 'w'); return 2; }
+  const op = a[0]; if (!a.length) { B.usage(o, 'gpasswd'); return 2; } if ((op !== '-a' && op !== '-d') || a.length < 3) { o.l(U.av('gpasswd-unsupported', 'Usage géré par le simulateur : gpasswd -a|-d utilisateur groupe'), 'w'); return 2; }
+  if (op === '-d' && s.euser() === 'root' && LX.user(s.d, a[1]) && LX.groups(s.d).some(x => x.name === a[2] && x.members.indexOf(a[1]) < 0)) { o.l('Removing user ' + a[1] + ' from group ' + a[2]); o.l('gpasswd: user \'' + a[1] + '\' is not a member of \'' + a[2] + '\'', 'e'); return 3; }
   const st = grpEdit(s, o, 'gpasswd', a[1], a[2], op === '-a'); if (!st) { o.l(op === '-a' ? 'Adding user ' + a[1] + ' to group ' + a[2] : 'Removing user ' + a[1] + ' from group ' + a[2]); s.mut(r); } return st;
 };
-C.adduser = (s, a, o, r) => {
-  const p = a.filter(x => x[0] !== '-'); if (p.length !== 2) { o.l(U.av('adduser-unsupported', 'Usage géré par le simulateur : adduser utilisateur groupe (ajout à un groupe existant)'), 'w'); return 2; }
+B.sbin.adduser = (s, a, o, r) => {
+  const p = a.filter(x => x[0] !== '-'); if (!p.length || p.length > 2) { o.l('fatal: Only one or two names allowed.', 'e'); return 1; } if (p.length === 1 && LX.user(s.d, p[0])) { o.l('fatal: The user `' + p[0] + '\' already exists.', 'e'); return 1; } if (p.length !== 2) { o.l(U.av('adduser-unsupported', 'Usage géré par le simulateur : adduser utilisateur groupe (ajout à un groupe existant)'), 'w'); return 2; }
   const st = grpEdit(s, o, 'adduser', p[0], p[1], true); if (!st) { o.l('Adding user `' + p[0] + '\' to group `' + p[1] + '\' ...'); o.l('Done.'); s.mut(r); } return st;
 };
 /* man / help existent sur un vrai Debian : le simulateur ne reproduit pas les pages de manuel ; on renvoie vers l'aide-mémoire */
