@@ -9,6 +9,7 @@
 .en-pic .en-scene { opacity: 1; }
 .en-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .en-img.en-arm { transform-origin: 32% 92%; }
+html.en-hide #app { visibility: hidden; }
 html.en-over .screen.home *, html.en-over .screen.home *::before, html.en-over .screen.home *::after { animation-play-state: paused !important; }
 .screen.home.posed .hcols > *, .screen.home.posed .htuto, .screen.home.posed .cart { animation: none !important; }   /* accueil préparé d'avance : il est déjà en place quand l'écran d'entrée s'efface */
 .en-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
