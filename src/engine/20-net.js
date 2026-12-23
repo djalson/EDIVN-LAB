@@ -64,13 +64,15 @@ N.attachOf = function (d, ifn) {
   return { port: ifn, tag: 0 };
 };
 
-/* Équipements L3 joignables dans le domaine de diffusion de (d, ifn) */
+/* Équipements L3 joignables dans le domaine de diffusion de (d, ifn).
+   path : ports d'entrée des commutateurs Cisco traversés, du plus proche de l'arrivée au plus proche du départ (liste chaînée { sw, port, vlan, up }),
+   lue par la sécurité de couche 2 (src/engine/44-l2sec.js). */
 N.l2Endpoints = function (W, d, ifn) {
   const L2 = SIM.l2;
   const res = []; const seen = new Set();
   const att = N.attachOf(d, ifn);
   const q = [];
-  const arrive = (devId, port, tag) => {
+  const arrive = (devId, port, tag, path) => {
     const k = devId + '|' + port + '|' + tag; if (seen.has(k)) return; seen.add(k);
     const X = W.dev[devId];
     if (N.isSwitch(X)) {
@@ -84,38 +86,38 @@ N.l2Endpoints = function (W, d, ifn) {
         if (!N.vlanActive(X, v)) return;
         if (L2 && !L2.fwd(W, X, port, v)) return;          // port bloqué par le Spanning Tree
       }
-      flood(X, v, port);
+      flood(X, v, port, X.kind === 'ios-sw' ? { sw: X.id, port, vlan: v, up: path } : path);
     } else {
       // appareil L3 : quelle interface reçoit cette trame ?
       for (const n of Object.keys(X.ifaces || {})) {
         const i = X.ifaces[n];
         const a = N.attachOf(X, n);
-        if (a.port === port && a.tag === tag && !(X.id === d.id && n === ifn)) res.push({ dev: X.id, iface: n });
+        if (a.port === port && a.tag === tag && !(X.id === d.id && n === ifn)) res.push({ dev: X.id, iface: n, path });
       }
     }
   };
-  const flood = (X, v, except) => {
+  const flood = (X, v, except, path) => {
     if (L2 && L2.storm(W, X, v)) return;                    // boucle sans blocage : tempête de diffusion, aucune trame ne passe
-    if (X.kind === 'ios-sw' && X.svi && X.svi['Vlan' + v] && !(X.id === d.id && ('Vlan' + v) === ifn)) res.push({ dev: X.id, iface: 'Vlan' + v });
+    if (X.kind === 'ios-sw' && X.svi && X.svi['Vlan' + v] && !(X.id === d.id && ('Vlan' + v) === ifn)) res.push({ dev: X.id, iface: 'Vlan' + v, path });
     for (const pn of Object.keys(X.ports)) {
       if (pn === except) continue;
       if (X.ports[pn].logical) continue;
       const p = L2 && X.kind === 'ios-sw' ? L2.eff(W, X, pn) : X.ports[pn];
-      if (X.kind === 'sw-dumb') { const pe = N.peerOf(W, X, pn); if (pe && N.linkUp(W, X, pn)) arrive(pe.dev, pe.port, 0); continue; }
+      if (X.kind === 'sw-dumb') { const pe = N.peerOf(W, X, pn); if (pe && N.linkUp(W, X, pn)) arrive(pe.dev, pe.port, 0, path); continue; }
       if (!N.linkUp(W, X, pn)) continue;
       if (L2 && L2.suspended(W, X, pn)) continue;
       const pe = N.peerOf(W, X, pn);
-      if (p.mode === 'trunk') { if (N.portAllows(p, v) && N.vlanActive(X, v) && (!L2 || L2.fwd(W, X, pn, v))) arrive(pe.dev, pe.port, v === (p.native || 1) ? 0 : v); }
-      else if ((p.vlan || 1) === v && (!L2 || L2.fwd(W, X, pn, v))) arrive(pe.dev, pe.port, 0);
+      if (p.mode === 'trunk') { if (N.portAllows(p, v) && N.vlanActive(X, v) && (!L2 || L2.fwd(W, X, pn, v))) arrive(pe.dev, pe.port, v === (p.native || 1) ? 0 : v, path); }
+      else if ((p.vlan || 1) === v && (!L2 || L2.fwd(W, X, pn, v))) arrive(pe.dev, pe.port, 0, path);
     }
   };
   if (att.sw) {
     if (!N.vlanActive(d, att.vlan)) return res;
-    flood(d, att.vlan, null);
+    flood(d, att.vlan, null, null);
   } else {
     if (!N.linkUp(W, d, att.port)) return res;
     const pe = N.peerOf(W, d, att.port);
-    arrive(pe.dev, pe.port, att.tag);
+    arrive(pe.dev, pe.port, att.tag, null);
   }
   return res;
 };
@@ -300,8 +302,8 @@ N.walk = function (W, srcId, dstIp, pkt, opts) {
     }
     // --- ARP / voisin
     const ends = N.l2Endpoints(W, node, outIf);
-    let tgt = null;
-    for (const e of ends) { const dd = W.dev[e.dev]; const l = N.l3up(W, dd).find(x => x.name === e.iface && x.ip === nhIp) || (SIM.hsrp && SIM.hsrp.answers(W, dd, e.iface, nhIp)); if (l) { tgt = e; break; } }
+    let tgt = null; const DAI = SIM.l2sec && SIM.l2sec.any(W, 'dai') ? SIM.l2sec : null;
+    for (const e of ends) { const dd = W.dev[e.dev]; const l = N.l3up(W, dd).find(x => x.name === e.iface && x.ip === nhIp) || (SIM.hsrp && SIM.hsrp.answers(W, dd, e.iface, nhIp)); if (l && !(DAI && DAI.arpBlocked(W, node, outIf, e, nhIp))) { tgt = e; break; } }
     if (!tgt) {
       // l'ISP porte l'ensemble des IP publiques derrière son interface
       for (const e of ends) { const dd = W.dev[e.dev]; if (dd.kind === 'isp' && dd.pub && dd.pub[nhIp]) { tgt = e; break; } }
@@ -396,18 +398,22 @@ N.dhcpDiscover = function (W, hostId, ifn) {
   const d = W.d(hostId); const ends = N.l2Endpoints(W, d, ifn);
   const mac = d.ifaces[ifn].mac || U.mac(hostId + ifn);
   const trace = [];
+  /* DHCP snooping : la demande et l'offre sont contrôlées sur les commutateurs traversés (sans objet si aucun ne le fait) */
+  const L2S = SIM.l2sec && SIM.l2sec.any(W, 'snoop') ? SIM.l2sec : null;
   for (const e of ends) {
     const sd = W.dev[e.dev]; const sk = K[sd.kind] || {};
+    const rq = L2S ? L2S.request(W, e) : null; if (rq && rq.drop) { trace.push({ snoop: rq.drop, server: sd.id }); continue; }
     // serveur direct sur le même domaine
     if (sk.dhcpOffer) {
       const o = sk.dhcpOffer(W, sd, { via: e.iface, giaddr: null, mac, clientId: hostId });
       trace.push({ server: sd.id, direct: true, result: o ? 'offer' : 'none' });
-      if (o && !o.error) return Object.assign({ via: sd.id }, o);
+      if (o && !o.error) { const bl = L2S && L2S.offerBlocked(W, sd, e.iface, d, ifn); if (!bl) return Object.assign({ via: sd.id, path: e.path }, o); trace.push({ snoop: bl, server: sd.id, offer: o.serverIp }); }
     }
     // relais (ip helper-address)
     const ic = sd.ifaces && sd.ifaces[e.iface];
     const helpers = (ic && ic.helpers) || (sd.svi && sd.svi[e.iface] && sd.svi[e.iface].helpers) || [];
-    if (helpers.length) {
+    if (helpers.length && rq && rq.opt82 && !sd.relayTrustAll) trace.push({ relay: sd.id, opt82: true });   // option 82 présente et giaddr nul : le relais jette la demande
+    else if (helpers.length) {
       const l3 = N.l3(W, sd).find(x => x.name === e.iface);
       for (const h of helpers) {
         const c = N.connect(W, sd.id, h, 'udp', 67, { srcIp: l3.ip, noReturn: false });
@@ -416,7 +422,7 @@ N.dhcpDiscover = function (W, hostId, ifn) {
           const srv = W.dev[c.dstDev]; const hk = K[srv.kind] || {};
           if (hk.dhcpOffer) {
             const o = hk.dhcpOffer(W, srv, { via: c.dstIf, giaddr: l3.ip, mac, clientId: hostId });
-            if (o && !o.error) return Object.assign({ via: srv.id, relay: sd.id }, o);
+            if (o && !o.error) { const bl = L2S && L2S.offerBlocked(W, sd, e.iface, d, ifn); if (!bl) return Object.assign({ via: srv.id, relay: sd.id, path: e.path }, o); trace.push({ snoop: bl, server: srv.id, offer: o.serverIp }); }
           }
         }
       }
@@ -440,12 +446,13 @@ N.dhcpRenew = function (W, hostId, ifn) {
   i._apipa = null;
   i._lease = { ip: r.ip, mask: r.mask, gw: r.gw, dns: r.dns || [], suffix: r.suffix || '', server: r.serverIp, t: W.clock.elapsed, leaseSec: r.leaseSec || 691200, via: r.via, relay: r.relay };
   if (K[W.dev[r.via].kind] && K[W.dev[r.via].kind].dhcpCommit) K[W.dev[r.via].kind].dhcpCommit(W, W.dev[r.via], r, d, ifn);
+  if (SIM.l2sec) SIM.l2sec.learn(W, d, ifn, r);
   return { ok: true, lease: i._lease };
 };
 N.dhcpRelease = function (W, hostId, ifn) {
   const d = W.d(hostId); const i = d.ifaces[ifn]; const old = i._lease;
   if (old && old.via && K[W.dev[old.via].kind] && K[W.dev[old.via].kind].dhcpFree) K[W.dev[old.via].kind].dhcpFree(W, W.dev[old.via], d, ifn, old);
-  i._lease = null; i._apipa = null;
+  i._lease = null; i._apipa = null; if (SIM.l2sec) SIM.l2sec.forget(W, d, ifn);
 };
 
 /* ------------------------------------------------------------------ DNS (client) */

@@ -83,9 +83,9 @@ P.pe = function (px, b) {
   this.box('Services de déploiement Windows', h('div', UI.w.field('Paramètres régionaux :', loc, { lw: 190 }), UI.w.field('Clavier ou méthode d’entrée :', kb, { lw: 190 })), btn('Suivant', () => self.ask(st), true, 'next'), { hint: 'Windows PE démarré depuis ' + px.server + '.' });
 };
 P.ask = function (st, msg) {
-  const self = this, srv = this.W.d(st.px.server); const u = UI.w.text(st.user || '', { w: 260 }), p = UI.w.text('', { w: 260, password: true }); const go = () => { st.user = u.value.trim(); st.pwd = p.value; self.login(st); };
+  const self = this, srv = this.W.d(st.px.server); const u = UI.w.text(st.user || '', { w: 260 }), p = UI.w.text('', { w: 260, password: true }); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] }); const go = () => { vf.submit(); st.user = u.value.trim(); st.pwd = p.value; self.login(st); };
   [u, p].forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } })); u.dataset.f = 'user'; p.dataset.f = 'pwd';
-  this.box('Connexion à ' + srv.name, h('div', h('p', 'Entrez les informations d’identification d’un compte du domaine autorisé à installer Windows.'), UI.w.field('Nom d’utilisateur :', u, { lw: 140 }), UI.w.field('Mot de passe :', p, { lw: 140 }), h('div.muted', 'Exemple : TOULOUSE\\nom'), h('div.peerr', msg || '')), btn('OK', go, true, 'login'));
+  this.box('Connexion à ' + srv.name, h('div', h('p', 'Entrez les informations d’identification d’un compte du domaine autorisé à installer Windows.'), UI.w.field('Nom d’utilisateur :', u, { lw: 140 }), UI.w.field('Mot de passe :', p, { lw: 140 }), vf.btn, h('div.muted', 'Exemple : TOULOUSE\\nom'), h('div.peerr', msg || '')), btn('OK', go, true, 'login'));
   (st.user ? p : u).focus();
 };
 P.login = function (st) {

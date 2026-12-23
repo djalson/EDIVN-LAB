@@ -24,7 +24,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   await p.waitForTimeout(300); await p.click('.cnavb[data-tab=camp]');
   chk('campagne terminée : message de fin et chapitre 13 ouvert', !!(await p.$('.cfin')) && await p.$eval('.cpathx .cnode[data-ch="13"]', e => !e.disabled));
   await p.click('.cpathx .cnode[data-ch="13"]'); await p.waitForTimeout(200);
-  chk('carte du chapitre 13 : « Sécurisation · chapitre 13 (pilote) », mise en place à faire', /sécurisation · chapitre 13/i.test(await p.textContent('.ccard .ckick')) && /Le moindre privilège/.test(await p.innerText('.ccard .ctitle')) && (await p.getAttribute('.ccard [data-setup]', 'data-setup')) === 'todo');
+  chk('carte du chapitre 13 : « Sécurisation · chapitre 13 », mise en place à faire', /sécurisation · chapitre 13/i.test(await p.textContent('.ccard .ckick')) && /Le moindre privilège/.test(await p.innerText('.ccard .ctitle')) && (await p.getAttribute('.ccard [data-setup]', 'data-setup')) === 'todo');
   chk('bouton principal « Mise en place », examen fermé', /Mise en place/.test(await p.innerText('.ccard .cgo')) && await p.$eval('.ccard [data-act=exam]', e => e.disabled));
   await p.click('.ccard [data-act=ticket]'); await p.waitForSelector('.chmodal');
   chk('écran « chantier » : mise en place d’abord, aucun nouvel équipement', /La mise en place/.test(await p.innerText('.chmodal .chgoal')) && (await p.$$('.chmodal .chdev')).length === 0 && /moindre privilège/i.test(await p.innerText('.chmodal h2')));
@@ -48,7 +48,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   await p2.keyboard.type('Mercier#Supp0rt2'); const shown = await p2.locator('.win.active').last().innerText(); await p2.keyboard.press('Enter'); await p2.waitForTimeout(700);
   chk('runas : le mot de passe tapé n’apparaît pas à l’écran', shown.indexOf('Mercier#Supp0rt2') < 0);
   const titles = await p2.$$eval('.win .titlebar, .win .wtitle, .win .title', els => els.map(e => e.textContent));
-  chk('runas : une console s’ouvre « exécuté en tant que TOULOUSE\\y.mercier »', titles.some(t => /exécuté en tant que TOULOUSE\\y\.mercier/.test(t)));
+  chk('runas : une console s’ouvre « en tant qu’utilisateur TOULOUSE\\y.mercier »', titles.some(t => /en tant qu’utilisateur TOULOUSE\\y\.mercier/.test(t)));
   await type('whoami');
   chk('console du technicien : whoami = toulouse\\y.mercier', /toulouse\\y\.mercier/.test(await p2.locator('.win.active').last().innerText()));
   await type('New-ADComputer -Name PC-UI-1');

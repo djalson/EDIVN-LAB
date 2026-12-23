@@ -72,7 +72,7 @@
 .lvr { display: flex; border: 1px solid transparent; white-space: nowrap; } .lvr:hover { background: #e5f3ff; } .lvr.sel { background: #cce8ff; border-color: #99d1ff; }
 .lvd { padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto; display: flex; align-items: center; gap: 5px; } .lvd span { overflow: hidden; text-overflow: ellipsis; }
 .lvempty { padding: 14px; color: #666; text-align: center; } .lvr.dim { color: #888; } .lvr.err .lvd { color: #b00020; }
-.tv { background: #fff; overflow: auto; height: 100%; outline: 0; }
+.tv { background: #fff; overflow: auto; height: 100%; outline: 0; display: grid; grid-template-columns: minmax(max-content, 1fr); align-content: start; }
 .tvr { display: flex; align-items: center; gap: 4px; padding: 2px 4px; white-space: nowrap; border: 1px solid transparent; } .tvr:hover { background: #e5f3ff; } .tvr.sel { background: #cce8ff; border-color: #99d1ff; }
 .tvr > * { flex-shrink: 0; } /* un libellé trop long ne doit pas tasser la flèche ni l'icône (décalage d'alignement dans l'arbre) */
 .tvx { width: 12px; color: #555; font-size: 10px; text-align: center; } .tvx.none { visibility: hidden; }
@@ -84,6 +84,8 @@
 .mmctools { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-bottom: 1px solid #d5d5d5; background: #f7f7f7; } .mmctools .tb { border: 1px solid transparent; background: transparent; padding: 1px 6px; font-size: 12px; cursor: default; } .mmctools .tb:hover { border-color: #99d1ff; background: #e5f3ff; } .tbsep { width: 1px; height: 18px; background: #ccc; margin: 0 4px; }
 .mmcbody { flex: 1 1 auto; display: flex; min-height: 0; }
 .mmcleft { flex: 0 0 230px; border-right: 1px solid #c5c5c5; background: #fff; min-width: 120px; overflow: hidden; resize: horizontal; }
+/* consoles à libellés d'arbre longs (GPMC, Observateur d'événements) ; liste à six colonnes (Planificateur de tâches) */
+.mmc.wtree .mmcleft { flex-basis: 276px; } .mmc.wmid .mmcact { flex-basis: 160px; }
 .mmcmid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: #fff; overflow: hidden; }
 .mmcact { flex: 0 0 190px; border-left: 1px solid #c5c5c5; background: #fff; overflow: auto; }
 .acth { background: #e1e8f0; font-weight: 700; padding: 3px 8px; border-bottom: 1px solid #c5d0dc; } .acti { padding: 3px 12px; color: #00389e; display: flex; justify-content: space-between; cursor: default; } .acti:hover { background: #e5f3ff; } .acti.dis { color: #888; }
@@ -96,12 +98,12 @@
 .taskbar .tbtn { display: flex; align-items: center; justify-content: center; min-width: 46px; padding: 0 8px; gap: 6px; cursor: default; position: relative; font-size: 12px; max-width: 170px; }
 .taskbar .tbtn:hover { background: #ffffff1f; } .taskbar .tbtn.on { background: #ffffff2b; } .taskbar .tbtn.open::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: #76b9ed; } .taskbar .tbtn.on::after { background: #4cc2ff; }
 .taskbar .tbtn .tl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.taskbar .startb { width: 48px; } .taskbar .search { margin: 5px 6px; background: #f3f3f3; color: #555; display: flex; align-items: center; padding: 0 8px; width: 210px; font-size: 12px; cursor: text; }
+.taskbar .startb { width: 48px; } .taskbar .search { margin: 5px 6px; background: #f3f3f3; color: #555; display: flex; align-items: center; padding: 0 8px; width: 210px; font-size: 12px; cursor: text; white-space: nowrap; overflow: hidden; }
 .taskbar .grow { flex: 1; } .tray { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
 .tray .ti { padding: 0 7px; height: 100%; display: flex; align-items: center; cursor: default; } .tray .ti:hover { background: #ffffff1f; } .tray .clock { flex-direction: column; justify-content: center; line-height: 1.15; font-size: 11.5px; text-align: center; padding: 0 9px; }
 .tray .netic { position: relative; width: 18px; height: 16px; } .tray .netic svg { width: 18px; height: 16px; }
 .flyout { position: absolute; z-index: 6000; background: #202024; color: #fff; border: 1px solid #444; box-shadow: 0 0 16px #000a; padding: 10px; font-size: 12px; }
-.startmenu { position: absolute; left: 0; bottom: 40px; width: 520px; height: 520px; max-height: calc(100% - 48px); background: #1f1f24f2; color: #fff; z-index: 6000; display: flex; border: 1px solid #3a3a42; box-shadow: 0 0 20px #000a; }
+.startmenu { position: absolute; left: 0; bottom: 40px; width: 520px; height: 520px; max-height: calc(100% - 48px); background: #1f1f24; color: #fff; z-index: 6000; display: flex; border: 1px solid #3a3a42; box-shadow: 0 0 20px #000a; }
 .startmenu .srail { width: 46px; background: #17171a; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; padding-bottom: 4px; } .startmenu .srail .ri { width: 46px; height: 42px; display: flex; align-items: center; justify-content: center; cursor: default; } .startmenu .srail .ri:hover { background: #ffffff1f; }
 .startmenu .slist { flex: 1; overflow: auto; padding: 8px 0; } .startmenu .slist .sh { padding: 6px 14px 2px; color: #9aa; font-size: 11px; } .startmenu .si { display: flex; align-items: center; gap: 10px; padding: 6px 14px; cursor: default; } .startmenu .si:hover { background: #ffffff1f; }
 .startmenu .stiles { width: 210px; padding: 12px; background: #2a2a33; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; align-content: start; } .startmenu .tile { background: #3b6fb0; height: 92px; padding: 6px; font-size: 11.5px; display: flex; flex-direction: column; justify-content: space-between; cursor: default; } .startmenu .tile:hover { outline: 2px solid #fff6; }

@@ -1,5 +1,63 @@
 # Historique des versions
 
+## Non publié — Active Directory à la souris, chapitre 13 joué à l'écran
+
+### Nouveau
+- **Assistant Délégation de contrôle** (clic droit sur une OU, un conteneur ou le domaine), **Nouveau > Ordinateur**, **Affichage > Fonctionnalités avancées** avec les onglets Sécurité et Éditeur d'attributs (quota `ms-DS-MachineAccountQuota`).
+- **Centre d'administration Active Directory** (`dsac`, menu Outils) : créer, modifier et supprimer une stratégie de mot de passe affinée, afficher la stratégie résultante d'un compte.
+- Consoles : les boutons Précédent et Suivant reviennent vraiment aux dossiers visités.
+
+### Modifié
+- Boîtes de dialogue Windows : le premier champ est actif à l'ouverture, Entrée valide, Échap annule.
+- Les outils ouverts depuis le Gestionnaire de serveur ne redemandent plus l'élévation.
+- Chapitre 13 : les mots de passe des deux techniciens sont dans Identifiants, plus dans le ticket ; indices et solutions citent aussi les fenêtres.
+- Plus de guillemet français seul en début ou en fin de ligne, dans tout le jeu ; dans les tickets, pas de deux-points seul non plus.
+
+### Tests
+- `tests/ui/ad-windows.js` : le chapitre 13 et ses quatre pannes, à la souris.
+
+## Non publié — chapitre 14 joué en entier à l'écran
+
+### Corrigé
+- **Mise en place du chapitre 14** : construire dans l'ordre ne compte plus de fausses manipulations. Une clôture refusée cite les tests qui manquent encore.
+- **Terminaux Windows** : le texte se sélectionne à la souris et `Ctrl + C` le copie (le mot de passe LAPS se recopie sans le retaper).
+- **Boîtes de dialogue au clavier** : premier champ prêt à la saisie, `Entrée` valide, `Échap` annule. Le contrôle de compte d'utilisateur nomme ses champs et affiche le domaine. Le menu Démarrer cherche dès la première frappe.
+- **Éditeur de stratégie de groupe** : options grisées tant que le paramètre n'est pas défini, état « Désactivé » annoncé comme non géré quand il l'est, commande « Renommer », date de modification réelle, arbres plus larges.
+- **Active Directory** : `Remove-ADGroupMember`, `Remove-ADComputer` et `Remove-ADFineGrainedPasswordPolicy` demandent confirmation. L'onglet « Membres » donne le chemin complet du dossier.
+- **Journal LAPS et mots de passe** : dates cohérentes avec le ticket, plus de succès affiché quand le schéma n'a jamais été étendu, événement 10066 à la place d'un numéro masqué.
+- Dates des fichiers et dossiers fixes, `net user Administrateur`, invite de `runas`, soulignement des erreurs PowerShell, colonne « Résultat » du Planificateur visible.
+
+### Tests
+- `tests/chantier-14.js` (212 contrôles) et `tests/ui/chantier-14.js` : un contrôle par défaut trouvé, quand il s'y prête.
+
+## Non publié — commandes Cisco contrôlées une par une
+
+### Modifié
+- **3 179 commandes d'IOS 15 essayées sur un 2960, un 3560 et un 2911** : 1 044 agissent, les autres répondent « non gérée par le simulateur ». Plus aucune n'est traitée de faute de frappe. Une vraie erreur de saisie, ou une commande absente de la plateforme, reste refusée.
+- **Modes non modélisés** (`router rip`, `spanning-tree mst configuration`, `class-map`…) : les lignes tapées ensuite ne sont plus déclarées invalides, la réponse nomme le mode et `exit` en sort.
+- Listes de contrôle d'accès : protocoles et options réels (`ospf`, `gre`, `esp`, `syn`, `fragments`, `eq 80 443`…) annoncés comme non gérés.
+
+### Nouveau
+- `show ip interface` sans argument, `show cdp`, `no ip domain lookup` (sans tiret), `network A.B.C.D /24` dans un pool DHCP, `no ip address A.B.C.D masque`. Sur un 3560, `ip address` sur un port de commutation cite les liaisons L2.
+
+### Tests
+- `tests/ios-real.js` et sa liste (`tests/data/ios15-commands.json`).
+
+## Non publié — terminal Linux recalé sur un vrai Debian 13.8
+
+### Nouveau
+- **L'interpréteur bash exécute vraiment les scripts** : `if`, `for`, `while`, `case`, fonctions, `$(…)`, `$((…))`, redirections, `here-document`, tubes, `set -e` / `-u` / `-x` / `pipefail`. `./script.sh`, `bash script.sh`, `sh -c` et `source` suivent leurs règles propres (sous-shell, dash). Non gérés, et dits comme tels : tableaux, `select`, `trap`, coprocessus.
+- **Commandes ajoutées** : `tar`, `useradd`, `userdel`, `groupadd`, `groupdel`, `pgrep`, `pkill`, `pidof`, `timeout`, `nohup`, `nice`, `md5sum`, `sha256sum`, `base64`, `mktemp`, `seq`, `expr`, `paste`, `nl`, `rev`, `cmp`, `pushd` / `popd`, `umask`, `declare`, `apt-cache policy`…
+- `sudo` et `su` tiennent compte du PATH : un compte ordinaire ne trouve pas les commandes de `/usr/sbin`, comme sur une vraie machine.
+
+### Modifié
+- **Messages relevés sur une vraie machine** : 856 commandes ont été jouées sur un Debian 13.8 ; les sorties identiques sont rejouées par `tests/lx-debian13.js`. Le reste dépend de la machine ou répond « non gérée ».
+- **apt 3** : présentation, messages et codes de retour relevés, y compris quand le DNS ou le serveur ne répond pas. Un paquet qui existe mais que le simulateur ne connaît pas n'est plus dit introuvable.
+- `ll`, `last` et `file` ne répondent plus : ils ne sont pas dans une Debian 13 de base.
+
+### Tests
+- `tests/lx-debian13.js` et ses relevés (`tests/data/debian13.json`).
+
 ## Non publié — chapitre 16, déployer les postes (WDS)
 
 ### Nouveau
@@ -32,6 +90,17 @@
 - `w32tm /stripchart` vers un contrôleur de domaine mesure l'écart au lieu d'échouer.
 - PowerShell : un « ; » dans `@{…}`, `(…)` ou entre apostrophes ne coupe plus la commande.
 - `ipconfig /all` indique si NetBIOS sur TCP/IP est désactivé ; un hôte Windows peut utiliser 127.0.0.1 comme serveur DNS.
+
+### Corrigé après une partie complète jouée à l'écran (mise en place, six pannes, examen)
+- **`dc_dns_public` était injouable à l'écran** : un contrôleur de domaine cherchait son domaine par le DNS pour ouvrir une session sur lui-même. Il s'authentifie maintenant sur sa propre base (vaut aussi pour `dns_svc`, `ad_srv_missing` et `multi_postes_rh`). Le nouveau mot de passe à tester est écrit dans le ticket.
+- **Terminaux** : les lignes d'erreur et d'avertissement avaient perdu leur mise en forme (couleur, colonnes) dans tous les terminaux. Les erreurs de PowerShell sont en rouge ; celles d'un programme externe (`repadmin`, `ping`) gardent la couleur du texte.
+- Clôture refusée d'une mise en place : la fenêtre liste les objectifs qui restent, ou rappelle la vérification demandée. Un test croisé déjà fait reste valable quand un autre objectif est terminé après lui.
+- « cette nuit », « hier soir », « ce matin » dans un ticket correspondent aux heures des journaux, quelle que soit l'heure de la mission.
+- Accueil, campagne terminée : la suite (chapitre de sécurisation ouvert) est annoncée et proposée ; le bilan d'un examen annonce le chapitre qu'il ouvre.
+- Menu Démarrer : Échap le ferme, la recherche accepte les noms de programme (`cmd`, `eventvwr.msc`, `dsa.msc`…), Entrée ouvre le premier résultat, l'icône de l'utilisateur propose Verrouiller et Se déconnecter.
+- Console DHCP : fenêtre « Options d'étendue » élargie, un double-clic ouvre l'option choisie. `Get-DhcpServerv4OptionValue` : type `String` pour l'option 015.
+- Revenir sur l'onglet d'une machine retrouve la position de défilement de ses consoles.
+- Gestionnaire de serveur : « Ajouter des rôles et des fonctionnalités » renvoie vers PowerShell au lieu d'affirmer que les rôles sont installés.
 
 ### Inchangé
 - Le monde d'origine, ses 191 pannes, les 11 chapitres et les tirages : SRV-DC3 n'existe que dans les missions du chapitre 12.
@@ -79,6 +148,13 @@
 - **Registre « à vérifier »** : 76 détails écrits dans des fonctions n'y figuraient pas ; le build lit maintenant les sources (282 entrées).
 - **Dépôt** : le jeu n'est publié en ligne que si les tests de main réussissent ; les tests vérifient que `dist/` correspond aux sources ; versions d'esbuild et de Playwright figées (`package-lock.json`).
 
+### Chapitre 14 : secrets et comptes de service
+- **Une mise en place et treize pannes** (parcours Sécurisation) : Windows LAPS, compte de service géré (gMSA), sauvegarde planifiée. Quatre pannes viennent d'incidents écrits dans des comptes rendus de TP, neuf sont des classiques. Le chapitre s'ouvre après l'examen du chapitre 13 et n'entre dans aucun tirage du jeu d'origine.
+- **Commandes nouvelles** : module LAPS, gMSA et clé KDS, tâches planifiées, comptes et groupes locaux, `Get-GPO`, `New-GPO`, liens et valeurs de Registre d'une GPO, `Get-GPInheritance`, `robocopy`, exécution d'un script `.ps1`.
+- **Console « Utilisateurs et groupes locaux »** : les groupes montrent leurs vrais membres et se modifient (Ajouter, Supprimer), avec la même liste que `net localgroup` et `Get-LocalGroupMember`. Les fenêtres d'autorisations acceptent un compte de service géré ou un ordinateur.
+- **Fenêtres nouvelles** : Planificateur de tâches, onglet LAPS d'un ordinateur, réglages LAPS et « statut du compte Administrateur » dans l'éditeur de stratégie, journal LAPS, connexion locale avec `.\Administrateur`.
+- **Corrigé pour tout le jeu** : `icacls` (plusieurs entrées, héritage `(I)`, noms français, SID, erreur de nom, bilan conforme à la capture) ; `gpupdate` (ordre des lignes, `/target:`) ; dates des dossiers ; `Get-ADComputer … | Move-ADObject` ; applets Active Directory sur une machine sans les outils. Fermer sa session ne compte plus comme une fausse manipulation.
+
 ### Téléphone et clavier
 - **Téléphone** : une seule colonne. Le ticket, la carte et chaque équipement occupent tour à tour tout l'écran ; la carte devient une liste par zone (avec les liaisons), le schéma reste à un appui. Les fenêtres Windows s'ouvrent en plein écran.
 - **Terminaux tactiles** : barre de touches (Tab, flèches, Ctrl, Échap, `?`, `|`…) et saisie adaptée aux claviers virtuels. Dans nano, les raccourcis du bas de l'écran se touchent.
@@ -86,12 +162,26 @@
 - **Clavier seul** : carte, onglets, câblage, menus et fenêtres du jeu se pilotent sans souris, avec un repère visible. `Maj + Tab` sort d'un terminal, `Échap` ferme une fenêtre.
 - Tests : `tests/ui/phone.js` et `tests/ui/keyboard.js`.
 
+### Fluidité et coiffures (retours d'essai)
+- **Entrée affichée par la carte graphique** (WebGL 2, une seule surface) : le texte de l'écran reste net à toutes les tailles et pendant le zoom. Sans carte graphique, les calques HTML d'avant prennent le relais.
+- **Les mains tapent vraiment** : mouvement continu, un appui par lettre, et la note s'écrit sur l'écran au même rythme.
+- **« Jouer » répond tout de suite** : l'accueil est préparé d'avance, l'arrivée passe de 5 à 3,4 secondes (1,9 aux visites suivantes) et l'accueil est déjà en place quand l'entrée s'efface.
+- **Queue, Carré, Long et Chignon refaits** en vraies mèches. Une seule pose d'avant-bras au lieu de quatre : 142 images d'avatar au lieu de 372.
+- Animations d'apparition des écrans raccourcies de moitié. La question « Ticket interrompu » ne s'affiche plus par-dessus l'écran d'entrée.
+- **Relevé d'images par seconde** dans « Outils et options » (ou `#fps`), avec un bouton pour le copier. Les thèmes se choisissent sur une vignette du jeu.
+
 ### Direction artistique 3D sur tout le jeu
 
 #### Nouveau
 - **Entrée** : fenêtre sur la ville de nuit, ventilateurs et câbles sous le bureau, halos, pluie et poussières ; sur grand écran, la carte se pose sous l'écran principal.
 - **Accueil** : le bureau 3D sert de bandeau (titre sur l'écran, chat choisi en mascotte, chats cachés), le décor pixel-art disparaît.
 - **Reste du jeu** : mêmes panneaux, boutons et titres sur les fenêtres, la barre de partie, la colonne du ticket, les onglets et le débrief ; équipements de la carte en 3D.
+- **Écran de jeu** : barre du haut sur une ligne, « Clôturer le ticket » ramené à la taille des autres boutons et placé en dernier ; la carte occupe toute la place disponible, sans barre de défilement.
+- **Maquettes 3D** des sites, des chapitres, des niveaux et des modes de jeu.
+- **Carrière** : onze insignes de grade, échelle des grades, objets 3D pour l'arbre de compétences, les récompenses et les succès.
+- **Avatar** : le panneau se range à droite, l'avatar reste visible pendant les essais. **Débrief** : décor pleine largeur et maquette du chapitre.
+- **Téléphone** : décor en tête d'accueil, onglets sur une ligne, boutons pleine largeur.
+- Tests : `tests/ui/ecrans.js`.
 - **Réglage « Graphismes »** (Auto, Complets, Légers) pour les PC modestes, avec bascule automatique.
 
 #### Corrigé

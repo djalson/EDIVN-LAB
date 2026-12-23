@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
   await p.click('.pcard button:has-text("Arbre de compétences")'); await p.waitForSelector('.pgscr');
   chk('13 nœuds en 3 branches (Confort / Réputation / Style)', (await p.$$('.pgnode')).length === 13 && (await p.$$('.pgcol')).length === 3);
   chk('niveau 1 : rien n’est achetable (0 point)', (await p.$$('.pgnode.buy')).length === 0 && (await p.$$('.pgnode.owned')).length === 0);
-  chk('le coffre dit comment l’obtenir', /Se débloque avec le succès « Mémoire des doigts »/.test(await p.innerText('.pgscr')));
+  chk('le coffre dit comment l’obtenir', /Se débloque avec le succès «\sMémoire des doigts\s»/.test(await p.innerText('.pgscr')));
   await p.click('.pgtab:has-text("Maîtrises")'); chk('maîtrises : toutes les compétences listées à « aucune »', (await p.$$('.pgsk')).length >= 40);
   await p.click('.pgtab:has-text("Succès")'); chk('succès : ≥ 40 cartes, filtrables par catégorie', (await p.$$('.pgac')).length >= 40 && (await p.$$('.pgfilter .pgtab')).length >= 5);
   chk('un succès secret reste masqué', /Succès secret/.test(await p.innerText('.pgscr')));

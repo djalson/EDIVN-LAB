@@ -119,7 +119,9 @@ AD._logon = function (W, hostId, sam, pwd, opts) {
     if (!u || (u.pwd !== undefined && u.pwd !== pwd) || !u.enabled) return { ok: false, code: 'badpwd', msg: MSG.badpwd };
     return { ok: true, code: 'local', user: u.name, local: true };
   }
-  const dom = w.domain; const dc = AD.locateDC(W, hostId, dom);
+  /* un contrôleur de domaine en état de marche s'authentifie sur sa propre base : un DNS mal réglé n'en ferme pas la porte */
+  const self = w.ad && lc(w.ad.domain) === lc(w.domain) && ['NTDS', 'Kdc', 'Netlogon'].every(k => WIN.svcRunning(host, k));
+  const dom = w.domain; const dc = self ? { ok: true, dev: host } : AD.locateDC(W, hostId, dom);
   if (!dc.ok) {
     if ((w.cachedLogons || []).some(x => lc(x) === lc(sam))) return { ok: true, code: 'cached', user: sam, cached: true, note: 'Ouverture avec les informations d’identification en cache : ressources réseau indisponibles.' };
     return { ok: false, code: 'nologon', msg: MSG.nologon, why: dc.err };
@@ -331,7 +333,7 @@ AD.shareAccess = function (W, hostId, unc, want) {
   const sr = AD.shareRights(share, tok);
   const wantBit = want === 'write' ? 2 : 1;
   if (!(sr & wantBit)) return { ok: false, code: 'denied', layer: 'partage' };
-  const sub = m[3] ? '\\' + m[3] : ''; const nr = AD.ntfsEffective(srv, share.path + sub, tok);
+  const sub = m[3] ? '\\' + m[3] : ''; const nr = AD.ntfsEffective(srv, sub ? share.path.replace(/\\$/, '') + sub : share.path, tok);
   if (!(nr.rights & wantBit)) return { ok: false, code: 'denied', layer: 'ntfs', folder: nr.folder };
   return { ok: true, rights: sr & nr.rights, server: srv.id };
 };

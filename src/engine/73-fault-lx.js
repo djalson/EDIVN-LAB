@@ -81,7 +81,6 @@ LX.emergencyMsg = U.av('boot-emergency', 'You are in emergency mode. After loggi
 /* ------------------------------------------------------------------ cron */
 SIM.AVREG['cron-insecure'] = 'Message de cron pour un fichier de /etc/cron.d modifiable par le groupe ou les autres : « INSECURE MODE (group/other writable) » — libellé à vérifier sur Debian 13.';
 SIM.AVREG['cron-nomta'] = 'Ligne syslog de cron quand la tâche produit une sortie et qu’aucun MTA n’est installé : « (CRON) info (No MTA installed, discarding output) » — à vérifier sur Debian 13.';
-SIM.AVREG['cron-shell-err'] = 'Messages d’erreur du shell lancé par cron (dash : « /bin/sh: 1: <cmd>: Permission denied » / « not found ») — à vérifier sur Debian 13.';
 LX.CRON_NAME_OK = /^[A-Za-z0-9_-]+$/;
 LX.cronJobs = function (d) {
   const jobs = []; const ignored = [];
@@ -114,7 +113,6 @@ const INTERP = ['/bin/bash', '/bin/sh', '/bin/dash', '/usr/bin/bash', '/usr/bin/
 /* ------------------------------------------------------------------ contrôle statique d'un script shell (bash -n + commandes inconnues)
    Pas d'interpréteur : détection des guillemets non fermés, des blocs if/for/while/case non fermés ou mal fermés
    et des commandes introuvables (premier mot d'une instruction). LX.knownCmd(nom) est fourni par l'émulateur bash. */
-SIM.AVREG['bash-script-errors'] = 'Messages de bash pour un script erroné (« script: line N: unexpected EOF while looking for matching `"\' », « syntax error: unexpected end of file », « DEST: command not found ») : formes reconnues de bash 5.2, numéros de ligne rapportés à confirmer par essai sur une vraie Debian 13.';
 const SH_KW = ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'in', 'function', 'select', 'time', '!', '{', '}'];
 const SH_OPEN = { if: 'fi', for: 'done', while: 'done', until: 'done', case: 'esac' };
 LX.shCheck = function (text, path) {
@@ -166,7 +164,7 @@ LX.cronEval = function (W, d, job) {
   }
   const tok = job.cmd.split(/\s+/)[0];
   if (tok[0] !== '/' || SYS_BIN.test(tok)) return Object.assign(base, { ok: true, system: true });
-  const sh = (m) => U.av('cron-shell-err', '/bin/sh: 1: ' + tok + ': ' + m);
+  const sh = (m) => '/bin/sh: 1: ' + tok + ': ' + m;
   const r = LX.resolve(d, LX.norm(tok)); const n = d.fs[r];
   if (!n || n.t !== 'f') return Object.assign(base, { ok: false, stage: 'exec', msg: sh('not found'), bash: 'bash: ' + tok + ': No such file or directory' });
   const acc = LX.access(d, job.user, r, 'x');
@@ -300,6 +298,7 @@ LX.parseInterfaces = function (d) {
     if (f[0] === 'address') { const m = f[1].split('/'); cur.address = m[0]; if (m[1]) cur.prefix = +m[1]; }
     else if (f[0] === 'netmask') cur.netmask = f[1];
     else if (f[0] === 'gateway') cur.gateway = f[1];
+    else { const m = /^(?:up|post-up)\s+(?:\/\S*\/)?ip\s+(?:-4\s+)?r(?:oute|o)?\s+add\s+([\d.]+)(?:\/(\d+))?\s+via\s+([\d.]+)/.exec(L.t); if (m) (cur.up = cur.up || []).push({ net: m[1], mask: U.len2mask(m[2] === undefined ? 32 : +m[2]), nh: m[3] }); }
   }
   return res;
 };
@@ -310,6 +309,8 @@ LX.netApply = function (W, d) {
     if (!c.address || !U.isIP(c.address)) { out.push(n + ': adresse invalide'); continue; }
     i.ip = c.address; i.mask = c.netmask || (c.prefix !== undefined ? U.len2mask(c.prefix) : '255.255.255.0'); i.gw = c.gateway || '';
   }
+  /* routes posées par « up ip route add … via … » : elles suivent leur interface */
+  const rt = []; Object.keys(cfg.ifaces).forEach(n => { if (d.ifaces[n] && !d.ifaces[n].adminDown) (cfg.ifaces[n].up || []).forEach(x => rt.push(x)); }); if (rt.length || d.ifupRoutes) { d.routes = (d.routes || []).filter(x => !x.ifup).concat(rt.map(x => Object.assign({ ifup: true }, x))); d.ifupRoutes = rt.length > 0; }
   W.touch('iface'); return { ok: out.length === 0, errors: out };
 };
 S['lx.netapply'] = (W, s) => { const r = LX.netApply(W, W.d(s.dev)); if (!r.ok) throw new Error('lx.netapply: ' + r.errors.join('; ')); };

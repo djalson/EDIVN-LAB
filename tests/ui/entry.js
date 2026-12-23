@@ -5,6 +5,7 @@
    Chromium via Playwright (PW_CHROME pour un autre exécutable). */
 const { chromium } = require('playwright');
 const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'dist', 'EDIVN-Lab.html')).href;
+const VIDE = require('url').pathToFileURL(require('path').join(__dirname, '..', '..', 'package.json')).href;
 (async () => {
   const b = await chromium.launch(); const errs = []; let ok = true; const chk = (n, c) => { console.log((c ? '✓ ' : '✗ ') + n); if (!c) ok = false; };
   const open = async (hash, o) => {
@@ -12,9 +13,9 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     if (o.human !== false) await p.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     if (o.noDecode) await p.addInitScript(() => { Image.prototype.decode = () => Promise.reject(new Error('x')); });
-    if (o.look) await p.addInitScript(l => { try { if (!sessionStorage.getItem('edivn-seed')) { localStorage.setItem('edivn.look', JSON.stringify(l)); sessionStorage.setItem('edivn-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.look);
-    /* graphismes fixés : sinon, sur une machine lente, le mode automatique figerait la scène et les mesures changeraient */
-    await p.addInitScript(m => { try { if (!sessionStorage.getItem('edivn-gfx-seed')) { localStorage.setItem('edivn.gfx', JSON.stringify(m)); sessionStorage.setItem('edivn-gfx-seed', '1'); } } catch (e) { /* stockage indisponible */ } }, o.gfx || 'full');
+    /* réglages posés depuis une petite page file:// (même stockage), avant d'ouvrir le jeu : un addInitScript qui touche au stockage le fait parfois perdre à Chromium lors d'un rechargement.
+       Graphismes fixés : sinon, sur une machine lente, le mode automatique figerait la scène et les mesures changeraient */
+    await p.goto(VIDE); await p.evaluate(([look, gfx]) => { if (look) localStorage.setItem('edivn.look', JSON.stringify(look)); localStorage.setItem('edivn.gfx', JSON.stringify(gfx)); }, [o.look || null, o.gfx || 'full']);
     await p.goto(URL0 + (hash || '')); return { ctx, p };
   };
   const LOOK2 = { hoodie: 'violet', skin: 's3', hair: 'boucle-roux' };
@@ -26,10 +27,10 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   s = await open('#sans-entree'); await s.p.waitForFunction(() => window.SIM_APP); chk('#sans-entree : accueil direct', !!(await s.p.$('.screen.home')) && !(await s.p.$('.en-root'))); await s.ctx.close();
   /* 2. première visite à 1440x900 : « Commencer », Jouer et Passer dès le premier affichage */
   s = await open(''); let p = s.p; await p.waitForFunction(() => window.SIM_APP);
-  chk('première visite : entrée affichée avant l’accueil, « Jouer » et « Passer » visibles et cliquables avant le décodage des images', await p.evaluate(() => { const vis = sel => { const e = document.querySelector(sel), r = e && e.getBoundingClientRect(); return !!r && r.width > 40 && r.height > 20 && r.right <= innerWidth && r.bottom <= innerHeight; }; return !!document.querySelector('.en-root.en-first.en-start') && !document.querySelector('.screen.home') && vis('.en-go') && vis('.en-skip') && !document.querySelector('.en-pic'); }));
+  chk('première visite : entrée affichée avant l’accueil, « Jouer » et « Passer » visibles et cliquables avant le décodage des images', await p.evaluate(() => { const vis = sel => { const e = document.querySelector(sel), r = e && e.getBoundingClientRect(); return !!r && r.width > 40 && r.height > 20 && r.right <= innerWidth && r.bottom <= innerHeight; }; return !!document.querySelector('.en-root.en-first.en-start') && vis('.en-go') && vis('.en-skip') && !document.querySelector('.en-pic'); }));
   chk('« Jouer » focalisé au chargement (le clavier tactile ne s’ouvre pas), pseudo prérempli « Technicien », 24 caractères au plus', await p.evaluate(() => document.activeElement.classList.contains('en-go') && document.querySelector('.en-name').value === 'Technicien' && document.querySelector('.en-name').maxLength === 24));
   await p.waitForSelector('.en-pic', { timeout: 8000 }); await p.waitForTimeout(400);
-  chk('calques : 4 groupes de parallaxe, fond, bureau, avatar (corps, tête, 4 avant-bras), avant-plan', await p.evaluate(() => document.querySelectorAll('.en-grp:not(.en-fill)').length === 4 && document.querySelectorAll('.en-img').length >= 9));
+  chk('calques : 4 groupes de parallaxe, fond, bureau, avatar (corps, tête, avant-bras), avant-plan', await p.evaluate(() => document.querySelectorAll('.en-grp:not(.en-fill)').length === 4 && document.querySelectorAll('.en-img').length >= 6));
   chk('écrans en HTML plaqués par matrix3d (principal + secondaire) ; page : « Session de Technicien »', await p.evaluate(() => [...document.querySelectorAll('.en-scr')].every(e => /^matrix3d\(/.test(e.style.transform)) && document.querySelectorAll('.en-scr').length === 2 && /Session de Technicien/.test(document.querySelector('.en-scr-main').textContent)));
   chk('repères chiffrés : ils comptent les pannes du tirage (SIM.mainDraw), pas les missions de mise en place des parcours de sécurisation', await p.evaluate(() => { const m = document.querySelector('.en-bar3').innerText.match(/^(\d+) pannes de base, dont (\d+) se combinent/), draw = SIM.faults.filter(f => !f.track), retired = (SIM.UNPROVEN_FAULTS || []).filter(u => u.retired).map(u => u.fault), comb = SIM.game.LEVELS.filter(l => l.faults > 1).map(l => draw.filter(f => (l.pool ? l.pool.indexOf(f.level) >= 0 : f.level >= 2 && f.level <= 4) && retired.indexOf(f.id) < 0).length); return !!m && +m[1] === draw.length && +m[2] === Math.max.apply(null, comb); }));
   chk('textes : titre, accroche, 3 repères, pied de page, bouton Passer', await p.evaluate(() => { const t = document.querySelector('.en-root').innerText; return /EDIVN_LAB/.test(t) && /Le ticket est flou, la panne est réelle\./.test(t) && /À toi de la trouver\./.test(t) && /^\d+ pannes de base, dont \d+ se combinent aux niveaux avancés/.test(document.querySelector('.en-bar3').innerText) && /\d+ chapitres de campagne/.test(t) && /sans installation/.test(t) && /Projet personnel conçu pendant une formation TSSR option cybersécurité/.test(t) && /Passer/.test(document.querySelector('.en-skip').textContent) && /pseudo/i.test(t); }));
@@ -50,7 +51,8 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); chk('Maj+Tab depuis le pseudo : retour à Passer', await p.evaluate(() => document.activeElement.classList.contains('en-skip')));
   /* personnalisation : groupes radio étiquetés, aperçu en direct */
   const dec0 = await p.evaluate(() => SIM.ui.entry.decodedCount());
-  chk('chargement à la demande : seuls les calques communs (3) et le look affiché (corps, tête, 4 avant-bras) sont décodés, plus le calque du chat, pas les ' + (await p.evaluate(() => Object.keys(SIM.ui.ENTRY.av).length)) + ' variantes (' + dec0 + ')', dec0 === 10);
+  chk('chargement à la demande : seuls les calques communs (3) et le look affiché (corps, tête, avant-bras) sont décodés, plus le calque du chat, pas les ' + (await p.evaluate(() => Object.keys(SIM.ui.ENTRY.av).length)) + ' variantes (' + dec0 + ')', dec0 === 7);
+  chk('accueil préparé d’avance sous l’écran d’entrée : présent, inerte (hors clavier et lecteur d’écran), animations en pause, rien d’enregistré', await p.evaluate(() => !!document.querySelector('.screen.home') && document.getElementById('app').inert && document.documentElement.classList.contains('en-over') && getComputedStyle(document.querySelector('.screen.home')).visibility === 'hidden') && !(await stored(p)).look);
   await p.click('.en-cust'); await p.waitForTimeout(500);
   chk('Personnaliser : bouton aria-expanded, panneau visible, groupes radio « Sweat », « Teint », « Cheveux » et « Couleur des cheveux »', await p.evaluate(() => { const g = [...document.querySelectorAll('.en-panel [role=radiogroup]')].map(x => x.getAttribute('aria-label') || document.getElementById(x.getAttribute('aria-labelledby')).textContent); return document.querySelector('.en-cust').getAttribute('aria-expanded') === 'true' && !document.querySelector('.en-panel').hidden && g.join('|') === 'Sweat|Teint|Cheveux|Couleur des cheveux|Robe du chat' && document.querySelectorAll('.en-panel input[type=radio]').length === 10 + 5 + 7 + 5 + 7 && [...document.querySelectorAll('.en-panel input')].every(i => i.getAttribute('aria-label')) && !!document.querySelector('.en-panel input:checked'); }));
   const src0 = await p.evaluate(() => document.querySelector('.en-img.en-arm').src.slice(-60) + '|' + [...document.querySelectorAll('.en-img')].map(i => i.src.length).join());
@@ -77,6 +79,7 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   for (const [lbl, id] of [['Long', 'long'], ['Queue', 'queue'], ['Chignon', 'chignon'], ['Carré', 'carre'], ['Rasé', 'rase'], ['Court', 'court'], ['Bouclé', 'boucle']]) {
     await p.click('.en-sty[title="' + lbl + '"]'); await p.waitForTimeout(350); const hs = await hairState(); seen[id] = hs;
     chk('coiffure « ' + lbl + ' » : tête à la boîte av_boxes.head du manifeste (même taille que l’image décodée), pivot de rotation du manifeste', hs.st === id && hs.boxHead && hs.pivot && hs.headSize);
+    chk('… cheveux : ' + (['long', 'queue', 'chignon', 'carre'].includes(id) ? 'calque de mèches posé sur la tête, dans le même groupe' : 'inclus dans l’image de la tête'), await p.evaluate(id => { const M = SIM.ui.ENTRY.manifest, B = M.av_boxes.cheveux, n = document.querySelector('.en-hair3'), hd = document.querySelector('.en-head'); if (!M.looks.hair_layer.includes(id)) return !n; return !!n && n.parentElement === hd.parentElement && n.style.left === B.x + 'px' && n.style.top === B.y + 'px' && n.naturalWidth === B.w; }, id));
   }
   await p.click('.en-sty[title="Long"]'); await p.waitForTimeout(300); const rotA = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform); await p.waitForTimeout(1500); const rotB = await p.evaluate(() => document.querySelector('.en-head').parentElement.style.transform);
   chk('la tête tourne (autour du pivot)', /rotate/.test(rotA + rotB) && rotA !== rotB);
@@ -89,7 +92,7 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   chk('chat : le nom de la robe choisie est affiché à côté des pastilles (Gris par défaut)', await p.evaluate(() => (document.querySelector('.en-catname') || {}).textContent === 'Gris'));
   const catSrc0 = await p.evaluate(() => document.querySelector('.en-cat').src); await p.click('.en-panel label[title="Tigré"]'); await p.waitForTimeout(400);
   chk('chat : choisir « Tigré » change l’image du chat, le look et l’annonce vocale', await p.evaluate(s0 => document.querySelector('.en-cat').src !== s0 && SIM.ui.entry.state().look.cat === 'tigre' && /chat tigré/.test(document.querySelector('.en-live').textContent) && document.querySelector('.en-catname').textContent === 'Tigré', catSrc0));
-  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur 372 sont décodées', await p.evaluate(() => Object.keys(SIM.ui.ENTRY.av).length === 372 && SIM.ui.entry.decodedCount() < 40));
+  chk('chargement à la demande : après toutes ces coiffures, seules quelques dizaines de variantes sur 142 sont décodées', await p.evaluate(() => Object.keys(SIM.ui.ENTRY.av).length === 142 && SIM.ui.entry.decodedCount() < 40));
   await p.focus('.en-sty[title="Court"] input'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb1 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const kb2 = await p.evaluate(() => SIM.ui.entry.state().look.hair.split('-')[0]);
   chk('coiffures au clavier : flèche droite passe de Court à Bouclé puis à Long', kb1 === 'boucle' && kb2 === 'long');
   await p.click('.en-sty[title="Bouclé"]'); await p.click('.en-panel label[title=Roux]'); await p.waitForTimeout(300);
@@ -97,17 +100,19 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   chk('pas de défilement avec le panneau ouvert', await noScroll(p));
   /* « Jouer » : enregistre, cinématique complète, accueil construit dessous puis fondu */
   const tj = Date.now(); await p.click('.en-go'); await p.waitForTimeout(550);
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden', null, { timeout: 1500 }).catch(() => {});   /* machine chargée : le fondu de 0,3 s peut finir plus tard */
   chk('Jouer : cinématique lancée (interface effacée, « Passer » toujours visible)', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-skip')).visibility === 'visible' && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
   const sv = await stored(p); chk('identité enregistrée : pseudo dans le profil du jeu, look dans la clé « look »', sv.name === 'Admin42' && JSON.stringify(sv.look) === JSON.stringify(Object.assign({}, LOOK2, { cat: 'tigre' })));   /* LOOK2 + la robe choisie plus haut */
-  await p.waitForTimeout(1500); chk('zoom en cours : le facteur d’échelle augmente, l’accueil est construit dessous', await p.evaluate(() => SIM.ui.entry.cineU > 0.05 && !!document.querySelector('.screen.home')));
+  await p.waitForTimeout(700); chk('zoom en cours : le facteur d’échelle augmente, l’accueil est construit dessous', await p.evaluate(() => SIM.ui.entry.cineU > 0.05 && !!document.querySelector('.screen.home')));
   await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dur = (Date.now() - tj) / 1000; console.log('  cinématique complète : ' + dur.toFixed(1) + ' s');
-  chk('cinématique complète : 4 à 6,5 s, puis l’accueil affiché, bandeau d’accueil, pseudo « Admin42 »', dur > 4 && dur < 6.5 && !!(await p.$('.screen.home')) && await p.evaluate(() => document.querySelector('.hname').value === 'Admin42'));
+  chk('cinématique complète : 3 à 5 s, puis l’accueil affiché, bandeau d’accueil, pseudo « Admin42 »', dur > 3 && dur < 5 && !!(await p.$('.screen.home')) && await p.evaluate(() => document.querySelector('.hname').value === 'Admin42'));
+  chk('accueil visible après l’entrée, animations relancées', await p.evaluate(() => getComputedStyle(document.querySelector('.screen.home')).visibility === 'visible' && !/en-(over|hide)/.test(document.documentElement.className)));
   chk('accueil : bandeau 3D (canvas), titre, mascotte, thème, « Changer d’avatar »', !!(await p.$('.hband.hb3 canvas')) && !!(await p.$('.hhero h1')) && !!(await p.$('.hcat')) && !!(await p.$('.hthemetop')) && !!(await p.$('.hlook')));
-  await p.reload(); await p.waitForFunction(() => window.SIM_APP && document.querySelector('.en-root, .screen.home'), null, { timeout: 8000 }); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
+  await p.reload(); await p.waitForFunction(() => window.SIM_APP); await p.waitForSelector('.screen.home, .en-root', { timeout: 8000 }); await p.waitForTimeout(300); chk('rechargement dans la session : pas de seconde entrée', !(await p.$('.en-root')) && !!(await p.$('.screen.home')));
   /* bandeau de l'accueil et chats cachés */
   await p.waitForSelector('.hb3-on', { timeout: 8000 });
   chk('bandeau : 2 chats cachés cliquables sur le bandeau + 2 sur le faux plancher, compteur', (await p.$$('.hband .hcatg')).length === 2 && (await p.$$('.hfloor .hcatg')).length === 2 && /Chats cachés : 0\/4/.test(await p.innerText('.hcount')));
-  await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForTimeout(200);
+  await p.click('.hband .hcatg >> nth=0', { force: true }); await p.waitForFunction(() => /1\/4/.test(document.querySelector('.hcount').innerText), null, { timeout: 3000 }).catch(() => {});
   chk('chat du bandeau : trouvé, compteur 1/4, mémorisé (cats)', /Chats cachés : 1\/4/.test(await p.innerText('.hcount')) && await p.evaluate(() => (SIM.game.store.get('cats') || []).length === 1));
   chk('bandeau : pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   /* changer d'avatar depuis l'accueil */
@@ -138,11 +143,30 @@ const URL0 = require('url').pathToFileURL(require('path').join(__dirname, '..', 
   s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-skip');
   chk('visite suivante : pas d’écran « Commencer », « Passer » visible dès le premier affichage', await p.evaluate(() => { const r = document.querySelector('.en-skip').getBoundingClientRect(); return !document.querySelector('.en-first') && document.querySelector('.en-root').classList.contains('en-cine') && r.width > 40 && getComputedStyle(document.querySelector('.en-card')).visibility === 'hidden'; }));
   const tr = Date.now(); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 8000 }); const dr = (Date.now() - tr) / 1000; console.log('  cinématique raccourcie : ' + dr.toFixed(1) + ' s (depuis le premier affichage)');
-  chk('visite suivante : cinématique raccourcie (≈ 2,5 s), puis l’accueil', dr > 1.2 && dr < 4 && !!(await p.$('.screen.home')) && JSON.stringify((await stored(p)).look) === JSON.stringify(LOOK2)); await s.ctx.close();
+  chk('visite suivante : cinématique raccourcie (≈ 1,9 s), puis l’accueil', dr > 1 && dr < 3.5 && !!(await p.$('.screen.home')) && JSON.stringify((await stored(p)).look) === JSON.stringify(LOOK2)); await s.ctx.close();
   s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700); chk('look enregistré sans robe de chat (avant la robe) : le chat prend la robe par défaut', await p.evaluate(() => SIM.ui.entry.state().look.cat === 'gris' && !!document.querySelector('.en-cat'))); const t3 = Date.now(); await p.click('.en-skip'); await p.waitForSelector('.screen.home'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
   chk('Passer pendant la cinématique : accueil en moins d’une seconde', Date.now() - t3 < 1000); await s.ctx.close();
   s = await open('', { look: LOOK2 }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(600); await p.mouse.click(700, 500); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 3000 });
   chk('clic pendant la cinématique : saute à l’accueil', !!(await p.$('.screen.home'))); await s.ctx.close();
+  /* 3 bis. affichage par la carte graphique, forcé ici en rendu logiciel (#entree-gl) : une seule surface, l'image change, le look se met à jour, la perte du contexte rend la main aux calques HTML */
+  s = await open('#entree-gl'); p = s.p; await p.waitForSelector('.en-pic', { timeout: 20000 }); await p.waitForTimeout(600);
+  const isGL = await p.evaluate(() => !!document.querySelector('canvas.en-gl'));
+  if (!isGL) console.log('  (WebGL 2 absent de ce navigateur : contrôles de la surface unique sautés)');
+  else {
+    const px = () => p.evaluate(() => { const c = document.querySelector('.en-gl'), k = document.createElement('canvas'); k.width = 96; k.height = 54; const x = k.getContext('2d'); return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { x.drawImage(c, 0, 0, 96, 54); r([...x.getImageData(0, 0, 96, 54).data]); }))); });
+    const shot = async () => (await p.locator('.en-gl').screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
+    chk('carte graphique : une seule surface, calques HTML retirés de l’affichage, aucune animation de voyant en HTML', await p.evaluate(() => { const c = document.querySelector('.en-gl'); return c.width > 300 && c.width <= 2200 && getComputedStyle(document.querySelector('.en-stage')).display === 'none' && !document.querySelector('.en-led') && c.getAttribute('aria-hidden') === 'true'; }));
+    const a = await shot(); await p.waitForTimeout(900); const b2 = await shot(); chk('carte graphique : l’image vit (frappe, voyants, pluie)', a !== b2 && a.length > 8000 && (await px()).length === 96 * 54 * 4);
+    await p.click('.en-cust'); await p.waitForTimeout(500); await p.click('label[title=Violet]'); await p.click('.en-sty[title="Queue"]'); await p.waitForTimeout(700); chk('carte graphique : le look choisi est pris en compte', await p.evaluate(() => SIM.ui.entry.state().look.hoodie === 'violet' && SIM.ui.entry.state().look.hair.indexOf('queue-') === 0 && !!document.querySelector('.en-gl')));
+    await p.evaluate(() => document.querySelector('.en-gl').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); await p.waitForFunction(() => !document.querySelector('.en-gl') && document.querySelectorAll('.en-img').length >= 6, null, { timeout: 4000 }).catch(() => {});
+    chk('carte graphique perdue en route (pilote redémarré) : les calques HTML prennent le relais, avec le look en cours', await p.evaluate(() => !document.querySelector('.en-gl') && document.querySelectorAll('.en-img').length >= 6 && !!document.querySelector('.en-hair3') && getComputedStyle(document.querySelector('.en-stage')).display !== 'none'));
+    await p.click('.en-go'); await p.waitForFunction(() => !document.querySelector('.en-root'), null, { timeout: 9000 }); chk('… et « Jouer » mène bien à l’accueil', !!(await p.$('.screen.home')) && !(await p.evaluate(() => document.getElementById('app').inert)));
+  }
+  await s.ctx.close();
+  /* relevé d'images par seconde : éteint d'office, s'ouvre avec #fps, texte complet, se ferme */
+  s = await open('#fps', { human: false }); p = s.p; await p.waitForSelector('.fpsbox'); await p.waitForTimeout(1200);
+  chk('relevé de fluidité (#fps) : affiché, chiffré, relevé complet, se ferme', await p.evaluate(() => { const t = SIM.ui.fps.report(), v = document.querySelector('.fpsn').textContent; [...document.querySelectorAll('.fpsb')].pop().click(); return /\d+ images\/s/.test(v) && /Carte graphique : /.test(t) && /Accueil : \d+ images\/s/.test(t) && !document.querySelector('.fpsbox') && !SIM.ui.fps.on; }));
+  await s.ctx.close();
   /* 4. mobile et fenêtres : pas de défilement, Jouer et Passer visibles, carte entière */
   for (const [w, hh] of [[1920, 1080], [1440, 900], [1366, 768], [390, 844], [412, 915], [360, 640], [844, 390]]) {
     s = await open('', { w, h: hh }); p = s.p; await p.waitForSelector('.en-pic'); await p.waitForTimeout(700);

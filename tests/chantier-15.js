@@ -165,6 +165,18 @@ const probe = p => { p.dc('net user essai' + (++now % 997) + ' Test-Audit#2026 /
   ok(!has(p.dc('Get-WinEvent -LogName Security'), 4726) && /stagiaire3/.test(p.col('Get-WinEvent -FilterHashtable @{LogName=\'ForwardedEvents\';Id=4726} | Format-List Message')), 'journal_ecrase : la suppression n’est plus que sur le collecteur');
   p.dc('wevtutil sl Security /ms:4294967296'); ok(p.st() === 'workaround' && p.m.state === 'running', 'journal_ecrase : wevtutil sl = contournement'); p.dc('gpupdate /force'); ok(p.st() === 'active', 'journal_ecrase : la GPO reprend la main');
   p.gpo(DDCP, 'evtlog.security.maxKB', AU.MAX_KB); p.dc('gpupdate /force'); p.dc('wevtutil gl Security'); shut(p, 'journal_ecrase'); }
+{ /* preuve proposée par le ticket : verrouiller un compte avec runas et lire son 4740 sur le collecteur */
+  const p = play('audit_sans_verrouillage'), sh = SIM.emu.openWinShell(p.env, COL, { elevated: true, user: 'Administrateur' }), essai = () => { now += 4000; sh.exec('runas /user:TOULOUSE\\j.lambert cmd'); const r = sh.exec('Mauvais'); p.m.check(); return text(r); };
+  AU.gpoSet(p.A, DDP, 'acct.lockoutThreshold', 5); p.m.W.touch('gpo'); for (let i = 0; i < 5; i++) ok(/1326/.test(essai()), 'runas, essai ' + (i + 1) + ' : 1326');
+  ok(/1909/.test(essai()), 'sixième essai : compte verrouillé (1909)'); ok(/BadLogonCount\s*:\s*5[\s\S]*LockedOut\s*:\s*True/.test(p.dc('Get-ADUser j.lambert -Properties LockedOut,BadLogonCount')), 'le compte est verrouillé et ses échecs comptés'); p.wait(31);
+  ok(!p.closed(), 'pas de clôture avant d’avoir lu la preuve'); ok(has(p.fwd('-MaxEvents 9'), 4740), 'le 4740 arrive sur le collecteur'); ok(p.closed() && p.m.counters.detour === 0, 'sans_verrouillage : clos par le verrouillage provoqué, sans fausse manipulation (' + p.res() + ')');
+}
+{ /* sorties lues par le joueur pendant le diagnostic du transfert */
+  const p = play('audit_wef_injoignable'), FW = 'Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 1 | Format-List';
+  ok(/^LogName\s*: Microsoft-Windows-Forwarding\/Operational$/m.test(p.dc(FW + ' *')) && /^LogName\s*: Security$/m.test(p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Format-List *')), 'LogName : nom réel du canal');
+  ok(/TimeCreated\s*:[\s\S]*ProviderName\s*:[\s\S]*Id\s*: 105[\s\S]*Message\s*:/.test(p.dc(FW)) && !/MachineName/.test(p.dc(FW)), 'Format-List : vue par défaut d’un événement');
+  const t = p.dc('Test-NetConnection SRV-FIC -Port 5999'); ok(/PingSucceeded\s*: True[\s\S]*TcpTestSucceeded\s*: False/.test(t), 'Test-NetConnection : port fermé, le ping est affiché avant le résultat TCP');
+}
 { let p = play('audit_sans_verrouillage'); ok(has(p.fwd(), 4625) && !has(p.fwd(), 4740), 'sans_verrouillage : des 4625, aucun 4740'); ok(/Jamais|Aucun/i.test(p.dc('net accounts /domain').split('\n').find(l => /verrouillage/i.test(l)) || ''), 'sans_verrouillage : le seuil du domaine vaut « Jamais »');
   p.gpo(DDP, 'acct.lockoutThreshold', 5); p.dc('gpupdate /force'); p.dc('net accounts /domain'); shut(p, 'sans_verrouillage'); }
 { /* les trois causes */
@@ -222,6 +234,34 @@ console.log('== F. terminaux : erreurs, droits, options non gérées');
   ok(/^Name\n----\n/m.test(p.dc('Get-ADUser -Identity Administrateur | Select-Object Name')), 'Select-Object d’un seul objet : un tableau');
   ok(/non géré/.test(p.dc('Set-ADUser -Identity a.martin -Description x')) && /introuvable/.test(p.dc('Set-ADUser -Identity a.martin -Toto x')), 'paramètre réel : « non géré » ; paramètre inventé : « introuvable »');
   const t = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Select-Object Id,Message'), w = p.dc('Get-WinEvent -LogName Security -MaxEvents 1 | Format-Table Id,Message -Wrap'); ok(/supprimé\.\.\.\./.test(t) && !/Sujet/.test(t) && /Sujet/.test(w), 'tableau : première ligne du message, message entier avec -Wrap');
+}
+
+{ /* filtre d'un abonnement : listes, plages, et refus annoncé du reste (une plage était ignorée sans rien dire) */
+  const p = play('audit_filtre_etroit'), sub = () => AU.sub4(p.m.W.dev[COL], SUB).ids.slice().sort().join(), qx = b => p.col('wecutil ss ' + SUB + ' /q:"<QueryList><Query Id=\'0\'><Select Path=\'Security\'>*' + b + '</Select></Query></QueryList>"');
+  const o1 = qx('[System[(EventID=1102 or (EventID >= 4726 and EventID <= 4730) or EventID=4740)]]'); ok(sub() === '1102,4726,4727,4728,4729,4730,4740', 'plage d’ID prise en compte (' + sub() + ') ' + o1);
+  qx('[System[(EventID &gt;= 4731 and EventID &lt;= 4733)]]'); ok(sub() === '4731,4732,4733', 'plage écrite avec &gt;= et &lt;='); const was = sub();
+  ok(/non gérée?/.test(qx('[System[(EventID=4720) and TimeCreated[timediff(@SystemTime) <= 86400000]]]')) && /non gérée?/.test(qx('[System[(Level=2)]]')) && sub() === was, 'autre critère XPath : annoncé non géré, filtre inchangé'); qx(''); ok(sub() === '', 'requête « * » : tous les ID');
+}
+{ const t = SIM.faults.find(d => d.id === 'audit_filtre_etroit').ticket.text || JSON.stringify(SIM.faults.find(d => d.id === 'audit_filtre_etroit').ticket); ok(/création et suppression d’un groupe/.test(t), 'filtre trop étroit : le ticket demande tout ce que la clôture exige'); }
+
+/* ------------------------------------------------------------------ G. note : le bon chemin ne coûte rien (relevé en jouant à l'écran) */
+console.log('== G. note : compte de test et étapes de GPO');
+{
+  const OU = 'OU=Utilisateurs,DC=toulouse,DC=local', ui = (p, txt) => { p.m.W.touch('ui'); now += 4000; p.m.act({ kind: 'ui', dev: DC, text: txt }); p.m.check(); return p.m.trace[p.m.trace.length - 1].cls; };
+  const mk = (p, sam, name) => { p.A.users.push({ sam, name, ou: OU, enabled: true, pwd: 'Test-Audit#2026', pwdSetDays: 0 }); return ui(p, 'AD : utilisateur ' + sam + ' créé dans ' + OU); };
+  const rm = (p, sam) => { p.A.users = p.A.users.filter(u => u.sam !== sam); return ui(p, 'AD : objet ' + sam + ' supprimé'); };
+  let p = play('audit_wef_source');
+  ok(mk(p, 't.audit', 'Test Audit') === 'diagnostic' && rm(p, 't.audit') === 'diagnostic' && !p.m.dangers.length && p.m.counters.detour === 0, 'compte de test créé puis supprimé, nom complet différent de l’identifiant : ni danger, ni fausse manipulation');
+  rm(p, 'j.lambert'); ok(p.m.dangers.some(d => d.id === 'ad-delete') && p.m.counters.detour === 1, 'supprimer un vrai compte reste une action dangereuse');
+  p = play('audit_wef_source'); mk(p, 't.audit', 'Test Audit'); const gr = p.A.groups.find(x => x.name === 'GG_Compta'); gr.members = gr.members.concat('t.audit');
+  ok(ui(p, 'AD : t.audit ajouté') === 'diagnostic', 'compte de test ajouté à un groupe existant : pas une fausse manipulation'); gr.members = gr.members.concat('tssr'); ok(ui(p, 'AD : tssr ajouté') === 'detour', 'vrai compte ajouté à un groupe sans rapport : sans effet');
+  /* une GPO corrigée n'agit qu'après gpupdate : l'étape compte comme un progrès, pas comme une impasse */
+  [['audit_journal_ecrase', DDCP, 'evtlog.security.maxKB', AU.MAX_KB, 'Taille maximale du journal de sécurité = 4194240 kilo-octets'], ['audit_gpo_ecrasee', 'GPO_Audit_Echecs', 'audit.adv.cptuser', 'SF', 'Auditer la gestion des comptes d’utilisateur = Succès et échec'], ['audit_avance_ignore', DDCP, 'audit.basic.comptes', null, 'Auditer la gestion des comptes = non configuré']].forEach(([id, name, k, v, t]) => {
+    const q = play(id); AU.gpoSet(q.A, name, k, v); ok(ui(q, 'GPO « ' + name + ' » : ' + t) === 'progress' && q.m.counters.detour === 0, id + ' : corriger la GPO avant gpupdate n’est pas « sans effet »');
+  });
+  p = play('audit_wef_source'); p.A.groups.find(x => x.name === 'Admins du domaine').members.push('j.lambert'); ui(p, 'AD : j.lambert ajouté'); ok(p.m.dangers.some(d => d.id === 'ad-priv' && /j\.lambert/.test(d.detail[0])), 'un compte ajouté aux Admins du domaine est signalé comme action dangereuse');
+  p = play('priv_mise_en_place'); p.A.groups.find(x => x.name === 'Admins du domaine').members.push('adm-tssr'); ui(p, 'AD : adm-tssr ajouté'); ok(!p.m.dangers.length, 'sauf quand le cahier des charges le demande (chapitre 13, adm-tssr)');
+  p = play(SETUP); AU.gpoSet(p.A, DDCP, 'audit.adv.cptuser', 'SF'); ok(ui(p, 'GPO : audit') === 'step' && p.m.counters.detour === 0, 'mise en place : un réglage fait avant gpupdate n’est pas une fausse manipulation');
 }
 
 console.log('\n' + n + ' contrôles, ' + bad + ' échec' + (bad > 1 ? 's' : ''));

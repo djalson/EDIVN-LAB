@@ -29,10 +29,7 @@ UI.winLogon = function (W, d, raw, pwd, opts) {
   if (!p.sam) return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
   if (p.kind === 'unknown') return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
   if (p.kind === 'local') {
-    const u = (d.win.localUsers || []).find(x => lc(x.name) === lc(p.sam));
-    if (!u || (u.pwd !== undefined && u.pwd !== pwd)) return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
-    if (u.enabled === false) return { ok: false, code: 'disabled', msg: AD.MSG.disabled };
-    return { ok: true, code: 'local', user: u.name, local: true };
+    return SIM.laps.localLogon(d, p.sam, pwd);                                    // compte géré par LAPS : « désactivé » est distingué du mauvais mot de passe
   }
   return AD.logon(W, d.id, p.sam, pwd, opts);
 };
@@ -59,7 +56,8 @@ function WinSurface(run, devId) {
 }
 UI.WinSurface = WinSurface;
 const P = WinSurface.prototype;
-P.focus = function () { if (this.desk) this.desk.el.focus && this.desk.el.focus(); };
+/* retour sur l'onglet : la fenêtre au premier plan reprend le clavier (la console montre un curseur, on doit pouvoir y taper) */
+P.focus = function () { const wm = this.mode === 'desk' && this.desk && this.desk.wm; if (!wm) return; const w = wm.active; if (w && !w.closed && w.state !== 'min' && w.onFocus) { if (!(w.children && w.children.length)) w.onFocus(); } else if (this.desk.el.focus) this.desk.el.focus(); };
 P.destroy = function () { this.dropKey(); this.killDesk(); if (this.bootTimer) clearTimeout(this.bootTimer); };
 P.killDesk = function () { if (this.desk) { this.desk.destroy(); this.desk = null; } };
 
@@ -193,7 +191,7 @@ P.welcome = function (root, card, name, r) {
   card.append(h('div.spin', { style: { margin: '0 auto 18px' } }), h('div.uname', 'Bienvenue'));
   const sam = r.user || name.replace(/^.*\\/, '').replace(/@.*$/, '');
   AD.sessionStart(this.W, this.devId, sam, r);
-  this.env.obs('login:' + this.devId + ':' + sam, true);
+  this.env.obs('login:' + this.devId + ':' + sam, true); if (r.local) this.env.obs('locallogin:' + this.devId + ':' + sam, true);
   this.run.act(this.devId, 'Ouverture de session de ' + sam + ' sur ' + d.name + (r.cached ? ' (informations en cache)' : ''), { kind: 'login', mutates: false });
   setTimeout(() => { if (self.mode === 'off') return; root.remove(); self.showDesk(); self.update(); }, 1100);
 };

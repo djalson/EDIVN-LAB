@@ -50,6 +50,8 @@ C.auditpol = (s, a, o, r) => {
   o.l('La commande s’est correctement exécutée.'); o.blank(); s.changed(null, 'auditpol'); return { ok: true, mutated: true };
 };
 
+/* nom du canal affiché par Get-WinEvent (LogName) : jamais traduit, même sur un Windows français */
+W_.evtLogName = Object.assign({ 'Système': 'System', 'Sécurité': 'Security', 'DNS-Server': 'DNS Server', GroupPolicy: 'Microsoft-Windows-GroupPolicy/Operational', Forwarding: 'Microsoft-Windows-Forwarding/Operational' }, W_.evtLogName);
 /* ------------------------------------------------------------------ wevtutil */
 const LOGS = { security: ['Security', 'Sécurité', 'Security.evtx', 'Admin'], system: ['System', 'Système', 'System.evtx', 'Admin'], application: ['Application', 'Application', 'Application.evtx', 'Admin'], forwardedevents: ['ForwardedEvents', 'ForwardedEvents', 'ForwardedEvents.evtx', 'Operational'], 'microsoft-windows-forwarding/operational': ['Microsoft-Windows-Forwarding/Operational', 'Forwarding', 'Microsoft-Windows-Forwarding%4Operational.evtx', 'Operational'] };
 const SEC_SDDL = 'O:BAG:SYD:(A;;0xf0005;;;SY)(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)';
@@ -104,8 +106,14 @@ AU.listLog = function (ctx, P, T) {
 
 /* ------------------------------------------------------------------ wecutil */
 const MODES = { normal: 'Normal', minlatency: 'MinLatency', minbandwidth: 'MinBandwidth', custom: 'Custom' };
-/* identifiants d'événements d'une requête : « EventID=4720 » ou une liste ; null = aucune restriction */
-AU.parseIds = q => { const ids = []; String(q || '').replace(/EventID\s*=\s*(\d+)/gi, (m, n) => { if (ids.indexOf(+n) < 0) ids.push(+n); return m; }); return ids; };
+/* identifiants d'événements d'une requête XPath : « EventID=4720 », plage « (EventID >= 4727 and EventID <= 4730) », ou « * » (liste vide =
+   aucune restriction). null = la requête contient autre chose que des ID : elle n'est pas modélisée, on le dit au lieu de l'ignorer. */
+AU.parseIds = q => {
+  const ids = []; const add = n => { if (ids.indexOf(n) < 0) ids.push(n); return ' '; }; let big = false;
+  const x = String(q || '').replace(/<!--[\s\S]*?-->/g, ''); const sel = (x.match(/<Select\b[^>]*>[\s\S]*?<\/Select>/gi) || [x]).map(t => t.replace(/<\/?Select\b[^>]*>/gi, ' ')).join(' or ');
+  const rest = sel.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/EventID\s*>=\s*(\d+)\s+and\s+EventID\s*<=\s*(\d+)/gi, (m, a, b) => { if (b - a > 500) big = true; else for (let k = +a; k <= +b; k++) add(k); return ' '; }).replace(/EventID\s*=\s*(\d+)/gi, (m, n) => add(+n)).replace(/\bSystem\b|\bor\b|[*[\]()\s]/gi, '');
+  return big || rest || /<Suppress\b/i.test(x) ? null : ids;
+};
 AU.queryOf = s => '<QueryList><Query Id="0"><Select Path="Security">*' + (s.ids && s.ids.length ? '[System[(' + s.ids.map(i => 'EventID=' + i).join(' or ') + ')]]' : '') + '</Select></Query></QueryList>';
 /* SDDL des ordinateurs autorisés : DC = ordinateurs du domaine, DD = contrôleurs de domaine (alias Microsoft), NS = service réseau */
 AU.sddlOf = s => { const has = n => (s.sources || []).some(x => AU.norm(x) === AU.norm(n)); const a = []; if (has(AU.G_COMP)) a.push('(A;;GA;;;DC)'); if (has(AU.G_DC)) a.push('(A;;GA;;;DD)'); (s.sources || []).forEach(x => { if (AU.norm(x) !== AU.norm(AU.G_COMP) && AU.norm(x) !== AU.norm(AU.G_DC)) a.push('(A;;GA;;;S-1-5-21-' + [0, 1, 2].map(k => parseInt(U.hash8('toulouse.local' + k), 16) % 2000000000 + 1000000000).join('-') + '-' + (1100 + parseInt(U.hash8(lc(x)).slice(0, 3), 16) % 6000) + ')'); }); return 'O:NSG:NSD:' + a.join('') + '(A;;GA;;;NS)'; };
@@ -113,9 +121,9 @@ AU.parseXml = function (x) {
   const tag = n => { const m = new RegExp('<' + n + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + n + '>', 'i').exec(x); return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim() : undefined; };
   if (!/<Subscription\b/i.test(x) || !/<\/Subscription>/i.test(x)) return { err: 'xml' }; const id = tag('SubscriptionId'); if (!id) return { err: 'xml' };
   if (!/^SourceInitiated$/i.test(tag('SubscriptionType') || '')) return { err: 'type' }; const mode = MODES[lc(tag('ConfigurationMode') || 'Normal')]; if (!mode) return { err: 'xml' };
-  const q = tag('Query') || ''; if (!/Path\s*=\s*"Security"/i.test(q)) return { err: 'query' }; const lf = tag('LogFile') || 'ForwardedEvents'; if (!/^ForwardedEvents$/i.test(lf)) return { err: 'log' };
+  const q = tag('Query') || ''; if (!/Path\s*=\s*["']Security["']/i.test(q)) return { err: 'query' }; const ids = AU.parseIds(q); if (!ids) return { err: 'xpath' }; const lf = tag('LogFile') || 'ForwardedEvents'; if (!/^ForwardedEvents$/i.test(lf)) return { err: 'log' };
   const sd = tag('AllowedSourceDomainComputers') || ''; const src = []; if (/;;;DC\)/i.test(sd)) src.push(AU.G_COMP); if (/;;;DD\)/i.test(sd)) src.push(AU.G_DC); if (/;;;S-1-5-21/i.test(sd)) return { err: 'sid' };
-  return { sub: { id, desc: tag('Description') || '', enabled: !/^false$/i.test(tag('Enabled') || 'true'), mode, ids: AU.parseIds(q), sources: src, existing: /^true$/i.test(tag('ReadExistingEvents') || 'false') } };
+  return { sub: { id, desc: tag('Description') || '', enabled: !/^false$/i.test(tag('Enabled') || 'true'), mode, ids, sources: src, existing: /^true$/i.test(tag('ReadExistingEvents') || 'false') } };
 };
 U.av('audit-wecutil', 'wecutil : seule la réponse de qc vient d’une capture ; gs et gr affichent les champs documentés par Microsoft (SubscriptionId, ConfigurationMode, RunTimeStatus, LastError, LastHeartbeatTime…) dans une mise en page reconstituée ; messages d’erreur reconstitués.');
 SIM.AVREG['audit-wecutil-sid'] = 'wecutil gs : le SID d’un ordinateur ajouté par son nom est calculé par le simulateur ; un fichier XML qui autorise un SID précis n’est pas géré (utiliser DC, DD ou la fenêtre Abonnements).';
@@ -126,7 +134,7 @@ AU.quickConfig = function (W, d) { d.win.wec = d.win.wec || { subs: [] }; const 
 const readSub = (s, o, file, verb, head) => {
   const f = s.readFile(W_.normPath(s.cwd, unq(file))); if (f.err) return fail(o, ['Échec de l’ouverture du fichier de configuration.', 'Le fichier spécifié est introuvable.', '']);
   const p = AU.parseXml(f.text); if (p.sub) return p;
-  const no = { sid: 'AllowedSourceDomainComputers avec un SID précis', type: 'abonnement initialisé par le collecteur', log: 'journal autre que Security vers ForwardedEvents', query: 'journal autre que Security vers ForwardedEvents' }[p.err];
+  const no = { sid: 'AllowedSourceDomainComputers avec un SID précis', type: 'abonnement initialisé par le collecteur', log: 'journal autre que Security vers ForwardedEvents', query: 'journal autre que Security vers ForwardedEvents', xpath: 'requête XPath autre qu’une liste ou une plage d’ID' }[p.err];
   return no ? unsup('wecutil ' + verb + ' (' + no + ')') : fail(o, [head, 'Le fichier de configuration n’est pas valide.', '']);
 };
 C.wecutil = (s, a, o) => {
@@ -169,7 +177,7 @@ C.wecutil = (s, a, o) => {
     const m = /^\/(e|cm|q)(?::([\s\S]*))?$/i.exec(x); if (!m) return unsup('wecutil ss ' + x.split(':')[0]); const k = lc(m[1]), v = unq(m[2]);
     if (k === 'e') { if (v && !/^(true|false)$/i.test(v)) return fail(o, ['Paramètre incorrect.', '']); set.enabled = !/^false$/i.test(v); }
     else if (k === 'cm') { if (!MODES[lc(v)]) return fail(o, ['Paramètre incorrect.', '']); if (lc(v) === 'custom') return unsup('wecutil ss /cm:Custom'); set.mode = MODES[lc(v)]; }
-    else { if (!/Path\s*=\s*["']?Security/i.test(v)) return unsup('wecutil ss /q: (journal autre que Security)'); set.ids = AU.parseIds(v); }
+    else { if (!/Path\s*=\s*["']?Security/i.test(v)) return unsup('wecutil ss /q: (journal autre que Security)'); set.ids = AU.parseIds(v); if (!set.ids) return unsup('wecutil ss /q: (requête XPath autre qu’une liste ou une plage d’ID)'); }
   }
   Object.assign(sub, set); s.changed(null, 'wecsub'); return { ok: true, mutated: true };
 };

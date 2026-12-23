@@ -160,7 +160,7 @@ I.coldBoot = function (W, d) {
   if (d._rt.vlanDatDeleted && d.kind === 'ios-sw') { d.vlans = { 1: { name: 'default' } }; d._rt.vlanDatDeleted = false; }
   Object.keys(d.ports || {}).forEach(n => { d.ports[n].errdisabled = false; });
   if (d.nat) d._rt.nat = { tr: [] };
-  d._rt.bootAt = W.clock.elapsed; d._rt.cfgDirty = false; d._rt.arp = {};
+  d._rt.bootAt = W.clock.elapsed; d._rt.cfgDirty = false; d._rt.arp = {}; d._rt.snoopBind = {}; d._rt.l2cnt = {};
 };
 def('P', 'reload', 'Halt and perform a cold restart', function (a, rest, o, r) {
   const doReload = () => {
@@ -258,6 +258,8 @@ def('C', 'username <word> *rest', 'Establish User Name Authentication', function
     else { o.l("% Invalid input detected at '^' marker."); return; }
   }
   const us = this.d.users = this.d.users || []; const ex = us.find(x => x.name === a[0]);
+  /* un compte a un « password » ou un « secret », jamais les deux : il faut d'abord « no username » (message relevé sur community.cisco.com ; les IOS récents demandent en plus une confirmation à « no username », pas celui-ci) */
+  if (ex && ex.pwd !== undefined && pwd !== undefined && (ex.kind === 'password') !== (kind === 'password')) { o.l('ERROR: Can not have both a user password and a user secret.'); o.l(U.av('ios-user-both', 'Please choose one or the other.')); return; }
   const u = ex || { name: a[0] }; if (!ex) us.push(u);
   u.priv = priv;
   if (pwd !== undefined) { u.pwd = pwd; if (enc) u.enc = enc; else delete u.enc; if (kind === 'password') u.kind = 'password'; else delete u.kind; }
@@ -280,6 +282,8 @@ def('C', 'no aaa new-model', U.av('ios-help-aaa', 'Enable NEW access control com
 def('C', 'no ip domain-name', 'Define the default domain name', function (a, rest, o, r) { this.d.domain = ''; this.mut(r, 'domain'); });
 def('C', 'no ip domain name', 'Define the default domain name', function (a, rest, o, r) { this.d.domain = ''; this.mut(r, 'domain'); });
 def('C', 'no ip domain-lookup', 'Enable IP Domain Name System hostname translation', function (a, rest, o, r) { this.d.domainLookup = false; this.mut(r, 'cfg'); });
+def('C', 'no ip domain lookup', 'Enable IP Domain Name System hostname translation', function (a, rest, o, r) { this.d.domainLookup = false; this.mut(r, 'cfg'); });
+def('C', 'ip domain lookup', 'Enable IP Domain Name System hostname translation', function (a, rest, o, r) { delete this.d.domainLookup; this.mut(r, 'cfg'); });
 def('C', 'ip domain-lookup', 'Enable IP Domain Name System hostname translation', function (a, rest, o, r) { delete this.d.domainLookup; this.mut(r, 'cfg'); });
 D('ip domain', 'IP DNS Resolver'); D('no ip domain', 'IP DNS Resolver'); D('no ip', 'Global IP configuration subcommands'); D('no ip domain-name', 'Define the default domain name');
 def('C', 'ip ssh version <num>', 'Specify protocol version supported', function (a, rest, o, r) { if (a[0] !== 1 && a[0] !== 2) { o.l('% Invalid input detected at \'^\' marker.'); return; } this.d.ssh = this.d.ssh || {}; this.d.ssh.version = a[0]; this.mut(r, 'ssh'); });
@@ -478,7 +482,7 @@ def('I', 'no switchport port-security mac-address sticky <mac>', 'Sticky MAC add
 Object.assign(I.wordDesc, { 'switchport port-security mac-address': 'Secure mac address', 'switchport port-security violation': 'Security violation mode', 'switchport port-security maximum': 'Max secure addresses', 'no switchport port-security mac-address': 'Secure mac address' });
 /* adresse IP, relais, ACL, NAT */
 def('I', 'ip address <ip> <mask>', 'Set the IP address of an interface', function (a, rest, o, r) {
-  const refs = curRef(this); if (refs.some(x => x.kind === 'port')) { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+  const refs = curRef(this); if (refs.some(x => x.kind === 'port')) { if (/3560/.test(this.d.model || '')) { o.l('% IP addresses may not be configured on L2 links.'); return; } o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
   if (!I.maskOk(a[1])) { o.l('Bad mask 0x' + (U.ip2n(a[1]) >>> 0).toString(16).toUpperCase() + ' for address ' + a[0]); return; }
   if (/^(0|127|22[4-9]|2[3-5]\d)\./.test(a[0])) { o.l('Invalid address'); return; }
   const dup = Object.keys(this.d.ifaces || {}).map(n => ({ n, i: this.d.ifaces[n] })).concat(Object.keys(this.d.svi || {}).map(n => ({ n, i: this.d.svi[n] }))).find(x => x.i.ip === a[0] && refs.every(rf => rf.name !== x.n));
@@ -488,6 +492,11 @@ def('I', 'ip address <ip> <mask>', 'Set the IP address of an interface', functio
   eachIf(this, x => { x.obj.ip = a[0]; x.obj.mask = a[1]; }); this.mut(r, 'iface'); this.env.advance(1);
 });
 def('I', 'no ip address', 'Set the IP address of an interface', function (a, rest, o, r) { if (!curRef(this).every(x => x.kind !== 'port')) { o.l("% Invalid input detected at '^' marker."); return; } eachIf(this, x => { x.obj.ip = ''; x.obj.mask = ''; }); this.mut(r, 'iface'); });
+def('I', 'no ip address <ip> <mask>', 'Set the IP address of an interface', function (a, rest, o, r) {
+  const refs = curRef(this); if (refs.some(x => x.kind === 'port')) { o.l("% Invalid input detected at '^' marker."); return; }
+  if (!refs.every(x => x.obj.ip === a[0] && x.obj.mask === a[1])) { o.l(I.UNSUPPORTED_NOTE, 'w'); return; }
+  eachIf(this, x => { x.obj.ip = ''; x.obj.mask = ''; }); this.mut(r, 'iface');
+});
 def('I', 'ip helper-address <ip>', 'Specify a destination address for UDP broadcasts', function (a, rest, o, r) { eachIf(this, x => { x.obj.helpers = x.obj.helpers || []; if (x.obj.helpers.indexOf(a[0]) < 0) x.obj.helpers.push(a[0]); }); this.mut(r, 'iface'); });
 def('I', 'no ip helper-address <ip>', 'Specify a destination address for UDP broadcasts', function (a, rest, o, r) { eachIf(this, x => { x.obj.helpers = (x.obj.helpers || []).filter(h => h !== a[0]); if (!x.obj.helpers.length) delete x.obj.helpers; }); this.mut(r, 'iface'); });
 def('I', 'no ip helper-address', 'Specify a destination address for UDP broadcasts', function (a, rest, o, r) { eachIf(this, x => { delete x.obj.helpers; }); this.mut(r, 'iface'); });
@@ -587,6 +596,10 @@ def('A', 'remark *rest', 'Access list entry comment', function (a, rest, o, r) {
 /* --- DHCP --- */
 function pool(s) { return s.d.dhcp.pools.find(x => x.name === s.ctx.pool); }
 def('D', 'network <ip> <mask>', 'Network number and mask', function (a, rest, o, r) { if (!I.maskOk(a[1])) { o.l('Bad mask'); return; } const p = pool(this); p.net = U.netAddr(a[0], a[1]); p.mask = a[1]; this.mut(r, 'dhcp'); });
+def('D', 'network <ip> <word>', 'Network number and mask', function (a, rest, o, r, line) {
+  const m = /^\/(\d+)$/.exec(a[1]); if (!m || +m[1] < 1 || +m[1] > 30) { badAt(this, o, line, 2); return; }
+  const p = pool(this); p.mask = U.len2mask(+m[1]); p.net = U.netAddr(a[0], p.mask); this.mut(r, 'dhcp');
+});
 def('D', 'network <ip>', 'Network number and mask', function (a, rest, o, r) { const p = pool(this); p.net = a[0]; p.mask = '255.255.255.0'; this.mut(r, 'dhcp'); });
 def('D', 'default-router <ip> *rest', 'Default routers', function (a, rest, o, r) { pool(this).gw = a[0]; this.mut(r, 'dhcp'); });
 def('D', 'no network *rest', 'Network number and mask', function (a, rest, o, r) { const p = pool(this); delete p.net; delete p.mask; this.mut(r, 'dhcp'); });
@@ -647,11 +660,23 @@ GLOBAL_EXTRA.forEach(([spec, desc, kind]) => {
 def('C', 'no cdp run', 'Enable CDP', function (a, rest, o, r) { addExtra(this, 'global', 'no cdp run'); delExtra(this, 'global', 'cdp run'); this.mut(r, 'cfg'); });
 
 /* ------------------------------------------------------------------ sous-mode : repli sur les commandes globales (comme IOS) */
+/* « no » suivi de la commande complète, valeur comprise (« no ip ospf hello-interval 5 ») : IOS l'accepte et ignore la valeur.
+   On ne l'admet que si la forme sans « no » est elle-même valide : « no shutdown abc » reste une erreur. */
+function noWithValue(sess, toks) {
+  if (toks.length < 4 || !/^no$/i.test(toks[0]) || 'CILVADR'.indexOf(sess.mode) < 0) return toks;
+  const m = I.resolve(sess, toks, sess.mode).err ? (I.resolve(sess, toks, 'C').err ? null : 'C') : sess.mode; if (m) return toks;
+  for (const mode of [sess.mode, 'C']) {
+    if (I.resolve(sess, toks.slice(1), mode).err) continue;
+    for (let k = 1; k <= 2 && toks.length - k >= 3; k++) { const t = toks.slice(0, toks.length - k); const r = I.resolve(sess, t, mode); if (!r.err && /^no$/i.test(r.def.parts[0])) return t; }
+  }
+  return toks;
+}
 const dispatch0 = E.IosShell.prototype.dispatchLine;
 E.IosShell.prototype.dispatchLine = function (toks, line, tk, res) {
+  toks = noWithValue(this, toks);
   if (['I', 'L', 'V', 'A', 'D', 'R'].indexOf(this.mode) >= 0 && !/^do$/i.test(toks[0])) {
     const own = I.resolve(this, toks, this.mode);
-    if (own.err) { const glob = I.resolve(this, toks, 'C'); if (!glob.err) { this.mode = 'C'; this.ctx = {}; } }
+    if (own.err) { const glob = I.resolve(this, toks, 'C'); if (!glob.err || (own.err === 'invalid' && !I.isRealUnsupported(this, toks, this.mode) && !/^no$/i.test(toks[0]) && I.isRealUnsupported(this, toks, 'C'))) { this.mode = 'C'; this.ctx = {}; } }
   }
   return dispatch0.call(this, toks, line, tk, res);
 };

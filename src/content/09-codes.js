@@ -30,6 +30,7 @@ add('ios:%LINK-5-CHANGED', NV, 'moteur IOS / émulateur', 'ligne de journal IOS 
 add('ios:%OSPF-4-DUP_RTRID_NBR', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%OSPF-5-ADJCHG', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%PM-4-ERR_DISABLE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
+add('ios:%SW_DAI-4-DHCP_SNOOPING_DENY', NV, 'engine/79c-incidents.js', 'message de l’inspection ARP (Cisco 222274) ; champs entre crochets reconstitués'); add('ios:%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', NV, 'engine/79c-incidents.js', 'message de DHCP snooping (Cisco 217055)');
 add('ios:%PORT_SECURITY-2-PSECURE_VIOLATION', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%SPANTREE-5-ROOTCHANGE', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
 add('ios:%SSH-5-DISABLED', NV, 'moteur IOS / émulateur', 'ligne de journal IOS : son propre identifiant (cas limite, proposition en attente)');
@@ -118,6 +119,11 @@ add('evt:Microsoft-Windows-Security-Auditing:4624', NV, 'engine/30-win.js, engin
 add('evt:Microsoft-Windows-Security-Auditing:4625', NV, 'engine/30-win.js, engine/35-ad.js');
 add('evt:Microsoft-Windows-Security-Auditing:4740', NV, 'engine/30-win.js, engine/35-ad.js');
 add('evt:Microsoft-Windows-Security-Auditing:4771', NV, 'engine/30-win.js, engine/35-ad.js');
+/* chapitre 14 : journal LAPS/Operational. Numéros et textes anglais lus dans la documentation Microsoft (« Use Windows LAPS event logs », « Windows LAPS troubleshooting guidance », 21/12) ; texte français à capturer. */
+[10003, 10004, 10005, 10011, 10012, 10013, 10017, 10018, 10020, 10021, 10023, 10024, 10034, 10035, 10065].forEach(n => add('evt:Microsoft-Windows-LAPS:' + n, NV, 'engine/37-laps-gmsa.js', 'numéro lu dans la documentation Microsoft (Windows LAPS event logs / troubleshooting)'));
+add('evt:Microsoft-Windows-LAPS:10066', NV, 'engine/37-laps-gmsa.js', 'refus d’écriture des attributs Windows LAPS : numéro lu dans un relevé du manifeste du fournisseur (detection-wiki), pendant de 10065 documenté par Microsoft pour l’ancien LAPS ; à confirmer par une capture');
+/* chapitre 14 : erreurs du module ScheduledTasks */
+['0x80070534', '0x8007052E', '0x800700B7', '0x80041326', '0xFFFD0000'].forEach(x => add('hex:' + x, NV, 'emu/15-laps-gmsa.js (tâches planifiées)'));
 /* gestion des comptes (chapitre 12) : 4724 relevé sur une capture de TP ; les autres d'après la documentation Microsoft. Le statut reste au projet. */
 [4720, 4722, 4724, 4725, 4726].forEach(id => add('evt:Microsoft-Windows-Security-Auditing:' + id, NV, 'engine/37-ad-repl.js'));
 })(typeof globalThis !== 'undefined' ? globalThis : window);

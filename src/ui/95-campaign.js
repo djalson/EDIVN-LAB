@@ -12,7 +12,7 @@ const randomSeed = () => String(Math.floor(Math.random() * 900000000) + 10000000
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const TYPE_ICON = { cloud: 'cloud', firewall: 'firewall', switch: 'switch', router: 'router', server: 'server', linux: 'linux', pc: 'pc', printer: 'printer', patch: 'patch' };
 /* libellé « Chapitre n / 11 » ; un chapitre de sécurisation (docs/CHANTIERS.md) n'est pas compté dans les 11 */
-const chLabel = n => C.isExt && C.isExt(n) ? 'Sécurisation · chapitre ' + n + (C.chapter(n).pilot ? ' (pilote)' : '') : 'Chapitre ' + n + ' / ' + C.last();
+const chLabel = n => C.isExt && C.isExt(n) ? 'Sécurisation · chapitre ' + n : 'Chapitre ' + n + ' / ' + C.last();
 const nodeOf = id => { for (const sid of Object.keys(UI.SITES)) { const n = UI.SITES[sid].nodes.find(x => x[0] === id); if (n) return { type: n[3], sub: n[4], site: UI.SITES[sid].label }; } return { type: 'pc', sub: '', site: '' }; };
 
 /* ------------------------------------------------------------------ lancement */
@@ -61,7 +61,7 @@ UC.chantier = function (app, n, then) {
   const devs = ch.devices.concat(ch.extraDevices || []).map(id => { const nd = nodeOf(id); return h('div.chdev', h('span.chdi', UI.artImg('node_' + (TYPE_ICON[nd.type] || 'pc'), '.chdi3') || UI.icon(TYPE_ICON[nd.type] || 'pc', 26)), h('div', h('b', nd.type === 'patch' ? 'Baie de brassage' : id), h('small', nd.sub + (nd.site && n > 7 ? ' · ' + nd.site : '')))); });
   const body = h('div.chantier',
     UI.artImg('ch_' + ch.id, '.chart'),
-    h('div.chkick', chLabel(n) + (st.ext ? '' : ' · ' + ch.kicker))   /* le libellé d’un chapitre de sécurisation porte déjà le nom du parcours */,
+    h('div.chkick', chLabel(n) + (chLabel(n).startsWith(ch.kicker) ? '' : ' · ' + ch.kicker)),
     h('p.chstory', ch.story),
     devs.length ? [h('h3', n === 1 ? 'Ton périmètre' : 'Nouveau dans ton périmètre'), h('div.chdevs', devs)] : [h('h3', 'Ton périmètre'), h('p.muted', 'Aucun nouvel équipement : tu approfondis ceux que tu connais déjà.')],
     h('h3', 'Au programme'), h('ul.chlearn', ch.learn.map(x => h('li', x))),
@@ -88,8 +88,9 @@ UC.homeLeft = function (app, prof, parts) {
 };
 UC.campPane = function (app, redraw) {
   const prof = Game.profile(); const S = C.state(prof);
-  const nextExt = S.finished ? (S.ext || []).find(c => c.unlocked && !c.done) : null;   /* campagne terminée : la suite est le premier chapitre de sécurisation ouvert */
-  let sel = app.campSel && C.chapterState(prof, app.campSel) && C.chapterState(prof, app.campSel).unlocked ? app.campSel : nextExt ? nextExt.n : S.current;
+  /* campagne terminée : la suite, c'est le premier chapitre de sécurisation ouvert et pas encore réussi */
+  const next = S.finished ? (S.ext || []).find(c => c.unlocked && !c.done) : null;
+  let sel = app.campSel && C.chapterState(prof, app.campSel) && C.chapterState(prof, app.campSel).unlocked ? app.campSel : next ? next.n : S.current;
   const st = S.chapters.concat(S.ext || []).find(c => c.n === sel), ch = st.ch; const mode = app.campMode();
   const left = Math.max(0, st.need - st.validated);
   const due = C.dueReviews(prof).filter(d => C.faultChapter(d) === sel).length;
@@ -124,9 +125,9 @@ UC.campPane = function (app, redraw) {
   const ext = (S.ext || []).length ? [h('div.cpatht', 'Sécurisation'), h('div.cpath.cpathx', { 'aria-label': 'Chapitres de sécurisation' }, S.ext.map(c => {
     const cls = (c.done ? '.done' : '') + (c.unlocked ? '' : '.lock') + (c.n === sel ? '.sel' : '');
     return h('button.cnode' + cls, { disabled: !c.unlocked, 'data-ch': c.n, title: c.unlocked ? c.ch.title : lockWhy(c.n), on: { click: () => { app.campSel = c.n; redraw(); } } },
-      thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title + (c.ch.pilot ? ' (pilote)' : '')), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
+      thumb(c.ch), h('span.cnn', c.done ? '✓' : c.unlocked ? String(c.n) : '🔒'), h('span.cnt', c.ch.title), h('small', c.done ? 'Terminé' : !c.unlocked ? 'Verrouillé' : !c.setupDone ? 'Mise en place' : Math.min(c.validated, c.need) + ' / ' + c.need));
   }))] : [];
-  return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), nextExt ? ' Toute l’infrastructure est sous ta responsabilité. La suite se joue dans le parcours Sécurisation.' : ' Toute l’infrastructure est sous ta responsabilité. Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.') : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);
+  return h('div', S.finished ? h('div.cfin', h('b', 'Campagne terminée.'), ' Toute l’infrastructure est sous ta responsabilité. ' + (next ? 'La suite : le parcours Sécurisation, chapitre ' + next.n + ' « ' + next.ch.title + ' ».' : 'Reste l’astreinte, le ticket du jour, et les pannes que tu n’as pas encore croisées.')) : null, card, h('div.cpatht', 'Le parcours'), path, ...ext);
 };
 UC.dutyPane = function (app, parts, prof) {
   let timed = app._dutyTimed === true;
@@ -147,7 +148,7 @@ UC.dutyPane = function (app, parts, prof) {
 /* ------------------------------------------------------------------ ticket : critère de clôture, toujours affiché */
 UC.verifBox = function (m) {
   const texts = []; m.parts.forEach(p => { const t = SIM.report.closeText(p); if (texts.indexOf(t) < 0) texts.push(t); });
-  return texts.map(t => h('div.verif', h('b', 'Pour clôturer : '), t));
+  return texts.map(t => h('div.verif', h('b', 'Pour clôturer : '), UI.typo(t)));
 };
 
 /* ------------------------------------------------------------------ fiche d'intervention (ticket résolu, avant le débrief) */
@@ -205,7 +206,7 @@ UC.debriefReport = function (rp) {
 UC.debriefCamp = function (app, camp) {
   if (!camp) return null;
   const ch = C.chapter(camp.ch); const pct = Math.round(100 * Math.min(1, camp.need ? camp.validated / camp.need : 1));
-  const msg = camp.finished ? h('div.dcbig', '★ Campagne terminée. Toute l’infrastructure est sous ta responsabilité.')
+  const msg = camp.finished ? h('div.dcbig', '★ Campagne terminée. Toute l’infrastructure est sous ta responsabilité.' + (camp.unlocked ? ' Le parcours Sécurisation s’ouvre, chapitre ' + camp.unlocked + ' : ' + C.chapter(camp.unlocked).title + '.' : ''))
     : camp.unlocked ? h('div.dcbig', '★ Chapitre ' + camp.unlocked + ' débloqué : ' + C.chapter(camp.unlocked).title)
     : camp.examAll ? h('div.dcbig', '★ Examen à 100 % : tous les tickets d’examen du chapitre sont réussis.')
     : camp.exam ? h('div', (camp.passed ? 'Ticket d’examen réussi. ' : 'Ticket d’examen à retenter (' + Game.PASS + ' / 100). ') + 'Tickets d’examen réussis : ' + camp.examPassedN + ' / ' + camp.examTotal + '.')
@@ -220,7 +221,7 @@ UC.debriefCamp = function (app, camp) {
 UC.debriefNext = function (app, m, camp) {
   if (!m.camp || !camp) return null;
   const n = camp.ch; const p = Game.profile();
-  if (camp.finished) return h('button.btn.primary', { on: { click: () => app.home() } }, 'Retour à la campagne');
+  if (camp.finished && !camp.unlocked) return h('button.btn.primary', { on: { click: () => app.home() } }, 'Retour à la campagne');
   if (camp.unlocked) return h('button.btn.primary', { 'data-act': 'next', on: { click: () => { app.campSel = camp.unlocked; app.campTicket(camp.unlocked); } } }, 'Découvrir le chapitre ' + camp.unlocked + ' ▶');
   if (camp.exam && !camp.examAll && camp.examPassedN < camp.examTotal && C.examPassed(p, n)) return [h('button.btn.primary', { 'data-act': 'exam', on: { click: () => app.campExam(n) } }, 'Ticket d’examen suivant ▶'), h('button.btn', { 'data-act': 'next', on: { click: () => app.campTicket(n) } }, 'S’entraîner')];
   if (camp.examReady && !C.examPassed(p, n)) return [h('button.btn.primary', { 'data-act': 'exam', on: { click: () => app.campExam(n) } }, camp.exam ? 'Repasser l’examen ▶' : 'Passer l’examen du chapitre ▶'), h('button.btn', { 'data-act': 'next', on: { click: () => app.campTicket(n) } }, 'Ticket suivant')];

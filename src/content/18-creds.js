@@ -22,7 +22,7 @@ SIM.CREDS = [
   { scope: 'Domaine toulouse.local', who: 'l.fontaine', secret: 'Fontaine#2026', note: 'Utilisateur : Liam Fontaine, direction (passe sur PC-01)' },
   { scope: 'Domaine bordeaux.local', who: 'e.garcia', secret: 'Bordeaux#26', note: 'Utilisatrice : Elena Garcia, Bordeaux' },
   { scope: 'Postes et serveurs Windows (local)', who: 'tech', secret: 'T3ch#2026', note: 'Compte local d’intervention' },
-  { scope: 'Postes et serveurs Windows (local)', who: 'Administrateur', secret: 'Loc@l-2026', note: 'Administrateur local, désactivé par défaut : préférer tech' },
+  { scope: 'Postes et serveurs Windows (local)', who: 'Administrateur', secret: 'Loc@l-2026', note: 'Administrateur local, désactivé par défaut (préférer tech) ; ne vaut pas pour un poste dont LAPS gère le mot de passe' },
   { scope: 'Serveurs Debian', who: 'tssr', secret: 'Tssr-2026!', note: 'Clé SSH installée sur PC-ADM ; sudo' },
   { scope: 'Serveurs Debian', who: 'tech', secret: 'T3ch#2026', note: 'Compte d’intervention (sans sudo)' },
   { scope: 'SRV-RV (Ramonville)', who: 'admin', secret: 'Ramonville#2026', note: 'sudo' },
@@ -36,6 +36,11 @@ SIM.VAULT = SIM.CREDS.map((c, i) => ({
   tags: /Domaine|Windows/.test(c.scope) ? ['win'] : /pfSense/.test(c.scope) ? ['pf', 'ssh'] : /Cisco/.test(c.scope) ? ['ssh'] : ['ssh', 'sudo']
 }));
 SIM.VAULT.push({ id: 'venable', scope: 'Équipements Cisco', user: '(mode privilégié « enable »)', secret: 'Enable#2026', note: 'Invite Password: après la commande enable', tags: ['enable'] });
+/* comptes qui n'existent que dans certains mondes (chapitres de sécurisation) : montrés seulement si l'annuaire du ticket les contient */
+[['s.roux', 'Roux#Supp0rt1', 'Utilisatrice : Sarah Roux, support niveau 1'], ['y.mercier', 'Mercier#Supp0rt2', 'Utilisateur : Yanis Mercier, support niveau 2'],
+  ['dep-mercier', 'Depl0y#Poste', 'Compte de déploiement de Yanis Mercier (PC-NEUF, SRV-WDS)']].forEach(x =>
+  SIM.VAULT.push({ id: 'v-' + x[0], scope: 'Domaine toulouse.local', user: x[0], secret: x[1], note: x[2], tags: ['win'], needs: x[0] }));
+SIM.vaultFor = W => SIM.VAULT.filter(c => !c.needs || !!(W && Object.keys(W.dev).some(id => { const ad = W.dev[id].win && W.dev[id].win.ad; return ad && (ad.users || []).some(u => u.sam === c.needs); })));
 SIM.applyCreds = function (W) {
   for (const id of Object.keys(W.dev)) {
     const d = W.dev[id];

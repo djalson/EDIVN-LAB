@@ -2,6 +2,8 @@
 .term { position: relative; height: 100%; width: 100%; overflow: hidden; outline: none; font: 14px/17px var(--mono); background: #0c0c0c; color: #cccccc; }
 .term .tscroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 6px 8px; }
 .term .tl, .term .tline { white-space: pre-wrap; word-break: break-all; min-height: 17px; }
+/* le texte d'une console se sélectionne et se copie, même dans un bureau Windows où le reste ne se sélectionne pas */
+.term .tscroll { user-select: text; cursor: text; }
 .term .tin { position: absolute; left: -9999px; top: 0; width: 10px; height: 10px; opacity: 0; }
 .term .tcur { background: #cccccc; color: #0c0c0c; }
 .term:focus-within .tcur { animation: blink 1.1s steps(1) infinite; }

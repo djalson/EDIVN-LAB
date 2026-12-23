@@ -107,8 +107,11 @@ P.home = function () {
 
 P.themeModal = function () {
   const self = this; const cur = UI.themes.saved(); let mm = null; const prof = Game.profile();
+  /* aperçu : l'écran de jeu en miniature, aux couleurs du thème (habillage d'origine : simples bandes de couleur) */
+  const mini = () => { const n = (k, c) => UI.artImg('node_' + k, '.' + c); return document.documentElement.classList.contains('v3ui') && UI.ART && UI.ART.node_pc ? h('div.thmini', { 'aria-hidden': 'true' },
+    h('div.tm-bar', h('b', 'EDIVN'), h('i'), h('u')), h('div.tm-tk', h('b'), h('i'), h('i'), h('i')), h('div.tm-map', h('s.l1'), h('s.l2'), h('s.l3'), n('cloud', 'n1'), n('firewall', 'n2'), n('server', 'n3'), n('pc', 'n4'))) : null; };
   const card = t => h('div.thcard' + (t.id === cur ? '.on' : ''), { style: '--t1:' + t.vars['--bg'] + ';--t2:' + t.vars['--panel2'] + ';--t3:' + t.vars['--hv'] + ';--t4:' + t.vars['--hc'] + ';--t5:' + t.vars['--text'] },
-    h('div.thprev', h('i'), h('i'), h('i'), h('i'), h('i')), h('b', t.name), t.id === cur ? h('span.tag.ok', 'actuel') : null, h('div.muted', t.desc),
+    mini() || h('div.thprev', h('i'), h('i'), h('i'), h('i'), h('i')), h('b', t.name), t.id === cur ? h('span.tag.ok', 'actuel') : null, h('div.muted', t.desc),
     h('div.row', { style: { marginTop: '8px' } }, SIM.prog.themeOwned(prof, t.id) ? h('button.btn.small.primary', { on: { click: () => { UI.themes.apply(t.id, true); if (mm) mm.close(); self.home(); } } }, t.id === cur ? 'Garder' : 'Appliquer') : (SIM.rewards.THEMES[t.id] !== undefined ? h('button.btn.small', { title: 'Thème de prestige : se débloque en atteignant ce niveau', on: { click: () => { if (mm) mm.close(); UI.prog.screen(self, 'rewards'); } } }, '🔒 Niveau ' + SIM.rewards.THEMES[t.id]) : h('button.btn.small', { title: 'Se débloque dans l’arbre de compétences (branche Style)', on: { click: () => { if (mm) mm.close(); UI.prog.screen(self, 'tree'); } } }, '🔒 Débloquer dans l’arbre')), h('button.btn.small', { title: 'Aperçu de l’animation affichée pour une note de 100 / 100', on: { click: () => UI.themes.celebrate(t.id, 100) } }, 'Voir l’animation du 100')));
   mm = UI.modal('Thème de l’interface', h('div', h('p.muted', 'Le thème change l’accueil, la barre de jeu, le ticket et le débrief. Les consoles (Windows, Cisco, pfSense, terminaux) ne changent jamais : elles restent fidèles aux vrais systèmes.'), h('div.thgrid', UI.themes.list.map(card))), [{ label: 'Fermer', primary: true }]);
 };
@@ -178,7 +181,7 @@ P.begin = function (opts) {
   const moreMenu = v => { bar.classList.toggle('open', v); btnMore.setAttribute('aria-expanded', String(v)); };
   const bar = h('div.gbar', h('div.brand', UI.svg(UI.iconSvg('network'), 22), 'EDIVN Lab'), h('span.pill', h('b', run.id)), m.camp ? h('span.pill.campill', 'Chapitre ', h('b', String(m.camp.ch)), m.camp.exam ? ' · examen' : m.camp.review ? ' · révision' : '') : h('span.pill', 'Niveau ', h('b', m.lv.label)), h('span.pill', h('b', m.mode.label)), UI.rewards.contractPills(m), h('div.grow'), timer, btnHint, h('div.gtools', UI.prog.notesAvailable(run) ? h('button.btn.small', { title: 'Carnet de bord de ce ticket', on: { click: () => UI.prog.notesModal(run) } }, UI.icon('note', 14), ' Carnet') : null, h('button.btn.small', { on: { click: () => self.vaultModal() } }, 'Identifiants'), h('button.btn.small', { title: 'Plan d’adressage attendu (IP, masques, passerelles, DNS)', on: { click: () => self.planModal() } }, 'Adressage'), UI.bugreport ? UI.bugreport.button(run) : null, btnGive), btnClose, btnMore);
   const t = m.fault.ticket;
-  const ticket = h('div.card.ticket', h('h3', 'Ticket ' + run.id + (m.daily ? ' · ticket du jour' : '')), h('div.from', 'De : ' + t.from), h('div.subject', t.subject), h('div.body', UI.rewards.ticketBody(m, t.body)), UI.camp.verifBox(m), this.legacy ? UI.prog.goalsBox(run) : UI.simple.goalsFold(run));
+  const ticket = h('div.card.ticket', h('h3', 'Ticket ' + run.id + (m.daily ? ' · ticket du jour' : '')), h('div.from', 'De : ' + t.from), h('div.subject', UI.typo(t.subject)), h('div.body', UI.typo(UI.rewards.ticketBody(m, t.body))), UI.camp.verifBox(m), this.legacy ? UI.prog.goalsBox(run) : UI.simple.goalsFold(run));
   const hintsBox = h('div'); const guide = h('div'); const log = h('div.actlog');
   const guideCard = m.mode.steps ? h('div.card', h('h3', 'Assistant pas à pas'), guide) : null;
   const hintsCard = h('div.card.hintscard', h('h3', 'Indices'), hintsBox);
@@ -216,11 +219,13 @@ P.begin = function (opts) {
     tabs.append(h('div.spacer'));
     const sel = tabs.querySelector('.tab.on'); if (sel && had) sel.focus({ preventScroll: true }); if (sel) sel.scrollIntoView({ block: 'nearest', inline: phone() ? 'center' : 'nearest' });
   };
+  /* un élément retiré de la page perd sa position de défilement : on la garde pour retrouver la console là où on l'a laissée */
+  const keepScroll = () => { const o = open.find(x => view.contains(x.el)); if (!o) return; o.scrolls = [[o.el, o.el.scrollTop]].concat(Array.from(o.el.querySelectorAll('*')).filter(e => e.scrollTop > 0).map(e => [e, e.scrollTop])).filter(x => x[1] > 0); };
   const select = key => {
     current = key; mv.closePop(); main.classList.toggle('pticket', key === 'ticket'); if (key === 'ticket') { render(); return; }   /* écran étroit : le ticket prend la place de la carte */
-    UI.clear(view);
+    keepScroll(); UI.clear(view);
     if (key.indexOf('site:') === 0) { view.append(mv.siteView(key.slice(5))); }
-    else { const o = open.find(x => x.key === key); if (o) { view.append(o.el); if (o.focus) setTimeout(o.focus, 20); } }
+    else { const o = open.find(x => x.key === key); if (o) { view.append(o.el); (o.scrolls || []).forEach(([el, y]) => { el.scrollTop = y; }); if (o.focus) setTimeout(o.focus, 20); } }
     render();
   };
   const closeTab = key => { const i = open.findIndex(x => x.key === key); if (i >= 0) open.splice(i, 1); select(current === key ? ('site:' + siteOf(firstSite)) : current); };
@@ -290,30 +295,30 @@ P.hint = function () {
 P.closeTicket = function () {
   const run = this.run, m = run.m; const r = m.close();
   if (r.ok || r.already) { run.finish(); return; }
-  UI.modal('Le ticket est rouvert', h('p', r.message), [{ label: 'Reprendre', primary: true }]);
+  UI.modal('Le ticket est rouvert', h('div', h('p', r.message), r.left && r.left.length ? h('ul.cleft', r.left.map(x => h('li', x))) : null), [{ label: 'Reprendre', primary: true }]);
   run.emit('act', { text: 'Clôture refusée' }, null);
 };
 
 /* ------------------------------------------------------------------ débrief */
 P.debrief = function (m, rec) {
   const d = m.debrief(); const r = d.result; const self = this; const root = UI.clear(this.root);
-  const ok = r.passed;
+  const ok = r.passed, setup = d.fault.parts.length === 1 && m.parts[0].kind === 'setup';   /* chantier : rien n'était cassé */
   const head = r.perfect ? 'Ticket parfait' : r.passed ? 'Ticket validé' : r.kind === 'resolved' ? 'Ticket résolu, mais à repasser' : r.kind === 'timeout' ? 'Temps écoulé : à repasser' : 'Ticket abandonné : à repasser';
   const sc = r.score;
   const line = (k, v) => v ? h('tr', h('td', k), h('td', { style: { textAlign: 'right' } }, (v > 0 ? '+' : '') + v)) : null;
   const tl = d.path.timeline;
-  const cls = c => c === 'progress' ? h('span.tag.ok', 'progrès') : c === 'regress' ? h('span.tag.bad', 'recul') : c === 'detour' ? h('span.tag.warn', 'sans effet') : c === 'false-close' || c === 'wrong-close' ? h('span.tag.bad', 'clôture refusée') : h('span.tag', 'lecture');
+  const cls = c => c === 'progress' ? h('span.tag.ok', 'progrès') : c === 'regress' ? h('span.tag.bad', 'recul') : c === 'step' ? h('span.tag', 'étape') : c === 'detour' ? h('span.tag.warn', 'sans effet') : c === 'false-close' || c === 'wrong-close' ? h('span.tag.bad', 'clôture refusée') : h('span.tag', 'lecture');
   /* blocs du débrief : assemblés tels quels en mode d'origine (#legacy), réorganisés sinon (UI.simple.debrief : l'essentiel en haut, le détail repliable) */
   const B = {
     title: head,
     head: h('div.row', UI.svg(UI.iconSvg(ok ? 'check' : 'warning'), 40), h('div', h('h1', head), h('div.muted', 'Ticket ' + this.run.id + ' — ' + d.fault.title), h('div.muted.dseed', 'Graine de l’incident : ', h('code', m.seed), ' ', h('button.btn.small', { title: 'Copier la graine', on: { click: () => { try { try { navigator.clipboard.writeText(m.seed).then(() => UI.toast('Graine copiée.', 'ok'), () => UI.toast('Copie impossible : sélectionne la graine et copie-la à la main.', 'warn')); } catch (e) { UI.toast('Copie impossible : sélectionne la graine et copie-la à la main.', 'warn'); } } catch (e) { UI.toast('Copie impossible : graine ' + m.seed, 'warn'); } } } }, 'Copier')))),
-    stats: h('div.grid.c3', { style: { marginTop: '14px' } }, h('div.card.dnote' + (r.passed ? '.ok' : '.ko'), h('h3', 'Note'), h('div.stars', { style: { fontSize: '22px' }, 'aria-label': (r.stars || 0) + ' étoile(s) sur 3' }, UI.stars(r.stars || 0)), h('div', { style: { fontSize: '30px', fontWeight: 800 } }, r.total, h('small.muted', ' / 100'), ' ', h('span.tag' + (r.passed ? '.ok' : '.bad'), r.tier)), h('div.muted', r.passed ? 'Validé (seuil ' + Game.PASS + ')' : 'Seuil de validation : ' + Game.PASS + ' / 100'), h('div.muted', r.ranked ? 'Partie classée' : 'Mode guidé : non classé')), h('div.card', h('h3', 'Temps de résolution (MTTR)'), h('div', { style: { fontSize: '26px', fontWeight: 700 } }, UI.fmtDur(d.mttrSec)), h('div.muted', 'Temps cible ' + UI.fmtDur(d.parSec) + (d.firstFixedSec !== null ? ' — correction effective à ' + UI.fmtDur(d.firstFixedSec) : ''))), h('div.card', h('h3', 'Démarche'), h('div', d.path.actions + ' actions, ' + d.path.counters.change + ' modifications'), h('div.muted', d.path.counters.progress + ' progrès, ' + d.path.counters.detour + ' sans effet, ' + d.path.counters.regress + ' reculs'), h('div.muted', d.hints.length + ' indice(s), ' + d.wrongCloses + ' clôture(s) refusée(s)'))),
+    stats: h('div.grid.c3', { style: { marginTop: '14px' } }, h('div.card.dnote' + (r.passed ? '.ok' : '.ko'), h('h3', 'Note'), h('div.stars', { style: { fontSize: '22px' }, 'aria-label': (r.stars || 0) + ' étoile(s) sur 3' }, UI.stars(r.stars || 0)), h('div', { style: { fontSize: '30px', fontWeight: 800 } }, r.total, h('small.muted', ' / 100'), ' ', h('span.tag' + (r.passed ? '.ok' : '.bad'), r.tier)), h('div.muted', r.passed ? 'Validé (seuil ' + Game.PASS + ')' : 'Seuil de validation : ' + Game.PASS + ' / 100'), h('div.muted', r.ranked ? 'Partie classée' : 'Mode guidé : non classé')), h('div.card', h('h3', 'Temps de résolution (MTTR)'), h('div', { style: { fontSize: '26px', fontWeight: 700 } }, UI.fmtDur(d.mttrSec)), h('div.muted', 'Temps cible ' + UI.fmtDur(d.parSec) + (d.firstFixedSec !== null ? ' — correction effective à ' + UI.fmtDur(d.firstFixedSec) : ''))), h('div.card', h('h3', 'Démarche'), h('div', d.path.actions + ' actions, ' + d.path.counters.change + ' modifications'), h('div.muted', d.path.counters.progress + ' progrès, ' + (d.path.counters.step ? d.path.counters.step + ' étapes, ' : '') + d.path.counters.detour + ' sans effet, ' + d.path.counters.regress + ' reculs'), h('div.muted', d.hints.length + ' indice(s), ' + d.wrongCloses + ' clôture(s) refusée(s)'))),
     camp: UI.camp.debriefCamp(self, rec && rec.camp),
     unlocks: UI.rewards.debriefUnlocks(rec && rec.prog),
     prog: UI.prog.debriefPanel(rec && rec.prog),
     report: UI.camp.debriefReport(r.report) || UI.camp.debriefSetup(m),
-    cause: [h('h2', 'Cause racine et correction'), h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, 'Correction : ' + d.fault.solution)])],
-    causeCard: h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, 'Correction : ' + d.fault.solution)]),
+    cause: [h('h2', setup ? 'Le chantier et sa marche à suivre' : 'Cause racine et correction'), h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, (setup ? 'Marche à suivre : ' : 'Correction : ') + d.fault.solution)])],
+    causeCard: h('div.card', d.fault.parts.length > 1 ? d.fault.parts.map((p, i) => h('div', { style: { marginBottom: '8px' } }, h('b', (i + 1) + '. ' + p.title), h('div', p.cause), h('div.muted', 'Correction : ' + p.solution))) : [h('div', d.fault.cause), h('div.muted', { style: { marginTop: '4px' } }, (setup ? 'Marche à suivre : ' : 'Correction : ') + d.fault.solution)]),
     refusals: d.closeRefusals && d.closeRefusals.length ? [h('h2', 'Pourquoi la clôture a été refusée'), h('div.card', [...new Set(d.closeRefusals.map(x => x.note))].map(x => h('div', x)))] : null,
     traps: d.fault.traps.length ? [h('h2', 'Pièges de ce scénario'), h('div.card', d.fault.traps.map(x => h('div', '• ' + x)))] : null,
     path: [h('h2', 'Chemin suivi et chemin optimal'), h('div.grid.c2', h('div.card', h('h3', 'Chemin optimal'), d.path.optimal.map((s, i) => h('div', (i + 1) + '. ' + s))), h('div.card', h('h3', 'Impasses (modifications sans effet ou régressions)'), d.path.deadEnds.length ? d.path.deadEnds.slice(0, 10).map(x => h('div', h('span.muted', UI.fmtDur(x.t) + ' '), (x.dev ? x.dev + ' — ' : '') + x.text)) : h('div.muted', 'Aucune.')))],

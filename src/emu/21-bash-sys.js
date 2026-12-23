@@ -17,7 +17,6 @@ U.av('ss-format', 'Colonnes de « ss -tulpn » (largeurs, alignement de l’adre
 U.av('ip-format', 'Sortie de « ip a » / « ip r » (flags, qdisc, onlink pour la passerelle ifupdown) : approximation d’iproute2 6.x ; l’interface s’appelle eth0 dans ce laboratoire (pas de nom prévisible).');
 U.av('ping-linux-format', 'Sortie d’iputils-ping sur Debian 13 (ligne d’en-tête, temps avec décimales, statistiques) : approximation.');
 U.av('dig-format', 'Sortie de dig (version de BIND dans l’en-tête, section OPT, taille de message) : approximation ; la section AUTHORITY d’un NXDOMAIN n’affiche pas le SOA (non modélisé).');
-U.av('apt-format', 'Messages d’apt (tailles, numéros de version, lignes Get:/Fetched) : approximation ; seuls les échecs réseau suivent des libellés connus.');
 U.av('ufw-format', 'Sortie de « ufw status » (colonnes To / Action / From, doublons « (v6) ») : approximation de ufw 0.36.');
 U.av('mysql-banner', 'Bannière et numéro de version du client mariadb 11.8 : à vérifier.');
 U.av('mysql-errors', 'Libellés ERROR 2002 / 1045 / 1130 du client mariadb : repris de mémoire.');
@@ -202,9 +201,9 @@ S.reboot = (s, a, o, r) => doReboot(s, o, r, 'reboot'); S.shutdown = (s, a, o, r
 C.reboot = (s, a, o, r) => (isRoot(s) ? doReboot(s, o, r, 'reboot') : (o.l('Failed to set wall message, ignoring: Interactive authentication required.', 'e'), o.l('Failed to reboot system via logind: Interactive authentication required.', 'e'), o.l('Failed to open initctl fifo: Permission denied', 'e'), o.l('Failed to talk to init daemon.', 'e'), 1));
 C.shutdown = C.reboot; C.poweroff = C.reboot;
 S.ifup = (s, a, o, r) => {
-  const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm]) { o.l('ifup: unknown interface ' + (nm || ''), 'e'); return 1; }
+  const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifup: unknown interface ' + (nm || ''), 'e'); return 1; }
   d.ifaces[nm].adminDown = false; const x = LX.netApply(s.W, d); r.mutated = true; s.env.touch('iface'); if (!x.ok) { x.errors.forEach(e => o.l('ifup: ' + e, 'e')); return 1; } };
-S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } d.ifaces[nm].adminDown = true; r.mutated = true; s.env.touch('iface'); };
+S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } /* ifupdown ne connaît que /etc/network/interfaces : interface retirée du fichier = inconnue */ d.ifaces[nm].adminDown = true; r.mutated = true; s.env.touch('iface'); };
 
 /* ------------------------------------------------------------------ Apache / nginx / BIND / sshd / rndc */
 function apacheCtl(s, a, o, r) {
@@ -380,9 +379,9 @@ C.ip = (s, a, o, r) => {
       else if (cmd === 'del' || cmd === 'delete') { if (dst === 'default') { let hit = false; names.forEach(n => { if (d.ifaces[n].gw) { d.ifaces[n].gw = ''; hit = true; } }); if (!hit) { o.l('RTNETLINK answers: No such process', 'e'); return 2; } } }
       r.mutated = true; s.env.touch('route'); return;
     }
-    names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; if (i.gw) o.l('default via ' + i.gw + ' dev ' + n + ' onlink '); }); names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; o.l(U.netAddr(i.ip, i.mask) + '/' + U.mask2len(i.mask) + ' dev ' + n + ' proto kernel scope link src ' + i.ip + (st.up ? '' : ' linkdown ')); }); return;
+    names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; if (i.gw) o.l('default via ' + i.gw + ' dev ' + n + ' onlink '); }); names.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); if (!i.ip || !st.admin) return; o.l(U.netAddr(i.ip, i.mask) + '/' + U.mask2len(i.mask) + ' dev ' + n + ' proto kernel scope link src ' + i.ip + (st.up ? '' : ' linkdown ')); }); (d.routes || []).filter(x => x.nh && !x.disabled).forEach(x => { const n = names.find(k => d.ifaces[k].ip && ifState(s, k).admin && U.inNet(x.nh, d.ifaces[k].ip, d.ifaces[k].mask)); if (n) o.l(x.net + '/' + U.mask2len(x.mask) + ' via ' + x.nh + ' dev ' + n + ' '); }); return;
   }
-  if (isNeigh) { names.forEach(n => { const i = d.ifaces[n]; if (!i.gw) return; const mac = W_.macOfIp(s.W, i.gw); if (mac) o.l(i.gw + ' dev ' + n + ' lladdr ' + E.macColon(mac) + ' REACHABLE'); }); return; }
+  if (isNeigh) { names.forEach(n => { const i = d.ifaces[n]; if (!i.gw) return; const mac = W_.macOfIp(s.W, i.gw, d); if (mac) o.l(i.gw + ' dev ' + n + ' lladdr ' + E.macColon(mac) + ' REACHABLE'); }); return; }
   o.l('Object "' + args[0] + '" is unknown, try "ip help".', 'e'); return 1;
 };
 function ssTable(s, a, o) {
@@ -654,12 +653,7 @@ E.LxShell.prototype.editorSave = function (path, text) {
 /* ------------------------------------------------------------------ ssh / scp (client) */
 C.ssh = (s, a, o, r) => { if (!E.sshCommand) { o.l('ssh: command not found', 'e'); return 127; } return E.sshCommand(s, a, o, r, 'lx'); };
 C.scp = (s, a, o, r) => { if (a.filter(x => x[0] !== '-').length < 2) { B.usage(o, 'scp'); return 1; } o.l('scp: transfert non pris en charge dans cette simulation', 'e'); return 1; };
-C['ssh-keygen'] = (s, a, o, r) => {
-  const val = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; }; const t = val('-t'), f = val('-f');
-  if (t !== undefined && !/^(rsa|ecdsa|ed25519|ecdsa-sk|ed25519-sk)$/.test(t)) { o.l('unknown key type ' + t, 'e'); return 255; }
-  if (a.indexOf('-l') >= 0 && f && !LX.exists(s.d, s.abs(f))) { o.l('ssh-keygen: ' + f + ': No such file or directory', 'e'); return 255; }
-  o.l(B.note('ssh-keygen'), 'w'); return 1;
-};
+C['ssh-keygen'] = (s, a, o, r) => E.sshKeygen(s, a, o, r, 'lx');
 
 /* ------------------------------------------------------------------ appartenance aux groupes : usermod -aG, gpasswd -a/-d, adduser <u> <g>
    Écrit /etc/group (même source que groups / id / les droits de fichiers). Autres options : signalées comme non gérées, jamais ignorées en silence. */

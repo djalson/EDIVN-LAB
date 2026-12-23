@@ -40,10 +40,10 @@ W_.tokenNames = function (W, d, tok) {
     if (WELL[t]) { out.push(WELL[t]); return; }
     const m = t.split('\\'); if (m.length !== 2) { out.push(t); return; }
     let nm = null;
-    for (const dv of doms) { const A = dv.win.ad; if (lc(A.netbios) !== m[0]) continue; const g2 = A.groups.find(x => lc(x.name) === m[1]); const u = A.users.find(x => lc(x.sam) === m[1]); const c = A.computers.find(x => lc(x.name) + '$' === m[1]); nm = (g2 && g2.name) || (u && u.sam) || (c && c.name.toUpperCase() + '$') || null; out.push(A.netbios.toUpperCase() + '\\' + (nm || (m[1].charAt(0).toUpperCase() + m[1].slice(1)))); return; }
+    for (const dv of doms) { const A = dv.win.ad; if (lc(A.netbios) !== m[0]) continue; const g2 = A.groups.find(x => lc(x.name) === m[1]); const u = A.users.find(x => lc(x.sam) === m[1]); const c = A.computers.find(x => lc(x.name) + '$' === m[1]); if (!g2 && (u || c)) return; /* le compte lui-même n'est pas un groupe */ if (g2 && g2.builtin) { if (d.win.ad) out.push('BUILTIN\\' + g2.name); return; } /* groupe intégré : local au contrôleur */ nm = (g2 && g2.name) || (u && u.sam) || (c && c.name.toUpperCase() + '$') || null; out.push(A.netbios.toUpperCase() + '\\' + (nm || (m[1].charAt(0).toUpperCase() + m[1].slice(1)))); return; }
     out.push(m[0].toUpperCase() + '\\' + m[1]);
   });
-  return out;
+  return out.filter((x, i) => out.indexOf(x) === i);
 };
 /* Appartenance à Administrateurs (local ou via Admins du domaine) — détermine les droits d'élévation */
 W_.isAdminUser = function (W, d, user) {
@@ -91,6 +91,9 @@ W_.normPath = function (cwd, p) {
 };
 U.av('sysvol-policies-folders', 'Dossiers des GPO dans SYSVOL\\<domaine>\\Policies : un dossier par GPO nommé par son identifiant {GUID} (valeurs ici dérivées de l’identifiant interne, sauf « Default Domain Policy » = {31B2F340-016D-11D2-945F-00C04FB984F9}) ; casse d’affichage des GUID dans l’Explorateur à confirmer par la capture R-74 ; contenu d’un dossier (GPT.INI, Machine, User) non modélisé ; seul « ntds.dit » est attendu sous NTDS, tout autre fichier est à vérifier.');
 W_.gpoGuid = g => { if (g.guid) return g.guid; if (g.id === 'GPO1') return '{31B2F340-016D-11D2-945F-00C04FB984F9}'; const h = k => U.hash8(g.id + k).toUpperCase(); return '{' + h('a') + '-' + h('b').slice(0, 4) + '-' + h('c').slice(0, 4) + '-' + h('d').slice(0, 4) + '-' + h('e') + h('f').slice(0, 4) + '}'; };
+/* taille des exécutables suivis : cmd.exe et utilman.exe de Windows 10 (valeurs indicatives) */
+U.av('win-sysfile-size', 'Taille des fichiers cmd.exe, Utilman.exe et sethc.exe de Windows 10 22H2 : valeurs indicatives, à relever sur une vraie machine (dir C:\\Windows\\System32\\utilman.exe).');
+W_.SYSFILES = { 'cmd.exe': 289792, 'utilman.exe': 109056, 'sethc.exe': 98816, 'osk.exe': 648704 };
 W_.userDirs = ['Bureau', 'Documents', 'Images', 'Musique', 'Téléchargements', 'Vidéos'];
 W_.tree = function (W, d) {
   /* dossier → { dirs:[…], files:[…] } construit à la demande ; sur serveur : dossiers NTFS et fichiers déclarés */
@@ -103,11 +106,19 @@ W_.tree = function (W, d) {
   const users = new Set([W_.sessionUser(d)].concat(d.win.cachedLogons || []).concat((d.win.localUsers || []).map(u => u.name)).filter(Boolean));
   users.forEach(u => { ensure('C:\\Users\\' + u); W_.userDirs.forEach(x => ensure('C:\\Users\\' + u + '\\' + x)); });
   dir('C:\\Windows\\System32\\drivers\\etc').files.set('hosts', { size: W_.hostsText(d).length, date: new Date(W.clock.base - 86400000 * 30) });
+  if (d.sysfiles) Object.keys(d.sysfiles).forEach(f => { const real = d.sysfiles[f] || f; if (W_.SYSFILES[real]) dir('C:\\Windows\\System32').files.set(f, { size: W_.SYSFILES[real], date: new Date(W.clock.base - 86400000 * 200) }); });   /* exécutables suivis par un incident (chapitre 17) */
   const nt = d.win.ntfs || {}; Object.keys(nt).forEach(ensure);
   const files = d.win.files || {}; Object.keys(files).forEach(p => { ensure(p); files[p].forEach(f => dir(p).files.set(f, { size: 12288 + U.hash8(p + f).charCodeAt(0) * 211, date: new Date(W.clock.base - 86400000 * (3 + U.hash8(f).charCodeAt(1) % 40)) })); });
-  const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), { size: mem[fp].length, date: W.now() }); });
+  const mem = d._rt.userFiles || {}; Object.keys(mem).forEach(fp => { const dp = fp.slice(0, fp.lastIndexOf('\\')); ensure(dp); dir(dp).files.set(fp.slice(fp.lastIndexOf('\\') + 1), Object.assign({ size: mem[fp].length, date: memDate(W, d, fp, mem[fp]) }, W_.fileMeta(d, fp))); });
   return T;
 };
+/* date et taille connues d'un fichier ou d'un dossier écrit en cours de partie (tâche de sauvegarde, New-Item) */
+W_.fileMeta = (d, p) => { const m = (d._rt.fileMeta || {})[lc(p)]; const o = {}; if (m && m.t) o.date = new Date(m.t); if (m && m.size !== undefined) o.size = m.size; return o; };
+/* un dossier garde sa date : celle de sa création en cours de partie, sinon une date fixe d'avant l'incident */
+W_.dirDate = (W, d, p) => W_.fileMeta(d, p).date || new Date(W.clock.base - 86400000 * (7 + U.hash8(p.slice(p.lastIndexOf('\\') + 1)).charCodeAt(0) % 90) - 60000 * (U.hash8(p).charCodeAt(1) * 7 % 600));
+/* fichier écrit en cours de partie : la date de sa dernière écriture, qui ne bouge plus tant que le contenu ne change pas */
+const memDate = (W, d, p, text) => { const s = d._rt.fileSeen = d._rt.fileSeen || {}; const k = lc(p); if (!s[k] || s[k].text !== text) s[k] = { text, t: W.now().getTime() }; return new Date(s[k].t); };
+W_.stampNew = (W, d, p) => { d._rt.fileMeta = d._rt.fileMeta || {}; d._rt.fileMeta[lc(p)] = { t: W.now().getTime() }; };
 W_.getTree = function (W, d) { const key = W.ver + ':' + (d._rt.userFilesVer || 0); if (d._rt._tree && d._rt._treeKey === key) return d._rt._tree; d._rt._tree = W_.tree(W, d); d._rt._treeKey = key; return d._rt._tree; };
 W_.dirNode = (W, d, p) => W_.getTree(W, d)[lc(p.replace(/\\$/, '') || p)] || null;
 
@@ -334,6 +345,8 @@ WinShell.prototype.runOne = function (text, input) {
     try { r = fn(this, args.slice(1), out, res, text); } catch (e) { out.e('Erreur interne de l’émulateur : ' + e.message); res.ok = false; if (typeof console !== 'undefined' && this.env.hooks.debug) console.error(e); }
     if (r && typeof r === 'object') Object.assign(res, r);
     res.out = (res.out || []).concat(out.lines);
+    /* programme appelé depuis PowerShell (ping, repadmin…) : la vraie console ne met en rouge que les erreurs de PowerShell lui-même */
+    if (this.mode === 'ps') res.out.forEach(l => { if (l && l.k === 'e') l.n = true; });
     return res;
   }
   /* exécutables / consoles MMC → application graphique */
@@ -354,16 +367,16 @@ WinShell.prototype.runOne = function (text, input) {
   /* outils d'administration AD DS : présents sur un contrôleur, un serveur où le rôle est installé et le poste d'administration */
   const adTools = this.d.win && (this.d.win.ad || (this.d.win.features && this.d.win.features['AD-Domain-Services']) || this.d.id === 'PC-ADM');
   if (adTools && /^(netdom|dcdiag|repadmin|dsquery|dsget|setspn|ntdsutil|dnscmd)(\.exe)?$/i.test(name)) return { out: [L(U.av('win-unsupported-tool', 'Outil réel non géré par le simulateur : ' + name.replace(/\.exe$/i, '') + '. Utilise la console graphique correspondante (Utilisateurs et ordinateurs AD, Sites et services AD, Domaines et approbations) ou nltest.'), 'w'), L('')], ok: false };
-  if (this.mode === 'ps') return { out: [L('Le terme «' + name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'e'), L('Au caractère Ligne:1 : 1', 'e'), L('+ ' + text, 'e'), L('+ ~~~~', 'e'), L('    + CategoryInfo          : ObjectNotFound: (' + name + ':String) [], CommandNotFoundException', 'e'), L('    + FullyQualifiedErrorId : CommandNotFoundException', 'e'), L('')], ok: false };
+  if (this.mode === 'ps') return { out: [L(name + ' : Le terme «' + name + '» n’est pas reconnu en tant que nom d’applet de commande, fonction, fichier de script ou programme exécutable. Vérifiez l’orthographe du nom, ou si un chemin d’accès existe, vérifiez que le chemin d’accès est correct et réessayez.', 'e'), L('Au caractère Ligne:1 : 1', 'e'), L('+ ' + text, 'e'), L('+ ' + '~'.repeat(name.length), 'e'), L('    + CategoryInfo          : ObjectNotFound: (' + name + ':String) [], CommandNotFoundException', 'e'), L('    + FullyQualifiedErrorId : CommandNotFoundException', 'e'), L('')], ok: false };
   return { out: [L('\'' + name + '\' n’est pas reconnu en tant que commande interne', 'e'), L('ou externe, un programme exécutable ou un fichier de commandes.', 'e'), L('')], ok: false };
 };
 
 /* applications graphiques lançables depuis la ligne de commande */
 W_.apps = {
-  notepad: 'notepad', mstsc: 'mstsc', explorer: 'explorer', services: 'services', eventvwr: 'eventvwr', dsa: 'aduc', dhcpmgmt: 'dhcp', dnsmgmt: 'dns', gpmc: 'gpmc', wf: 'wf', inetmgr: 'iis', ncpa: 'ncpa', inetcpl: 'inetcpl',
+  notepad: 'notepad', mstsc: 'mstsc', explorer: 'explorer', services: 'services', eventvwr: 'eventvwr', taskschd: 'taskschd', dsa: 'aduc', dhcpmgmt: 'dhcp', dnsmgmt: 'dns', gpmc: 'gpmc', wf: 'wf', inetmgr: 'iis', ncpa: 'ncpa', inetcpl: 'inetcpl',
   compmgmt: 'compmgmt', lusrmgr: 'lusrmgr', taskmgr: 'taskmgr', control: 'control', devmgmt: 'devmgmt', diskmgmt: 'diskmgmt', certlm: 'certlm', gpedit: 'gpedit', msinfo32: 'msinfo', mmc: 'mmc',
   'server-manager': 'servermgr', servermanager: 'servermgr', msedge: 'browser', iexplore: 'browser', chrome: 'browser', firefox: 'browser', openvpn: 'openvpn', 'openvpn-gui': 'openvpn', putty: 'putty', regedit: 'regedit',
-  powershell_ise: 'ise', domain: 'domain', 'domain.msc': 'domain', dsac: 'aduc', 'dnsmgmt.msc': 'dns', 'dsa.msc': 'aduc'
+  powershell_ise: 'ise', domain: 'domain', 'domain.msc': 'domain', dsac: 'dsac', 'dnsmgmt.msc': 'dns', 'dsa.msc': 'aduc'
 };
 
 /* ------------------------------------------------------------------ complétion */
@@ -478,7 +491,7 @@ C.dir = (s, a, o, r) => {
   o.blank(); o.l(' Répertoire de ' + node.name); o.blank();
   const fmtDate = x => E.frDate(x) + '  ' + U.pad2(x.getUTCHours()) + ':' + U.pad2(x.getUTCMinutes());
   o.l(fmtDate(dt) + '    <DIR>          .'); if (node.name.length > 3) o.l(fmtDate(dt) + '    <DIR>          ..');
-  dirs.forEach(x => o.l(fmtDate(new Date(dt.getTime() - 86400000 * (7 + U.hash8(x).charCodeAt(0) % 90))) + '    <DIR>          ' + x));
+  dirs.forEach(x => o.l(fmtDate(W_.dirDate(s.W, s.d, node.name.replace(/\\$/, '') + '\\' + x)) + '    <DIR>          ' + x));
   let total = 0;
   files.forEach(x => { const f = node.files.get(x); total += f.size; o.l(fmtDate(f.date) + ' ' + E.padL(f.size.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' ' + x); });
   o.l(E.padL(files.length, 16) + ' fichier(s) ' + E.padL(total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '), 14) + ' octets');
@@ -488,14 +501,22 @@ C.mkdir = C.md = (s, a, o, r) => {
   const p = W_.normPath(s.cwd, a[0] || ''); const dp = p.slice(0, p.lastIndexOf('\\')) || p.slice(0, 3);
   if (!W_.dirNode(s.W, s.d, dp)) { o.l('Le chemin d’accès spécifié est introuvable.', 'e'); r.ok = false; return; }
   if (!(W_.localRights(s.W, s.d, dp) & 2)) { o.l('Accès refusé.', 'e'); r.ok = false; return; }
-  s.d._rt.userDirs = s.d._rt.userDirs || []; s.d._rt.userDirs.push(p); s.d._rt.userFiles = s.d._rt.userFiles || {}; s.d._rt.userFiles[p + '\\.keep'] = ''; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
+  s.d._rt.userDirs = s.d._rt.userDirs || []; s.d._rt.userDirs.push(p); W_.stampNew(s.W, s.d, p); s.d._rt.userFiles = s.d._rt.userFiles || {}; s.d._rt.userFiles[p + '\\.keep'] = ''; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
 };
 C.del = C.erase = (s, a, o, r) => {
   const f = W_.normPath(s.cwd, a.filter(x => !/^\//.test(x))[0] || ''); const mem = s.d._rt.userFiles || {}; const k = Object.keys(mem).find(x => lc(x) === lc(f));
   if (!k) { o.l('Fichier introuvable - ' + f, 'e'); r.ok = false; return; }
   delete mem[k]; s.d._rt.userFilesVer = (s.d._rt.userFilesVer || 0) + 1;
 };
-C.copy = (s, a, o, r) => { o.l('        1 fichier(s) copié(s).'); };
+C.copy = (s, a, o, r) => {
+  const f = a.filter(x => !/^\//.test(x)).map(x => W_.normPath(s.cwd, x.replace(/^"(.*)"$/, '$1'))); if (!f.length) { o.l('La syntaxe de la commande est incorrecte.', 'e'); r.ok = false; return; }
+  const x = s.readFile(f[0]); if (x.err) { o.l(x.err === 'denied' ? 'Accès refusé.' : x.err === 'path' ? 'Le chemin d’accès spécifié est introuvable.' : 'Le fichier spécifié est introuvable.', 'e'); if (x.err === 'denied') o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
+  const nm = f[0].slice(f[0].lastIndexOf('\\') + 1); let to = f[1] || W_.normPath(s.cwd, nm); if (W_.dirNode(s.W, s.d, to)) to = to.replace(/\\$/, '') + '\\' + nm;
+  /* un fichier système appartient à TrustedInstaller : un administrateur n'a que la lecture */
+  if (/^c:\\windows\\system32\\[^\\]+$/i.test(to) && s.d.sysfiles && s.d.sysfiles[lc(to.slice(20))] !== undefined) { o.l('Accès refusé.', 'e'); o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
+  const w = s.writeFile(to, x.text, false); if (!w.ok) { w.out.forEach(l => o.lines.push(l)); o.l('        0 fichier(s) copié(s).'); r.ok = false; return; }
+  o.l('        1 fichier(s) copié(s).');
+};
 C.whoami = (s, a, o, r) => {
   const d = s.d, W = s.W; const me = W_.whoami(W, d, s.user);
   if (a.some(x => /^\/user$/i.test(x))) { o.blank(); o.l('INFORMATIONS UTILISATEUR'); o.l('------------------------'); o.blank(); E.table([{ n: me, s: AD.pid ? 'S-1-5-21-' + U.hash8(me).replace(/[a-f]/g, '3') + '-' + (1000 + parseInt(U.hash8(me + 'r').slice(0, 3), 16) % 8000) : '' }], [{ h: 'Nom d’utilisateur', key: 'n' }, { h: 'SID', key: 's' }]).forEach(x => o.l(x)); return; }

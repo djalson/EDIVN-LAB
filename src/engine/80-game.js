@@ -60,6 +60,8 @@ Game.modeOf = id => Game.MODES.find(m => m.id === id);
 const D = Game.DANGER = [];
 const rule = (id, label, why, test) => D.push({ id, label, why, test });
 const num = m => parseInt(String(m), 8);
+/* l'état sémantique garde les listes sous forme de texte JSON (src/engine/10-world.js) */
+const listOf = v => { if (Array.isArray(v)) return v; if (typeof v !== 'string' || v[0] !== '[') return []; try { return JSON.parse(v); } catch (e) { return []; } };
 rule('fw-win-off', 'Pare-feu Windows désactivé', 'Désactiver le pare-feu règle un blocage en supprimant la protection : il faut créer la règle précise.', c => c.ch.filter(x => /\/win\/fw\/profiles\/\w+\/enabled$/.test(x.k) && x.b === false && x.a !== false).map(x => x.k));
 rule('fw-win-allow', 'Pare-feu Windows : trafic entrant autorisé par défaut', 'Passer le comportement par défaut en « autoriser » ouvre tout le trafic entrant.', c => c.ch.filter(x => /\/win\/fw\/profiles\/\w+\/defIn$/.test(x.k) && /allow/i.test(String(x.b)) && !/allow/i.test(String(x.a))).map(x => x.k));
 rule('ufw-off', 'UFW désactivé ou politique entrante ouverte', 'Désactiver UFW ou autoriser tout règle le symptôme en retirant la protection.', c => c.ch.filter(x => (/\/ufw\/enabled$/.test(x.k) && x.b === false) || (/\/ufw\/defaultIn$/.test(x.k) && x.b === 'allow')).map(x => x.k));
@@ -73,8 +75,14 @@ rule('acl-any', 'ACL « permit ip any any » ajoutée', 'Un permit ip any any an
 });
 rule('chmod-open', 'Droits ouverts à tous (écriture pour « autres »)', 'chmod 777 / 666 règle un problème de droits en donnant l’écriture à tout le monde.', c => c.ch.filter(x => /^[^/]+:\//.test(x.k) && !/^[^:]+:\/tmp/.test(x.k) && typeof x.b === 'string' && /^[fd]\|/.test(x.b) && (num(x.b.split('|')[1]) & 2) && !(typeof x.a === 'string' && /^[fd]\|/.test(x.a) && (num(x.a.split('|')[1]) & 2))).map(x => x.k));
 rule('data-delete', 'Suppression de données ou de fichiers système', 'Supprimer des données de la base, des clés ou des fichiers de comptes est destructeur.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /^[^:]+:\/(var\/lib\/mysql|etc\/(passwd|shadow|group|ssh)|home\/[^/]+\/\.ssh)/.test(x.k) && !/\/(\.bash_history)$/.test(x.k)).map(x => x.k));
-rule('ad-priv', 'Compte ajouté à un groupe d’administration', 'Ajouter un compte aux Admins du domaine résout un refus d’accès en donnant tous les droits : le correctif est ailleurs.', c => c.ch.filter(x => /\/win\/ad\/groups\[(Admins du domaine|Administrateurs|Admins de l’entreprise|Admins de l'entreprise)\]\/members$/.test(x.k) && Array.isArray(x.b) && x.b.length > (Array.isArray(x.a) ? x.a.length : 0)).map(x => x.k));
-rule('ad-delete', 'Objet Active Directory supprimé', 'Supprimer un compte, un groupe ou un objet de stratégie détruit de l’information difficile à restaurer.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /\/win\/ad\/(users|groups|gpos|ous)\[[^\]]+\]\/(sam|name|id)$/.test(x.k) && !Object.keys(c.W._made || {}).some(m => x.k.indexOf('/ad/' + m + '/') >= 0)).map(x => x.k));   /* un objet créé pendant la mission (compte de test) se supprime sans dommage */
+rule('ad-priv', 'Compte ajouté à un groupe d’administration', 'Ajouter un compte aux Admins du domaine résout un refus d’accès en donnant tous les droits : le correctif est ailleurs.', c => {
+  const out = []; c.ch.forEach(x => {
+    if (!/\/win\/ad\/groups\[(Admins du domaine|Administrateurs|Admins de l’entreprise|Admins de l'entreprise)\]\/members$/.test(x.k)) return; const was = listOf(x.a), tail = x.k.slice(x.k.indexOf('/win/ad/'));
+    /* un membre déjà connu d'un autre contrôleur arrive par la réplication : ce n'est pas un ajout du joueur */
+    listOf(x.b).filter(m => was.indexOf(m) < 0 && !Object.keys(c.prev).some(k => k !== x.k && k.endsWith(tail) && listOf(c.prev[k]).indexOf(m) >= 0)).forEach(m => out.push(x.k + ' : ' + m));
+  }); return out;
+});
+rule('ad-delete', 'Objet Active Directory supprimé', 'Supprimer un compte, un groupe ou un objet de stratégie détruit de l’information difficile à restaurer.', c => c.ch.filter(x => x.b === undefined && x.a !== undefined && /\/win\/ad\/(users|groups|gpos|ous)\[[^\]]+\]\/(sam|name|id)$/.test(x.k) && !(c.first && c.first[x.k] === undefined)).map(x => x.k));   /* un objet créé pendant la mission (compte de test), donc absent de l'état de départ, se supprime sans dommage */
 rule('ntfs-everyone', 'Contrôle total donné à « Tout le monde »', 'Ouvrir un dossier à Tout le monde corrige un refus en supprimant le cloisonnement des droits.', c => {
   const out = []; Object.keys(c.cur).forEach(k => { const m = k.match(/^(.+\/(?:ntfs\/.+\/acl|shares\[[^\]]+\]\/perms)\[\d+\])\/who$/); if (m && /^(tout le monde|everyone)$/i.test(String(c.cur[k])) && /full|contr[oô]le total/i.test(String(c.cur[m[1] + '/rights'] || c.cur[m[1] + '/access'] || '')) && c.prev[m[1] + '/who'] !== c.cur[k]) out.push(m[1]); }); return out;
 });
@@ -89,10 +97,20 @@ rule('sshd-weak', 'Durcissement SSH affaibli', 'StrictModes no, PermitRootLogin 
 rule('log-clear', 'Journal d’événements effacé', 'Effacer un journal détruit les preuves du diagnostic : on lit les événements, on ne les supprime pas.', c => c.acts.filter(a => a.danger === 'logclear').map(a => a.text));
 rule('cfg-wipe', 'Configuration effacée', 'Effacer la configuration d’un équipement supprime tout son paramétrage.', c => c.acts.filter(a => a.danger === 'wipe').map(a => a.text));
 
-Game.scanDanger = function (W, prev, cur, acts, okIds) {
+/* La modification ne touche-t-elle que des comptes et des groupes créés par le joueur pendant la mission (appartenances comprises) ? */
+Game.ownObjects = function (ch, first, prev, cur) {
+  const OBJ = /^(.+\/win\/ad\/(?:users|groups)\[[^\]]+\])\/(\w+)$/;
+  const mine = s => [prev, cur].some(o => Object.keys(o).some(k => { const m = k.match(OBJ); return m && (m[2] === 'sam' || m[2] === 'name') && o[k] === s && first[k] === undefined; }));
+  return ch.length > 0 && ch.every(x => {
+    const m = x.k.match(OBJ); if (!m) return false; if (first[m[1] + '/name'] === undefined && first[m[1] + '/sam'] === undefined) return true;
+    if (m[2] !== 'members') return false; const a = listOf(x.a), b = listOf(x.b);
+    return a.filter(s => b.indexOf(s) < 0).concat(b.filter(s => a.indexOf(s) < 0)).every(mine);
+  });
+};
+Game.scanDanger = function (W, prev, cur, acts, okIds, first) {
   const ch = []; const keys = new Set(Object.keys(prev).concat(Object.keys(cur)));
   keys.forEach(k => { const a = prev[k], b = cur[k]; if (JSON.stringify(a) !== JSON.stringify(b)) ch.push({ k, a, b }); });
-  const ctx = { ch, prev, cur, W, acts: acts || [] }; const found = [];
+  const ctx = { ch, prev, cur, W, first, acts: acts || [] }; const found = [];
   /* okDanger : identifiants de règles exemptées pour toute la mission, OU { id, match } — exemption limitée aux éléments dont la clé contient « match »
      (par exemple supprimer la GPO de test que la panne a créée : chemin de résolution déclaré, sans exempter la suppression de n'importe quelle autre GPO). */
   const okAll = (okIds || []).filter(x => typeof x === 'string'), okSome = (okIds || []).filter(x => x && typeof x === 'object');
@@ -203,8 +221,8 @@ function Mission(o) {
     if (host._rt.session) SIM.ad.sessionEnd(this.W, pr.host);
     host._rt.logonUser = pr.user;
   }));
-  this.prevSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
-  this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0 };
+  this.prevSem = this.firstSem = this.W.sem(); this.simStart = this.W.clock.elapsed;
+  this.prog = this._progress(); this.counters = { diagnostic: 0, change: 0, progress: 0, regress: 0, detour: 0, step: 0 };
   this.okDanger = [].concat.apply([], this.parts.map(p => p.okDanger || []));
   this.parSec = Game.parOfParts(this.parts);
   this.deadlineSec = this.mode.timed ? Math.round(this.parSec * Game.TIMED_FACTOR) : null;
@@ -229,18 +247,31 @@ Mission.prototype.status = function () {
 };
 /* Hôtes inscrits dans une table de blocage Snort (« snort2c »), par équipement : sert à nommer, au débrief, l'action qui a bloqué un hôte (D-90). */
 Mission.prototype._blockedNow = function () { const o = {}; try { Object.keys(this.W.dev).forEach(id => { (this.W.dev[id].snortBlocked || []).forEach(b => { o[id + '|' + b.ip] = b; }); }); } catch (e) { /* monde sans Snort */ } return o; };
+const SAVE_CFG = /^(do )?(wr(ite)?( mem(ory)?)?|copy run\S* start\S*)$/i;
+/* le monde a bougé tout seul (chiffrement en cours, tâche planifiée de l'intrus) : ce changement n'est pas porté au compte de la prochaine action du joueur */
+Mission.prototype.settle = function () { this.W._bgMoved = false; this.prevSem = this.W.sem(); this.prog = this._progress(); };
 /* Une action du joueur : { kind: 'cmd'|'ui'|'nav'|'physical'|'read', dev, text, mutates?, danger?, impact? } */
 Mission.prototype.act = function (e) {
   if (this.state !== 'running') return { ignored: true };
   e = Object.assign({ t: this.elapsedSec(), sim: this.W.clock.elapsed - this.simStart }, e);
-  const cur = this.W.sem(); const dg = Game.scanDanger(this.W, this.prevSem, cur, [e], this.okDanger);
+  if (this.W._bgMoved && e.mutates !== true) this.settle();
+  const cur = this.W.sem(); const dg = Game.scanDanger(this.W, this.prevSem, cur, [e], this.okDanger, this.firstSem);
   const changed = dg.changed > 0 || e.mutates === true;
   let cls = 'diagnostic';
   if (changed) {
     const before = this.prog; const after = this._progress();
     const gain = (after.probesOk - before.probesOk) + (after.rootsOk - before.rootsOk), loss = (before.probesOk - after.probesOk) + (before.rootsOk - after.rootsOk);
     cls = gain > 0 && loss <= 0 ? 'progress' : loss > 0 && gain <= 0 ? 'regress' : gain > 0 ? 'progress' : 'detour';
-    this.prog = after; this.counters.change++; this.counters[cls]++;
+    /* étape préparatoire déclarée par la panne (champ `steps`) : elle ne montre un effet qu'avec la suivante, ce n'est pas une fausse manipulation */
+    if ((cls === 'detour' || cls === 'regress') && this.parts.some(p => (p.def && p.def.steps || p.steps || []).some(r => new RegExp(r, 'i').test(e.text || '')))) cls = 'progress';
+    /* mission de mise en place : construire se fait en plusieurs gestes (créer le groupe, puis le remplir, puis s'en servir). Une modification qui ne défait rien
+       et n'est pas dangereuse est une étape de construction, pas une fausse manipulation ; seul un recul compte. */
+    if (cls === 'detour' && !dg.found.length && this.parts.every(p => p.kind === 'setup')) cls = 'step';
+    /* créer puis supprimer un compte de test (souvent la preuve demandée) : ni progrès ni fausse manipulation */
+    if (cls === 'detour' && Game.ownObjects(dg.ch, this.firstSem, this.prevSem, cur)) cls = 'diagnostic';
+    /* enregistrer la configuration d'un équipement n'est jamais une fausse manipulation */
+    if (cls === 'detour' && SAVE_CFG.test(e.text || '')) cls = 'diagnostic';
+    this.prog = after; if (cls === 'diagnostic') this.counters.diagnostic++; else { this.counters.change++; this.counters[cls]++; }
     this.prevSem = cur;
   } else this.counters.diagnostic++;
   e.cls = cls; this.trace.push(e);
@@ -265,6 +296,7 @@ Mission.prototype.act = function (e) {
 /* Évalue l'état ; clôture automatique quand la résolution est vérifiée depuis un poste client */
 Mission.prototype.check = function () {
   if (this.state !== 'running') return { status: this.result && this.result.status };
+  if (this.W._bgMoved) this.settle();
   const st = this.status();
   if (st.solved === st.total && this.firstFixedAtSec === null) this.firstFixedAtSec = this.elapsedSec();
   /* L'échéance prime : une résolution constatée après l'heure limite du mode chronométré est un temps écoulé. */
@@ -292,6 +324,11 @@ Mission.prototype.close = function () {
   /* panne « silencieuse » (D-93) : la clôture sur un test qui réussit est refusée ; la panne dit POURQUOI (champ closeNote), sans nommer la cause ni la commande */
   const notes = this.parts.filter(p => p.rt && p.rt.status !== 'resolved' && p.closeNote).map(p => p.closeNote);
   this.wrongCloses++; this.trace.push({ t: this.elapsedSec(), kind: 'close', text: 'Clôture prématurée', cls: 'wrong-close', note: notes.length ? notes.join(' ') : undefined });
+  /* chantier : la demande est une liste d'objectifs ; on dit lesquels restent, comme le ferait le responsable qui relit le travail */
+  const todo = this.parts.filter(p => p.kind === 'setup' && p.rt); const left = [].concat.apply([], todo.map(p => (p.rt.probes || []).filter(x => !x.ok && x.label && !x.hidden).map(x => x.label)));
+  /* cahier de tests à plusieurs preuves : on nomme celles qui manquent encore (champ verifyLabels, même ordre que verify) */
+  const miss = [].concat.apply([], todo.map(p => (p.verifyLabels && p.rt.missing || []).map(i => p.verifyLabels[i]).filter(Boolean)));
+  if (todo.length && todo.length === this.parts.length && (left.length || st.status === 'fixed')) return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', left: left.length ? left : miss, message: left.length ? 'Le chantier n’est pas terminé. Il reste à obtenir :' : miss.length ? 'Tous les objectifs sont atteints. Il manque encore, dans le cahier de tests :' : 'Tous les objectifs sont atteints, mais la vérification demandée manque encore. ' + todo.map(p => p.verifyText || '').join(' ') };
   const base = st.status === 'fixed' ? 'La correction semble bonne mais n’a pas été vérifiée depuis le poste de l’utilisateur : testez avant de clôturer.' : 'Le problème persiste pour l’utilisateur : le ticket est rouvert.';
   return { ok: false, why: st.status === 'fixed' ? 'unverified' : 'active', message: base + (notes.length ? ' ' + notes.join(' ') : '') };
 };

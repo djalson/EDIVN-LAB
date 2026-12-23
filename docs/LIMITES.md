@@ -17,6 +17,8 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - Cisco IOS : sous-ensemble de commandes (celles du référentiel) ; modèles de matériel (« Catalyst 2960-24TT » etc.)
   descriptifs, sorties `show` calculées depuis l'état mais textes exacts marqués « à vérifier ».
 - Linux : Debian 13 émulé (bash, systemd, apt, ssh, ufw, bind9, apache2, nginx, mariadb, cron, ACL, journalctl) ;
+  - bash : tableaux, `select`, `trap`, `shopt` et coprocessus ne sont pas interprétés (« non gérée ») ;
+  - apt : la taille des téléchargements et les dépendances tirées par un paquet ne sont pas montrées ; la version n'est donnée que si elle a été relevée ;
   `traceroute` limité, quelques journaux de fond absents.
 - Services Windows : seuls les services **modélisés** apparaissent dans `services.msc` (pas la centaine réelle).
 - Bureau à distance (mstsc) : une session par poste ; la reprise de session est simplifiée. Les pannes RDP ne sont pas
@@ -70,6 +72,7 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 
 Les trois terminaux distinguent une commande qui n'existe pas d'une commande qui existe mais que le simulateur ne modélise pas. Les listes sont volontairement limitées aux commandes sûres : une commande réelle absente des listes répond encore comme une commande inconnue.
 
+- IOS : `tests/data/ios15-commands.json` (3 179 commandes par appareil et par mode) est la liste contrôlée. Un mode réel non modélisé (`router rip`, `class-map`…) garde l'invite `(config)#` : le vrai IOS affiche une autre invite (`(config-router)#`, `(config-cmap)#`). Commandes laissées refusées faute de certitude sur la plateforme : `show banner`, `show license` et `show diag` sur commutateur, `config-register`, `interface loopback` sur un 2960, `encapsulation dot1q` sur l'interface principale d'un routeur.
 - IOS : la liste n'est consultée que lorsque l'interpréteur allait refuser la ligne. Les abréviations acceptées pour ces commandes sont approximatives (deux lettres au moins par mot), et « ? » ne les propose pas.
 - Un mode de configuration non modélisé (`router rip`, `interface loopback 0`…) n'est pas ouvert : les lignes tapées ensuite sont lues en configuration globale.
 - Active Directory : les comptes intégrés `krbtgt` et `Invité` ne sont pas modélisés ; une recherche des comptes désactivés ne les renvoie donc pas, contrairement à un vrai domaine.
@@ -210,13 +213,29 @@ Limites connues :
 - **Promotion** : les redirecteurs DNS sont recopiés du partenaire ; l'assistant réel affiche plusieurs avertissements (cryptographie NT 4.0, délégation DNS) que le simulateur résume.
 - **`w32tm /stripchart` vers un contrôleur** répond maintenant dans toutes les missions (il échouait à tort, la règle NTP du groupe Active Directory n'étant pas représentée).
 
-## Parcours Sécurisation — chapitre 13, le moindre privilège (pilote)
+## Parcours Sécurisation — chapitre 13, le moindre privilège
 - **À confirmer par capture avant de dire « comme en vrai »** : le texte exact du refus de `New-ADComputer` par un utilisateur sans droit. Le simulateur renvoie l'erreur de quota 8557 (`ActiveDirectoryServer:8557`, `ERROR_DS_MACHINE_ACCOUNT_QUOTA_EXCEEDED`), avec ou sans `-Path`. **Ce qui est établi par la documentation Microsoft** : le quota (`ms-DS-MachineAccountQuota`, 10 par défaut) s'applique à un utilisateur ordinaire quel que soit le conteneur ; un utilisateur à qui la permission « Créer des objets Ordinateur » est déléguée sur une OU n'est pas limité par le quota (KB 243327, billet « Who can add workstation to the domain », Q&R Microsoft 642284 : un non-admin crée un objet ordinateur par LDAP dans une OU personnalisée). Le comportement du simulateur (8557 sans délégation, succès avec délégation) est donc cohérent. `New-ADComputer` sans `-Path` crée le compte « dans le conteneur par défaut des ordinateurs du domaine » (doc du cmdlet) ; que ce conteneur suive `redircmp` est cohérent avec la doc de redircmp (attribut `wellKnownObjects`) mais cette page ne cite que la jonction, `NET COMPUTER` et `NETDOM ADD`. **Reste non confirmé** : le libellé exact affiché par PowerShell pour le code 8557 (texte reconstitué, clé `ps-newadcomputer-refus`) et l'ordre des contrôles (droit d'accès avant ou après nom en double). Capture demandée : refus avec et sans `-Path`, avant et après `redircmp`, quota à 0 et à 10 (clés `adpriv-*`, `ps-newadcomputer-refus` de `docs/A-VERIFIER.md`).
 - **Seule la délégation « créer des ordinateurs » est modélisée** : `dsacls … /G DOMAINE\groupe:CC;computer`. Les autres droits (`GA`, `CC;user`, réinitialisation de mot de passe…) répondent « non modélisé ». La sortie de `dsacls` est simplifiée (une seule ACE, pas d'ACE héritées).
+- **À la souris** (`src/ui/67b-aduc-delegation.js`) : l'assistant Délégation de contrôle ne délègue que la création d'objets Ordinateur (ou « Joindre un ordinateur au domaine » à la racine) ; les autres tâches réelles sont annoncées comme non gérées. L'onglet Sécurité ne liste que ces délégations. L'Éditeur d'attributs du domaine ne modifie que `ms-DS-MachineAccountQuota`. Le Centre d'administration Active Directory gère les PSO et la stratégie résultante d'un compte ; les autres objets y sont en lecture seule. `redircmp` n'a pas de fenêtre, comme en vrai. Libellés reconstitués (clés `aduc-delegwiz`, `aduc-advanced`, `dsac-gui` de `docs/A-VERIFIER.md`).
 - **Jonction réelle non émulée** : `Add-Computer` et l'assistant graphique ne sont pas joués ; `New-ADComputer` depuis une console `runas` sert de preuve du droit.
 - **`runas`** n'ouvre que cmd et PowerShell. `Remove-AD*` (dont `Remove-ADFineGrainedPasswordPolicy`) s'exécute sans invite de confirmation. `Get-ADDomain` n'affiche qu'un sous-ensemble des propriétés. Les autres cmdlets RSAT non listées dans `docs/CHANTIERS.md` ne sont pas émulées (« n'est pas reconnu »).
-- **Limite générale du PowerShell émulé (antérieure à ce chapitre)** : les expressions entre parenthèses suivies d'une propriété, comme `(Get-ADUser x).Name`, ne sont pas évaluées ; utiliser `| Select-Object -ExpandProperty Name`.
 - **Quatre pannes sur les huit du plan** ; AdminSDHolder, la délégation donnée à un utilisateur parti et le ticket « rien à corriger » ne sont pas écrits (voir `docs/CHANTIERS.md`).
+
+## Parcours Sécurisation — chapitre 14, secrets et comptes de service
+
+**Relevé sur les captures des TP de l'auteur** : journal de robocopy, `Register-ScheduledTask` et `Get-ScheduledTaskInfo`, `icacls` (lignes et bilan), lecture d'un mot de passe LAPS, ordre des lignes de `gpupdate`. Le reste vient de la documentation Microsoft ou est reconstitué, et figure dans `docs/A-VERIFIER.md` (clés `laps-*`, `gmsa-*`, `gpo-ps`, `wtask-*`, `robocopy-grave`, `localgroup-errors`, `aduc-laps`, `gpo-editor-laps`).
+
+- **LAPS non modélisé** : historique des mots de passe (`-IncludeHistory`), actions après authentification, mot de passe DSRM des contrôleurs, sauvegarde dans Microsoft Entra ID, `Get-LapsDiagnostics`. Ces demandes répondent « non géré ».
+- **Version de Windows** : Windows LAPS n'existe que sur un système à jour d'avril 2023. Dans le monde de base, les postes ont une version antérieure ; le chapitre 14 les met à jour. Avant cela, les commandes LAPS n'y sont pas reconnues, comme en vrai.
+- **Déchiffrement** : un Admin du domaine n'est pas déchiffreur quand la GPO désigne un autre groupe. C'est le comportement documenté de Windows LAPS.
+- **État « Désactivé »** d'un modèle d'administration à options (LAPS, papier peint…) : affiché en gris, « non géré par le simulateur ». « Non configuré » et « Activé » fonctionnent.
+- **`Set-GPRegistryValue`** ne comprend que les clés de Windows LAPS et de l'ancien LAPS. Les autres réglages se font dans la console de stratégie de groupe.
+- **Tâches planifiées** : seuls le déclencheur quotidien et l'action `powershell.exe -File script.ps1` sont exécutés. Une tâche avec gMSA se crée en PowerShell ; la fenêtre du Planificateur permet de lire, lancer, modifier, désactiver et supprimer, pas de créer. `schtasks` répond « non gérée ».
+- **Scripts `.ps1`** : le simulateur lit vraiment le fichier, mais ne comprend que les instructions du script de sauvegarde (variables, `New-Item`, `robocopy`, `if ($LASTEXITCODE …)`, `exit`). Toute autre ligne est signalée, avec son numéro, et le script n'est pas exécuté.
+- **robocopy** : une erreur grave (code 16) est expliquée en français par le simulateur ; le vrai texte « ERREUR n (0x…) » n'est pas reproduit.
+- **`icacls`** : droits `F`, `M`, `RX`, `R`, `W` et héritage `(OI)(CI)`, `(IO)`. Les noms sont ceux d'un Windows français : « Administrators » ou « Everyone » sont refusés, comme sur le vrai système ; les SID (`*S-1-5-32-544`) sont acceptés.
+- **Clé KDS** : le délai de 10 heures est appliqué ; antidater la clé n'est juste qu'avec un seul contrôleur de domaine.
+- **Journal LAPS** : lisible ici depuis n'importe quelle console du poste. Les droits réels sur `Microsoft-Windows-LAPS/Operational` n'ont pas été vérifiés.
 
 ## Téléphone, tactile et clavier
 

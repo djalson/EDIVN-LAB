@@ -6,12 +6,12 @@ L'écran d'entrée (bureau d'administrateur la nuit, avatar, chat endormi) est r
 
 | Élément | Pack | Auteur | Licence | Source |
 |---|---|---|---|---|
-| Tête, cheveux et main droite de l'avatar | « Universal Base Characters » (version gratuite « Standard ») | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalbasecharacters.html |
+| Tête, main droite et cheveux courts (Court, Bouclé, Rasé) de l'avatar | « Universal Base Characters » (version gratuite « Standard ») | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalbasecharacters.html |
 | Chat endormi | « Animal Pack Vol.2 » (modèle `Cat`) | Quaternius | CC0 1.0 | https://opengameart.org/content/animated-animales-low-poly |
 
 Ce qui a été modifié :
 
-- **Avatar** : seuls la tête, les cheveux (`Hair_SimpleParted`, `Hair_Long`, `Hair_Buns`, `Hair_Buzzed`) et la main droite du pack sont utilisés ; le corps du pack n'est pas rendu. Le corps, le sweat, la chaise et le casque sont modélisés dans ce dépôt. Les coiffures Bouclé, Long, Queue de cheval, Carré et Chignon sont des retouches des maillages du pack ; les couleurs de cheveux et de peau sont des matériaux de ce dépôt.
+- **Avatar** : seuls la tête, des cheveux courts (`Hair_SimpleParted`, `Hair_Buzzed`) et la main droite du pack sont utilisés ; le corps du pack n'est pas rendu. Le corps, le sweat, la chaise et le casque sont modélisés dans ce dépôt. La coiffure Bouclé est une retouche des maillages du pack ; Long, Queue de cheval, Carré et Chignon sont modélisées dans ce dépôt (`tools/blender/hybride/meches.py`) ; les couleurs de cheveux et de peau sont des matériaux de ce dépôt.
 - **Chat** : le maillage et l'armature du pack, posés en boule (échine enroulée, queue ramenée, tête rabattue), avec des oreilles agrandies, des moustaches et des paupières closes ajoutées, et sept robes procédurales (noir, blanc, roux, gris, tigré, tricolore, siamois) écrites dans ce dépôt.
 - Les packs eux-mêmes ne sont **pas** redistribués dans ce dépôt (voir `tools/blender/hybride/LISEZ-MOI.md` pour les télécharger). Seules les images rendues (`assets/entry/`) en sont dérivées.
 

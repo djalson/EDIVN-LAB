@@ -12,7 +12,6 @@ const B = E.lx = { cmds: {}, sbin: {} };
 const C = B.cmds;
 const lc = s => String(s).toLowerCase();
 
-U.av('bash-errors', 'Messages d’erreur coreutils / bash en anglais (« No such file or directory », « Permission denied », « command not found »…) : formes courantes de Debian 13, reprises de mémoire.');
 U.av('ls-format', 'Mise en forme de ls (colonnes, ls -l, dates « Oct 27 07:12 », total en blocs de 1 Kio) : approximation de coreutils 9.x.');
 U.av('df-format', 'Sortie de df -h (noms de périphériques /dev/sda1, lignes udev/tmpfs et tailles de tmpfs) : valeurs plausibles d’une VM Debian 13, non issues d’une capture.');
 U.av('uname-string', 'Chaîne complète de uname -a pour le noyau 6.12.x de Debian 13 (numéro de build et date) : à vérifier.');
@@ -48,7 +47,7 @@ function LxShell(env, devId, opts) {
   E.Session.call(this, env, devId, opts);
   opts = opts || {}; const d = this.d;
   this.kind = 'bash'; this.user = opts.user || 'tech'; this.eff = null;
-  this.vars = {}; this.status = 0; this.funcs = {}; this.args = []; this.script = null; this.inFunc = false; this.depth = 0; this.ro = new Set(); this.exported = new Set(); this.flags = {}; this.umask = 0o22; this.dirs = []; this.locals = null; this.userPath = false; this.aliases = this.user === 'root' || opts.emergency ? {} : { ls: 'ls --color=auto' };   /* seul alias actif du .bashrc fourni par Debian (/etc/skel) */ this.sudoUntil = -1; this.stack = []; this.remote = opts.remote || null; this.tty = opts.tty || 'pts/0';
+  this.vars = Object.create(null); this.status = 0; this.funcs = Object.create(null); this.args = []; this.script = null; this.inFunc = false; this.depth = 0; this.ro = new Set(); this.exported = new Set(); this.flags = {}; this.umask = 0o22; this.dirs = []; this.locals = null; this.userPath = false; this.aliases = this.user === 'root' || opts.emergency ? {} : { ls: 'ls --color=auto' };   /* seul alias actif du .bashrc fourni par Debian (/etc/skel) */ this.sudoUntil = -1; this.stack = []; this.remote = opts.remote || null; this.tty = opts.tty || 'pts/0';
   this.emergency = !!opts.emergency || !!d._rt.emergency;
   if (this.emergency) { this.user = 'root'; if (d._rt.rootRO === undefined) d._rt.rootRO = true; }
   const pw = LX.user(d, this.user); this.cwd = opts.cwd || (pw ? pw.home : '/');
@@ -323,7 +322,7 @@ LxShell.prototype.unalias = function (words) {
    une erreur de syntaxe sont jouées. job : { name, text, args, sub (nouveau shell : variables, fonctions et dossier rendus à la fin), same (eval), dash, flags } */
 LxShell.prototype.script_ = function* (job, r, opts, input) {
   const keep = { script: this.script, args: this.args, funcs: this.funcs, vars: this.vars, cwd: this.cwd, prev: this.prevCwd, fn: this.inFunc, dash: this.dash, flags: this.flags, ro: this.ro, umask: this.umask, locals: this.locals }; const sio = { res: { out: r.out, mutated: false } };
-  if (!job.same) { this.script = job.name; if (job.sub) { this.dash = !!job.dash; this.args = job.args; this.vars = {}; (this.tmpEnv || []).concat([...this.exported]).forEach(k => { if (keep.vars[k] !== undefined) this.vars[k] = keep.vars[k]; }); this.funcs = {}; this.flags = Object.assign({}, job.flags); this.ro = new Set(); this.locals = null; this.inFunc = false; } else { if (job.args.length) this.args = job.args; this.inFunc = true; } }
+  if (!job.same) { this.script = job.name; if (job.sub) { this.dash = !!job.dash; this.args = job.args; this.vars = Object.create(null); (this.tmpEnv || []).concat([...this.exported]).forEach(k => { if (keep.vars[k] !== undefined) this.vars[k] = keep.vars[k]; }); this.funcs = Object.create(null); this.flags = Object.assign({}, job.flags); this.ro = new Set(); this.locals = null; this.inFunc = false; } else { if (job.args.length) this.args = job.args; this.inFunc = true; } }
   this.depth++; this.status = 0; const lines = job.text.replace(/\n$/, '').split('\n'); let from = 0, w = null; const err = (n, t) => { const m = 'bash: ' + t; sio.res.out.push(L(this.script ? (this.dash ? this.script + ': ' + n + ': ' + t.replace(/^syntax error: unexpected end of file/, 'Syntax error: end of file unexpected').replace(/^syntax error near unexpected token `(.*)'$/, 'Syntax error: "$1" unexpected') : this.script + ': line ' + n + ': ' + t) : m, 'e')); this.status = 2; };
   if (this.depth > 20) { sio.res.out.push(L('bash: fork: retry: Resource temporarily unavailable', 'e')); this.status = 254; } else while (from < lines.length && !w) {
     let to = from + 1, ast; for (;;) { ast = E.sh.parse('\n'.repeat(from) + lines.slice(from, to).join('\n')); if (!ast.incomplete || to >= lines.length) break; to++; }
@@ -361,7 +360,7 @@ LxShell.prototype.dispatch = function (name, args, o, r, stdin, opts) {
 /* commandes réelles non modélisées, par dossier : contenu de /usr/bin et /usr/sbin d'une Debian 13.8, plus les outils de systemd, e2fsprogs, kmod… installés d'office.
    « last » et « lastlog » n'y sont pas : ils ont quitté Debian 13 */
 const REAL_BIN = 'wget apt-cdrom apt-config apt-mark b2sum base32 basenc chage chcon chfn chg choom chrt chsh cksum clear_console comm csplit dd debconf debconf-apt-progress debconf-set-selections debconf-show diff3 dircolors dnsdomainname domainname dpkg dpkg-deb dpkg-divert dpkg-query dpkg-split dpkg-statoverride dpkg-trigger expand expiry factor fallocate flock fmt fold getconf getopt gzexe hardlink hostid iconv infocmp infotocap install ionice ipcmk ipcrm ipcs ischroot join ldd link locale localedef login lsipc lslocks lslogins lsmem lsns mcookie mkfifo mknod more mountpoint namei nawk newgrp nisdomainname nsenter numfmt od openssl pager partx pathchk perl pidwait pinky pldd pmap pr prlimit ptx pwdx rbash renice rgrep run-parts runcon savelog script scriptlive scriptreplay sdiff select-editor sensible-browser sensible-pager sensible-terminal setarch setpriv setsid setterm sftp sg sha1sum sha224sum sha384sum sha512sum shred shuf skill slabtop snice split ssh-add ssh-agent ssh-copy-id ssh-keyscan stdbuf stty sudoedit sum tabs taskset tempfile tic tload toe tset tsort tzselect ucf uclampset uncompress unexpand unlink unshare update-alternatives users vdir vmstat wall watch wdctl whereis yes ypdomainname zcmp zdiff zdump zegrep zfgrep zforce zless zmore znew less bzip2 bunzip2 bzcat xz unxz xzcat loginctl localectl busctl networkctl coredumpctl systemd-analyze systemd-cgls systemd-cgtop systemd-cat systemd-delta systemd-detect-virt systemd-escape systemd-id128 systemd-inhibit systemd-notify systemd-path systemd-run systemd-socket-activate systemd-tmpfiles systemd-sysusers systemd-ac-power systemd-machine-id-setup systemd-ask-password systemd-mount systemd-umount systemd-stdio-bridge systemd-creds lsattr chattr lspci whiptail column hexdump look colrm bridge rtstat lnstat nstat kmod lsmod dbus-send dbus-monitor'.split(' ');
-const REAL_SBIN = 'add-shell addgroup agetty blkdiscard blkzone blockdev chcpu chgpasswd chmem chpasswd chroot delgroup deluser dpkg-preconfigure dpkg-reconfigure faillock findfs fsck fsfreeze fstrim getty groupmod grpck grpconv grpunconv installkernel invoke-rc.d isosize killall5 ldattach ldconfig losetup mkfs mkswap newusers nologin pam-auth-update pam_getenv pam_timestamp_check pivot_root pwck pwconv pwunconv readprofile remove-shell rtcwake runuser shadowconfig start-stop-daemon sulogin swaplabel swapoff swapon switch_root sysctl update-ca-certificates update-rc.d update-shells vigr vipw visudo wipefs zramctl mkfs.ext4 mkfs.ext3 mkfs.ext2 mke2fs tune2fs resize2fs dumpe2fs e2label e2fsck fsck.ext4 debugfs fdisk sfdisk cfdisk nft modprobe insmod rmmod depmod modinfo tc arpd cron grub-install grub-mkconfig update-grub update-initramfs logrotate sshd dhcpcd ifup ifdown ifquery hwclock'.split(' ');
+const REAL_SBIN = 'add-shell addgroup agetty blkdiscard blkzone blockdev chcpu chgpasswd chmem chpasswd chroot delgroup dpkg-preconfigure dpkg-reconfigure faillock findfs fsck fsfreeze fstrim getty groupmod grpck grpconv grpunconv installkernel invoke-rc.d isosize killall5 ldattach ldconfig losetup mkfs mkswap newusers nologin pam-auth-update pam_getenv pam_timestamp_check pivot_root pwck pwconv pwunconv readprofile remove-shell rtcwake runuser shadowconfig start-stop-daemon sulogin swaplabel swapoff swapon switch_root sysctl update-ca-certificates update-rc.d update-shells vigr vipw visudo wipefs zramctl mkfs.ext4 mkfs.ext3 mkfs.ext2 mke2fs tune2fs resize2fs dumpe2fs e2label e2fsck fsck.ext4 debugfs fdisk sfdisk cfdisk nft modprobe insmod rmmod depmod modinfo tc arpd cron grub-install grub-mkconfig update-grub update-initramfs logrotate sshd dhcpcd ifup ifdown ifquery hwclock'.split(' ');
 B.REAL_UNSUPPORTED = REAL_BIN.concat(REAL_SBIN);
 /* commandes internes de bash : non modélisées (SHELL_WORDS) ou gérées plus haut ; aucune n'a de chemin */
 B.SHELL_WORDS = new Set('ulimit trap time shopt hash bind disown suspend getopts return break continue caller compgen complete enable mapfile readarray times'.split(' '));
@@ -432,6 +431,7 @@ LxShell.prototype.complete = function (buf) {
 
 /* ------------------------------------------------------------------ éditeur (nano / vi) */
 LxShell.prototype.openEditor = function (editor, file, r, o) {
+  this.editAs = this.euser();
   const abs = this.abs(file); const d = this.d; const resolved = LX.resolve(d, abs); const n = d.fs[resolved];
   if (n && n.t === 'd') { o.l(editor === 'nano' ? 'nano: ' + file + ' is a directory' : '"' + file + '" is a directory', 'e'); r.status = 1; return; }
   let text = '', exists = !!n;
@@ -439,8 +439,9 @@ LxShell.prototype.openEditor = function (editor, file, r, o) {
   r.edit = { editor, path: resolved, name: file, text, exists, readonly: false };
 };
 /* appelée par l'interface à l'enregistrement : écrit, trace, avance l'horloge */
+/* « sudo nano » : le fichier s'enregistre avec l'identité qui a ouvert l'éditeur, même si sudo a rendu la main au shell entre-temps */
 LxShell.prototype.editorSave = function (path, text) {
-  const err = this.writeFile(path, text, false);
+  const prev = this.eff; if (this.editAs) this.eff = this.editAs; let err; try { err = this.writeFile(path, text, false); } finally { this.eff = prev; }
   if (err) return { ok: false, msg: err };
   this.env.touch('fs'); this.env.advance(20);
   this.env.act({ kind: 'edit', dev: this.devId, text: 'edit ' + path, mutates: true, shell: 'bash', path });
@@ -469,8 +470,8 @@ const pager = name => (s, a, o, r, st) => {
   if (F.length && !lines.length && bad) return 1; if (s.toTty === false) { lines.forEach(l => o.l(l)); return bad; } r.pager = { lines, title: F[0] || '' };
 };
 C.less = pager('less'); C.more = pager('more'); C.pager = C.less;
-C.nano = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { r.edit = { editor: 'nano', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('nano', f, r, o); };
-C.vi = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { r.edit = { editor: 'vi', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('vi', f, r, o); };
+C.nano = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { s.editAs = s.euser(); r.edit = { editor: 'nano', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('nano', f, r, o); };
+C.vi = (s, a, o, r) => { const f = a.filter(x => x[0] !== '-')[0]; if (!f) { s.editAs = s.euser(); r.edit = { editor: 'vi', path: null, name: '', text: '', exists: false, readonly: false }; return; } s.openEditor('vi', f, r, o); };
 C.vim = C.vi; C['vim.tiny'] = C.vi; C.editor = C.nano; C['sensible-editor'] = C.nano;
 /* ------------------------------------------------------------------ fichiers : écriture, droits */
 C.getfacl = (s, a, o, r) => {

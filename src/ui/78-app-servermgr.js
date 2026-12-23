@@ -25,14 +25,14 @@ function roles(d) {
 }
 function toolList(desk) {
   const d = desk.d, s = d.win.svc || {}; const t = [];
-  if (s.NTDS) { t.push(['aduc', 'Utilisateurs et ordinateurs Active Directory']); t.push(['domain', 'Domaines et approbations Active Directory']); t.push(['dns', 'DNS']); }
+  if (s.NTDS) { t.push(['aduc', 'Utilisateurs et ordinateurs Active Directory']); t.push(['dsac', 'Centre d’administration Active Directory']); t.push(['domain', 'Domaines et approbations Active Directory']); t.push(['dns', 'DNS']); }
   else if (s.DNS) t.push(['dns', 'DNS']);
   if (s.DHCPServer) t.push(['dhcp', 'DHCP']);
   if (s.NTDS || d.win.domain) t.push(['gpmc', 'Gestion de stratégie de groupe']);
   if (s.WDSServer) t.push(['wds', 'Services de déploiement Windows']);
   if (d.win.adk) t.push(['wsim', 'Assistant Gestion d’installation (WSIM)']);
   if (s.W3SVC) t.push(['iis', 'Gestionnaire des services Internet (IIS)']);
-  t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
+  t.push(['certlm', 'Certificats (ordinateur local)']); t.push(['compmgmt', 'Gestion de l’ordinateur']); t.push(['eventvwr', 'Observateur d’événements']); t.push(['services', 'Services']); t.push(['taskschd', 'Planificateur de tâches']); t.push(['wf', 'Pare-feu Windows Defender avec fonctions avancées de sécurité']);
   return t.filter(x => UI.apps[x[0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
 }
 
@@ -70,7 +70,8 @@ UI.app('servermgr', {
   open: (desk) => {
     const d = desk.d, W = desk.W; let win, content = h('div.smmain'); let page = 'dash';
     const nav = h('div.smnav'); let rl = roles(d);
-    const open = (id, arg) => desk.open(id, arg);
+    /* le Gestionnaire de serveur tourne déjà avec élévation : les outils qu'il ouvre n'affichent pas de nouvelle invite UAC */
+    const open = (id, arg) => desk.open(id, arg, { elevated: true });
     const count = (r) => {
       const stopped = r.svcs.filter(k => d.win.svc[k] && d.win.svc[k].start !== 'disabled' && d.win.svc[k].state !== 'running' && d.win.svc[k].start !== 'manual').length;
       let ev = 0; r.chan.forEach(c => (W.logs(d.id, 'evt:' + c) || []).forEach(e => { if (e.level === 'Erreur' || e.level === 'Avertissement') ev++; }));
@@ -89,7 +90,7 @@ UI.app('servermgr', {
     };
     /* l'assistant n'installe que ce que le simulateur sait faire vivre (WDS, chapitre 16) ; ailleurs, il reste annoncé comme non simulé */
     const addRoles = () => { if (d.win.volumes && UI.addRoles) UI.addRoles(desk, win, () => { rl = roles(d); pick(page); }); else unsim('Ajouter des rôles et des fonctionnalités'); };
-    const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : l’assistant n’est pas simulé dans cette version. Les rôles de ce serveur sont déjà installés.' });
+    const unsim = (what) => desk.msg({ title: 'Gestionnaire de serveur', icon: 'info', owner: win, text: what + ' : cet assistant n’est pas géré par le simulateur.' + (/rôles/.test(what) ? ' Pour ajouter un rôle, passe par PowerShell en administrateur : Get-WindowsFeature, puis Install-WindowsFeature.' : '') });
     const local = () => {
       const net = d.ifaces && d.ifaces.Ethernet0; const cfg = net ? N.effCfg(d, 'Ethernet0') : null;
       const rdpOn = !!(d.win.rdp && d.win.rdp.enabled);
@@ -120,10 +121,8 @@ function lusr(desk, owner) {
   const d = desk.d; const W = desk.W;
   if (d.win.svc && d.win.svc.NTDS) { desk.msg({ title: 'Utilisateurs et groupes locaux', icon: 'warning', text: 'Cet outil peut affecter la sécurité de votre ordinateur. L’outil Utilisateurs et groupes locaux n’est pas disponible sur un contrôleur de domaine. Utilisez Utilisateurs et ordinateurs Active Directory.' }); return null; }
   d.win.localUsers = d.win.localUsers || []; let api, lv, mode = 'users';
-  const rdp = () => (d.win.rdp = d.win.rdp || { enabled: false, users: [] });
-  const admins = () => d.win.localUsers.filter(u => u.admin).map(u => u.name).concat(d.win.domain ? ['TOULOUSE\\Admins du domaine'].filter(() => false) : []);
   const userRows = () => d.win.localUsers.map(u => ({ id: u.name, name: u.name, full: u.fullName || '', desc: u.name === 'Administrateur' ? 'Compte d’utilisateur d’administration' : '', st: u.enabled === false ? 'désactivé' : '' }));
-  const groupRows = () => [{ id: 'Administrateurs', name: 'Administrateurs', desc: 'Les membres du groupe Administrateurs disposent d’un accès complet et illimité à l’ordinateur et au domaine' }, { id: 'Utilisateurs', name: 'Utilisateurs', desc: 'Les utilisateurs ne peuvent pas effectuer de modifications accidentelles ou intentionnelles à l’échelle du système' }, { id: 'Utilisateurs du Bureau à distance', name: 'Utilisateurs du Bureau à distance', desc: 'Les membres de ce groupe disposent des autorisations nécessaires pour se connecter à distance' }];
+  const groupRows = () => [{ id: 'Administrateurs', name: 'Administrateurs', desc: 'Les membres du groupe Administrateurs disposent d’un accès complet et illimité à l’ordinateur et au domaine' }, { id: 'Opérateurs de sauvegarde', name: 'Opérateurs de sauvegarde', desc: 'Les opérateurs de sauvegarde peuvent outrepasser les restrictions de sécurité dans le seul but de sauvegarder ou restaurer des fichiers' }, { id: 'Utilisateurs', name: 'Utilisateurs', desc: 'Les utilisateurs ne peuvent pas effectuer de modifications accidentelles ou intentionnelles à l’échelle du système' }, { id: 'Utilisateurs du Bureau à distance', name: 'Utilisateurs du Bureau à distance', desc: 'Les membres de ce groupe disposent des autorisations nécessaires pour se connecter à distance' }];
   const draw = () => {
     const rows = mode === 'users' ? userRows() : groupRows();
     lv = UI.w.listView({ columns: mode === 'users' ? [{ key: 'name', label: 'Nom', w: 190, icon: () => 'user' }, { key: 'full', label: 'Nom complet', w: 190 }, { key: 'desc', label: 'Description', w: 300 }] : [{ key: 'name', label: 'Nom', w: 230, icon: () => 'users' }, { key: 'desc', label: 'Description', w: 480 }], rows, key: r => r.id, onOpen: r => props(r), onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, mode === 'users' ? [{ label: 'Définir le mot de passe…', fn: () => setPwd(r) }, '-', { label: 'Propriétés', def: true, fn: () => props(r) }] : [{ label: 'Propriétés', def: true, fn: () => props(r) }]) });
@@ -137,10 +136,18 @@ function lusr(desk, owner) {
       const ap = () => { u.enabled = !dis; u.admin = admin; desk.env.advance(1); desk.change('Utilisateurs et groupes locaux : compte ' + u.name + (dis ? ' désactivé' : ' activé') + (admin ? ', administrateur' : ''), { dev: desk.devId }); draw(); };
       const pw = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + u.name, icon: 'user', w: 400, h: 340, tabs: [{ label: 'Général', content: h('div.pad', h('b', u.name), h('div', { style: { margin: '10px 0' } }, c1), c2) }], onOk: ap, onApply: ap });
     } else {
-      const rd = rdp(); const lines = r.id === 'Administrateurs' ? d.win.localUsers.filter(u => u.admin).map(u => d.name.toUpperCase() + '\\' + u.name) : r.id === 'Utilisateurs' ? ['NT AUTHORITY\\Utilisateurs authentifiés', 'NT AUTHORITY\\INTERACTIF'].concat(d.win.localUsers.filter(u => !u.admin).map(u => d.name.toUpperCase() + '\\' + u.name)) : (rd.users || []).slice();
-      const ta = h('textarea', { spellcheck: false, style: { width: '100%', height: '170px' }, readOnly: r.id !== 'Utilisateurs du Bureau à distance' }); ta.value = lines.join('\n');
-      const ap = () => { if (r.id === 'Utilisateurs du Bureau à distance') { rd.users = ta.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); desk.env.advance(1); desk.change('Utilisateurs et groupes locaux : membres du groupe Utilisateurs du Bureau à distance modifiés', { dev: desk.devId }); draw(); } };
-      UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'users', w: 420, h: 360, tabs: [{ label: 'Général', content: h('div.pad', h('div', { style: { marginBottom: '6px' } }, 'Membres :'), ta, r.id === 'Utilisateurs du Bureau à distance' ? h('div.muted', { style: { marginTop: '4px' } }, 'Un compte par ligne (DOMAINE\\compte).') : h('div.muted', { style: { marginTop: '4px' } }, 'Liste en lecture seule dans cette version ; modifiez le compte lui-même.')) }], onOk: ap, onApply: ap });
+      /* même liste de membres que « net localgroup » et Get-LocalGroupMember ; rien n'est écrit avant OK ou Appliquer */
+      const LG = W_.localGroups, ctx = { d, W, env: desk.env }; const full = m => (m.indexOf('\\') < 0 ? d.name.toUpperCase() + '\\' + m : m); let cur = LG.members(W, d, r.id).filter((x, i, l) => l.indexOf(x) === i), sel = -1;
+      const box = h('div.cmplist', { style: { height: '170px' } }); const paint = () => { UI.clear(box); cur.forEach((m, i) => box.append(h('div.cmpi' + (i === sel ? '.sel' : ''), { on: { click: () => { sel = i; paint(); } } }, UI.icon('user', 16), h('span', full(m))))); }; paint();
+      const add = () => UI.prompt(desk, win, { title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', label: 'Entrez les noms des objets à sélectionner :', w: 500, h: 200, onOk: v => { const m = LG.find(W, d, String(v || '').trim()) || LG.find(W, d, String(v || '').trim() + '$'); if (!m) return 'Aucun objet de ce nom n’a été trouvé. Vérifiez le nom, puis réessayez.'; if (cur.some(x => x.toLowerCase() === m.toLowerCase())) return 'Cet objet est déjà membre du groupe.'; cur = cur.concat([m]); paint(); ps.markDirty(); } });
+      const rem = () => { if (sel < 0) return; cur = cur.filter((x, i) => i !== sel); sel = -1; paint(); ps.markDirty(); };
+      const ap = () => {
+        const was = LG.members(W, d, r.id); const plus = cur.filter(m => was.indexOf(m) < 0), minus = was.filter(m => cur.indexOf(m) < 0); if (!plus.length && !minus.length) return true;
+        plus.forEach(m => LG.add(ctx, r.id, m)); const kept = minus.filter(m => !LG.del(ctx, r.id, m)); desk.env.advance(1);
+        if (kept.length) desk.msg({ title: 'Utilisateurs et groupes locaux', icon: 'warning', owner: win, text: 'Non géré par le simulateur : retirer un membre d’origine (' + kept.map(full).join(', ') + ').' });
+        desk.change('Utilisateurs et groupes locaux : ' + r.name + (plus.length ? ', ajout de ' + plus.map(full).join(', ') : '') + (minus.length > kept.length ? ', retrait de ' + minus.filter(m => kept.indexOf(m) < 0).map(full).join(', ') : ''), { dev: desk.devId }); draw(); return true;
+      };
+      const ps = UI.w.propertySheet({ wm: desk.wm, owner: win, title: 'Propriétés de ' + r.name, icon: 'users', w: 440, h: 380, tabs: [{ label: 'Général', content: h('div.pad', h('div', { style: { marginBottom: '8px' } }, r.desc), h('div', { style: { marginBottom: '6px' } }, 'Membres :'), box, h('div', { style: { display: 'flex', gap: '6px', marginTop: '8px' } }, UI.w.btn('Ajouter…', add), UI.w.btn('Supprimer', rem))) }], onOk: ap, onApply: ap });
     }
   };
   const win = UI.w.mmc({ wm: desk.wm, title: 'Utilisateurs et groupes locaux', icon: 'users', w: 860, h: 480, roots: [{ key: 'root', label: 'Utilisateurs et groupes locaux (local)', icon: 'users', expanded: true, children: [{ key: 'users', label: 'Utilisateurs', icon: 'folder' }, { key: 'groups', label: 'Groupes', icon: 'folder' }] }],
@@ -154,7 +161,11 @@ UI.app('compmgmt', {
   title: 'Gestion de l’ordinateur', icon: 'gear', admin: true, single: true,
   open: (desk) => {
     const d = desk.d; let api;
-    const shares = () => [{ id: 'ADMIN$', name: 'ADMIN$', path: 'C:\\Windows', type: 'Windows', cl: 0, desc: 'Administration à distance' }, { id: 'C$', name: 'C$', path: 'C:\\', type: 'Windows', cl: 0, desc: 'Partage par défaut' }, { id: 'IPC$', name: 'IPC$', path: '', type: 'Windows', cl: 0, desc: 'IPC distant' }].concat((d.win.shares || []).map(s => ({ id: s.name, name: s.name, path: s.path, type: 'Windows', cl: 0, desc: s.comment || '' })));
+    const sys = new Set(W_.adminShares(d).map(x => x.name)); const shares = () => W_.adminShares(d).map(x => ({ id: x.name, name: x.name, path: x.path, type: 'Windows', cl: 0, desc: x.desc })).concat((d.win.shares || []).map(s => ({ id: s.name, name: s.name, path: s.path, type: 'Windows', cl: 0, desc: s.comment || '' })));
+    const stop = r => {
+      if (sys.has(r.name)) { desk.msg({ title: 'Dossiers partagés', icon: 'warning', owner: win, text: U.av('fsmgmt-sys', r.name + ' est un partage administratif, créé par Windows. Il reviendrait au prochain redémarrage : le simulateur ne le retire pas.') }); return; }
+      UI.confirm(desk, win, { title: 'Dossiers partagés', text: U.av('fsmgmt-stop', 'Voulez-vous vraiment arrêter le partage de ' + r.name + ' ?'), onYes: () => { d.win.shares = d.win.shares.filter(x => x.name !== r.name); desk.env.touch('acl'); desk.change('Partage « ' + r.name + ' » arrêté'); api.refresh(); } });
+    };
     const launch = { evt: 'eventvwr', svc: 'services', lusr: 'lusrmgr' };
     const win = UI.w.mmc({ wm: desk.wm, title: 'Gestion de l’ordinateur', icon: 'gear', w: 900, h: 520, roots: [{ key: 'root', label: 'Gestion de l’ordinateur (local)', icon: 'gear', expanded: true, children: [
       { key: 'sys', label: 'Outils système', icon: 'folder', expanded: true, children: [{ key: 'evt', label: 'Observateur d’événements', icon: 'list' }, { key: 'shared', label: 'Dossiers partagés', icon: 'folder', expanded: true, children: [{ key: 'shares', label: 'Partages', icon: 'folder' }] }, { key: 'lusr', label: 'Utilisateurs et groupes locaux', icon: 'users' }] },
@@ -163,8 +174,9 @@ UI.app('compmgmt', {
     onSelect: (n, a) => {
       api = a;
       if (n.key === 'shares') {
-        const lv = UI.w.listView({ columns: [{ key: 'name', label: 'Nom du partage', w: 160, icon: () => 'folder' }, { key: 'path', label: 'Chemin d’accès du dossier', w: 280 }, { key: 'type', label: 'Type', w: 80 }, { key: 'cl', label: '# connexions clientes', w: 140 }, { key: 'desc', label: 'Description', w: 220 }], rows: shares(), key: r => r.id });
-        a.setMid(lv.el); a.status(shares().length + ' élément(s)');
+        const lv = UI.w.listView({ columns: [{ key: 'name', label: 'Nom du partage', w: 160, icon: () => 'folder' }, { key: 'path', label: 'Chemin d’accès du dossier', w: 280 }, { key: 'type', label: 'Type', w: 80 }, { key: 'cl', label: '# connexions clientes', w: 140 }, { key: 'desc', label: 'Description', w: 220 }], rows: shares(), key: r => r.id,
+          onContext: (r, e) => UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Arrêter le partage', fn: () => stop(r) }]) });
+        a.setMid(lv.el); desk.run.observe('shares:' + d.id, true); a.status(shares().length + ' élément(s)');
       } else if (launch[n.key]) { a.setMid(h('div.pad', h('div', 'Ouverture de « ' + n.label + ' » dans sa propre console.'), h('div', { style: { marginTop: '10px' } }, UI.w.btn('Ouvrir', () => desk.open(launch[n.key]))))); a.status(''); }
       else if (n.key === 'disk') { a.setMid(h('div.pad.muted', 'Gestion des disques : non simulé dans cette version (le modèle ne décrit pas les volumes physiques).')); }
       else a.setMid(h('div.pad.muted', 'Sélectionnez un nœud de l’arborescence.'));
@@ -177,7 +189,7 @@ UI.app('compmgmt', {
 /* ------------------------------------------------------------------ applications non simulées */
 const NOT_SIM = { taskmgr: ['Gestionnaire des tâches', 'wrench'], devmgmt: ['Gestionnaire de périphériques', 'gear'], diskmgmt: ['Gestion des disques', 'gear'], msinfo: ['Informations système', 'info'], regedit: ['Éditeur du Registre', 'gear'], gpedit: ['Éditeur de stratégie de groupe locale', 'shield'], mmc: ['Console de gestion Microsoft', 'gear'], ise: ['Windows PowerShell ISE', 'terminal'] };
 Object.keys(NOT_SIM).forEach(id => {
-  UI.app(id, { title: NOT_SIM[id][0], icon: NOT_SIM[id][1], open: (desk) => { desk.msg({ title: NOT_SIM[id][0], icon: 'info', text: NOT_SIM[id][0] + ' n’est pas simulé dans cette version : aucun scénario n’en dépend. Utilisez les consoles et les commandes disponibles.' }); return null; } });
+  UI.app(id, { notSim: true, title: NOT_SIM[id][0], icon: NOT_SIM[id][1], open: (desk) => { desk.msg({ title: NOT_SIM[id][0], icon: 'info', text: NOT_SIM[id][0] + ' n’est pas simulé dans cette version : aucun scénario n’en dépend. Utilisez les consoles et les commandes disponibles.' }); return null; } });
 });
 
 /* hook public : Propriétés système depuis l'invite (sysdm.cpl) ou le Panneau de configuration */

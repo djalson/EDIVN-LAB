@@ -219,9 +219,12 @@ F.evaluate = function (W, inst, base) {
   const rootsFixed = F.rootsFixed(W, inst, base);
   const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst);
   /* verifyAll : toutes les vérifications sont exigées (cahier de tests d'une mission de mise en place), sinon une seule suffit */
-  const verified = allOk && (inst.verifyAll ? pats.every(pt => W.observedOk(pt, rt.okVer)) : pats.some(pt => W.observedOk(pt, rt.okVer)));
+  /* verifyAnyTime : la preuve garde sa valeur même si un AUTRE objectif du chantier a été terminé après elle (les sondes continuent de surveiller l'état) */
+  const since = inst.verifyAnyTime ? 0 : rt.okVer;
+  const missing = inst.verifyAll ? pats.map((pt, i) => i).filter(i => !W.observedOk(pats[i], since)) : [];
+  const verified = allOk && (inst.verifyAll ? !missing.length : pats.some(pt => W.observedOk(pt, since)));
   rt.status = !allOk ? 'active' : !rootsFixed ? 'workaround' : verified ? 'resolved' : 'fixed';
-  rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified;
+  rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified; rt.missing = missing;
   return rt;
 };
 

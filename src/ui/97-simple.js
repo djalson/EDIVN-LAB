@@ -57,7 +57,7 @@ US.debrief = function (app, m, rec, d, r, B) {
   /* ce qu'il fallait trouver : la panne, et ta fiche quand il y en a une */
   const report = B.report ? [].concat(B.report).filter(x => x && x.classList && x.classList.contains('dfiche'))[0] : null;
   const found = h('section.dfound' + (report ? '.two' : ''),
-    h('div.dfcol', h('h2', d.fault.parts.length > 1 ? 'Les pannes' : 'La panne'), B.causeCard),
+    h('div.dfcol', h('h2', d.fault.parts.length > 1 ? 'Les pannes' : m.parts[0].kind === 'setup' ? 'Le chantier' : 'La panne'), B.causeCard),
     report ? h('div.dfcol', h('h2', 'Ta fiche'), report) : null);
   const seed = h('div.muted.dseed', 'Graine de l’incident : ', h('code', m.seed), ' ', B.exp);
   const failed = !r.passed;
@@ -96,7 +96,8 @@ US.side = function (app, prof, theme, o) {
     h('button.btn', { on: { click: () => app.scenarioModal() } }, 'Scénarios formateur'),
     h('button.btn', { on: { click: () => UI.prog.backupModal(app) } }, 'Sauvegarde du profil'),
     h('button.btn', { on: { click: () => app.aboutModal() } }, 'À propos et limites'),
-    UI.gfx ? h('button.btn.hgfx', { title: 'Sur un PC modeste, les graphismes légers coupent les animations du décor', on: { click: e => { UI.gfx.set(UI.gfx.next()); e.currentTarget.textContent = UI.gfx.label(); } } }, UI.gfx.label()) : null));
+    UI.gfx ? h('button.btn.hgfx', { title: 'Sur un PC modeste, les graphismes légers coupent les animations du décor', on: { click: e => { UI.gfx.set(UI.gfx.next()); e.currentTarget.textContent = UI.gfx.label(); } } }, UI.gfx.label()) : null,
+    UI.fps ? h('button.btn.hfps', { title: 'Affiche les images par seconde pendant la partie, avec un relevé à copier', on: { click: () => UI.fps.toggle() } }, 'Images par seconde') : null));
   const passed = o.passed;
   return h('aside.hside',
     card,

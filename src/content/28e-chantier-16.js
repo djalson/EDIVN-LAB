@@ -72,7 +72,7 @@ const BUILD = [
 ];
 SIM.WORLDS.ch16 = { ch: 16, title: 'Déployer les postes : services de déploiement Windows', steps: START.concat(BUILD), start: START };
 
-const LOGIN = 'TOULOUSE\\' + TECH + ' (mot de passe Depl0y#Poste)';
+const LOGIN = 'TOULOUSE\\' + TECH + ' (mot de passe dans Identifiants)';   /* une seule source : SIM.vaultFor */
 const PROOF = 'Déploie ' + N + ' par le réseau jusqu’au bout, avec le compte ' + LOGIN + ' : le poste doit finir installé et joint à toulouse.local.';
 const deploy = { t: 'wdsdeploy', dev: N, user: TECH }, dhcp = { t: 'dhcpok', host: 'PC-01' }, verify = ['deploy:' + N];
 const unattOk = { t: 'wdsunattend', dev: S, tz: 'Romance Standard Time' };

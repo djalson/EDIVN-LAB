@@ -24,7 +24,7 @@ add('cmd', 'Réseau', {
 add('cmd', 'Active Directory et stratégies', { gpupdate: ['Applique immédiatement les stratégies de groupe (/force : toutes)', 'gpupdate /force'], gpresult: ['Affiche les stratégies de groupe appliquées (/r : résumé)', 'gpresult /r'], klist: ['Affiche les tickets Kerberos de la session', 'klist'] });
 add('cmd', 'Système et services', {
   net: ['Gère les services, partages, utilisateurs et sessions (net start, net share, net use, net user…)', 'net share'], sc: ['Interroge et pilote les services (query, start, stop, config)', 'sc query'], iisreset: ['Redémarre IIS', 'iisreset'],
-  icacls: ['Affiche ou modifie les droits NTFS d’un dossier ou fichier', 'icacls C:\\Windows'], systeminfo: ['Affiche la configuration du système (nom, domaine, correctifs, réseau)', 'systeminfo'], tasklist: ['Liste les processus en cours', 'tasklist'],
+  icacls: ['Affiche ou modifie les droits NTFS d’un dossier ou fichier', 'icacls D:\\Partages'], systeminfo: ['Affiche la configuration du système (nom, domaine, correctifs, réseau)', 'systeminfo'], tasklist: ['Liste les processus en cours', 'tasklist'],
   shutdown: ['Arrête ou redémarre la machine (/r : redémarrer, /t : délai)', 'shutdown /r /t 0'], logoff: ['Ferme la session', 'logoff'], whoami: ['Affiche l’utilisateur courant (/groups : ses groupes)', 'whoami /groups'], hostname: ['Affiche le nom de la machine', 'hostname'],
   ver: ['Affiche la version de Windows', 'ver'], date: ['Affiche ou modifie la date', 'date /t'], time: ['Affiche ou modifie l’heure', 'time /t'], timeout: ['Attend un nombre de secondes', 'timeout /t 5'],
 });
@@ -121,7 +121,7 @@ ps('Active Directory : délégation et PSO', {
   'Get-ADFineGrainedPasswordPolicy': ['Liste les PSO et leur précédence', 'Get-ADFineGrainedPasswordPolicy -Filter *'],
   'Get-ADUserResultantPasswordPolicy': ['PSO qui s’applique réellement à un compte (rien : stratégie du domaine)', 'Get-ADUserResultantPasswordPolicy -Identity tssr'],
   'Remove-ADComputer': ['Supprime un compte ordinateur (sans invite de confirmation dans le simulateur)', 'Remove-ADComputer -Identity PC-AIDE-01'],
-  'Remove-ADGroupMember': ['Retire un membre d’un groupe (sans invite de confirmation dans le simulateur)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
+  'Remove-ADGroupMember': ['Retire un membre d’un groupe, après confirmation (-Confirm:$false pour l’éviter)', 'Remove-ADGroupMember -Identity GG_IT -Members tssr'],
   'Remove-ADFineGrainedPasswordPolicy': ['Supprime une PSO (stratégie de mot de passe affinée)', 'Remove-ADFineGrainedPasswordPolicy -Identity PSO-Exemple'],
   'Remove-ADFineGrainedPasswordPolicySubject': ['Retire une PSO d’un groupe ou d’un utilisateur', 'Remove-ADFineGrainedPasswordPolicySubject -Identity PSO-Exemple -Subjects GG_IT']
 });
