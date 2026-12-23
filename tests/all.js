@@ -17,7 +17,7 @@ const QUICK = process.argv.includes('--quick');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
 /* --fast : palier rapide (quelques minutes) à lancer après chaque modification ; la batterie complète reste la référence avant livraison. */
 const FAST = process.argv.includes('--fast');
-const FASTSET = /^(lint-code|drives |tour-end |ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
+const FASTSET = /^(lint-code|drives |tour-end |ufw-real|no-crash|ecrans |phone |keyboard |real-commands|real-catalog|assert-world|invariants|hints-commands|calendar|resume|events|events-ui|challenge|personas-text|desk-clicks|exams-ui|perfect-preview|rig-labels|infra-patch|dns-cache-ttl|hosts-edit|mmc-nav|verify-strict|bugreport|regress |game$|progress |campaign|chantier-1[2-9]|report |coherence |rewards|lint-content|course-links|codes-audit|addressing|boot$|web$|ad$|ssh$|emu-|term$|ios-edge$|regress-ui|home-tour$|win1$|pfw1$|rig1$|infra )/;
 
 const BAD = /PAGEERR|TypeError|ReferenceError|SyntaxError|✗|ERREUR|Cannot read prop|is not a function|is not defined/;
 const T = [];
@@ -63,6 +63,7 @@ t('Moteur', 'chantier-17 (incidents de sécurité : couche 2, interception, LLMN
 t('Moteur', 'campaign (chapitres, périmètre, tirage, examen, déblocage, révision espacée ; campagne jouée en entier)', ['tests/campaign.js'], { timeout: 600, expect: /, 0 échec/ });
 t('Moteur', 'rewards (récompenses de niveau : piste, contrats en XP seulement, outils coupés en évaluation et en examen, second avis, cosmétiques, prestige)', ['tests/rewards.js'], { timeout: 120, expect: /, 0 échec/ });
 t('Moteur', 'report (fiche d’intervention : une fiche bien formée par panne, barème, plancher au seuil, mode guidé)', ['tests/report.js'], { timeout: 600, expect: /, 0 échec/ });
+[0, 1, 2, 3].forEach(k => t('Moteur', 'coherence ' + (k + 1) + '/4 (chaque ticket : machines, adresses, partages et messages cités présents à l’écran ; fausses réponses de la fiche crédibles et jamais défendables)', ['tests/coherence.js', '--part=' + k + '/4'], { timeout: 600, expect: /, 0 échec/ }));
 t('Moteur', 'scoring (note /100, seuil 75, étoiles, temps cible par panne, niveaux 1/1/2/3/4 pannes)', ['tests/scoring.js'], { timeout: 600, expect: /^OK$/m });
 t('Moteur', 'combo (pannes composées + niveaux Admin 2 / Cyber 3 / Chaos 4)', ['tests/combo.js', '16'], { timeout: 900, expect: /0 échec/ });
 t('Moteur', 'course-links (liens de révision : table statique, hôte fixe)', ['tests/course-links.js'], { expect: /^OK$/m });

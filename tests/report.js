@@ -24,7 +24,7 @@ SIM.faults.forEach(d => {
     const texts = q.options.map(o => o.text.toLowerCase().replace(/\s+/g, ' ').trim());
     ok(q.options.length === R.CHOICES, d.id + ' / ' + q.kind + ' : ' + q.options.length + ' propositions');
     ok(new Set(texts).size === texts.length, d.id + ' / ' + q.kind + ' : propositions toutes différentes');
-    ok(q.options.filter(o => o.id === q.answer).length === 1 && q.options.find(o => o.id === q.answer).text === (q.kind === 'cause' ? m.fault.cause : m.fault.solution), d.id + ' / ' + q.kind + ' : la bonne réponse est celle de la panne');
+    ok(q.options.filter(o => o.id === q.answer).length === 1 && q.options.find(o => o.id === q.answer).text === R.text(m.fault, q.kind === 'cause' ? 'cause' : 'solution'), d.id + ' / ' + q.kind + ' : la bonne réponse est celle de la panne');
     ok(q.options.every(o => o.text && !/\{\{/.test(o.text)), d.id + ' / ' + q.kind + ' : aucun gabarit non substitué');
     ok(!('good' in q.options[0]), d.id + ' : la réponse n’est pas dans les propositions envoyées à l’interface');
   });
@@ -64,7 +64,7 @@ SIM.faults.forEach(d => {
 { const m = mk({ level: 'cyber', seed: 'multi1' }); solve(m); const qs = m.reportSpec().questions;
   ok(qs.length === m.parts.length && qs.every(q => q.kind === 'cause'), 'ticket à ' + m.parts.length + ' pannes : ' + qs.length + ' questions de cause');
   const all = new Set(); qs.forEach(q => q.options.forEach(o => { if (o.id !== q.answer) all.add(o.text); }));
-  ok(m.parts.every(pt => !all.has(pt.cause)), 'la cause d’une autre panne du ticket n’est jamais proposée comme mauvaise réponse');
+  ok(m.parts.every(pt => !all.has(R.text(pt, 'cause'))), 'la cause d’une autre panne du ticket n’est jamais proposée comme mauvaise réponse');
   const rp = m.fileReport({}); ok(rp.penalty === Math.min(R.CAUSE_CAP, m.result.score.report * -1) && rp.penalty <= R.CAUSE_CAP, 'plafond de pénalité (' + rp.penalty + ')'); }
 
 /* --- XP : la fiche juste rapporte un bonus, jamais de note --- */

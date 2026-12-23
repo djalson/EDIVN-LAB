@@ -4,8 +4,9 @@
    La fiche note la COMPRÉHENSION : quelle était la cause racine, et quelle correction la traite durablement.
    Aucune dépendance au DOM : testable sous Node (tests/report.js).
 
-   - Les questions sont générées depuis le catalogue : la bonne réponse est la cause (ou la correction) de la panne
-     jouée ; les autres sont celles de pannes voisines (mêmes compétences, mêmes équipements), donc crédibles.
+   - La bonne réponse est la cause (ou la correction) de la panne jouée. Les autres viennent de src/content/34-decoys.js :
+     des pannes qui donnent le même symptôme, ou des soupçons écrits à la main pour ce ticket. Une panne sans entrée
+     (scénario importé) se rabat sur ses voisines de catalogue : mêmes compétences, mêmes équipements.
    - Barème : cause mal identifiée −10 par panne (plafond −20), correction mal identifiée −5. Rien en mode guidé.
      La fiche ne fait JAMAIS échouer un ticket réparé : elle ne peut pas faire passer une note validée sous le seuil.
      Elle départage les étoiles, et un « Parfait » exige une fiche juste.
@@ -19,6 +20,48 @@ R.CAUSE_COST = 10; R.CAUSE_CAP = 20; R.FIX_COST = 5;
 R.CHOICES = 4;
 
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+/* Texte d'une proposition : les premières phrases entières, sans les parenthèses longues ni dépasser la longueur utile. Quatre explications de cinq lignes ne se
+   comparent pas, et la bonne se repérerait à sa taille ; l'explication complète reste dans le débrief. */
+R.BRIEF = 170;
+R.brief = function (t) {
+  const parts = String(t || '').replace(/ \([^()]{26,}\)/g, '').replace(/\s+/g, ' ').trim().match(/.+?(?:[.!?](?=\s+[A-ZÀ-Ý«0-9])|$)/g) || ['']; let out = parts[0].trim();
+  for (const p of parts.slice(1)) { if ((out + ' ' + p.trim()).length > R.BRIEF) break; out += ' ' + p.trim(); }
+  return out;
+};
+/* texte proposé pour une panne instanciée : sa version courte (A(…) de src/content/34-decoys.js) quand elle existe, sinon le début du texte du catalogue */
+R.text = function (inst, field) {
+  const vars = inst.vars || {}, keys = Object.keys(vars).map(k => (vars[k] || {}).key);
+  const a = ((SIM.DECOYS && SIM.DECOYS.short || {})[inst.id] || []).find(x => x[field] && (!x.key || keys.indexOf(x.key) >= 0));
+  return a ? F.subst(a[field], vars) : R.brief(inst[field]);
+};
+/* deux propositions qui disent la même chose avec d'autres mots : le joueur les écarterait ensemble */
+const words = t => { const o = new Set(); (norm(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9][a-z0-9.\/-]{3,}/g) || []).forEach(w => o.add(w.replace(/[.\/-]+$/, '').replace(/(es|s|e)$/, ''))); return o; };
+R.alike = function (a, b) { const x = words(a), y = words(b); if (!x.size || !y.size) return false; let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size) >= 0.6; };
+const samsOf = i => Object.keys(i.vars || {}).map(k => (i.vars[k] || {}).sam).filter(Boolean);
+/* variante d'une panne qui parle des mêmes machines et de la même personne que la panne jouée : sinon la bonne réponse se repère au nom du poste du ticket */
+function aligned(d, devs, seed, key, sams) {
+  const C = SIM.camp, s = seed + '|' + d.id; const has = c => Object.keys(c).some(k => (d.vary[k][c[k]] || {}).key === key);
+  let i = key ? null : F.instantiate(d, s), dv = i && C ? C.devsOf(i).filter(x => devs.indexOf(x) >= 0).length : -1;
+  if (d.vary && (C || key)) F.variantCombos(d, 24).forEach(c => { if (key && !has(c)) return; const j = F.instantiate(d, s, c); const n = (C ? C.devsOf(j).filter(x => devs.indexOf(x) >= 0).length : 0) + (samsOf(j).some(x => (sams || []).indexOf(x) >= 0) ? 0.5 : 0); if (n > dv) { i = j; dv = n; } });
+  return i;
+}
+/* Fausses réponses préparées pour cette panne (src/content/34-decoys.js) : [{ from, cause, solution }]. Une panne du même ticket n'en fait jamais partie. */
+R.decoys = function (inst, excludeIds, seed) {
+  const blocks = (SIM.DECOYS && SIM.DECOYS.byId || {})[inst.id] || []; const devs = SIM.camp ? SIM.camp.devsOf(inst) : []; const out = [], seen = {};
+  const keys = Object.keys(inst.vars || {}).map(k => (inst.vars[k] || {}).key).filter(Boolean);
+  blocks.forEach(b => {
+    if (b.when) { const m = b.when.split('='); if (m[1].split('|').indexOf(String(F.subst('{{' + m[0] + '}}', inst.vars))) < 0) return; }
+    b.near.forEach(n => {
+      const only = n.slice(-1) === '!'; if (only) n = n.slice(0, -1);   /* « ! » : cause seulement */
+      const own = n[0] === '#', p = n.split(':'), id = own ? inst.id : p[0], key = own ? n.slice(1) : p[1];
+      if (seen[id + ':' + (key || '')] || (own ? keys.indexOf(key) >= 0 : id === inst.id || excludeIds.indexOf(id) >= 0)) return;
+      const d = SIM.faults.find(x => x.id === id); if (!d) return; seen[id + ':' + (key || '')] = 1;
+      const i = aligned(d, devs, seed, key, samsOf(inst)); if (i) out.push({ from: n, cause: R.text(i, 'cause'), solution: only ? '' : R.text(i, 'solution'), inst: i });
+    });
+    b.d.forEach(x => out.push({ from: 'main', cause: x[0] ? F.subst(x[0], inst.vars || {}) : '', solution: x[1] ? F.subst(x[1], inst.vars || {}) : '' }));
+  });
+  return out;
+};
 /* pannes voisines d'une panne instanciée, de la plus proche à la plus lointaine */
 R.neighbours = function (inst, excludeIds, seed) {
   const C = SIM.camp; const mine = (inst.skills || []).filter(s => s !== 'diag'); const devs = C ? C.devsOf(inst) : [];
@@ -29,9 +72,7 @@ R.neighbours = function (inst, excludeIds, seed) {
     if (d.kind === 'setup') return;   /* une mission de mise en place n'a pas de « cause » : jamais proposée comme mauvaise réponse */
     if ((d.track || '') !== ((inst.def || inst).track || '')) return;   /* chaque parcours garde ses propres voisines (docs/CHANTIERS.md) */
     if (/^multi_/.test(d.id) && !/^multi_/.test(inst.id)) return;   /* une chaîne « trois causes cumulées » se repère au premier coup d'œil */
-    /* variante de la voisine qui parle des mêmes machines que la panne jouée : sinon la bonne réponse se repère au nom du poste du ticket */
-    let i = F.instantiate(d, seed + '|' + d.id), dv = C ? C.devsOf(i).filter(x => devs.indexOf(x) >= 0).length : 0;
-    if (C && d.vary) F.variantCombos(d, 12).forEach(c => { const j = F.instantiate(d, seed + '|' + d.id, c); const n = C.devsOf(j).filter(x => devs.indexOf(x) >= 0).length; if (n > dv) { i = j; dv = n; } });
+    const i = aligned(d, devs, seed), dv = C ? C.devsOf(i).filter(x => devs.indexOf(x) >= 0).length : 0;
     const shared = (d.skills || []).filter(s => mine.indexOf(s) >= 0).length;
     const ch = C ? C.faultChapter(d) : 0;
     rows.push({ inst: i, later: ch > myCh ? 1 : 0, score: shared * 3 + dv * 2 + (ch === myCh ? 2 : ch < myCh ? 1 : -4) - Math.abs((d.level || 1) - (inst.level || 1)) * 0.5 });
@@ -50,12 +91,17 @@ R.closeText = function (inst) {
   if (hosts.length) return 'Refais depuis ' + hosts.join(' ou ') + ' ce qui échouait.';
   return 'Vérifie que ça remarche sur l’équipement concerné.';
 };
-/* une question : la bonne réponse + (CHOICES − 1) réponses de pannes voisines, textes tous différents, ordre tiré par la graine */
-function question(id, label, help, inst, field, near, rng) {
-  const good = String(inst[field] || ''); const seen = [norm(good)]; const wrong = [];
-  /* on tire parmi les voisines les plus proches (pas toujours les trois mêmes d'un rejeu à l'autre) */
-  const cand = near.slice(0, 9); const order = rng.shuffle(cand).concat(near.slice(9));
-  for (const n of order) { const t = String(n[field] || ''); if (!t || seen.indexOf(norm(t)) >= 0) continue; seen.push(norm(t)); wrong.push({ text: t, from: n.id }); if (wrong.length >= R.CHOICES - 1) break; }
+/* une question : la bonne réponse + (CHOICES − 1) fausses, textes tous différents, ordre tiré par la graine.
+   pools : listes de candidats, de la plus crédible à la moins crédible ; on ne passe à la suivante que si la précédente ne suffit pas. */
+function question(id, label, help, inst, field, pools, others, rng) {
+  const good = R.text(inst, field); const seen = [norm(good)]; const wrong = [];
+  const take = (n, strict) => {
+    if (wrong.length >= R.CHOICES - 1) return; const t = n.from ? n[field] : R.text(n, field); if (!t || seen.indexOf(norm(t)) >= 0) return;
+    if (others.some(o => R.alike(t, o[field]))) return;   /* vraie pour une autre panne du même ticket */
+    if (strict && wrong.some(w => R.alike(w.text, t))) return;
+    seen.push(norm(t)); wrong.push({ text: t, from: n.from || n.id });
+  };
+  pools.forEach(p => { if (wrong.length >= R.CHOICES - 1) return; const l = rng.shuffle(typeof p === 'function' ? p() : p); l.forEach(n => take(n, true)); l.forEach(n => take(n)); });
   const opts = rng.shuffle([{ text: good, good: true }].concat(wrong)).map((o, i) => ({ id: 'o' + (i + 1), text: o.text, good: !!o.good }));
   return { id, label, help, part: inst.id, kind: field === 'cause' ? 'cause' : 'fix', options: opts.map(o => ({ id: o.id, text: o.text })), answer: opts.find(o => o.good).id };
 }
@@ -67,9 +113,10 @@ Game.Mission.prototype.reportSpec = function () {
   const rng = U.rng('report|' + this.seed + '|' + this.fault.id); const ids = this.parts.map(p => p.id); const qs = [];
   const multi = this.parts.length > 1;
   this.parts.forEach((pt, i) => {
-    const near = R.neighbours(pt, ids, this.seed);
-    qs.push(question('cause' + i, multi ? 'Cause racine n° ' + (i + 1) : 'Quelle était la cause racine ?', multi ? 'Ce ticket cachait ' + this.parts.length + ' pannes. Laquelle de ces causes en faisait partie ?' : 'Ce qui était réellement cassé, pas le symptôme décrit par le demandeur.', pt, 'cause', near, rng));
-    if (!multi) qs.push(question('fix' + i, 'Quelle correction traite cette cause durablement ?', 'La correction qui évite que la panne revienne, pas un contournement.', pt, 'solution', near, rng));
+    let near = null; const nb = (a, b) => () => (near = near || R.neighbours(pt, ids, this.seed)).slice(a, b);
+    const pools = [R.decoys(pt, ids, this.seed), nb(0, 9), nb(9)], others = this.parts.filter(p => p !== pt);
+    qs.push(question('cause' + i, multi ? 'Cause racine n° ' + (i + 1) : 'Quelle était la cause racine ?', multi ? 'Ce ticket cachait ' + this.parts.length + ' pannes. Laquelle de ces causes en faisait partie ?' : 'Ce qui était réellement cassé, pas le symptôme décrit par le demandeur.', pt, 'cause', pools, others, rng));
+    if (!multi) qs.push(question('fix' + i, 'Quelle correction traite cette cause durablement ?', 'La correction qui évite que la panne revienne, pas un contournement.', pt, 'solution', pools, others, rng));
   });
   return (this._report = { questions: qs });
 };
