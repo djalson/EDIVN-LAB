@@ -138,6 +138,7 @@ function WinShell(env, devId, opts) {
   this.elevated = !!opts.elevated;
   this.user = opts.user || W_.sessionUser(d) || 'tech';
   this.cwd = opts.cwd || ('C:\\Users\\' + this.user);
+  this.system = !!opts.system;           // invite ouverte par le système lui-même (écran de connexion)
   this.vars = {}; this.echoOff = false;
   this.sub = null;                       // sous-mode interactif (nslookup)
   this.runas = opts.runas || null;       // console ouverte par « runas /user:… » : { user, domain } (droits Active Directory de ce compte)
@@ -518,7 +519,8 @@ C.copy = (s, a, o, r) => {
   o.l('        1 fichier(s) copié(s).');
 };
 C.whoami = (s, a, o, r) => {
-  const d = s.d, W = s.W; const me = W_.whoami(W, d, s.user);
+  const d = s.d, W = s.W; const me = s.system ? 'autorite nt\\système' : W_.whoami(W, d, s.user);
+  if (s.system && a.length) { o.l('Commande réelle non gérée par le simulateur pour le compte Système.', 'e'); r.ok = false; return; }
   if (a.some(x => /^\/user$/i.test(x))) { o.blank(); o.l('INFORMATIONS UTILISATEUR'); o.l('------------------------'); o.blank(); E.table([{ n: me, s: AD.pid ? 'S-1-5-21-' + U.hash8(me).replace(/[a-f]/g, '3') + '-' + (1000 + parseInt(U.hash8(me + 'r').slice(0, 3), 16) % 8000) : '' }], [{ h: 'Nom d’utilisateur', key: 'n' }, { h: 'SID', key: 's' }]).forEach(x => o.l(x)); return; }
   if (a.some(x => /^\/groups$/i.test(x)) || a.some(x => /^\/all$/i.test(x))) {
     o.blank(); o.l('INFORMATIONS DE GROUPE'); o.l('----------------------'); o.blank();

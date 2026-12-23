@@ -221,8 +221,8 @@ add({ id: 'sec_dmz_contournee', base: 'ch17', track: SEC, origin: 'vécue', leve
   optimal: ['ip a et ip route sur SRV-WEB', 'sudo ifdown eth1', 'Corriger /etc/network/interfaces', 'sudo systemctl restart networking', 'Tester le site depuis PCEXT'] });
 
 add({ id: 'sec_utilman', base: 'ch17', track: SEC, origin: 'classique', level: 3, title: 'Un compte administrateur apparu tout seul sur PC-02', skills: ['ad-compte', 'diag'],
-  ticket: tk('Service RH', 'Mon PC a été déplacé pendant le week-end',
-    'Bonjour, lundi matin mon poste PC-02 n’était plus à sa place et une clé USB traînait dessous. Il s’ouvre normalement. Mais à l’écran d’accueil, à côté de mon nom, il y a un compte « Admin » que je n’ai jamais vu. J’ai des dossiers du personnel dessus, je préfère ne pas y toucher tant que vous n’avez pas regardé.'),
+  ticket: tk('Responsable sécurité', 'PC-02 a été déplacé pendant le week-end',
+    'Bonjour, lundi matin, le poste PC-02 du service RH n’était plus à sa place et une clé USB traînait dessous. Il s’ouvre normalement. Mais notre inventaire y signale un nouveau compte local, « Admin », membre des administrateurs du poste. Personne ne l’a créé chez nous. Il y a des dossiers du personnel sur ce poste : trouvez comment ce compte est arrivé là, et faites en sorte qu’il ne puisse pas revenir.'),
   cause: 'Quelqu’un a démarré PC-02 sur une clé USB et remplacé C:\\Windows\\System32\\utilman.exe par une copie de cmd.exe. Le bouton « Options d’ergonomie » de l’écran d’accueil ouvre alors une invite de commandes avec les droits du système, sans mot de passe : elle a servi à créer le compte administrateur local « Admin ». Supprimer le compte ne suffit pas, la porte permet d’en recréer un.',
   solution: 'Sur PC-02, en administrateur : Get-FileHash C:\\Windows\\System32\\utilman.exe et cmd.exe donnent la même empreinte. sfc /scannow remet le fichier d’origine. net user Admin /delete supprime le compte. Ensuite, contre la récidive : BitLocker avec code PIN, mot de passe UEFI et démarrage USB interdit.',
   hints: ['Un compte local ne se crée pas tout seul. Date et auteur sont dans le journal Sécurité de PC-02 : événements 4720 et 4732.', 'Le compte a été créé par SYSTEM, sans session ouverte. Quel programme peut-on lancer depuis l’écran d’accueil, avant tout mot de passe ? Compare la taille ou l’empreinte de utilman.exe et de cmd.exe dans System32.', 'Répare avec sfc /scannow, puis supprime le compte avec net user Admin /delete.'],
@@ -232,8 +232,8 @@ add({ id: 'sec_utilman', base: 'ch17', track: SEC, origin: 'classique', level: 3
   roots: [{ probe: { t: 'sec.sysfile', dev: 'PC-02' } }],
   fix: [{ do: 'del', path: 'PC-02.win.localUsers[name=Admin]' }, { do: 'sec.sysfix', dev: 'PC-02' }],
   workarounds: { compte: [{ do: 'del', path: 'PC-02.win.localUsers[name=Admin]' }] },
-  verify: ['sfc:PC-02', 'filehash:PC-02'],
-  verifyText: 'Relance sfc /scannow (ou /verifyonly) sur PC-02 : aucune violation d’intégrité. Tu peux aussi comparer les empreintes de utilman.exe et cmd.exe.',
+  verify: ['sfc:PC-02', 'filehash:PC-02', 'utilman:PC-02'],
+  verifyText: 'Relance sfc /scannow (ou /verifyonly) sur PC-02 : aucune violation d’intégrité. Tu peux aussi comparer les empreintes de utilman.exe et cmd.exe, ou cliquer sur le bouton d’ergonomie de l’écran de connexion.',
   traps: ['Supprimer seulement le compte : il se recrée en dix secondes depuis l’écran d’accueil.', 'Remettre utilman.bak à la main : le fichier appartient à TrustedInstaller, la copie est refusée, et rien ne prouve que ce .bak est l’original.', 'Changer le mot de passe du compte Admin : la porte reste ouverte.'],
   optimal: ['net user, puis événements 4720 et 4732 sur PC-02', 'Get-FileHash sur utilman.exe et cmd.exe : identiques', 'sfc /scannow', 'net user Admin /delete', 'Vérifier : la vérification des fichiers système ne trouve plus rien'] });
 

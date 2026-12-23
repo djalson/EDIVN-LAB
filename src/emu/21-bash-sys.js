@@ -202,7 +202,7 @@ C.shutdown = C.reboot; C.poweroff = C.reboot;
 S.ifup = (s, a, o, r) => {
   const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifup: unknown interface ' + (nm || ''), 'e'); return 1; }
   d.ifaces[nm].adminDown = false; const x = LX.netApply(s.W, d); r.mutated = true; s.env.touch('iface'); if (!x.ok) { x.errors.forEach(e => o.l('ifup: ' + e, 'e')); return 1; } };
-S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } /* ifupdown ne connaît que /etc/network/interfaces : interface retirée du fichier = inconnue */ d.ifaces[nm].adminDown = true; r.mutated = true; s.env.touch('iface'); };
+S.ifdown = (s, a, o, r) => { const d = s.d; const nm = a.filter(x => x[0] !== '-')[0]; if (!d.ifaces[nm] || !LX.parseInterfaces(d).ifaces[nm]) { o.l('ifdown: unknown interface ' + (nm || ''), 'e'); return 1; } /* ifupdown ne connaît que /etc/network/interfaces : interface retirée du fichier = inconnue */ d.ifaces[nm].adminDown = true; d.ifaces[nm]._ifd = true; r.mutated = true; s.env.touch('iface'); };
 
 /* ------------------------------------------------------------------ Apache / nginx / BIND / sshd / rndc */
 function apacheCtl(s, a, o, r) {
@@ -329,7 +329,8 @@ function ifState(s, nm) {
   const d = s.d, i = d.ifaces[nm]; const admin = !i.adminDown; const up = admin && N.linkUp(s.W, d, nm);
   return { admin, up, flags: !admin ? '<BROADCAST,MULTICAST>' : up ? '<BROADCAST,MULTICAST,UP,LOWER_UP>' : '<NO-CARRIER,BROADCAST,MULTICAST,UP>', state: up ? 'UP' : 'DOWN' };
 }
-function ipCidr(i) { return i.ip && i.mask ? i.ip + '/' + U.mask2len(i.mask) : null; }
+const flushed = i => !!(i.adminDown && i._ifd);   // ifdown retire aussi l'adresse (ip addr flush), pas « ip link set down »
+function ipCidr(i) { return i.ip && i.mask && !flushed(i) ? i.ip + '/' + U.mask2len(i.mask) : null; }
 function bcast(i) { return U.n2ip((U.ip2n(i.ip) | ((~U.ip2n(i.mask)) >>> 0)) >>> 0); }
 C.ip = (s, a, o, r) => {
   const d = s.d; let flags = a.filter(x => x[0] === '-' && !/^-(family|f)$/.test(x)); const args = a.filter(x => x[0] !== '-'); const brief = flags.some(x => /^-(br|brief)$/.test(x) || x === '-o');
@@ -344,7 +345,7 @@ C.ip = (s, a, o, r) => {
     const di = args.indexOf('dev'); const only = di >= 0 ? args[di + 1] : (args[2] && d.ifaces[args[2]] ? args[2] : (args[1] && d.ifaces[args[1]] ? args[1] : null)); const list = names.filter(n => !only || only === n);
     if (brief) { o.l(B.padR('lo', 16) + B.padR('UNKNOWN', 15) + '127.0.0.1/8 ::1/128 '); list.forEach(n => { const i = d.ifaces[n]; const st = ifState(s, n); o.l(B.padR(n, 16) + B.padR(st.state, 15) + (ipCidr(i) || '')); }); return; }
     if (!only) { o.l('1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000'); o.l('    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00'); o.l('    inet 127.0.0.1/8 scope host lo'); o.l('       valid_lft forever preferred_lft forever'); o.l('    inet6 ::1/128 scope host noprefixroute '); o.l('       valid_lft forever preferred_lft forever'); }
-    list.forEach((n, idx) => { const i = d.ifaces[n]; const st = ifState(s, n); o.l((names.indexOf(n) + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' group default qlen 1000'); o.l('    link/ether ' + E.macColon(i.mac) + ' brd ff:ff:ff:ff:ff:ff'); if (i.ip && i.mask) { o.l('    inet ' + ipCidr(i) + ' brd ' + bcast(i) + ' scope global ' + n); o.l('       valid_lft forever preferred_lft forever'); } (i.extra || []).forEach(x => { o.l('    inet ' + x + ' scope global secondary ' + n); o.l('       valid_lft forever preferred_lft forever'); }); if (st.up) { o.l('    inet6 fe80::' + U.hash8(i.mac).slice(0, 4) + ':' + U.hash8(i.mac + 'a').slice(0, 4) + ':' + U.hash8(i.mac + 'b').slice(0, 4) + ':' + U.hash8(i.mac + 'c').slice(0, 4) + '/64 scope link '); o.l('       valid_lft forever preferred_lft forever'); } });
+    list.forEach((n, idx) => { const i = d.ifaces[n]; const st = ifState(s, n); o.l((names.indexOf(n) + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' group default qlen 1000'); o.l('    link/ether ' + E.macColon(i.mac) + ' brd ff:ff:ff:ff:ff:ff'); if (ipCidr(i)) { o.l('    inet ' + ipCidr(i) + ' brd ' + bcast(i) + ' scope global ' + n); o.l('       valid_lft forever preferred_lft forever'); } (i.extra || []).forEach(x => { o.l('    inet ' + x + ' scope global secondary ' + n); o.l('       valid_lft forever preferred_lft forever'); }); if (st.up) { o.l('    inet6 fe80::' + U.hash8(i.mac).slice(0, 4) + ':' + U.hash8(i.mac + 'a').slice(0, 4) + ':' + U.hash8(i.mac + 'b').slice(0, 4) + ':' + U.hash8(i.mac + 'c').slice(0, 4) + '/64 scope link '); o.l('       valid_lft forever preferred_lft forever'); } });
     return;
   }
   if (isAddr && modify) {
@@ -355,7 +356,7 @@ C.ip = (s, a, o, r) => {
     r.mutated = true; s.env.touch('iface'); return;
   }
   if (isLink) {
-    if (cmd === 'set') { const nm = args[2] === 'dev' ? args[3] : args[2]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; } if (args.indexOf('down') >= 0) ic.adminDown = true; else if (args.indexOf('up') >= 0) ic.adminDown = false; r.mutated = true; s.env.touch('iface'); return; }
+    if (cmd === 'set') { const nm = args[2] === 'dev' ? args[3] : args[2]; const ic = d.ifaces[nm]; if (!ic) { o.l('Cannot find device "' + (nm || '') + '"', 'e'); return 1; } if (args.indexOf('down') >= 0) { if (!ic.adminDown) ic._ifd = false; ic.adminDown = true; } else if (args.indexOf('up') >= 0) { if (flushed(ic)) { ic.ip = ''; ic.mask = ''; ic.gw = ''; } ic.adminDown = false; } r.mutated = true; s.env.touch('iface'); return; }
     if (brief) { o.l(B.padR('lo', 16) + B.padR('UNKNOWN', 15) + '00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> '); names.forEach(n => { const st = ifState(s, n); o.l(B.padR(n, 16) + B.padR(st.state, 15) + E.macColon(d.ifaces[n].mac) + ' ' + st.flags); }); return; }
     o.l('1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000'); o.l('    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00');
     names.forEach((n, i) => { const st = ifState(s, n); o.l((i + 2) + ': ' + n + ': ' + st.flags + ' mtu 1500 qdisc fq_codel state ' + st.state + ' mode DEFAULT group default qlen 1000'); o.l('    link/ether ' + E.macColon(d.ifaces[n].mac) + ' brd ff:ff:ff:ff:ff:ff'); }); return;

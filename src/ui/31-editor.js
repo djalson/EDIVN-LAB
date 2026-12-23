@@ -60,6 +60,7 @@ UI.nanoEditor = function (root, ed, save, done, term) {
   const lineInfo = () => { const v = ta.value.slice(0, ta.selectionStart); const l = v.split('\n'); return { line: l.length, col: l[l.length - 1].length + 1, total: Math.max(1, ta.value.split('\n').length) }; };
   ta.addEventListener('keydown', e => {
     if (mode !== 'edit') return;
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); ta.setRangeText('\t', ta.selectionStart, ta.selectionEnd, 'end'); modified = true; drawHead(); return; }   // nano écrit une tabulation, il ne change pas de champ
     if (!e.ctrlKey) return;
     const k = e.key.toLowerCase();
     if (k === 'o') { e.preventDefault(); askName('File Name to Write: ', path || '', f => doWrite(f), [['^G', 'Help'], ['M-D', 'DOS Format'], ['^C', 'Cancel'], ['M-A', 'Append'], ['M-B', 'Backup File']]); }

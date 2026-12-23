@@ -7,6 +7,7 @@
 (function (g) {
 'use strict';
 const SIM = g.SIM, U = SIM.U, UI = SIM.ui, E = SIM.emu, N = SIM.net, AD = SIM.ad, h = UI.h, W_ = E.win;
+SIM.AVREG['win-utilman-titre'] = 'Titre exact de l’invite ouverte par le bouton d’ergonomie détourné (C:\\Windows\\system32\\utilman.exe) et ordre de son menu normal : à vérifier par capture.';
 SIM.AVREG['win-logon-ui'] = 'Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture.';
 SIM.AVREG['win-nosignal'] = 'Écran « aucun signal » : le texte exact varie selon le moniteur (marque inconnue) ; le simulateur affiche un message générique en français avec le nom de l’entrée active.';
 const lc = s => String(s).toLowerCase();
@@ -112,6 +113,18 @@ P.showLock = function () {
   const self = this; this.mode = 'lock'; if (this.desk) this.desk.el.classList.add('hidden');
   this.drawLogon(W_.sessionUser(this.d), 'lock', true);
 };
+/* bouton « Options d'ergonomie » : winlogon lance utilman.exe sous le compte Système, avant toute ouverture de session. Remplacé par cmd.exe, il ouvre une invite Système (chapitre 17). */
+P.easeOfAccess = function (root, btn) {
+  const self = this, d = this.d, prog = (d.sysfiles || {})['utilman.exe'] || 'utilman.exe'; const old = root.querySelector('.easewin'); if (old) { old.remove(); return; }
+  if (prog !== 'cmd.exe') {
+    this.run.act(this.devId, 'Écran de connexion : menu des options d’ergonomie', { kind: 'ui', mutates: false }); this.run.observe('utilman:' + this.devId, true);
+    const r = btn.getBoundingClientRect(); UI.w.contextMenu(r.left - 120, r.top - 190, ['Narrateur', 'Loupe', 'Clavier visuel', 'Contraste élevé', 'Touches rémanentes', 'Touches filtres'].map(label => ({ label, fn: () => UI.toast(label + ' : non simulé.', 'info', 1800) }))); return;
+  }
+  this.run.act(this.devId, 'Écran de connexion : le bouton d’ergonomie ouvre une invite de commandes', { kind: 'ui', mutates: false });
+  const box = h('div.easewin', { on: { click: e => e.stopPropagation() } }); let term; const close = () => { if (term) term.destroy(); box.remove(); };
+  term = new UI.Terminal({ theme: 'cmd', session: SIM.emu.openWinShell(this.env, this.devId, { mode: 'cmd', elevated: true, user: 'Système', system: true, cwd: 'C:\\Windows\\System32' }), onExit: close, cols: 90, lineH: 17 });
+  box.append(h('div.easettl', h('span', 'C:\\Windows\\system32\\utilman.exe'), h('button', { type: 'button', title: 'Fermer', 'aria-label': 'Fermer', on: { click: close } }, '✕')), term.el); root.append(box); setTimeout(() => term.focus(), 30);
+};
 P.drawLogon = function (userPreset, step, locking) {
   const self = this, d = this.d; this.dropKey(); const old = this.layer.querySelector('.logon'); if (old) old.remove();
   const root = h('div.logon'); this.layer.append(root);
@@ -124,6 +137,7 @@ P.drawLogon = function (userPreset, step, locking) {
     root.addEventListener('click', go); this._kd = () => go(); setTimeout(() => { if (self._kd) document.addEventListener('keydown', self._kd, true); }, 50);
     return;
   }
+  if (d.kind !== 'winsrv') { corner.insertBefore(h('button.ease', { type: 'button', title: 'Options d’ergonomie', 'aria-label': 'Options d’ergonomie', on: { click: e => { e.stopPropagation(); self.easeOfAccess(root, e.currentTarget); } } }, '♿︎'), corner.lastChild); }
   const last = userPreset || d._rt.logonUser || d.user || ((d.win.cachedLogons || [])[0]) || null;
   let other = !last;
   const card = h('div.card'); root.append(card);
