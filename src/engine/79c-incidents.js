@@ -170,8 +170,11 @@ S['sec.sshlog'] = (W, s) => {
   L.journal = (L.journal || []).filter(e => e.unit !== 'ssh.service'); const put = (proc, msg, ageSec, pid) => W.log(d.id, 'journal', { unit: 'ssh.service', proc, msg, prio: 6, pid }, ageSec);
   put('systemd', 'Stopped ssh.service - OpenBSD Secure Shell server.', fri, 1); put('systemd', 'Started ssh.service - OpenBSD Secure Shell server.', fri, 1); put('sshd', 'Server listening on 0.0.0.0 port 22.', fri, 812);
   const R = U.rng('sshlog' + s.dev).next, IPS = ['203.0.113.77', '192.0.2.201', '203.0.113.19', '192.0.2.44', '203.0.113.140'], WHO = ['root', 'root', 'root', 'admin', 'oracle', 'test', 'tssr', 'www-data', 'ubuntu', 'git', 'postgres'], REAL = /^(root|tssr|www-data)$/;
-  let t = fri - 2400, pid = 900; for (let i = 0; i < s.n && t > 40; i++) { const u = WHO[Math.floor(R() * WHO.length)], ip = IPS[Math.floor(R() * IPS.length)]; pid += 2 + Math.floor(R() * 9); put('sshd', 'Failed password for ' + (REAL.test(u) ? '' : 'invalid user ') + u + ' from ' + ip + ' port ' + (32768 + Math.floor(R() * 28000)) + ' ssh2', Math.round(t), pid); t -= (R() * 1.6 + .2) * (fri - 2400) / s.n; }
-  [fri - 3600 * 62, 3600 * 22].filter(a => a > 0 && a < fri).forEach((a, i) => put('sshd', 'Accepted publickey for tssr from 10.10.30.10 port ' + (50112 + i * 2310) + ' ssh2', a, 1400 + i * 900));
+  /* échecs venus d'Internet, et les deux seules connexions réussies : l'administrateur, lundi aux heures de bureau */
+  const ev = []; let t = fri - 2400;
+  for (let i = 0; i < s.n && t > 40; i++) { const u = WHO[Math.floor(R() * WHO.length)], ip = IPS[Math.floor(R() * IPS.length)]; ev.push([Math.round(t), 'Failed password for ' + (REAL.test(u) ? '' : 'invalid user ') + u + ' from ' + ip + ' port ' + (32768 + Math.floor(R() * 28000)) + ' ssh2']); t -= (R() * 1.6 + .2) * (fri - 2400) / s.n; }
+  [22 * 3600 + 420, 17 * 3600 + 1140].filter(a => a < fri).forEach((a, i) => ev.push([a, 'Accepted publickey for tssr from 10.10.30.10 port ' + (50112 + i * 2310) + ' ssh2: ED25519 ' + LX.keyFp(W.d('PC-ADM').sshPub || '')]));
+  let pid = 900; ev.sort((a, b) => b[0] - a[0]).forEach(e => { pid += 2 + Math.floor(R() * 9); put('sshd-session', e[1], e[0], pid); });
 };
 /* câble direct entre deux machines ; fichiers système remis d'origine (ce que fait sfc /scannow) */
 S['sec.cable'] = (W, s) => { SIM.WB.link(W.dev, s.a, s.b); W.touch('cable'); };

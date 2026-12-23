@@ -91,7 +91,7 @@ E.curlRun = function (s, a, o, r, flavor) {
   const stop = lines => { lines.forEach(l => o.l(l, 'e')); r.ok = false; };
   if (p.bad) return stop(p.bad.concat(TRY));
   if (p.todo) { if (lx) o.l(E.lx.note('curl ' + p.todo), 'w'); else o.l('Option réelle de curl non gérée par le simulateur : ' + p.todo, 'w'); r.ok = false; return; }
-  const f = p.f, url = p.urls[0]; if (!url) return stop(lx ? ['curl: (2) no URL specified', TRY] : [TRY]);
+  const f = p.f, url = p.urls[0]; if (!url) return stop(lx && a.length ? ['curl: (2) no URL specified', TRY] : [TRY]);
   const mute = f.s && !f.S, err = lines => { if (mute) r.ok = false; else stop(lines); };
   const sch = String(url).match(/^([a-z][a-z0-9+.-]*):\/\//i);
   if (lx && sch && !/^https?$/i.test(sch[1])) { if (/^(dict|file|ftps?|gophers?|imaps?|ldaps?|mqtt|pop3s?|rtmp[est]*|rtsp|scp|sftp|smbs?|smtps?|telnet|tftp|wss?)$/i.test(sch[1])) { o.l(E.lx.note('curl ' + sch[1] + '://'), 'w'); r.ok = false; return; } return err(['curl: (1) Protocol "' + sch[1] + '" not supported']); }
