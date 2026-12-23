@@ -356,6 +356,11 @@ def('UP', 'show interfaces description', 'Interface description', function (a, r
   const d = this.d; o.l('Interface                      Status         Protocol Description');
   ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
 });
+def('UP', 'show interfaces status err-disabled', 'Show interface error disabled state', function (a, rest, o) {
+  const d = this.d, bad = I.portNames(d).filter(n => d.ports[n].errdisabled && !d.ports[n].adminDown); if (!bad.length) return;
+  o.l(''); o.l(pad('Port', 10) + pad('Name', 19) + pad('Status', 13) + pad('Reason', 21) + 'Err-disabled Vlans');
+  bad.forEach(n => o.l(pad(I.shortIf(n), 10) + pad((d.ports[n].desc || '').slice(0, 18), 19) + pad('err-disabled', 13) + 'psecure-violation'));   /* seule cause modélisée : la sécurité de port */
+}, { sw: true });
 def('UP', 'show interfaces trunk', 'Show interface trunk information', function (a, rest, o) {
   const d = this.d; const rows = I.portNames(d).filter(n => d.ports[n].mode === 'trunk' && N.linkUp(this.W, d, n) && !H.hiddenMember(this.W, d, n)); if (!rows.length) return;
   const vl = Object.keys(d.vlans).map(Number);

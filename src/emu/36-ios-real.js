@@ -19,7 +19,7 @@ const add = (modes, kind, text) => text.split('|').forEach(p => LIST.push({ mode
 /* ---- mode utilisateur et privilégié ---- */
 add('UP', '', 'show inventory|show environment|show lldp|show sessions|show hosts|show line|show aliases|show snmp|show ntp|show memory|show processes');
 add('UP', '', 'show ip cef|show ipv~6|show ip route =|show ip dhcp snooping|show ip arp inspection');
-add('UP', 'sw', 'show power inline|show sdm prefer|show vtp|show udld|show errdisable|show interfaces counters|show interfaces * counters|show interfaces * trunk|show interfaces status err-disabled');
+add('UP', 'sw', 'show power inline|show sdm prefer|show vtp|show udld|show errdisable|show interfaces counters|show interfaces * counters|show interfaces * trunk');
 add('UP', 'sw', 'show spanning-tree summary|show spanning-tree interface|show spanning-tree detail|show spanning-tree root|show spanning-tree bridge|show etherchannel port-channel|show etherchannel detail|show etherchannel protocol');
 add('UP', 'sw', 'show ip interface fastethernet#|show ip interface gigabitethernet#|show ip igmp snooping|show ip dhcp binding|show ip dhcp pool|show ip dhcp conflict|show ip dhcp server');
 add('UP', 'rt', 'show ip eigrp|show ip bgp|show ip ospf database|show ip sla|show track');
@@ -29,7 +29,7 @@ add('UP', '', 'ping * source|ping * size|ping * timeout|ping * df-bit|traceroute
 add('P', '', 'reload in|reload at|reload cancel|show controllers|show boot|show flash|show crypto|show tech-support|show file systems|show archive|dir~|verify /md5|verify flash:|more flash:|more nvram:|more system:');
 add('P', 'sw', 'show monitor|test cable-diagnostics');
 add('P', 'rt', 'show license');
-add('P', '', 'clock set|clear ip dhcp binding|undebug all|no debug all');
+add('P', '', 'clock set|clear ip dhcp binding');
 add('P', '', 'debug ip|debug spanning-tree|debug standby|debug cdp|debug condition|debug dot1q|debug etherchannel|debug lacp|debug ppp|debug aaa');
 add('P', '', 'copy running-config tftp|copy running-config ftp|copy startup-config tftp|copy running-config tftp:|copy running-config ftp:|copy running-config scp:|copy running-config flash:|copy running-config usbflash#:|copy startup-config tftp:|copy startup-config flash:|copy startup-config running-config|copy tftp:|copy ftp:|copy scp:|copy flash:|copy usbflash#:');
 

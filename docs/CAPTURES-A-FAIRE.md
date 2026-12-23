@@ -2,7 +2,7 @@
 
 Chaque entrée du registre `A-VERIFIER.md` est un détail reconstitué de mémoire : une capture de référence la confirme ou la corrige. Regroupées par machine pour que la session de capture se fasse en une fois par VM.
 
-**397 entrées** — 89 Debian 13 · 27 Cisco IOS · 38 pfSense · 59 Windows Server · 71 Windows · 22 Windows Client · 14 Observateur d'événements · 77 Autre.
+**402 entrées** — 89 Debian 13 · 28 Cisco IOS · 38 pfSense · 59 Windows Server · 75 Windows · 22 Windows Client · 14 Observateur d'événements · 77 Autre.
 
 Procédure : capturer → placer le fichier sous `captures/<tag>.png` (ou `.txt` pour une sortie texte) → corriger le code → supprimer l'appel `U.av('<tag>', …)` correspondant → relancer `node build.js` et `node tests/all.js`.
 
@@ -102,7 +102,7 @@ Debian — shell : copier la sortie texte exacte (terminal ou SSH), pas de captu
 | `wtask-results` | Résultat de la dernière exécution d’une tâche (LastTaskResult) : 0 et le code de sortie du script sont certains ; 2147943726 (0x8007052E, nom d’utilisateur ou mot de passe incorrect) quand le serveur ne peut pas récupérer le mot de passe du gMSA, 4294770688 (0… |
 | `wtask-robocopy` | robocopy dans la tâche de sauvegarde : codes de retour de la documentation Microsoft (1, 2, 4, 8, 16, cumulables). Le code 16 pour une source, une destination ou un journal inaccessible et pour /B sans les privilèges de sauvegarde, et l’échec 8 quand /MIR veut… |
 
-## Cisco IOS (Packet Tracer / matériel Ramonville) (27)
+## Cisco IOS (Packet Tracer / matériel Ramonville) (28)
 
 IOS — copier la sortie console exacte de chaque commande show/debug citée.
 
@@ -119,6 +119,7 @@ IOS — copier la sortie console exacte de chaque commande show/debug citée.
 | `ios-secret-format` | Format des secrets IOS affichés dans running-config (type 5 « $1$xxxx$… ») : valeur dérivée du mot de passe, le sel et la longueur du condensat sont indicatifs. |
 | `ios-show-format` | Mise en page exacte de certains « show » (cdp, port-security, dhcp, nat, interfaces) : approximation d’IOS 15.0 (2960) / 15.2 (2911). |
 | `ios-ssh-disabled` | %Please create RSA keys to enable SSH (and of at least 768 bits for SSH v2). (32-ios-show.js) |
+| `ios-standby-timers` | « show standby » : les délais affichés (prochain hello, expiration du voisin) sont tirés de l’horloge du jeu dans les bornes réelles (hello 3 s, hold 10 s) ; ils ne pilotent pas la bascule, qui est immédiate dans le simulateur. |
 | `ios-status-cols` | Alignement exact des colonnes Duplex/Speed de « show interfaces status » pour les débits à 6 caractères (a-1000) : à vérifier. |
 | `ios-switchport` | show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier. (32-ios-show.js) |
 | `ios-type7-bad` | Invalid encrypted password: (31-ios-cmds.js) |
@@ -247,7 +248,7 @@ Console MMC — une capture d'écran par fenêtre/onglet/boîte de dialogue cit�
 | `wf-gui-limits` | Pare-feu avancé : règles de programme, personnalisées, de sécurité de connexion, analyse, filtrage par profil/groupe et export non simulés ; règles sortantes listées sans création. |
 | `winpe-shell` | Console de Windows PE (Maj+F10) : invite X:\Sources>, carte présentée par ipconfig et textes français reconstitués ; seules ipconfig, ping, type, dir, cls, wpeutil et exit y répondent dans le simulateur. |
 
-## Windows — ligne de commande / PowerShell (71)
+## Windows — ligne de commande / PowerShell (75)
 
 cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Windows Server 2022 et Windows 10 en français.
 
@@ -283,12 +284,14 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `ps-addomain-format` | Get-ADDomain : sous-ensemble des propriétés (ComputersContainer, DistinguishedName, DNSRoot, Name, NetBIOSName, ObjectClass, PDCEmulator, UsersContainer) ; le vrai cmdlet en affiche une trentaine (DomainMode, Forest, RIDMaster, QuotasContainer…). Ordre alphabé… |
 | `ps-addsdc` | Install-ADDSDomainController : invites SafeModeAdministratorPassword et de confirmation, avertissements et objet de résultat reconstitués ; le vrai assistant affiche plusieurs avertissements (algorithmes compatibles Windows NT 4.0, délégation DNS) que le simul… |
 | `ps-addsdc-prereq` | (texte composé dans 15-ad-repl-cmd.js) |
+| `ps-adforest` | Get-ADForest : sous-ensemble des propriétés réelles (ForestMode déduit du niveau fonctionnel du monde simulé). |
 | `ps-adpriv-output` | Get-ADObject (racine du domaine, ms-DS-MachineAccountQuota), Get-/New-/Set-ADFineGrainedPasswordPolicy, Add-ADFineGrainedPasswordPolicySubject, Get-ADUserResultantPasswordPolicy et New-ADComputer : propriétés et ordre reconstitués de mémoire (liste alphabétiqu… |
 | `ps-adremove-confirm` | Remove-ADComputer, Remove-ADGroupMember et Remove-ADFineGrainedPasswordPolicy demandent confirmation (documentation Microsoft : -Confirm:$false pour l’éviter) ; opération « Set » ou « Remove » et nom distinctif de la cible de mémoire, à comparer avec un Window… |
 | `ps-adreplication` | Get-ADReplicationPartnerMetadata et Get-ADReplicationFailure : noms des propriétés d’après Microsoft Learn (sous-ensemble), une ligne par partenaire entrant ; valeurs calculées par le simulateur, mise en page non relevée. |
 | `ps-confirm` | Invite de confirmation PowerShell de Remove-SmbShare, Revoke-SmbShareAccess et Disable-NetAdapter : structure « Confirmer / Voulez-vous vraiment effectuer cette action ? / Opération « … » en cours sur la cible « … » » et ligne de choix « [O] Oui  [T] Oui pour … |
 | `ps-dhcp-remove-option` | L’option spécifiée est introuvable … (16-wds-cmd.js) |
 | `ps-dhcp-resa` | Add- / Remove-DhcpServerv4Reservation et Remove-DhcpServerv4Lease : textes d’erreur français et numéros DHCP 200xx reconstitués. |
+| `ps-dhcp-stats` | Get-DhcpServerv4ScopeStatistics : adresses libres = plage moins les exclusions et les adresses en service ; une réservation déjà utilisée est comptée en service, pas en réservée. |
 | `ps-divzero` | Division par zéro en PowerShell : message « Tentative de division par zéro. » reconstitué de mémoire (la vraie sortie ajoute les lignes « Au caractère Ligne:1 : … » et CategoryInfo). |
 | `ps-errors-fr` | Messages d’erreur PowerShell en français (« n’est pas reconnu en tant que nom d’applet de commande… », « Impossible de trouver un service… », « Ce nom n’existe pas. ») reconstitués de mémoire. |
 | `ps-format` | Sortie de ps aux (colonnes, processus noyau et systemd, tailles mémoire) : plausible, non issue d’une capture. |
@@ -300,10 +303,12 @@ cmd / PowerShell — copier le texte brut de la sortie (police fixe), sur Window
 | `ps-install-feature` | Install-WindowsFeature : colonnes Success / Restart Needed / Exit Code / Feature Result d’après la documentation ; noms français des fonctionnalités installées reconstitués. |
 | `ps-install-feature-client` | Install-WindowsFeature ne s’exécute que sur Windows Server : la cible est un système client. (15-ad-repl-cmd.js) |
 | `ps-install-feature-unknown` | Le simulateur n’installe que les rôles AD-Domain-Services et WDS (un seul à la fois, avec ses outils). Fonctionnalité demandée : … (15-ad-repl-cmd.js) |
+| `ps-invoke-gpupdate` | Invoke-GPUpdate : la vraie applet crée une tâche planifiée sur la machine visée et rend la main sans rien afficher ; ici l’actualisation est faite aussitôt. Texte de l’échec à distance reconstitué. |
 | `ps-missing-param` | Paramètre attendu et absent : - … (13-powershell.js) |
 | `ps-needarg` | PowerShell demanderait ici, ligne par ligne, la valeur de … (16-wds-cmd.js) |
 | `ps-netadapter-admin` | Enable-NetAdapter / Disable-NetAdapter : Enable s’exécute sans invite, Disable demande confirmation sans -Confirm:$false (voir ps-confirm) ; Get-NetAdapter affiche « Disabled » pour une carte désactivée (LinkSpeed 0 bps) — à confirmer par capture. |
 | `ps-netconnectionprofile` | Get-NetConnectionProfile : nom du réseau affiché quand le domaine n’est pas détecté (« Réseau ») et valeurs IPv4Connectivity / IPv6Connectivity reconstitués ; à vérifier par capture. |
+| `ps-netroute-metric` | Get-NetRoute : métriques affichées (256 pour un réseau direct, 0 ou 256 pour la passerelle, 25 pour l’interface) : valeurs usuelles, non relevées sur ces machines. |
 | `ps-newadcomputer-exists` | Le compte spécifié existe déjà (13-powershell.js) |
 | `ps-newadcomputer-refus` | New-ADComputer refusé faute de droit et de quota : message, catégorie et identifiant d’erreur reconstitués (code 8557, quota de comptes ordinateur dépassé), à relever sur un domaine réel avec ms-DS-MachineAccountQuota = 0 et un compte sans délégation. |
 | `ps-pso-exists` | Un objet portant ce nom existe déjà (13-powershell.js) |

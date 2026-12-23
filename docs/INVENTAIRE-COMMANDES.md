@@ -13,7 +13,7 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 | Plateforme | Commandes essayées | ok | non gérée | INTROUVABLE | sans effet |
 |---|--:|--:|--:|--:|--:|
 | Windows cmd | 49 | 31 | 17 | 1 | 0 |
-| PowerShell | 64 | 37 | 25 | 2 | 0 |
+| PowerShell | 64 | 39 | 23 | 2 | 0 |
 | Linux (bash) | 86 | 58 | 18 | 10 | 0 |
 | SQL (mysql) | 27 | 16 | 11 | 0 | 0 |
 | Cisco IOS (SW-CA) | 66 | 32 | 33 | 1 | 0 |
@@ -90,7 +90,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - PowerShell : `Get-HotFix`
 - PowerShell : `Get-ComputerInfo`
 - PowerShell : `Restart-Computer -WhatIf`
-- PowerShell : `Get-NetRoute`
 - PowerShell : `Get-Acl C:\`
 - PowerShell : `Get-Volume`
 - PowerShell : `Get-Disk`
@@ -101,7 +100,6 @@ _Généré par `node tests/inventory-commands.js` — ne pas éditer à la main.
 - PowerShell : `Test-ComputerSecureChannel`
 - PowerShell : `Get-NetAdapterBinding`
 - PowerShell : `Set-NetIPAddress -IPAddress 10.10.0.5 -InterfaceAlias Ethernet`
-- PowerShell : `Get-DhcpServerInDC`
 - PowerShell : `Get-NetTCPConnection`
 - PowerShell : `Get-Printer`
 - PowerShell : `Get-Module -ListAvailable`
