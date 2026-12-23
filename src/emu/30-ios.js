@@ -252,6 +252,11 @@ IosShell.prototype.dispatchLine = function (toks, line, tk, res) {
     viaDo = true; mode = 'P';
   }
   const r = I.resolve(this, toks, mode);
+  if (this.ghost && mode === 'C') {   /* mode réel non modélisé, ouvert par une ligne précédente (src/emu/36-ios-real.js) */
+    if (!r.err && r.def.spec === 'exit') { this.ghost = null; return res; }
+    if (r.err && r.err !== 'ambiguous' && !I.isRealUnsupported(this, toks, mode)) { res.out.push(L(I.ghostNote(this.ghost), 'w')); res.out.push(L('')); return res; }
+    if (!r.err) this.ghost = null;
+  }
   if (r.err) {
     /* commande réelle non modélisée : jamais « Invalid input » (src/emu/36-ios-real.js) */
     if (r.err !== 'ambiguous' && I.isRealUnsupported && I.isRealUnsupported(this, toks, mode)) { res.out.push(L(I.UNSUPPORTED_NOTE, 'w')); res.out.push(L('')); return res; }
@@ -264,6 +269,8 @@ IosShell.prototype.dispatchLine = function (toks, line, tk, res) {
   const prevMode = this.mode; if (viaDo) this.mode = 'P';
   try { r.def.fn.call(this, r.args, r.rest, sub, rr, line); }
   finally { if (viaDo && this.mode === 'P') this.mode = prevMode; }
+  if (!rr.mutated && rr.out.length && rr.out.length <= 3 && /Invalid input detected/.test(rr.out.map(x => x.t || '').join(' ')) && I.refusedButReal && I.refusedButReal(this, toks, mode)) rr.out = [L(I.UNSUPPORTED_NOTE, 'w'), L('')];
+  else if (mode === 'C' && this.mode === 'C' && I.opensUnmodelled && I.opensUnmodelled(toks) && !/^(end|exit)$/.test(r.def.spec)) { this.ghost = toks.join(' '); rr.out = rr.out.concat([L(I.UNSUPPORTED_NOTE, 'w'), L('')]); }
   res.out = rr.out.concat(); ['ask', 'push', 'pop', 'clear', 'launch', 'stream', 'pager', 'exit', 'danger', 'impact'].forEach(k => { if (rr[k] !== undefined) res[k] = rr[k]; });
   if (rr.mutated) res.mutated = true;
   return res;
@@ -272,7 +279,7 @@ IosShell.prototype.dispatchLine = function (toks, line, tk, res) {
 IosShell.prototype.mut = function (rr, why) { this.cfgChanged = true; this.d._rt.cfgDirty = true; this.env.touch(why || 'ios'); if (rr) rr.mutated = true; };
 IosShell.prototype.leaveConfig = function () {
   if (this.cfgChanged) { this.syslog('%SYS-5-CONFIG_I: Configured from ' + (this.via === 'console' ? 'console by console' : 'console by ' + (this.user || 'vty') + ' on vty0 (' + (this.remote || '0.0.0.0') + ')')); this.cfgChanged = false; }
-  this.mode = 'P'; this.ctx = {};
+  this.mode = 'P'; this.ctx = {}; this.ghost = null;
 };
 
 /* ------------------------------------------------------------------ aide et complétion */

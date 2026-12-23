@@ -92,10 +92,10 @@ X.ransomAlive = function (W, d) {
 };
 /* une session SMB sur le serveur srv, telle que Get-SmbSession la montre */
 X.smbSessions = function (W, srv) {
-  const out = []; Object.keys(W.dev).forEach(id => {
+  const out = []; const sip = (N.l3up(W, srv)[0] || {}).ip; if (!sip) return out; Object.keys(W.dev).forEach(id => {
     const d = W.dev[id]; if (d.kind !== 'win' || d.id === srv.id) return; const l3 = N.l3up(W, d)[0]; if (!l3) return;
     if (d.malware && d.malware.srv === srv.id) { const a = X.ransomAlive(W, d); if (a.live) out.push({ ip: l3.ip, user: (W.d(srv.id).win.domain || '').split('.')[0].toUpperCase() + '\\' + d.malware.user, host: id, files: d.malware.busy || [] }); return; }
-    const s = d._rt.session; if (s && !s.local && d.win.domain === srv.win.domain && d._rt.gp && d._rt.gp.user && Object.keys(d._rt.gp.user.settings).some(k => k.indexOf('drive.') === 0) && N.connect(W, id, N.l3up(W, srv)[0].ip, 'tcp', 445).state === 'open') out.push({ ip: l3.ip, user: d.win.domain.split('.')[0].toUpperCase() + '\\' + s.user, host: id, files: [] });
+    const s = d._rt.session; if (s && !s.local && d.win.domain === srv.win.domain && d._rt.gp && d._rt.gp.user && Object.keys(d._rt.gp.user.settings).some(k => k.indexOf('drive.') === 0) && N.connect(W, id, sip, 'tcp', 445).state === 'open') out.push({ ip: l3.ip, user: d.win.domain.split('.')[0].toUpperCase() + '\\' + s.user, host: id, files: [] });
   });
   return out.map((x, i) => Object.assign(x, { id: 4398046511000 + parseInt(U.hash8(x.host + x.user).slice(0, 5), 16) % 900 + i }));
 };

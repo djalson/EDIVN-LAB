@@ -226,7 +226,7 @@ add({ id: 'sec_utilman', base: 'ch17', track: SEC, origin: 'classique', level: 3
   verify: ['sfc:PC-02', 'filehash:PC-02'],
   verifyText: 'Relance sfc /scannow (ou /verifyonly) sur PC-02 : aucune violation d’intégrité. Tu peux aussi comparer les empreintes de utilman.exe et cmd.exe.',
   traps: ['Supprimer seulement le compte : il se recrée en dix secondes depuis l’écran d’accueil.', 'Remettre utilman.bak à la main : le fichier appartient à TrustedInstaller, la copie est refusée, et rien ne prouve que ce .bak est l’original.', 'Changer le mot de passe du compte Admin : la porte reste ouverte.'],
-  optimal: ['net user, puis événements 4720 et 4732 sur PC-02', 'Get-FileHash sur utilman.exe et cmd.exe : identiques', 'sfc /scannow', 'net user Admin /delete', 'Vérifier : sfc ne trouve plus rien'] });
+  optimal: ['net user, puis événements 4720 et 4732 sur PC-02', 'Get-FileHash sur utilman.exe et cmd.exe : identiques', 'sfc /scannow', 'net user Admin /delete', 'Vérifier : la vérification des fichiers système ne trouve plus rien'] });
 
 add({ id: 'sec_llmnr', base: 'ch17', track: SEC, origin: 'classique', level: 3, title: 'Une faute de frappe, et un mot de passe envoyé à un inconnu', skills: ['gpo', 'dns', 'switch-secu', 'ad-compte'],
   ticket: tk('Service comptabilité', 'Une fenêtre bizarre m’a demandé mon mot de passe',

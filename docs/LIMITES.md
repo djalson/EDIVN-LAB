@@ -72,6 +72,7 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 
 Les trois terminaux distinguent une commande qui n'existe pas d'une commande qui existe mais que le simulateur ne modélise pas. Les listes sont volontairement limitées aux commandes sûres : une commande réelle absente des listes répond encore comme une commande inconnue.
 
+- IOS : `tests/data/ios15-commands.json` (3 179 commandes par appareil et par mode) est la liste contrôlée. Un mode réel non modélisé (`router rip`, `class-map`…) garde l'invite `(config)#` : le vrai IOS affiche une autre invite (`(config-router)#`, `(config-cmap)#`). Commandes laissées refusées faute de certitude sur la plateforme : `show banner`, `show license` et `show diag` sur commutateur, `config-register`, `interface loopback` sur un 2960, `encapsulation dot1q` sur l'interface principale d'un routeur.
 - IOS : la liste n'est consultée que lorsque l'interpréteur allait refuser la ligne. Les abréviations acceptées pour ces commandes sont approximatives (deux lettres au moins par mot), et « ? » ne les propose pas.
 - Un mode de configuration non modélisé (`router rip`, `interface loopback 0`…) n'est pas ouvert : les lignes tapées ensuite sont lues en configuration globale.
 - Active Directory : les comptes intégrés `krbtgt` et `Invité` ne sont pas modélisés ; une recherche des comptes désactivés ne les renvoie donc pas, contrairement à un vrai domaine.

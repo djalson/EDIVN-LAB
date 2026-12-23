@@ -130,7 +130,7 @@ function cfgLines(d, v) {
       if (i.ospfCost) push(' ip ospf cost ' + i.ospfCost);
       if (i.ospfPriority !== undefined) push(' ip ospf priority ' + i.ospfPriority);
       if (i.ospfHello) push(' ip ospf hello-interval ' + i.ospfHello);
-      if (i.ospfDead) push(' ip ospf dead-interval ' + i.ospfDead);
+      if (i.ospfDead && (i.ospfDeadExplicit || i.ospfDead !== (i.ospfHello || 10) * 4)) push(' ip ospf dead-interval ' + i.ospfDead);
       if (i.ospfArea !== undefined) push(' ip ospf ' + ((v.ospf && v.ospf.pid) || 1) + ' area ' + i.ospfArea);
       if (!i.parent && !i.virtual) { push(' duplex ' + (i.duplex || 'auto')); push(' speed ' + (i.speed || 'auto')); }
       (i.extra || []).forEach(t => push(' ' + t));
@@ -255,10 +255,14 @@ def('UP', 'show ip interface brief', 'Brief summary of IP status and configurati
   });
 });
 D('show ip interface', 'IP interface status and configuration');
-def('UP', 'show ip interface <if>', 'IP interface status and configuration', function (a, rest, o) {
-  const d = this.d; const ref = I.ifRef(d, a[0], false); if (!ref) { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+def('UP', 'show ip interface', 'IP interface status and configuration', function (a, rest, o) {
+  const d = this.d; ifaceNames(d).filter(n => !isSw(d) || /^Vlan/.test(n)).forEach(n => showIpIf(this, n, o));
+});
+def('UP', 'show ip interface <if>', 'IP interface status and configuration', function (a, rest, o) { showIpIf(this, a[0], o); });
+function showIpIf(sess, name, o) {
+  const d = sess.d; const ref = I.ifRef(d, name, false) || (isSw(d) && name === 'Vlan1' ? { kind: 'svi', obj: { shut: true }, name } : null); if (!ref) { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
   if (ref.kind === 'port') { o.l(I.UNSUPPORTED_NOTE, 'w'); o.l(''); return; }
-  const ph = phys(this, ref.name); const x = ref.obj; const up = ph.up;
+  const ph = phys(sess, ref.name); const x = ref.obj; const up = ph.up;
   o.l(ref.name + ' is ' + (!ph.admin ? 'administratively down' : up ? 'up' : 'down') + ', line protocol is ' + (up ? 'up' : 'down'));
   if (x.ip) {
     o.l('  Internet address is ' + x.ip + '/' + U.mask2len(x.mask)); o.l('  Broadcast address is 255.255.255.255'); o.l('  Address determined by setup command'); o.l('  MTU is 1500 bytes');
@@ -267,7 +271,7 @@ def('UP', 'show ip interface <if>', 'IP interface status and configuration', fun
     o.l('  Proxy ARP is enabled'); o.l('  Local Proxy ARP is disabled'); o.l('  Security level is default'); o.l('  Split horizon is enabled'); o.l('  ICMP redirects are always sent'); o.l('  ICMP unreachables are always sent'); o.l('  ICMP mask replies are never sent');
     if (x.natSide) o.l('  Network address translation is ' + (x.natSide === 'inside' ? 'enabled, interface in domain inside' : 'enabled, interface in domain outside')); else o.l('  Network address translation is disabled');
   } else o.l('  Internet protocol processing disabled');
-});
+}
 D('show ip interface brief', 'Brief summary of IP status and configuration');
 /* Compteurs : le simulateur ne compte pas les paquets ; on dérive des valeurs stables et croissantes de l'uptime (jamais 0 sur une liaison active). */
 U.av('ios-counters', 'Compteurs de « show interfaces » (paquets/octets) : valeurs synthétiques croissantes avec l’uptime, non issues d’un vrai trafic.');
@@ -473,6 +477,9 @@ function cdpNeighbors(s) {
   return out;
 }
 const platformOf = p => p.kind === 'ios-rt' ? 'CISCO2911/K9' : /3560/.test(p.model || '') ? 'WS-C3560-24PS' : 'WS-C2960-24TT-L';
+def('UP', 'show cdp', 'CDP information', function (a, rest, o) {
+  o.l('Global CDP information:'); o.l('        Sending CDP packets every 60 seconds'); o.l('        Sending a holdtime value of 180 seconds'); o.l('        Sending CDPv2 advertisements is  enabled');
+});
 def('UP', 'show cdp neighbors', 'CDP neighbor entries', function (a, rest, o) {
   o.l('Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge'); o.l('                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone, '); o.l('                  D - Remote, C - CVTA, M - Two-port Mac Relay '); o.l('');
   o.l('Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID');
