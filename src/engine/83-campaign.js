@@ -37,11 +37,12 @@ C.sites = function (n) { const out = []; C.chapters().forEach(c => { if (c.n <= 
 C.extraDevs = n => { const out = []; C.ext().forEach(c => { if (n === undefined || c.n === n) (c.extraDevices || []).forEach(d => { if (out.indexOf(d) < 0) out.push(d); }); }); return out; };
 
 /* équipements nommés par une panne instanciée (injection, corrections, sondes, ticket) */
-let devRe = null;
+let devIds = null;
 C.devsOf = function (inst) {
-  if (!devRe) { const ids = Object.keys(SIM.buildHealthyWorld().dev); C.extraDevs().forEach(d => { if (ids.indexOf(d) < 0) ids.push(d); }); devRe = ids.map(id => [id, new RegExp('(^|[^A-Za-z0-9-])' + id.replace(/-/g, '\\-') + '([^A-Za-z0-9-]|$)')]); }
+  if (!devIds) { devIds = Object.keys(SIM.buildHealthyWorld().dev); C.extraDevs().forEach(d => { if (devIds.indexOf(d) < 0) devIds.push(d); }); }
   const js = JSON.stringify([inst.inject, inst.fix, inst.fixes, inst.probes, inst.roots, inst.ticket && inst.ticket.from, inst.verify]);
-  return devRe.filter(x => x[1].test(js)).map(x => x[0]);
+  const words = new Set(js.match(/[A-Za-z0-9-]+/g));   /* mots entiers : « PC-01 » n'est pas trouvé dans « PC-010 » */
+  return devIds.filter(id => words.has(id));
 };
 const maxCh = devs => devs.reduce((a, d) => Math.max(a, C.devChapter(d)), 1);
 
@@ -52,10 +53,14 @@ C.faultChapter = function (def) {
   if (faultCh[def.id] !== undefined) return faultCh[def.id];
   const R = SIM.CHAPTER_RULES || { skills: {}, prefix: {} };
   let n = Infinity;
-  F.variantCombos(def, 24).forEach(c => { n = Math.min(n, maxCh(C.devsOf(F.instantiate(def, 'ch', c)))); });
-  if (!isFinite(n)) n = 1;
-  (def.skills || []).forEach(s => { if (R.skills[s]) n = Math.max(n, R.skills[s]); });
-  Object.keys(R.prefix).forEach(p => { if (def.id.indexOf(p) === 0) n = R.prefix[p]; });
+  /* un préfixe impose le chapitre : inutile alors de calculer les variantes (l'accueil classe toutes les pannes à l'ouverture) */
+  const forced = Object.keys(R.prefix).filter(p => def.id.indexOf(p) === 0).pop();
+  if (forced) n = R.prefix[forced];
+  else {
+    F.variantCombos(def, 24).some(c => { n = Math.min(n, maxCh(C.devsOf(F.instantiate(def, 'ch', c)))); return n === 1; });
+    if (!isFinite(n)) n = 1;
+    (def.skills || []).forEach(s => { if (R.skills[s]) n = Math.max(n, R.skills[s]); });
+  }
   return (faultCh[def.id] = C.isExt(n) ? n : Math.min(C.last(), n));
 };
 C.isBase = def => !SIM.BASE_FAULT_IDS || SIM.BASE_FAULT_IDS.indexOf(def.id) >= 0;
@@ -64,7 +69,7 @@ C.pool = function (n) { return SIM.faults.filter(d => C.isBase(d) && d.kind !== 
 /* mission de mise en place d'un chapitre de sécurisation (null pour les chapitres 1 à 11) */
 C.setupOf = n => { const ch = C.chapter(n); return ch && ch.setup ? SIM.faults.find(d => d.id === ch.setup) || null : null; };
 C.setupDone = (p, n) => { const s = C.setupOf(n); return !s || ((campOf(p).ok[s.id] || 0) >= Game.PASS); };
-C.resetCache = function () { faultCh = null; devCh = null; devRe = null; };
+C.resetCache = function () { faultCh = null; devCh = null; devIds = null; };
 
 /* Graine dérivée dont la variante tient dans le périmètre du chapitre (une panne à variantes peut viser un serveur
    qui n'est pas encore au programme) ; à défaut, la graine d'origine : la carte ajoutera les équipements manquants. */
