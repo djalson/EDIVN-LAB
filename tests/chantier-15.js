@@ -165,6 +165,12 @@ const probe = p => { p.dc('net user essai' + (++now % 997) + ' Test-Audit#2026 /
   ok(!has(p.dc('Get-WinEvent -LogName Security'), 4726) && /stagiaire3/.test(p.col('Get-WinEvent -FilterHashtable @{LogName=\'ForwardedEvents\';Id=4726} | Format-List Message')), 'journal_ecrase : la suppression n’est plus que sur le collecteur');
   p.dc('wevtutil sl Security /ms:4294967296'); ok(p.st() === 'workaround' && p.m.state === 'running', 'journal_ecrase : wevtutil sl = contournement'); p.dc('gpupdate /force'); ok(p.st() === 'active', 'journal_ecrase : la GPO reprend la main');
   p.gpo(DDCP, 'evtlog.security.maxKB', AU.MAX_KB); p.dc('gpupdate /force'); p.dc('wevtutil gl Security'); shut(p, 'journal_ecrase'); }
+{ /* preuve proposée par le ticket : verrouiller un compte avec runas et lire son 4740 sur le collecteur */
+  const p = play('audit_sans_verrouillage'), sh = SIM.emu.openWinShell(p.env, COL, { elevated: true, user: 'Administrateur' }), essai = () => { now += 4000; sh.exec('runas /user:TOULOUSE\\j.lambert cmd'); const r = sh.exec('Mauvais'); p.m.check(); return text(r); };
+  AU.gpoSet(p.A, DDP, 'acct.lockoutThreshold', 5); p.m.W.touch('gpo'); for (let i = 0; i < 5; i++) ok(/1326/.test(essai()), 'runas, essai ' + (i + 1) + ' : 1326');
+  ok(/1909/.test(essai()), 'sixième essai : compte verrouillé (1909)'); ok(/BadLogonCount\s*:\s*5[\s\S]*LockedOut\s*:\s*True/.test(p.dc('Get-ADUser j.lambert -Properties LockedOut,BadLogonCount')), 'le compte est verrouillé et ses échecs comptés'); p.wait(31);
+  ok(!p.closed(), 'pas de clôture avant d’avoir lu la preuve'); ok(has(p.fwd('-MaxEvents 9'), 4740), 'le 4740 arrive sur le collecteur'); ok(p.closed() && p.m.counters.detour === 0, 'sans_verrouillage : clos par le verrouillage provoqué, sans fausse manipulation (' + p.res() + ')');
+}
 { let p = play('audit_sans_verrouillage'); ok(has(p.fwd(), 4625) && !has(p.fwd(), 4740), 'sans_verrouillage : des 4625, aucun 4740'); ok(/Jamais|Aucun/i.test(p.dc('net accounts /domain').split('\n').find(l => /verrouillage/i.test(l)) || ''), 'sans_verrouillage : le seuil du domaine vaut « Jamais »');
   p.gpo(DDP, 'acct.lockoutThreshold', 5); p.dc('gpupdate /force'); p.dc('net accounts /domain'); shut(p, 'sans_verrouillage'); }
 { /* les trois causes */

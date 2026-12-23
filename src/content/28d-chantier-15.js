@@ -118,7 +118,7 @@ add({ id: 'audit_journal_ecrase', base: 'ch15', track: SEC, origin: 'classique',
 
 add({ id: 'audit_sans_verrouillage', base: 'ch15', track: SEC, origin: 'constat', level: 2, title: 'Des échecs en rafale et aucun verrouillage', skills: ['gpo-compte', 'ad-compte', 'diag'],
   ticket: tk('Responsable sécurité', 'Une rafale d’échecs sur svc-backup, et le compte n’est jamais verrouillé',
-    'Bonjour, le collecteur affiche depuis une heure et demie une rafale d’échecs d’ouverture de session (4625) sur le compte svc-backup. Quelqu’un, ou un programme, essaie des mots de passe. Ce qui m’inquiète : pas un seul événement 4740, donc le compte ne s’est jamais verrouillé. Notre règle est de cinq essais. Retrouvez pourquoi et corrigez. Le poste d’origine est déjà isolé, on s’en occupe.'),
+    'Bonjour, le collecteur a reçu, il y a une heure et demie, une rafale d’échecs d’ouverture de session (4625) sur le compte svc-backup. Quelqu’un, ou un programme, a essayé des dizaines de mots de passe. Ce qui m’inquiète : pas un seul événement 4740, donc le compte ne s’est jamais verrouillé. Notre règle est de cinq essais. Retrouvez pourquoi et corrigez. Le poste d’origine est déjà isolé, on s’en occupe.'),
   cause: 'Le seuil de verrouillage du compte vaut 0 dans la Default Domain Policy : 0 veut dire « jamais verrouillé ». On peut essayer autant de mots de passe qu’on veut, et l’événement 4740 ne peut pas apparaître.',
   solution: 'Default Domain Policy (liée à la racine du domaine) › Stratégies de comptes › Stratégie de verrouillage du compte › Seuil de verrouillage du compte : 5. Vérifier avec net accounts /domain.',
   hints: ['L’audit fonctionne : les 4625 arrivent. L’absence de 4740 dit quelque chose du domaine, pas du collecteur.', 'net accounts /domain affiche la stratégie de verrouillage réelle du domaine.', 'Le seuil est à 0 (« Jamais ») dans la Default Domain Policy. Remets 5.'],
@@ -126,6 +126,7 @@ add({ id: 'audit_sans_verrouillage', base: 'ch15', track: SEC, origin: 'constat'
   probes: [{ t: 'policy', domain: 'toulouse.local', key: 'lockoutThreshold', eq: 5 }],
   roots: [{ any: [{ path: AD + '.gpos[name=Default Domain Policy].settings[id=acct.lockoutThreshold].value', eq: 5 }, { path: AD + '.gpos[name=Default Domain Policy].settings[id=acct.lockoutThreshold]', isNull: true }] }],
   fix: [{ do: 'set', path: AD + '.gpos[name=Default Domain Policy].settings[id=acct.lockoutThreshold].value', value: 5 }],
+  steps: ['^runas\\b', '^Unlock-ADAccount\\b', '^net use\\b'],   /* verrouiller un compte pour la preuve, puis le déverrouiller */
   verify: ['netacc:*', 'fwd:' + COL + ':4740'],
   verifyText: 'Relis la stratégie de compte réelle du domaine (net accounts /domain), ou provoque un verrouillage et retrouve son événement 4740 sur le collecteur.',
   traps: ['Désactiver svc-backup arrête cette attaque-là, pas la suivante : aucun compte du domaine ne se verrouille.', 'Régler le seuil dans une GPO liée à une OU ne change rien : les stratégies de compte du domaine se lisent à la racine.'],
