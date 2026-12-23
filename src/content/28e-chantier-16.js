@@ -70,9 +70,9 @@ const BUILD = [
   { do: 'wds.image', dev: S, group: 'Postes', path: W10 + 'install.wim', names: [PRO], unattend: TPL },
   push(HELP, IPW)
 ];
-SIM.WORLDS.ch16 = { ch: 16, title: 'Déployer les postes : services de déploiement Windows', steps: START.concat(BUILD) };
+SIM.WORLDS.ch16 = { ch: 16, title: 'Déployer les postes : services de déploiement Windows', steps: START.concat(BUILD), start: START };
 
-const LOGIN = 'TOULOUSE\\' + TECH + ' (mot de passe Depl0y#Poste)';
+const LOGIN = 'TOULOUSE\\' + TECH + ' (mot de passe dans Identifiants)';   /* une seule source : SIM.vaultFor */
 const PROOF = 'Déploie ' + N + ' par le réseau jusqu’au bout, avec le compte ' + LOGIN + ' : le poste doit finir installé et joint à toulouse.local.';
 const deploy = { t: 'wdsdeploy', dev: N, user: TECH }, dhcp = { t: 'dhcpok', host: 'PC-01' }, verify = ['deploy:' + N];
 const unattOk = { t: 'wdsunattend', dev: S, tz: 'Romance Standard Time' };
@@ -80,7 +80,7 @@ const unattOk = { t: 'wdsunattend', dev: S, tz: 'Romance Standard Time' };
 /* ======================= MISSION DE MISE EN PLACE ======================= */
 add({ id: 'wds_mise_en_place', kind: 'setup', track: SEC, level: 2, par: 2700, title: 'Mise en place : installer Windows par le réseau', skills: ['dhcp-relay', 'dhcp', 'ad-install', 'diag'],
   ticket: tk('Responsable informatique', 'Chantier : ne plus installer les postes à la clé USB',
-    'Bonjour, trente postes neufs arrivent la semaine prochaine. SRV-WDS (10.10.10.40, membre du domaine, disque D: vide) attend. Le premier poste neuf, PC-NEUF, est branché sur la prise T-115, dans le VLAN 20 des postes. À faire :\n' +
+    'Bonjour, trente postes neufs arrivent la semaine prochaine. SRV-WDS (10.10.10.40, membre du domaine) attend ; son disque D: est réservé au déploiement. Le premier poste neuf, PC-NEUF, est branché sur la prise T-115, dans le VLAN 20 des postes. À faire :\n' +
     '1. Installer le rôle Services de déploiement Windows sur SRV-WDS et le configurer, avec le dossier RemoteInstall sur D: (jamais sur le disque système).\n' +
     '2. Répondre à tous les ordinateurs clients : les postes neufs ne sont pas connus de l’annuaire.\n' +
     '3. Ajouter l’image de démarrage et l’image d’installation « Windows 10 Professionnel » (sources dans D:\\Sources). Range l’image d’installation dans un groupe d’images « Postes ».\n' +
@@ -127,7 +127,7 @@ add({ id: 'wds_relais_remplace', base: 'ch16', track: SEC, level: 2, origin: 'cl
   hints: ['Quelle adresse a PC-01 ? D’où aurait-elle dû venir ?', 'Le serveur DHCP est dans un autre VLAN que les postes. Regarde ce que SW-T1 fait de leurs demandes, et ce qui a changé hier soir.', 'show running-config interface vlan 20 : il reste l’adresse de SRV-WDS, celle de SRV-DC1 a disparu. Il faut les deux.'],
   inject: [set(HELP, [IPW]), { do: 'release', dev: 'PC-01' }, { do: 'renew', dev: 'PC-01' }],
   probes: [{ t: 'lease', host: 'PC-01', net: '10.10.20.0/24' }, deploy], roots: [{ path: HELP, has: IPDC }, { path: HELP, has: IPW }], fix: [set(HELP, [IPDC, IPW]), { do: 'renew', dev: 'PC-01' }],
-  verify: ['ipconfig:PC-01:renew'], verifyText: 'Sur PC-01 : ipconfig /renew doit rendre une adresse en 10.10.20.x. Le déploiement de PC-NEUF doit marcher aussi.',
+  verify: ['ipconfig:PC-01:renew'], verifyText: 'Sur PC-01 : ipconfig /renew, dans une invite de commandes ouverte en administrateur, doit rendre une adresse en 10.10.20.x. Le déploiement de PC-NEUF doit marcher aussi.',
   traps: ['Remettre 10.10.10.10 en retirant 10.10.10.40 : PC-01 revient, le déploiement tombe. Il faut les deux.', 'Mettre une adresse fixe à PC-01 : le prochain poste qui rentre de congé, ou qui sort du carton, tombera dans la même panne.'],
   optimal: ['ipconfig /all sur PC-01 : 169.254.x.x', 'Vérifier l’étendue sur SRV-DC1 : saine', 'show running-config interface vlan 20 sur SW-T1', 'ip helper-address 10.10.10.10 en plus de 10.10.10.40', 'ipconfig /renew'] });
 
@@ -199,7 +199,7 @@ add({ id: 'wds_jonction', base: 'ch16', track: SEC, level: 3, origin: 'classique
   cause: '{{j.txt}}',
   solution: 'Lire C:\\Windows\\debug\\NetSetup.LOG sur le poste (status {{j.code}}). Corriger le fichier rattaché à l’image : %USERDOMAIN%, %USERNAME% et %USERPASSWORD% dans <Credentials>, %MACHINEDOMAIN% dans <JoinDomain>. WDS les remplace par ce que le technicien a saisi. Le plus simple : Set-WdsInstallImage -ImageName "Windows 10 Professionnel" -ImageGroup Postes -UnattendFile D:\\Modeles\\ImageUnattend.xml -OverwriteUnattend.',
   hints: ['L’installation réussit, la jonction échoue. Windows garde un journal de chaque tentative de jonction.', 'Sur PC-NEUF, Maj+F10 : type C:\\Windows\\debug\\NetSetup.LOG. Compare « Domain », « Account » et le code « status » avec ce que tu attendais.', 'Le fichier utilisé est la copie que WDS garde sous D:\\RemoteInstall\\Images\\Postes\\install\\Unattend. Remets les variables, ou rattache le modèle D:\\Modeles\\ImageUnattend.xml.'],
-  inject: [{ do: 'wds.unattend', dev: S, image: PRO, text: '@unattend' , o: '{{j.o}}' }, { do: 'wds.deploy', dev: N, user: TECH }],
+  inject: [{ do: 'wds.unattend', dev: S, image: PRO, text: '@unattend', ageH: 21, o: '{{j.o}}' }, { do: 'wds.deploy', dev: N, user: TECH }],
   probes: [deploy], roots: [{ probe: deploy }, { probe: unattOk }, { probe: { t: 'wdsnosecret', dev: S } }], fix: [{ do: 'wds.unattend', dev: S, image: PRO, path: TPL }],
   workarounds: { sansfichier: [{ do: 'set', path: W_ + '.groups[name=Postes].images[name=' + PRO + '].unattend', value: '' }] },
   verify, verifyText: PROOF,
@@ -211,12 +211,12 @@ add({ id: 'wds_catalogue', base: 'ch16', track: SEC, level: 2, origin: 'vécue',
   ticket: tk('Yanis Mercier, technicien', 'Impossible d’ouvrir notre image dans l’Assistant Gestion d’installation', 'Salut, je dois préparer un fichier de réponses pour notre image maison « ' + REF + ' », qui n’existe que sur SRV-WDS. J’ai copié son fichier .wim depuis D:\\RemoteInstall\\Images\\Postes vers D:\\WSIM\\copie-reference.wim. L’assistant (WSIM, sur le bureau de SRV-WDS) refuse de créer le catalogue : « Le fichier image spécifié ne contenait pas de section ressource ». Il me faut le catalogue de cette image-là, pas d’une autre.'),
   cause: 'Dans RemoteInstall, WDS range les images d’un groupe en deux morceaux : le .wim ne contient que la description, les données communes sont dans Res.rwm. Copié seul, le .wim est une coquille : WSIM n’y trouve rien à lire.',
   solution: 'Demander à WDS une image complète : Export-WdsInstallImage -ImageName "' + REF + '" -ImageGroup Postes -Destination D:\\WSIM\\reference.wim (ou clic droit sur l’image, « Exporter l’image »). Puis ouvrir ce fichier dans WSIM et accepter la création du catalogue.',
-  hints: ['Le fichier copié est-il complet ? Regarde ce qu’il y a d’autre dans D:\\RemoteInstall\\Images\\Postes.', 'WDS sépare la description (.wim) et les données (Res.rwm). Il faut un .wim qui contienne les deux.', 'Export-WdsInstallImage, ou « Exporter l’image » dans la console WDS, reconstruit un .wim complet. Ouvre celui-là dans WSIM.'],
+  hints: ['Le fichier copié est-il complet ? Regarde sa taille, et ce qu’il y a d’autre dans D:\\RemoteInstall\\Images\\Postes.', 'WDS sépare la description (.wim) et les données (Res.rwm). Il faut un .wim qui contienne les deux.', 'Export-WdsInstallImage, ou « Exporter l’image » dans la console WDS, reconstruit un .wim complet. Ouvre celui-là dans WSIM.'],
   inject: [{ do: 'wds.ref', dev: S, group: 'Postes', name: REF, copy: 'D:\\WSIM\\copie-reference.wim' }],
   probes: [{ t: 'wdsclg', dev: S, image: REF, when: REF }], roots: [{ probe: { t: 'wdsclg', dev: S, image: REF, when: REF } }], fix: [{ do: 'wds.export', dev: S, image: REF, path: 'D:\\WSIM\\reference.wim' }, { do: 'wds.catalog', dev: S, path: 'D:\\WSIM\\reference.wim', image: REF }],
   verify: ['wsim:' + S + ':*'], verifyText: 'Dans WSIM, ouvre l’image « ' + REF + ' » : ses composants doivent s’afficher.',
   traps: ['Copier aussi Res.rwm à côté du .wim : WSIM ne sait pas lire les deux morceaux.', 'Prendre l’install.wim de l’ISO : le catalogue sera créé, mais pour une autre image que la vôtre.'],
-  optimal: ['Regarder le contenu de D:\\RemoteInstall\\Images\\Postes', 'Comprendre que le .wim y est incomplet', 'Exporter l’image depuis WDS', 'Créer le catalogue dans WSIM'] });
+  optimal: ['Regarder le contenu et les tailles dans D:\\RemoteInstall\\Images\\Postes', 'Comprendre que le .wim y est incomplet', 'Exporter l’image depuis WDS', 'Créer le catalogue dans WSIM'] });
 
 const OLD = { sam: 'adm-deploy', name: 'adm-deploy', ou: OU_IT, enabled: true, pwd: 'Dpl0y-Adm#26', pwdSetDays: 80 };
 const EXPOSE = [push(AD + '.users', OLD), push(AD + '.groups[name=Admins du domaine].members', OLD.sam)];
@@ -228,7 +228,7 @@ add({ id: 'wds_unattend_lisible', base: 'ch16', track: SEC, level: 3, origin: 'v
   cause: 'Le fichier de réponses de l’image contenait le compte adm-deploy et son mot de passe pour joindre le domaine. Ce fichier est publié par le partage REMINST, que tout utilisateur authentifié peut lire : c’est nécessaire au déploiement. Le problème n’est pas le partage, c’est ce qu’on y a mis.',
   solution: 'Remplacer les identifiants par les variables de WDS : Set-WdsInstallImage -ImageName "Windows 10 Professionnel" -ImageGroup Postes -UnattendFile D:\\Modeles\\ImageUnattend.xml -OverwriteUnattend. Puis changer le mot de passe exposé (Set-ADAccountPassword) ou désactiver le compte. Un mot de passe lu une fois est perdu : le retirer du fichier ne suffit pas.',
   hints: ['Deux choses à traiter : le fichier, et le mot de passe déjà lu.', 'Le technicien saisit déjà ses identifiants dans Windows PE. WDS sait les réutiliser pour la jonction, sans les écrire dans le fichier.', 'Rattache D:\\Modeles\\ImageUnattend.xml (variables %USERDOMAIN%, %USERNAME%, %USERPASSWORD%) avec -OverwriteUnattend, puis change le mot de passe de adm-deploy.'],
-  inject: EXPOSE.concat([{ do: 'wds.unattend', dev: S, image: PRO, text: '@unattend', o: { dom: 'toulouse.local', user: OLD.sam, pwd: OLD.pwd } }]),
+  inject: EXPOSE.concat([{ do: 'wds.unattend', dev: S, image: PRO, text: '@unattend', ageH: 1900, o: { dom: 'toulouse.local', user: OLD.sam, pwd: OLD.pwd } }]),
   probes: [nosecret, changed], roots: [{ probe: nosecret }, { probe: deploy }, { probe: unattOk }], fix: [{ do: 'wds.unattend', dev: S, image: PRO, path: TPL }, { do: 'ad.pwd', domain: 'toulouse.local', sam: OLD.sam, pwd: 'Xq7!renouvele-26' }],
   fixes: { desactive: [{ do: 'wds.unattend', dev: S, image: PRO, path: TPL }, set(AD + '.users[sam=adm-deploy].enabled', false)] },
   workarounds: { sansfichier: [set(W_ + '.groups[name=Postes].images[name=' + PRO + '].unattend', ''), { do: 'wds.file', dev: S, path: RI + '\\Images\\Postes\\install\\Unattend\\ImageUnattend.xml', text: null }, { do: 'ad.pwd', domain: 'toulouse.local', sam: OLD.sam, pwd: 'Xq7!renouvele-26' }] },
@@ -242,7 +242,7 @@ add({ id: 'wds_mains_libres', base: 'ch16', track: SEC, level: 4, origin: 'class
   cause: 'L’installation « mains libres » lit WDSClientUnattend.xml, que WDS envoie par RPC à un poste qui n’a encore prouvé aucune identité : quiconque est sur le réseau peut l’obtenir. Les mises à jour d’avril 2026 la bloquent par défaut. La valeur AllowHandsFreeFunctionality avait été mise à 1 pour la rouvrir, avec le compte adm-deploy, administrateur du domaine, dans le fichier.',
   solution: 'Trois gestes. 1) Registre : AllowHandsFreeFunctionality à 0 (ou supprimée) sous HKLM\\SYSTEM\\CurrentControlSet\\Services\\WdsServer\\Providers\\WdsImgSrv\\Unattend. 2) Supprimer D:\\RemoteInstall\\WdsClientUnattend\\WDSClientUnattend.xml et désactiver la stratégie : wdsutil /Set-Server /WdsUnattend /Policy:Disabled ; 3) Changer le mot de passe de adm-deploy, ou désactiver ce compte.',
   hints: ['Le serveur est à jour, donc protégé par défaut. Qu’est-ce qui a pu lever cette protection ?', 'La protection se règle par une valeur de registre du service WdsServer. Et l’installation automatique a besoin d’un fichier contenant des identifiants : où est-il, et qui peut le lire ?', 'reg query HKLM\\SYSTEM\\CurrentControlSet\\Services\\WdsServer /s, puis D:\\RemoteInstall\\WdsClientUnattend. Referme la valeur, supprime le fichier, change le mot de passe de adm-deploy.'],
-  inject: EXPOSE.concat([{ do: 'wds.reg', dev: S, value: 1 }, set(W_ + '.unattend', { enabled: true, file: 'WdsClientUnattend\\WDSClientUnattend.xml' }), { do: 'wds.file', dev: S, path: RI + '\\WdsClientUnattend\\WDSClientUnattend.xml', text: clientUnatt(OLD.sam, OLD.pwd) }]),
+  inject: EXPOSE.concat([{ do: 'wds.reg', dev: S, value: 1 }, set(W_ + '.unattend', { enabled: true, file: 'WdsClientUnattend\\WDSClientUnattend.xml' }), { do: 'wds.file', dev: S, path: RI + '\\WdsClientUnattend\\WDSClientUnattend.xml', text: clientUnatt(OLD.sam, OLD.pwd), ageH: 700 }]),
   probes: [{ t: 'wdshandsfree', dev: S, not: true }, nosecret, changed], roots: [{ probe: nosecret }, { probe: deploy }, { probe: unattOk }],
   fix: [{ do: 'wds.reg', dev: S, value: 0 }, { do: 'wds.file', dev: S, path: RI + '\\WdsClientUnattend\\WDSClientUnattend.xml', text: null }, set(W_ + '.unattend', { enabled: false, file: '' }), { do: 'ad.pwd', domain: 'toulouse.local', sam: OLD.sam, pwd: 'Xq7!renouvele-26' }],
   fixes: { supprime: [{ do: 'wds.reg', dev: S, value: null }, { do: 'wds.file', dev: S, path: RI + '\\WdsClientUnattend\\WDSClientUnattend.xml', text: null }, set(AD + '.users[sam=adm-deploy].enabled', false)] },

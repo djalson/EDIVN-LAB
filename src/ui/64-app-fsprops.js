@@ -203,7 +203,7 @@ UI.folderProps = function (desk, owner, o) {
   const items = [{ label: 'Général', content: general }];
   if (srv.win.shares || srv.win.svc) items.push({ label: 'Partage', content: sharing });
   items.push({ label: 'Sécurité', content: () => { secDraw(); return secHost; } });
-  UI.w.propertySheet({ wm: desk.wm, owner, title: 'Propriétés de ' + (o.display || nm), icon: 'folder', w: 440, h: 560, tabs: items, okOnly: false, onOk: () => true });
+  UI.w.propertySheet({ wm: desk.wm, owner, title: 'Propriétés de ' + (o.display || nm), icon: 'folder', w: 440, h: 560, tabs: items, start: o.tab === 'security' ? items.length - 1 : 0, okOnly: false, onOk: () => true });
   desk.run.act(desk.devId, 'Affichage des propriétés de ' + (res.unc || path), { kind: 'ui' });
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

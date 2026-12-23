@@ -82,6 +82,18 @@
 - **Console WDS** (configuration, images de démarrage et d'installation, groupes, pilotes, propriétés du serveur, export) et **Assistant Gestion d'installation** (WSIM, catalogue seulement). Le Gestionnaire de serveur sait ajouter le rôle.
 - Commandes émulées : `wdsutil`, une vingtaine d'applets WDS, `Get-WindowsImage`, `Get-WindowsFeature`, `Copy-Item`, `Remove-DhcpServerv4OptionValue`, `reg query/add/delete`. `dir`, `type` et `cd` acceptent un chemin réseau, avec les droits de partage et NTFS de la session ouverte.
 
+- `Remove-Item` et `del` suppriment vraiment un fichier (dossier, joker : annoncés non gérés) ; l'Explorateur aussi. `Get-ChildItem` accepte `-Recurse`, `-Filter`, `-Include`, `-File`, `-Directory` et un joker.
+- Le mot de passe du technicien `dep-mercier` est dans Identifiants, et le coffre-fort remplit l'écran de connexion de Windows PE.
+
+### Corrigé après avoir joué le chapitre à l'écran (mise en place, 11 pannes, examen)
+- PC-NEUF : tout l'assistant se suit au clavier (F12, Entrée, Tab) ; `cd` puis `type NetSetup.LOG` marche ; une commande réelle est annoncée non gérée au lieu d'être inconnue.
+- Explorateur et Bloc-notes : un fichier s'ouvre par un chemin réseau, son enregistrement vérifie les droits, le texte s'ouvre en haut.
+- Plan d'adressage : pendant la mise en place, il montre l'état de départ et ne donne plus la réponse (second relais).
+- Console WDS : « Sécurité… » ouvre le bon onglet, le sélecteur de fichier montre les tailles et entre dans le dossier sélectionné, l'arbre n'est plus coupé.
+- Fichiers d'image : tailles crédibles (`Res.rwm` pèse plusieurs Go, le `.wim` d'un groupe quelques Ko), ce qui rend la panne `wds_catalogue` lisible ; dates cohérentes avec les tickets.
+- Utilisateurs et ordinateurs AD : Entrée lance la recherche, clic droit sur un résultat.
+- Carte : la maquette 3D ne chevauche plus la zone « Atelier ».
+
 ### Modifié
 - `icacls` affiche les droits hérités de toute la chaîne de dossiers parents.
 - `dism` et `bcdedit`, commandes réelles, répondent « non gérée par le simulateur » au lieu de « n'est pas reconnu ».

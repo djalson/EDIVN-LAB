@@ -164,7 +164,8 @@ ps('Déploiement de postes (serveur WDS)', {
   'Add-WdsDriverPackage': ['Injecte un pilote dans une image de démarrage', 'Add-WdsDriverPackage -Name "Realtek Gaming 2.5GbE Family Controller" -Architecture X64 -ImageName "Microsoft Windows Setup (x64)"'],
   'Remove-WdsDriverPackage': ['Retire un pilote du serveur', 'Remove-WdsDriverPackage -Name "Realtek Gaming 2.5GbE Family Controller"'],
   'Remove-DhcpServerv4OptionValue': ['Retire une option DHCP d’une étendue', 'Remove-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -OptionId 15'],
-  'Copy-Item': ['Copie un fichier', 'Copy-Item D:\\Modeles\\ImageUnattend.xml D:\\WSIM\\ImageUnattend.xml']
+  'Copy-Item': ['Copie un fichier', 'Copy-Item D:\\Modeles\\ImageUnattend.xml D:\\WSIM\\ImageUnattend.xml'],
+  'Remove-Item': ['Supprime un fichier', 'Remove-Item D:\\WSIM\\copie.wim']
 });
 /* commandes usuelles ajoutées après l'audit (src/emu/17-win-extra.js) */
 add('cmd', 'Console', { chcp: ['Affiche ou change la page de codes de la console (850 : console française, 65001 : UTF-8)', 'chcp'], rem: ['Commentaire : la ligne n’est pas exécutée', 'rem vérification du lundi'],

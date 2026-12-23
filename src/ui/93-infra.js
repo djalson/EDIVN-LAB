@@ -37,9 +37,10 @@ INF.credsView = function (scope, W) {
 
 /* ------------------------------------------------------------------ plan d'adressage */
 let cache = null;
-/* base : monde de référence d'un chapitre (SIM.WORLDS, « ch12 ») ; sans base, l'infrastructure d'origine */
+/* base : monde de référence d'un chapitre (SIM.WORLDS, « ch12 ») ; « ch16:start » : ce monde avant sa mise en place, s'il le déclare (start), pour ne pas
+   montrer comme déjà faite une configuration que la mission demande de trouver ; sans base, l'infrastructure d'origine */
 INF.plan = function (seed, base) {
-  const steps = base && SIM.WORLDS && SIM.WORLDS[base] ? SIM.WORLDS[base].steps : null; const key = String(seed || 1) + (steps ? '|' + base : ''); if (cache && cache.key === key) return cache.plan;
+  const [wk, phase] = String(base || '').split(':'); const wd = SIM.WORLDS && SIM.WORLDS[wk]; const steps = wd ? (phase === 'start' && wd.start) || wd.steps : null; const key = String(seed || 1) + (steps ? '|' + base : ''); if (cache && cache.key === key) return cache.plan;
   const world = SIM.buildHealthyWorld({ seed: seed || 1 }); if (steps) SIM.fault.runSteps(world, steps); const plan = SIM.plan(world); cache = { key, plan, world }; return plan;
 };
 INF.world = function (seed, base) { INF.plan(seed, base); return cache.world; };
@@ -101,7 +102,7 @@ INF.patchView = function (seed, scope, base) {
 
 /* ------------------------------------------------------------------ fenêtre */
 INF.modal = function (app, tab) {
-  const seed = app && app.run && app.run.m ? app.run.m.seed : 1; const scope = app && app.run && !app.run.ended && app.run.scope ? app.run.scope : (app && app.infraScope ? app.infraScope() : null); const base = app && app.run && app.run.m && !app.run.ended && SIM.camp ? SIM.camp.worldOf(app.run.m) : ''; let cur = tab || 'creds'; const body = h('div.infoscroll'); const tabs = h('div.pgtabs', { style: { padding: '0 0 8px' } }); let mm = null;
+  const seed = app && app.run && app.run.m ? app.run.m.seed : 1; const scope = app && app.run && !app.run.ended && app.run.scope ? app.run.scope : (app && app.infraScope ? app.infraScope() : null); const base = app && app.run && app.run.m && !app.run.ended && SIM.camp ? SIM.camp.worldOf(app.run.m) + (app.run.m.parts.some(pt => pt.kind === 'setup') ? ':start' : '') : ''; let cur = tab || 'creds'; const body = h('div.infoscroll'); const tabs = h('div.pgtabs', { style: { padding: '0 0 8px' } }); let mm = null;
   const draw = () => {
     UI.clear(tabs); [['creds', 'Identifiants'], ['plan', 'Plan d’adressage'], ['patch', 'Brassage']].forEach(t => tabs.append(h('button.pgtab' + (cur === t[0] ? '.on' : ''), { on: { click: () => { cur = t[0]; draw(); } } }, t[1])));
     UI.clear(body); body.append(cur === 'creds' ? INF.credsView(scope, app && app.run && !app.run.ended ? app.run.W : null) : cur === 'patch' ? INF.patchView(seed, scope, base) : INF.planView(seed, scope, base));

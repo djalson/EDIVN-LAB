@@ -120,7 +120,10 @@ MapView.prototype.schemaView = function (id) {
   inner.style.width = MW + 'px'; inner.style.height = MH + 'px';
   S.zones.filter(z => !flat && (!z.only || vis(z.only)) && (!scope || inZone(z))).forEach(z => inner.append(h('div.zone', { style: { left: (z.x - ox) + 'px', top: (z.y - oy) + 'px', width: z.w + 'px', height: z.h + 'px' } }, z.t)));
   /* maquette du site, dans un coin libre de la carte (décor seul, jamais un état du réseau) ; absente si le périmètre resserré ne la contient pas */
-  const A = ART_AT[id], ah = A ? A.w * 0.75 : 0;
+  let A = ART_AT[id];
+  /* une zone propre à un chapitre prend sa place dans le coin libre : la maquette se réduit, jamais de recouvrement */
+  if (A) S.zones.filter(z => z.only && vis(z.only) && z.x > A.x && z.x < A.x + A.w + 14).forEach(z => { const w = z.x - 14 - A.x; A = { x: A.x, y: A.y + (A.w - w) * 0.375, w }; });
+  const ah = A ? A.w * 0.75 : 0;
   if (A && !flat && A.x >= ox && A.y >= oy && A.x + A.w <= ox + MW && A.y + ah <= oy + MH) { const im = UI.artImg('site_' + id, '.siteart'); if (im) { im.style.left = (A.x - ox) + 'px'; im.style.top = (A.y - oy) + 'px'; im.style.width = A.w + 'px'; inner.append(im); } }
   const svgNS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'links'); svg.setAttribute('width', MW); svg.setAttribute('height', MH);
   inner.append(svg);
