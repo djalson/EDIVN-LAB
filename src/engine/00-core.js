@@ -146,6 +146,8 @@ U.globToRe = g2 => { const body = g2.replace(/[.+^${}()|\\]/g, '\\$&').replace(/
   try { return new RegExp('^' + body + '$'); } catch (e) { return new RegExp('^' + body.replace(/[\[\]]/g, '\\$&') + '$'); } };   /* « [ » sans « ] » : texte littéral, comme bash */
 
 /* ---------- Hash court déterministe (empreintes de clés, identifiants) ---------- */
+/* texte comparable sans casse, sans accents, avec l'apostrophe droite */
+U.plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, '\'').replace(/\s+/g, ' ').trim().toLowerCase();
 U.hash8 = s => { const h = cyrb128(String(s)); return h[0].toString(16).padStart(8, '0'); };
 U.fakeFingerprint = s => { const h = cyrb128(String(s)); const b = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) b.push(((h[i] >>> (j * 8)) & 255).toString(16).padStart(2, '0')); return b.join(':'); };
 U.b64like = (s, n) => { const al = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; const r = U.rng(s); let o = ''; for (let i = 0; i < n; i++) o += al[r.int(64)]; return o; };

@@ -292,7 +292,7 @@ const text4625 = (W, A, s) => {
 };
 S['audit.ev'] = function (W, s) {
   const d = W.d(s.dev), A = domA(W, d); let e;
-  if (s.id === 4625) e = { id: 4625, level: 'Audit des échecs', source: SRC_AUDIT, msg: text4625(W, A, s) };
+  if (s.id === 4625) e = { id: 4625, level: 'Échec de l’audit', source: SRC_AUDIT, msg: text4625(W, A, s) };
   else e = { id: s.id, level: 'Succès de l’audit', source: s.id === 1102 ? SRC_LOG : SRC_AUDIT, msg: AU.text(A, s.id, s) };
   const n = s.n || 1; for (let i = 0; i < n; i++) {
     const age = Math.max(0, s.ageSec - i * (s.every || 2));

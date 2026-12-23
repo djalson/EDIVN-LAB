@@ -8,7 +8,7 @@
    ============================================================================ */
 (function (g) {
 'use strict';
-const SIM = g.SIM, UI = SIM.ui, AU = SIM.audit, WIN = SIM.win, h = UI.h;
+const SIM = g.SIM, U = SIM.U, UI = SIM.ui, AU = SIM.audit, WIN = SIM.win, h = UI.h;
 const A_ = UI.audit = {};
 SIM.AVREG['audit-gui-gpo'] = 'Éditeur de GPO, audit : nœuds, colonnes (« Sous-catégorie », « Événements d’audit »), « Réussite, Échec », taille en kilo-octets et « Configurer le Gestionnaire d’abonnements cible » viennent de captures ; valeur affichée d’une sous-catégorie (« Succès et échec »), textes des cases à cocher, bornes de la taille (64 à 4 194 240 Ko) reconstitués.';
 SIM.AVREG['audit-gui-abonnements'] = 'Observateur d’événements, Abonnements : colonnes, « Propriétés de l’abonnement », « Filtre de requête », « Paramètres d’abonnement avancés » et état d’exécution viennent de captures ; question posée à la première ouverture (configuration du service), messages d’erreur et texte d’une source inactive reconstitués.';
@@ -64,7 +64,7 @@ A_.edit = function (x) {
 
 /* ------------------------------------------------------------------ groupe Lecteurs des journaux d'événements */
 A_.isReaders = gr => AU.norm(gr.name) === AU.norm(AU.READERS);
-A_.resolveNS = text => (AU.isNS(text) ? { kind: 'group', obj: { name: 'SERVICE RÉSEAU' }, member: AU.NS, label: 'SERVICE RÉSEAU' } : null);
+A_.resolveNS = text => (AU.isNS(text) || /^service r/.test(U.plain(text)) && U.plain('service réseau').indexOf(U.plain(text)) === 0 ? { kind: 'group', obj: { name: 'SERVICE RÉSEAU' }, member: AU.NS, label: 'SERVICE RÉSEAU' } : null);
 
 /* ------------------------------------------------------------------ Observateur d'événements : lecture et propriétés du journal */
 A_.onRead = (desk, target, list) => { if (AU.on(desk.W)) AU.onRead(desk.env, target, list); };

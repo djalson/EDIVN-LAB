@@ -57,7 +57,7 @@ ad.resolve = function (W, A, text, kinds, o) {
 ad.candidates = function (W, A, text, kinds, o) {
   const one = ad.resolve(W, A, text, kinds, o); if (one) return [one];
   const t = lc(text.trim()).replace(/^[^\\]+\\/, m => lc(m) === lc(A.netbios) + '\\' ? '' : m); if (!t || /[\\@]/.test(t)) return [];
-  const ks = kinds || ['user', 'group', 'computer']; const names = []; const hit = (...n) => n.some(x => lc(x || '').indexOf(t) === 0);
+  const ks = kinds || ['user', 'group', 'computer']; const names = []; const hit = (...n) => n.some(x => U.plain(x || '').indexOf(U.plain(t)) === 0);   /* l'annuaire ignore la casse et les accents */
   if (ks.indexOf('user') >= 0) A.users.forEach(u => { if (hit(u.name, u.sam)) names.push(u.sam); });
   if (ks.indexOf('group') >= 0) A.groups.forEach(x => { if (hit(x.name)) names.push(x.name); });
   if (ks.indexOf('computer') >= 0) A.computers.forEach(x => { if (hit(x.name)) names.push(x.name); });
