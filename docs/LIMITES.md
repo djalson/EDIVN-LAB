@@ -2,7 +2,7 @@
 
 Principe du projet : un faux détail réaliste est pire qu'un détail absent. Tout ce qui n'a pas pu être confirmé
 sans capture d'écran est **déclaré** (registre `docs/A-VERIFIER.md`, généré à chaque `node build.js` : le nombre d'entrées est celui de la dernière génération, ne pas le recopier ici).
-Les interfaces sont sourcées sur captures **là où le registre du projet les compte** (écrans Windows et Active Directory : chiffre tenu par le projet, non recompté ici) ; les écrans **réseau (Cisco : OSPF, EtherChannel / STP), Linux et pfSense (Snort)** restent reconstitués de mémoire d'expert tant que les captures de `SESSION-VM-V21-RESEAU.md` ne sont pas relevées : leurs clés restent « à vérifier ». Un admin sys
+Les interfaces sont sourcées sur captures **là où le registre du projet les compte** (écrans Windows et Active Directory : chiffre tenu par le projet, non recompté ici) ; les écrans **réseau (Cisco : OSPF, EtherChannel / STP), Linux et pfSense (Snort)** restent en partie reconstitués de mémoire d'expert (les commandes Linux ont été relevées sur un Debian 13.8, la liste des commandes Cisco contrôlée une par une) tant que les captures de `SESSION-VM-V21-RESEAU.md` ne sont pas relevées : leurs clés restent « à vérifier ». Un admin sys
 expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut remonter pour correction.
 
 ## Fidélité des interfaces
@@ -49,7 +49,7 @@ expérimenté trouvera des écarts de détail ; ce sont ces écarts qu'il faut r
 - Parité ligne de commande / interface : `net share Nom=chemin /GRANT: /REMARK:` et `/DELETE`, `New-SmbShare`, `Remove-SmbShare`, `Grant-/Revoke-SmbShareAccess`, `Get-Website`, `Start-/Stop-Website`, `Get-/Set-WebBinding`, `Get-IISSite`, `Start-/Stop-IISSite`, `Enable-/Disable-NetAdapter`, `netsh interface set interface admin=`, `iisreset`. Les textes de succès/erreur correspondants sont dans `docs/A-VERIFIER.md`.
 - Correction générale de l'émulateur PowerShell : la forme `-Paramètre:valeur` (ex. `-Confirm:$false`) était refusée.
 - `ipconfig` n'affiche plus les cartes désactivées ; `Get-NetAdapter` indique `Disabled`.
-- Confirmations interactives PowerShell : uniquement `Remove-SmbShare` et `Revoke-SmbShareAccess` (sans `-Force`) et `Disable-NetAdapter` (sans `-Confirm:$false`) ; le libellé exact de l'invite est marqué « à vérifier » (`ps-confirm`), `[S] Suspendre` n'est pas émulé (l'invite est reposée), les autres cmdlets à impact élevé ne demandent pas de confirmation.
+- Confirmations interactives PowerShell : `Remove-SmbShare`, `Revoke-SmbShareAccess`, `Disable-NetAdapter`, `Unregister-ScheduledTask`, les suppressions d'Active Directory (`Remove-ADUser`, `Remove-ADGroupMember`, `Remove-ADComputer`, `Remove-ADFineGrainedPasswordPolicy`) et la promotion d'un contrôleur ; `-Confirm:$false` (ou `-Force` quand l'applet l'accepte) la supprime. Libellé exact marqué « à vérifier » (`ps-confirm`) ; `[S] Suspendre` n'est pas émulé, les autres applets ne demandent rien.
 - Non émulé : liaisons multiples d'un site sur plusieurs lignes dans `Get-Website`, `appcmd.exe`.
 
 ## Proxy (Squid / SquidGuard)
