@@ -38,6 +38,17 @@ UI.resolvePrincipal = function (W, srv, name) {
   return null;
 };
 
+/* début de nom : principaux possibles (un seul = résolu, plusieurs = liste à choisir) */
+UI.principalsLike = function (W, srv, name) {
+  const one = UI.resolvePrincipal(W, srv, name); if (one) return [one];
+  const t = lc(String(name || '').trim()); if (!t || /[\\@]/.test(t)) return [];
+  const out = []; const A = (AD.domains(W).find(x => srv.win.domain && lc(x.win.ad.domain) === lc(srv.win.domain)) || { win: {} }).win.ad;
+  const names = ['Tout le monde', 'Utilisateurs authentifiés', 'Système', 'Administrateurs', 'Utilisateurs', 'Opérateurs de sauvegarde'].concat(A ? A.groups.map(x => x.name) : [], (srv.win.localUsers || []).map(x => x.name));
+  names.forEach(n => { if (lc(n).indexOf(t) === 0) out.push(UI.resolvePrincipal(W, srv, n)); });
+  if (A) A.users.forEach(u => { if (lc(u.sam).indexOf(t) === 0 || lc(u.name || '').indexOf(t) === 0) out.push(A.netbios + '\\' + u.sam); });
+  return out.filter((x, i) => x && out.indexOf(x) === i);
+};
+
 /* éditeur de liste d'autorisations (NTFS ou partage) : un principal = une ligne, deux colonnes Autoriser / Refuser.
    o : { title, srv, kinds:[[nom,libellé,bits]], rightsKey, defaultRight, canEdit, applies, getAces(), setAces(aces) } */
 function aclDialog(desk, owner, o) {
@@ -61,9 +72,12 @@ function aclDialog(desk, owner, o) {
   const add = () => {
     const t = UI.w.text('', { w: 300 }); let w2;
     w2 = desk.wm.open({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', w: 500, h: 200, owner: win, resizable: false, minimizable: false, maximizable: false, body: () => h('div.pad', h('div', 'Entrez les noms des objets à sélectionner :'), h('div', { style: { margin: '8px 0' } }, t), h('div.mbbtns', UI.w.btn('OK', () => {
-      const who = UI.resolvePrincipal(W, srv, t.value); if (!who) { desk.msg({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', icon: 'warning', owner: w2, text: 'Aucun objet nommé « ' + t.value.trim() + ' » n’a été trouvé.\nVérifiez les types d’objet, l’emplacement et le nom, puis réessayez.' }); return; }
-      w2.close(true); const ex = groups.findIndex(x => lc(x.who) === lc(who)); if (ex >= 0) { sel = ex; paint(); return; }
-      groups.push({ who, allow: AD.rightBits(o.defaultRight), deny: 0, applies: 'this+sub' }); sel = groups.length - 1; dirty = true; paint();
+      const c = UI.principalsLike(W, srv, t.value); if (!c.length) { desk.msg({ title: 'Sélectionner des utilisateurs, des ordinateurs, des comptes de service ou des groupes', icon: 'warning', owner: w2, text: 'Aucun objet nommé « ' + t.value.trim() + ' » n’a été trouvé.\nVérifiez les types d’objet, l’emplacement et le nom, puis réessayez.' }); return; }
+      const put = who => {
+        w2.close(true); const ex = groups.findIndex(x => lc(x.who) === lc(who)); if (ex >= 0) { sel = ex; paint(); return; }
+        groups.push({ who, allow: AD.rightBits(o.defaultRight), deny: 0, applies: 'this+sub' }); sel = groups.length - 1; dirty = true; paint();
+      };
+      if (c.length === 1) put(c[0]); else UI.multiNames(desk, w2, t.value.trim(), c.map(x => ({ label: x })), x => put(x.label));
     }, { def: true }), UI.w.btn('Annuler', () => w2.close(true)))) });
   };
   const remove = () => { if (!groups[sel]) return; groups.splice(sel, 1); sel = Math.max(0, sel - 1); dirty = true; paint(); };

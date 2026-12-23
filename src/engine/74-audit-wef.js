@@ -61,6 +61,8 @@ AU.FORCE_LABEL = 'Audit : force les paramètres de sous-catégorie de stratégie
 const EV_SUB = { 4624: 'ouvrir', 4625: 'ouvrir', 4634: 'fermer', 4771: 'kerbauth', 4740: 'cptuser', 4719: 'modifaudit', 4720: 'cptuser', 4722: 'cptuser', 4724: 'cptuser', 4725: 'cptuser', 4726: 'cptuser',
   4727: 'grpsecu', 4728: 'grpsecu', 4729: 'grpsecu', 4730: 'grpsecu', 4731: 'grpsecu', 4732: 'grpsecu', 4733: 'grpsecu', 4734: 'grpsecu', 4754: 'grpsecu', 4756: 'grpsecu', 4757: 'grpsecu', 4758: 'grpsecu' };
 AU.EV_SUB = EV_SUB;
+/* colonne « Catégorie de la tâche » : pour l'audit de sécurité, c'est le nom de la sous-catégorie */
+AU.taskOf = e => (e && e.source === 'Microsoft-Windows-Security-Auditing' && AU.sub(EV_SUB[e.id]) || { name: 'Aucun' }).name;
 
 /* ------------------------------------------------------------------ présence */
 AU.has = d => !!(d && d.win && d.win.audit);
