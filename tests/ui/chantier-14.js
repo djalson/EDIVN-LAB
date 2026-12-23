@@ -35,7 +35,7 @@ const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', '
   const dev = async (d, u, pw) => { await show(d); if (await p.$('.logon')) await logon(u, pw); };
   const open = async (d, app) => { await p.evaluate(([d, app]) => { SIM_APP.run.surfaces[d].desk.open(app); }, [d, app]); await wait(450); };
   /* arbre : clic sur un nœud, en dépliant ses ancêtres si besoin */
-  const tree = async (k, up) => { const w = top(); for (const a of up || []) if (!(await w.locator('.tvr[data-k="' + k + '"]').count())) { await w.locator('.tvr[data-k="' + a + '"]').first().locator('.tvx').click(); await wait(100); } await w.locator('.tvr[data-k="' + k + '"]').first().click(); await wait(200); return w; };
+  const tree = async (k, up) => { const w = top(); for (const a of up || []) if (!(await w.locator('.tvr[data-k="' + k + '"]').count())) { await w.locator('.tvr[data-k="' + a + '"]').first().locator('.tvx').filter({ hasText: '▸' }).click({ timeout: 700 }).catch(() => {}); await wait(100); } await w.locator('.tvr[data-k="' + k + '"]').first().click(); await wait(200); return w; };
   const type = async line => { await top().locator('.term').first().click(); await p.keyboard.type(line); await p.keyboard.press('Enter'); await wait(/^gpupdate/.test(line) ? 2500 : 300); return top().innerText(); };
   const state = () => p.evaluate(() => { const m = SIM_APP.run.m; return m.state + ' ' + m.parts[0].rt.status + ' ' + m.counters.detour + '/' + m.counters.regress + ' ' + m.trace.filter(e => e.cls === 'detour' || e.cls === 'regress').map(e => e.text).join(' ; '); });
 
