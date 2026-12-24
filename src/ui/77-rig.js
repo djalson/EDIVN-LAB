@@ -67,6 +67,7 @@ Scene.prototype.layout = function () {
     const pl = h('div.rigplug' + (c.loose ? '.loose' : '') + (c.cls ? '.' + c.cls : ''), { title: c.title || '', style: { left: end.x + 'px', top: end.y + 'px', background: c.color }, on: { click: e => { e.stopPropagation(); if (c.onClick) c.onClick(e); } } });
     this.el.append(pl); this.plugs.push(pl);
   });
+  keyRig(this.el);
 };
 Scene.prototype.done = function () { const self = this; requestAnimationFrame(() => self.layout()); setTimeout(() => self.layout(), 60); return this.el; };
 
@@ -76,7 +77,7 @@ function jack(label, cls, title, onClick) { const j = h('div.rjack' + (cls ? '.'
 
 /* ------------------------------------------------------------------ PC / serveur Windows / serveur Linux */
 function buildHost(run, d) {
-  const W = run.W; const sc = new Scene(); const hasScreen = d.kind === 'win'; const ph = d.phys = d.phys || {};
+  const W = run.W; const sc = new Scene(); const hasScreen = d.kind === 'win' || d.kind === 'bare'; const ph = d.phys = d.phys || {};
   const isServer = /Server/i.test(d.os || '') || d.kind === 'linux';
   const powered = N.powered(d); const stripOn = ph.strip !== false; const lan = physPorts(d)[0];
   /* multiprise + prise secteur */
@@ -149,7 +150,7 @@ function buildMonitor(run, d, sc) {
   const rebuild = () => run.emit('world');
   const scr = h('div.rmonscr.' + (!monOn ? 'off' : st.k));
   if (monOn) {
-    if (st.k === 'ok') scr.append(h('div.rmonok', 'Bureau'));
+    if (st.k === 'ok') scr.append(h('div.rmonok', d.kind === 'bare' ? 'Démarrage' : 'Bureau'));
     else scr.append(h('div.rmonnosig', h('div', 'Entrée : ' + st.src), h('div.big', 'Aucun signal')));
     if (osd.open) {
       const box = h('div.rosd', h('div.rosdt', osd.sub ? 'Source d’entrée' : 'Menu'));
@@ -218,7 +219,7 @@ function netFace(run, d, hook) {
   return h('div.rface', h('div.rfhead', h('b', d.id), h('span.muted', ' ' + (d.model || (d.kind === 'ios-sw' ? 'Commutateur' : d.kind === 'ios-rt' ? 'Routeur' : 'Commutateur non administrable')))), h('div.rfbody', sys, grid, pw));
 }
 function buildNet(run, d) {
-  const info = h('div.rinfo', h('b', d.id), ' — ', N.powered(d) ? h('span.ok', 'sous tension') : h('span.bad', 'hors tension'), ' · cliquez sur un port pour agir sur son câble. Voyant vert : liaison ; orange : port désactivé ou en erreur ; éteint : pas de liaison.');
+  const info = h('div.rinfo', h('b', d.id), ' — ', N.powered(d) ? h('span.ok', 'sous tension') : h('span.bad', 'hors tension'), ' · clique sur un port pour agir sur son câble. Voyant vert : liaison ; orange : port désactivé ou en erreur ; éteint : pas de liaison.');
   return h('div.rig', info, netFace(run, d, null));
 }
 function buildPrinter(run, d) {
@@ -247,22 +248,35 @@ function buildHost2(run, d) {
   return sc.done();
 }
 
+/* câbles, ports et interrupteurs atteignables au clavier : l'infobulle sert de libellé ; les cordons décoratifs restent hors du parcours */
+function keyRig(root) {
+  root.querySelectorAll('.rsw, .rpwr, .rpc, .rpj2, .rjack:not(.wall), .rigplug').forEach(e => {
+    if (e.hasAttribute('role') || !e.title || (e.classList.contains('rjack') && e.closest('.rpj2')) || (e.classList.contains('rigplug') && !/cliquer/.test(e.title))) return;
+    UI.keyable(e, e.title.replace(/ ?: cliquer pour /, ', Entrée pour ')); if (e.classList.contains('rsw')) e.setAttribute('aria-pressed', String(e.classList.contains('on')));
+  });
+}
+
 /* ------------------------------------------------------------------ API publique */
 Rig.build = function (run, devId, back) {
   const d = run.W.d(devId); const wrap = h('div.rigwrap');
   const make = () => {
     UI.clear(wrap);
     let el;
-    if (d.kind === 'win' || d.kind === 'linux') el = buildHost(run, d);
+    if (d.kind === 'win' || d.kind === 'linux' || d.kind === 'bare') el = buildHost(run, d);
     else if (d.kind === 'ios-sw' || d.kind === 'ios-rt' || d.kind === 'sw-dumb') el = buildNet(run, d);
     else if (d.kind === 'printer') el = buildPrinter(run, d);
     else if (d.kind === 'pf') el = h('div.rig', h('div.rinfo', h('b', d.id), ' — pare-feu virtualisé : les interfaces sont des cartes virtuelles reliées par l’hyperviseur ; il n’y a pas de câble ni d’alimentation à manipuler ici.'));
     else el = h('div.rig', h('div.rinfo', h('b', d.id), ' — équipement hors périmètre d’intervention (réseau de l’opérateur).'));
-    wrap.append(el);
+    wrap.append(el); keyRig(el);
   };
   wrap._make = make; make(); return wrap;
 };
-Rig.refresh = function (host) { const w = host.querySelector('.rigwrap'); if (w && w._make) w._make(); };
+/* la vue est redessinée après chaque geste : au clavier, on revient sur le même élément */
+Rig.refresh = function (host) {
+  const w = host.querySelector('.rigwrap'); if (!w || !w._make) return;
+  const a = document.activeElement, i = w.contains(a) ? Array.from(w.querySelectorAll('[role=button]')).indexOf(a) : -1;
+  w._make(); if (i >= 0) { const go = () => { const b = w.querySelectorAll('[role=button]')[i]; if (b && !w.contains(document.activeElement)) b.focus({ preventScroll: true }); }; go(); setTimeout(go, 90); }
+};
 
 /* Brassage : la prise murale `id` est reliée au port `swPort` ("SW-T2:FastEthernet0/9") ; l'ancien port est libéré */
 Rig.moveWall = function (run, id, swPort) {
@@ -286,7 +300,7 @@ Rig.patchPanel = function (run) {
   const W = run.W; const wrap = h('div.rigwrap.rack'); const st = { pick: null };
   const make = () => {
     UI.clear(wrap);
-    const info = h('div.rinfo', h('b', 'Baie de brassage — Toulouse'), ' · panneau de brassage (prises murales) au-dessus des commutateurs. Cliquez sur une prise puis sur un port libre pour la re-brasser ; clic sur un port occupé pour débrancher / rebrancher son câble.');
+    const info = h('div.rinfo', h('b', 'Baie de brassage — Toulouse'), ' · panneau de brassage (prises murales) au-dessus des commutateurs. Clique sur une prise puis sur un port libre pour la re-brasser ; clic sur un port occupé pour débrancher / rebrancher son câble.');
     const panel = h('div.rpanel', h('div.rcap.big', 'Panneau de brassage'));
     const jacks = h('div.rjacks');
     Object.keys(W.walls).sort().forEach(id => {
@@ -301,11 +315,11 @@ Rig.patchPanel = function (run) {
     panel.append(jacks);
     const sws = Object.keys(W.dev).filter(k => /^SW-T\d/.test(k)).sort().map(k => W.dev[k]);
     const racks = sws.map(sw => h('div.rrackitem', netFace(run, sw, { pick: st.pick, done: () => { st.pick = null; } })));
-    const hint = st.pick ? h('div.rhint', 'Re-brassage de la prise ' + st.pick + ' : cliquez sur un port libre (cadre en pointillés) d’un commutateur.') : null;
-    wrap.append(h('div.rig', info, panel, hint, h('div.rrack', racks)));
+    const hint = st.pick ? h('div.rhint', 'Re-brassage de la prise ' + st.pick + ' : clique sur un port libre (cadre en pointillés) d’un commutateur.') : null;
+    wrap.append(h('div.rig', info, panel, hint, h('div.rrack', racks))); keyRig(wrap);
   };
   wrap._make = make; make();
-  run.on('world', () => { if (wrap.isConnected) make(); });
+  run.on('world', () => { if (wrap.isConnected) Rig.refresh(wrap.parentNode); });
   return wrap;
 };
 
@@ -365,7 +379,7 @@ UI.printerPanel = function (run, devId) {
     const back = () => { if (st.page) { st.page = null; return; } if (st.edit) { st.edit = null; return; } st.msg = ''; st.path.pop(); st.idx = 0; };
     const btn = (t, fn) => h('button.prnb', { on: { click: () => { fn(); draw(); } } }, t);
     const keys = h('div.prnkeys', btn('▲', () => { if (!st.edit && !st.page) st.idx = (st.idx + items.length - 1) % Math.max(1, items.length); }), btn('▼', () => { if (!st.edit && !st.page) st.idx = (st.idx + 1) % Math.max(1, items.length); }), btn('OK', open), btn('Retour', back));
-    root.append(h('div.prnbody', h('div.prnhead', h('b', d.model || 'Imprimante'), h('span.muted', ' ' + d.id)), lcd, keys, h('div.muted', { style: { marginTop: '8px' } }, 'Panneau de commande : navigation avec ▲ ▼, validation avec OK. Pour agir sur le câble ou l’alimentation, utilisez « Poste physique » en haut.')));
+    root.append(h('div.prnbody', h('div.prnhead', h('b', d.model || 'Imprimante'), h('span.muted', ' ' + d.id)), lcd, keys, h('div.muted', { style: { marginTop: '8px' } }, 'Panneau de commande : navigation avec ▲ ▼, validation avec OK. Pour agir sur le câble ou l’alimentation, utilise « Poste physique » en haut.')));
   };
   draw(); run.on('world', () => { if (root.isConnected) draw(); });
   return root;

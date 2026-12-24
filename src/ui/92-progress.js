@@ -22,13 +22,21 @@ Object.assign(UI.icons, {
   medal: ico(`<path d="M10 3h5l2 8h-5zM22 3h-5l-2 8h5z" fill="${C.blue}" stroke="${C.dark}" stroke-width="1.2"/><circle cx="16" cy="20" r="8" fill="${C.amber}" stroke="${C.dark}" stroke-width="1.5"/><path d="M16 15l1.600 3.300 3.600.5-2.600 2.500.6 3.600-3.200-1.700-3.200 1.700.6-3.600-2.600-2.500 3.600-.5z" fill="${C.white}"/>`)
 });
 const I = (n, s) => UI.icon(n, s || 18);
+/* objet 3D (assets/ui/ob_*.webp) à la place de l'icône dessinée ; aspect d'origine ou image absente : l'icône */
+const O = UP.obj = (n, s, cls, fb) => { const im = UI.artImg && UI.artImg('ob_' + n, '.ob3' + (cls || ''), { width: s, height: s }); return im || UI.icon(fb || n, s); };
+/* rang du grade (1 à 11) atteint à un niveau, et son insigne */
+UP.rankOf = level => P.titlesOwned(level).length;
+UP.rankImg = (level, cls) => (UI.artImg ? UI.artImg('rk_' + UP.rankOf(level), cls || '') : null);
 
 /* ------------------------------------------------------------------ utilitaires */
 const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const MEDAL_C = { 0: 'var(--line)', 1: '#b07a45', 2: '#aeb7c4', 3: '#e8b923' };
 UP.profile = () => Game.profile();
 UP.xpBar = (lv, o) => { o = o || {}; return h('div.xpbar' + (o.big ? '.big' : ''), { title: lv.max ? 'Niveau maximal' : num(lv.into) + ' / ' + num(lv.need) + ' XP' }, h('i', { style: { width: lv.pct + '%' } }), h('span', lv.max ? 'MAX' : num(lv.into) + ' / ' + num(lv.need) + ' XP')); };
-UP.levelChip = level => h('span.lvchip', h('small', 'NIV'), h('b', String(level)));
+UP.levelChip = level => { const im = UP.rankImg(level); return im ? h('span.lvchip.rk', { title: P.titleOf(level) + ', niveau ' + level }, im, h('b', String(level))) : h('span.lvchip', h('small', 'NIV'), h('b', String(level))); };
+/* échelle des grades : insignes acquis, le grade en cours, puis ceux à venir avec leur niveau */
+UP.ladder = level => { if (!UP.rankImg(1)) return null; const cur = UP.rankOf(level);
+  return h('ol.pgladder', { 'aria-label': 'Grades' }, P.TITLES.map((t, i) => h('li' + (i + 1 < cur ? '.got' : i + 1 === cur ? '.cur' : ''), { title: t[1] + ' : niveau ' + t[0] }, UI.artImg('rk_' + (i + 1), ''), h('span', i + 1 === cur ? t[1] : 'Niv. ' + t[0])))); };
 /* Toasts après un compteur hors ticket (saisies, notes) : succès, montée de niveau. */
 UP.toastBump = function (res) {
   if (!res) return;
@@ -61,12 +69,13 @@ UP.dailyOpts = function () {
 UP.dailyCard = function (prof, app) {
   const d = P.daily(); const done = P.dailyDone(prof); const L = Game.levelOf(d.level); const st = P.streakInfo(prof);
   return h('div.pdaily' + (done ? '.done' : ''),
-    h('div.pdi', I('target', 34)),
+    h('div.pdi', O('jour', 52, '', 'target')),
     h('div.grow', h('b', 'Ticket du jour'), h('div.muted', done ? 'Validé aujourd’hui. Reviens demain : un nouvel incident, le même pour tout le monde.' : 'Niveau ' + L.label + ' · même incident pour tous les élèves aujourd’hui · XP ×1,5' + (st.alive ? ' · ta série de ' + st.n + ' jour' + (st.n > 1 ? 's' : '') + ' compte sur toi' : ''))),
     h('button.btn' + (done ? '' : '.primary'), { on: { click: () => app.begin(UP.dailyOpts()) } }, done ? 'Le rejouer' : 'Relever le défi'));
 };
 
 /* ------------------------------------------------------------------ écran Arbre / Maîtrises / Succès */
+const ACH_OBJ = { Progression: 'flag', 'Maîtrise': 'gem', 'Persévérance': 'flame', Habitudes: 'keycap', Campagne: 'medal' };
 const ACH_PROG = {
   fingers: p => [(p.stats || {}).logins || 0, 20], fingers2: p => [(p.stats || {}).logins || 0, 60], fingers3: p => [(p.stats || {}).logins || 0, 150],
   cmds500: p => [(p.stats || {}).cmds || 0, 500], cmds3000: p => [(p.stats || {}).cmds || 0, 3000], five: p => [(p.stats || {}).passed || 0, 5], twenty: p => [(p.stats || {}).passed || 0, 20],
@@ -92,10 +101,10 @@ UP.screen = function (app, tab) {
       const extra = [];
       if (n.theme && owned) extra.push(h('button.btn.small', { on: { click: () => { UI.themes.apply(n.theme, true); UI.toast('Thème appliqué.', 'ok', 2500); } } }, 'Appliquer'));
       if (n.id === 'titles' && owned) { const owns = P.titlesOwned(P.levelOf(prof.xp).level); extra.push(h('select.txt', { on: { change: e => { prof.title = e.target.value; save(); draw(); } } }, owns.map(t => h('option', { value: t, selected: P.displayTitle(prof) === t }, t)))); }
-      return h('div.pgnode.' + state, h('div.pgni', I(n.icon, 26)),
+      return h('div.pgnode.' + state, h('div.pgni', O(n.icon, 44)),
         h('div.grow', h('b', n.label), h('div.muted.pgdesc', { title: n.desc }, n.desc),
           owned ? h('div.pgown', auto ? 'Offert par un succès' : 'Débloqué') : h('div.pgcost', n.cost ? n.cost + ' point' + (n.cost > 1 ? 's' : '') : 'Gratuit'),
-          why && !owned ? h('div.pgwhy', why) : null, extra.length ? h('div.row', { style: { gap: '6px', marginTop: '4px' } }, extra) : null),
+          why && !owned && (app.legacy || !/^Il manque/.test(why)) ? h('div.pgwhy', why) : null, extra.length ? h('div.row', { style: { gap: '6px', marginTop: '4px' } }, extra) : null),
         !owned && !why ? h('button.btn.primary', { on: { click: () => { const r = P.buy(prof, n.id); if (r.ok) { save(); UI.toast('« ' + n.label + ' » débloqué.', 'ok', 3500); draw(); } else UI.toast(r.why, 'warn'); } } }, 'Débloquer') : null);
     }))));
     return h('div', h('p.muted', 'Tu choisis : un point par niveau, à dépenser ici. Rien ne change ta note.'),
@@ -120,11 +129,11 @@ UP.screen = function (app, tab) {
     const list = Game.BADGES.filter(b => catF === 'Tous' || b.cat === catF);
     return h('div', h('div.pgfilter', cats.map(c => h('button.pgtab' + (catF === c ? '.on' : ''), { on: { click: () => { catF = c; draw(); } } }, c))),
       h('div.pgach', list.map(b => { const o = own(b.id); const pr = ACH_PROG[b.id] ? ACH_PROG[b.id](prof) : null; const hidden = b.secret && !o;
-        return h('div.pgac' + (o ? '.on' : ''), h('div.pgai', I(o ? 'medal' : 'lock', 26)), h('div.grow', h('b', hidden ? 'Succès secret' : b.label), h('div.muted', hidden ? 'À découvrir en jouant.' : b.desc),
+        return h('div.pgac' + (o ? '.on' : ''), h('div.pgai', O(hidden ? 'lock' : ACH_OBJ[b.cat] || 'medal', 46, o ? '' : '.off', o ? 'medal' : 'lock')), h('div.grow', h('b', hidden ? 'Succès secret' : b.label), h('div.muted', hidden ? 'À découvrir en jouant.' : b.desc),
           pr && !o ? h('div.xpbar.small', h('i', { style: { width: Math.min(100, Math.round(100 * pr[0] / pr[1])) + '%' } }), h('span', Math.min(pr[0], pr[1]) + ' / ' + pr[1])) : null),
           h('span.pgxp', '+' + (b.xp || 0) + ' XP')); })));
   };
-  const draw = () => { UI.clear(box); box.append(head(), tabsEl(), h('div.pgbody', cur === 'tree' ? treeView() : cur === 'rewards' ? UI.rewards.view(app, prof, save, draw) : cur === 'mastery' ? masteryView() : achView())); };
+  const draw = () => { UI.clear(box); box.append(head()); const ld = UP.ladder(P.levelOf(prof.xp).level); if (ld) { box.append(ld); const c = ld.querySelector('.cur'); if (c && ld.scrollWidth > ld.clientWidth) ld.scrollLeft = c.offsetLeft - ld.clientWidth / 2; } box.append(tabsEl(), h('div.pgbody', cur === 'tree' ? treeView() : cur === 'rewards' ? UI.rewards.view(app, prof, save, draw) : cur === 'mastery' ? masteryView() : achView())); };
   document.body.appendChild(ov); draw();
   ov.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); ov.tabIndex = -1; ov.focus();
   return { close };
@@ -144,7 +153,7 @@ UP.debriefPanel = function (pg) {
     h('h2', 'Expérience'),
     h('div.card.pgxpcard',
       h('div.prow', UP.levelChip(pg.to.level), h('div.grow', h('div.ptitle', pg.title), bar), h('div.pgxpbig', h('b', '+' + num(pg.xp)), h('span', 'XP'))),
-      pg.levelUps.length ? h('div.pglevelup', I('spark', 18), ' Niveau ' + pg.levelUps[pg.levelUps.length - 1] + ' atteint' + (pg.newTitle ? ' — nouveau titre : ' + pg.title : '') + ' · +' + pg.pointsGain + ' point' + (pg.pointsGain > 1 ? 's' : '') + ' de compétence') : null,
+      pg.levelUps.length ? h('div.pglevelup', pg.newTitle && UP.rankImg(pg.to.level) ? UP.rankImg(pg.to.level, '.pgnewrk') : I('spark', 18), ' Niveau ' + pg.levelUps[pg.levelUps.length - 1] + ' atteint' + (pg.newTitle ? ' — nouveau titre : ' + pg.title : '') + ' · +' + pg.pointsGain + ' point' + (pg.pointsGain > 1 ? 's' : '') + ' de compétence') : null,
       h('table.tbl.pgxpt', h('tbody', partsTxt, multTxt, pg.xpBadges ? h('tr', h('td', 'Succès débloqués'), h('td.r', '+' + pg.xpBadges)) : null)),
       goals.length ? h('div.pggoals', h('h3', 'Objectifs bonus'), goals.map(x => h('div.pgg' + (x.done ? '.ok' : ''), h('span.pgchk', x.done ? '✓' : '✗'), h('span.grow', x.label), h('span.muted', (x.done ? '+' : '') + x.xp + ' XP')))) : null,
       pg.streak && pg.streak.alive ? h('div.muted', { style: { marginTop: '6px' } }, I('flame', 14), ' Série : ' + pg.streak.n + ' jour' + (pg.streak.n > 1 ? 's' : '') + (pg.streak.note ? ' — ' + pg.streak.note : '')) : null,
@@ -176,7 +185,7 @@ V.manual = function (secret) {
   const p = V.profile(); const res = P.bump(p, 'logins'); Game.saveProfile(p); UP.toastBump(res);
 };
 V.pick = function (kinds, userHint, cb, strict) {
-  let list = SIM.VAULT.filter(c => kinds.some(k => c.tags.indexOf(k) >= 0));
+  let list = SIM.vaultFor(g.SIM_APP && g.SIM_APP.run && g.SIM_APP.run.W).filter(c => kinds.some(k => c.tags.indexOf(k) >= 0));
   const tail = s => String(s).replace(/^.*\\/, '').toLowerCase();
   if (userHint) { const only = list.filter(c => tail(c.user) === tail(userHint)); if (only.length || strict) list = only; }
   if (!list.length) { UI.toast(strict && userHint ? 'Le coffre n’a pas de mot de passe pour « ' + userHint + ' ».' : 'Le coffre n’a aucun identifiant pour cet usage.', 'warn', 4500); return; }

@@ -57,9 +57,10 @@ P.finish = function () {
   this.finalize();
 };
 P.finalize = function (answers) {
-  if (this.record) return;
+  if (this.closed) return; this.closed = true;
   if (answers) this.m.fileReport(answers);
-  const rec = Game.record(this.m); this.record = rec; this.emit('end', this.m, rec);
+  /* tutoriel laissé en route : ni note, ni XP, ni ligne d'historique */
+  const rec = this.opts.tour && this.m.result.kind !== 'resolved' ? null : Game.record(this.m); this.record = rec; this.emit('end', this.m, rec);
 };
 P.stop = function () { this.ended = true; clearInterval(this.tickTimer); clearInterval(this.clockTimer); Object.keys(this.surfaces).forEach(k => { try { this.surfaces[k].destroy && this.surfaces[k].destroy(); } catch (e) { /* surface déjà détruite */ } }); };
 
@@ -68,6 +69,7 @@ P.surface = function (devId) {
   if (this.surfaces[devId]) return this.surfaces[devId];
   const d = this.W.d(devId); let s;
   if (d.kind === 'win' && UI.WinSurface) s = new UI.WinSurface(this, devId);
+  else if (d.kind === 'bare' && UI.BareSurface) s = new UI.BareSurface(this, devId);
   else if (UI.ConsoleSurface) s = new UI.ConsoleSurface(this, devId);
   else s = new UI.TextSurface(this, devId);
   this.surfaces[devId] = s; return s;

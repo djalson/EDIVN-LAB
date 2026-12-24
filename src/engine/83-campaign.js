@@ -33,12 +33,16 @@ C.devChapter = function (id) {
 C.scope = function (n) { const out = []; C.chapters().forEach(c => { if (c.n <= n) c.devices.forEach(d => { if (out.indexOf(d) < 0) out.push(d); }); }); return out; };
 C.sites = function (n) { const out = []; C.chapters().forEach(c => { if (c.n <= n) c.sites.forEach(s => { if (out.indexOf(s) < 0) out.push(s); }); }); return out; };
 
+/* équipements propres au monde d'un chapitre (SRV-DC3 au chapitre 12) : ils n'existent pas dans l'infrastructure d'origine */
+C.extraDevs = n => { const out = []; C.ext().forEach(c => { if (n === undefined || c.n === n) (c.extraDevices || []).forEach(d => { if (out.indexOf(d) < 0) out.push(d); }); }); return out; };
+
 /* équipements nommés par une panne instanciée (injection, corrections, sondes, ticket) */
-let devRe = null;
+let devIds = null;
 C.devsOf = function (inst) {
-  if (!devRe) { const ids = Object.keys(SIM.buildHealthyWorld().dev); devRe = ids.map(id => [id, new RegExp('(^|[^A-Za-z0-9-])' + id.replace(/-/g, '\\-') + '([^A-Za-z0-9-]|$)')]); }
+  if (!devIds) { devIds = Object.keys(SIM.buildHealthyWorld({ devicesOnly: true }).dev); C.extraDevs().forEach(d => { if (devIds.indexOf(d) < 0) devIds.push(d); }); }
   const js = JSON.stringify([inst.inject, inst.fix, inst.fixes, inst.probes, inst.roots, inst.ticket && inst.ticket.from, inst.verify]);
-  return devRe.filter(x => x[1].test(js)).map(x => x[0]);
+  const words = new Set(js.match(/[A-Za-z0-9-]+/g));   /* mots entiers : « PC-01 » n'est pas trouvé dans « PC-010 » */
+  return devIds.filter(id => words.has(id));
 };
 const maxCh = devs => devs.reduce((a, d) => Math.max(a, C.devChapter(d)), 1);
 
@@ -49,10 +53,14 @@ C.faultChapter = function (def) {
   if (faultCh[def.id] !== undefined) return faultCh[def.id];
   const R = SIM.CHAPTER_RULES || { skills: {}, prefix: {} };
   let n = Infinity;
-  F.variantCombos(def, 24).forEach(c => { n = Math.min(n, maxCh(C.devsOf(F.instantiate(def, 'ch', c)))); });
-  if (!isFinite(n)) n = 1;
-  (def.skills || []).forEach(s => { if (R.skills[s]) n = Math.max(n, R.skills[s]); });
-  Object.keys(R.prefix).forEach(p => { if (def.id.indexOf(p) === 0) n = R.prefix[p]; });
+  /* un préfixe impose le chapitre : inutile alors de calculer les variantes (l'accueil classe toutes les pannes à l'ouverture) */
+  const forced = Object.keys(R.prefix).filter(p => def.id.indexOf(p) === 0).pop();
+  if (forced) n = R.prefix[forced];
+  else {
+    F.variantCombos(def, 24).some(c => { n = Math.min(n, maxCh(C.devsOf(F.instantiate(def, 'ch', c)))); return n === 1; });
+    if (!isFinite(n)) n = 1;
+    (def.skills || []).forEach(s => { if (R.skills[s]) n = Math.max(n, R.skills[s]); });
+  }
   return (faultCh[def.id] = C.isExt(n) ? n : Math.min(C.last(), n));
 };
 C.isBase = def => !SIM.BASE_FAULT_IDS || SIM.BASE_FAULT_IDS.indexOf(def.id) >= 0;
@@ -61,12 +69,12 @@ C.pool = function (n) { return SIM.faults.filter(d => C.isBase(d) && d.kind !== 
 /* mission de mise en place d'un chapitre de sécurisation (null pour les chapitres 1 à 11) */
 C.setupOf = n => { const ch = C.chapter(n); return ch && ch.setup ? SIM.faults.find(d => d.id === ch.setup) || null : null; };
 C.setupDone = (p, n) => { const s = C.setupOf(n); return !s || ((campOf(p).ok[s.id] || 0) >= Game.PASS); };
-C.resetCache = function () { faultCh = null; devCh = null; devRe = null; };
+C.resetCache = function () { faultCh = null; devCh = null; devIds = null; };
 
 /* Graine dérivée dont la variante tient dans le périmètre du chapitre (une panne à variantes peut viser un serveur
    qui n'est pas encore au programme) ; à défaut, la graine d'origine : la carte ajoutera les équipements manquants. */
 C.seedInScope = function (def, seed, n) {
-  const scope = C.scope(n);
+  const scope = C.scope(n).concat(C.extraDevs(n));
   for (let k = 0; k < 24; k++) { const s = k ? seed + '~' + k : String(seed); if (C.devsOf(F.instantiate(def, s)).every(d => scope.indexOf(d) >= 0)) return s; }
   return String(seed);
 };
@@ -98,8 +106,9 @@ C.examPassed = (p, n) => (campOf(p).exams[n] || 0) >= Game.PASS;
 /* chapitre le plus avancé ouvert : 1 + nombre d'examens réussis à la suite */
 C.unlocked = function (p) { let n = 1; while (n < C.last() && C.examPassed(p, n)) n++; return n; };
 C.finished = p => C.examPassed(p, C.last());
-/* un chapitre de sécurisation s'ouvre quand la campagne d'origine est terminée et que les chapitres de sécurisation précédents le sont */
-C.extUnlocked = function (p, n) { return C.finished(p) && C.ext().filter(c => c.n < n).every(c => C.examPassed(p, c.n)); };
+/* un chapitre de sécurisation s'ouvre quand la campagne d'origine est terminée et que les chapitres de sécurisation précédents le sont.
+   Un chapitre dont la mise en place est déjà réussie reste ouvert : le 13 était jouable avant l'arrivée du 12, une partie commencée ne se referme pas. */
+C.extUnlocked = function (p, n) { return C.finished(p) && ((!!C.setupOf(n) && C.setupDone(p, n)) || C.ext().filter(c => c.n < n).every(c => C.examPassed(p, c.n))); };
 C.chapterState = function (p, n) {
   const ch = C.chapter(n), pool = C.pool(n), c = campOf(p);
   const validated = pool.filter(d => (c.ok[d.id] || 0) >= Game.PASS).length;
@@ -175,11 +184,15 @@ C.exam = function (p, n, seed, opts) {
   const def = SIM.faults.find(d => d.id === tk.anchor);
   return { level: def.level, mode: 'timed', seed: C.seedInScope(def, 'exam|' + n + '|t' + tk.sk, n), parts: 1, faultId: def.id, camp };
 };
+/* monde de référence d'une mission (clé de SIM.WORLDS) : celui de sa panne, ou celui que construit sa mise en place ; '' pour l'infrastructure d'origine */
+C.worldOf = m => { for (const pt of m.parts) { if (pt.base) return pt.base; const c = C.ext().find(x => x.setup === pt.id); if (c && c.world) return c.world; } return ''; };
 /* périmètre affiché pendant une mission de campagne : celui du chapitre, complété des équipements que la panne nomme */
 C.missionScope = function (m) {
   if (!m.camp) return null;
   const n = Math.max(m.camp.ch, 1); const devs = C.scope(n).slice(); const sites = C.sites(n).slice();
   m.parts.forEach(pt => C.devsOf(pt).forEach(d => { if (devs.indexOf(d) < 0) devs.push(d); }));
+  /* une panne d'un chapitre à monde propre montre tous ses équipements, même ceux que son énoncé ne nomme pas */
+  const wk = C.worldOf(m); C.ext().filter(c => c.world && c.world === wk).forEach(c => C.extraDevs(c.n).forEach(d => { if (devs.indexOf(d) < 0) devs.push(d); }));
   return { devs, sites, n };
 };
 
@@ -207,6 +220,8 @@ C.record = function (p, m, r) {
   const st = C.chapterState(p, n); out.validated = st.validated; out.need = st.need; out.pool = st.pool; out.examReady = st.examReady; out.examNowReady = st.examReady && !readyBefore && !st.done;
   const after = C.unlocked(p); if (after > before) out.unlocked = after;
   if (m.camp.exam && r.passed && n === C.last() && out.examFirst) out.finished = true;
+  /* parcours Sécurisation : le premier chapitre s'ouvre à la fin de la campagne, les suivants à l'examen du précédent */
+  if (out.examFirst && (n === C.last() || C.isExt(n))) { const nx = C.ext().find(x => C.extUnlocked(p, x.n) && !C.examPassed(p, x.n)); if (nx) out.unlocked = nx.n; }
   return out;
 };
 /* le profil porte la campagne : nettoyée comme le reste (un profil lu dans le stockage n'est jamais de confiance) */

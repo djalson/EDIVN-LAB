@@ -1,7 +1,7 @@
 # Audit graphique
 
-_Généré par `node tests/ui/ui-audit.js` — 2026-12-17 17:29_
+_Généré par `node tests/ui/ui-audit.js` — 2026-12-23 20:46_
 
-99 écrans, 2243 éléments interactifs vérifiés, 27 menus du clic droit, 66 fenêtres d’application.
+107 écrans, 2486 éléments interactifs vérifiés, 35 menus du clic droit, 74 fenêtres d’application.
 
 ## Aucune anomalie

@@ -1,46 +1,81 @@
 # Historique des versions
 
-## Non publié — HSRP au chapitre 10 et parcours Sécurisation (chapitre 13 pilote)
+## 3.1.0 — décembre 2026
 
-### Nouveau
-- **Passerelle redondante HSRP à Colomiers** : deux routeurs, R-CA1 (principal, priorité 110, preempt) et R-CA2 (secours), adresse virtuelle .254 pour les VLAN 10 et 20. Élection, préemption, bascule, adresse et MAC virtuelles sont calculées par le moteur ; `standby …` et `show standby brief` dans la console IOS.
-- **Mise en place avant les pannes** : `hsrp_setup` (niveau 2, 2 variantes : rien de configuré, ou configuration commencée sur R-CA1 seulement) est la première panne HSRP proposée par la campagne. Elle se valide par une **sonde de bascule** (« si R-CA1 tombait, les postes joindraient-ils encore l'autre VLAN ? »).
-- 3 pannes associées (niveau 3) : `hsrp_priority` (le secours est devenu actif), `hsrp_preempt` (R-CA1 réparé ne reprend pas la main), `hsrp_gateway` (un poste sur l'adresse réelle d'un routeur en panne). Total : 191 pannes, compétence `hsrp`, chapitre 10 à 16 pannes.
-- **Parcours de sécurisation** (`SIM.CHAPTERS_EXT`) : des chapitres numérotés à partir de 12, ouverts quand la campagne d'origine est terminée, qui commencent par une **mission de mise en place** (le joueur construit le service) puis tirent des pannes posées sur le **monde de référence** que la mise en place construit. Mécanique commune : `docs/CHANTIERS.md`.
-- **Chapitre 13, « Le moindre privilège »** : mise en place (OU, groupes, compte d'administration séparé, quota de jonction à 0, redircmp, délégation, PSO) et 4 pannes : `priv_join_n2`, `priv_quota_n1`, `priv_pso_dl`, `priv_pso_prec`.
-- Commandes émulées : `runas`, `redircmp`, `dsacls` (délégation « créer des ordinateurs » seulement), `New-ADComputer`, `New-ADOrganizationalUnit`, `New-ADGroup`, `New-ADUser`, `Set-ADDomain` / `Set-ADObject` (quota), `Get-ADObject`, `Get/New/Set-ADFineGrainedPasswordPolicy`, `Add/Remove-ADFineGrainedPasswordPolicySubject`, `Get-ADUserResultantPasswordPolicy`, `Remove-ADComputer`, `Remove-ADGroupMember`, `Remove-ADFineGrainedPasswordPolicy`.
-- Le monde simulé applique la PSO résultante d'un compte (ouverture de session, expiration, verrouillage, complexité à la réinitialisation).
-- **Commandes HSRP réelles non modélisées** (`standby version`, `timers`, `track`, `authentication`, `name`, `mac-address`, `use-bia`, `preempt delay`…) : le terminal répond « commande réelle non gérée par le simulateur », sans effet sur la configuration, au lieu d'« Invalid input ». `show standby <interface> brief`, `show standby all brief` et `show standby <interface> <groupe> brief` sont gérés.
-- **HSRP version 2** (`standby version 2`, groupes 0-4095, MAC virtuelle 0000.0c9f.fXXX, ligne `standby version 2` dans le running-config) et journal état par état (Init → Listen → Speak → Standby → Active, Active → Speak → Standby) ; référence : l'IOS réel. Deux routeurs de versions différentes ne forment pas un groupe (chacun reste Active de son côté).
-- **`Get-ADDomain`** (sous-ensemble : `ComputersContainer`, `DistinguishedName`, `DNSRoot`, `Name`, `NetBIOSName`, `ObjectClass`, `PDCEmulator`, `UsersContainer`) : permet de contrôler `redircmp`.
+La campagne d'origine ne change pas : mêmes 11 chapitres, mêmes tirages, et une sauvegarde de la version en ligne se recharge telle quelle. Le chapitre 10 gagne quatre pannes HSRP (191 pannes en tout).
 
-### Modifié
-- Les postes de Colomiers ont maintenant une passerelle (.254) : les VLAN 10 et 20 se joignent par le routage HSRP (`tests/assert-world.js` mis à jour en conséquence).
+### Parcours Sécurisation : six chapitres, 61 missions
+Ces chapitres s'ouvrent quand la campagne d'origine est terminée. Chacun commence par une **mise en place** (tu construis le service), puis tire des pannes posées sur ce que tu viens de construire. Une partie des pannes vient d'incidents vécus en TP, les autres sont des classiques. Rien de tout cela n'entre dans les tirages d'origine.
 
-### Inchangé
-- Les pannes d’origine, les 11 chapitres et tous les tirages d'origine (`SIM.mainDraw` écarte les missions de sécurisation du bac à sable, de l'astreinte, des missions composées et des événements).
+- **Chapitre 12, deux contrôleurs de domaine** (6 pannes) : promotion d'un second contrôleur, réplication sens par sens avec une copie de l'annuaire par contrôleur, `repadmin`, `nltest`, `-Server`.
+- **Chapitre 13, le moindre privilège** (4 pannes) : délégation, quota de jonction, comptes d'administration séparés, stratégies de mot de passe affinées. Assistant Délégation de contrôle, onglets avancés et Centre d'administration Active Directory (`dsac`).
+- **Chapitre 14, secrets et comptes de service** (13 pannes) : Windows LAPS et l'ancien LAPS, comptes de service gérés (gMSA), tâches planifiées, `robocopy`, comptes et groupes locaux.
+- **Chapitre 15, voir et prouver** (9 pannes) : stratégie d'audit calculée (GPO, audit avancé, `auditpol`), taille du journal Sécurité, transfert d'événements vers un collecteur (`wecutil`, `winrm`, `wevtutil`).
+- **Chapitre 16, déployer les postes** (11 pannes) : WDS, images, fichier de réponses, pilotes, relais DHCP, et un poste nu qui démarre par le réseau, s'installe et rejoint le domaine. Console WDS et WSIM.
+- **Chapitre 17, incidents de sécurité** (12 pannes) : DHCP snooping, inspection ARP, LLMNR, clé SSH changée, rançongiciel, persistance sur un serveur. Point de vue du défenseur : aucune commande d'attaque n'est jouable.
+- Le chapitre 13 suit maintenant l'examen du 12. Une partie qui avait déjà réussi la mise en place du 13 le garde ouvert.
+- Mécanique commune : `docs/CHANTIERS.md`.
 
-### Tests
-- `tests/hsrp.js` : moteur, console, postes, chaque panne réparée au terminal jusqu'à la clôture, contournements reconnus, ordre de la campagne.
+### HSRP au chapitre 10
+- Deux routeurs à Colomiers et une passerelle virtuelle : élection, préemption, bascule, versions 1 et 2 calculées par le moteur. `show standby` détaillé ou `brief`, adresse MAC virtuelle visible sur les postes et sur les commutateurs. Une mise en place (`hsrp_setup`) et trois pannes (`hsrp_priority`, `hsrp_preempt`, `hsrp_gateway`).
 
-## Non publié — écran d'entrée en 3D
+### Commandes contrôlées contre de vraies machines
+- **Une commande qui existe n'est plus traitée de faute de frappe.** Si le simulateur ne la gère pas, il le dit : « commande réelle non gérée par le simulateur ». Cela vaut pour Windows, Debian et Cisco.
+- **Debian 13.8** : 856 commandes jouées sur une vraie machine, sorties rejouées par les tests. bash exécute vraiment les scripts (`if`, `for`, `while`, `case`, fonctions, `$(…)`, redirections, `set -e`). `apt` 3, `tar`, `useradd`, `pgrep`, `sha256sum`, `diff` et d'autres. `ll`, `last` et `file` ne répondent plus : une Debian 13 de base ne les a pas.
+- **ufw et curl réécrits** d'après les vrais programmes (ufw 0.36.2, curl 8.14.1) : plus de 1 000 commandes ufw rejouées et comparées par les tests. `ufw allow 22` remplace un `deny 22` existant, `limit` laisse passer, `reject` donne une connexion refusée, `insert` refuse une position qui n'existe pas. `sshd` lit aussi `/etc/ssh/sshd_config.d` et garde la première valeur d'une option.
+- **Cisco IOS 15** : 3 179 commandes essayées sur 2960, 3560 et 2911, dont 1 044 agissent. `service password-encryption`, `show interfaces switchport`, `show ip interface`, `show cdp`, et la forme `no` de nombreuses commandes.
+- **Windows** : `find`, `findstr`, redirections (`>nul`, `2>&1`), `runas` comme vraie ouverture de session, `icacls` et `gpupdate` conformes aux captures, `Get-ChildItem -Recurse` et `-Filter`, `del`, `Remove-Item`, `Copy-Item`, `net user` et `net group` sur un contrôleur.
+- **Diagnostic en lecture seule** : `Get-NetRoute`, `Get-NetNeighbor`, `Get-DhcpServerv4ScopeStatistics`, `Get-DhcpServerInDC`, `Get-ADDefaultDomainPasswordPolicy`, `Get-ADForest`, `Invoke-GPUpdate`, `netdom query fsmo`, `show interfaces status err-disabled`. Chaque sortie se calcule depuis l'état du réseau.
+- **PowerShell, erreurs corrigées** : un filtre entre accolades était ignoré et renvoyait tous les comptes ; une action après un tube ne traitait que le premier objet ; un « ; » dans `@{…}` coupait la commande ; un tube vide affichait une erreur ; `Get-DhcpServerv4Lease` montrait l'adresse MAC à la place de l'adresse IP.
+- **Quatre plantages de terminal** corrigés : `ip route add default via …` sans `dev`, applets Active Directory sans les outils, `Test-Connection` sans cible, `show interfaces description`. Un test vérifie désormais qu'aucune commande ne fait planter un terminal.
 
-### Nouveau
-- **Écran d'entrée en 3D** : un bureau d'administrateur la nuit, rendu sous Blender et livré en images WebP embarquées dans le fichier unique (aucune ressource externe). Écran « Commencer » (pseudo, sweat, teint, coiffure, couleur des cheveux), cinématique de 5 s (2,5 s aux visites suivantes) qui zoome dans l'écran pour arriver sur l'accueil, « Passer » toujours visible, parallaxe à la souris, mise en page mobile dédiée. Désactivable avec `#sans-entree`. Le bandeau de l'accueil montre le look choisi et un bouton « Changer d'avatar » rouvre le sélecteur.
-- **Avatar hybride** : tête, cheveux et main droite du pack Quaternius « Universal Base Characters » (version gratuite, CC0) posés sur le corps, le sweat et la chaise du dépôt. Dix sweats, cinq teints, sept coiffures (Court, Bouclé, Long, Queue, Chignon, Carré, Rasé) en cinq couleurs, libellés sans genre.
-- **Chat endormi** (pack Quaternius « Animal Pack Vol.2 », CC0) sur le bureau, en sept robes au choix : noir, blanc, roux, gris, tigré, tricolore, siamois.
-- **Crédits** : `docs/CREDITS.md` et section « Crédits » du README (packs Quaternius, CC0, ce qui a été modifié).
-- Sources de rendu dans `tools/blender/` (scène, avatar, avatar hybride, chat) et script `tools/sync-entry-assets.sh` ; contrat des images dans `docs/ASSETS-ENTREE.md`.
+### Tutoriel
+- Fenêtre agrandie, centrée et illustrée ; elle affiche elle-même l'écran dont elle parle, sur ordinateur et sur téléphone.
+- Le ticket parle de dossiers partagés : ils sont maintenant visibles dans « Ce PC », avec une croix rouge tant que le réseau est coupé. Une fois le câble rebranché, le jeu dit quel geste prouve la réparation.
+- À la fin, retour à l'accueil avec les trois modes présentés (Campagne, Astreinte, Bac à sable), un bouton pour chacun.
 
-### Modifié
-- Poids de la page : environ +1,6 Mo (1 089 Kio de WebP embarqués en base64 plus le code de l'écran) ; le build minifie le JavaScript avec esbuild quand il est installé (`npm install`), ce qui retire environ 0,7 Mo (livrable de 3,7 Mo au lieu de 4,6 Mo) ; le garde-fou du build (2,0 Mo de WebP au plus, aucune ressource externe) est inchangé.
-- Le look enregistré (clé `look`) porte désormais aussi `cat` ; un look enregistré sans `cat` reçoit la robe par défaut. Le profil de jeu (`cv`) n'est pas touché.
-- Fluidité de l'écran d'entrée : l'accueil est construit avant le départ du zoom (plus de saccade au début de la cinématique), les calques en mouvement (décor, avatar, respiration, rotation de la tête, vignette, barre de chargement) sont promus en couches GPU et la carte n'utilise plus de flou d'arrière-plan. Le suivi de la souris (parallaxe) est inchangé.
-- Pendant le zoom dans l'écran, les lignes de balayage du moniteur s'estompent : elles faisaient scintiller (moiré) les lettres « Session de … » et « Connexion en cours ».
-- Le sweat par défaut s'appelle « Lavande » (il paraissait lavande, pas blanc). Le calque de coiffure arrière (`hairback`), jamais produit, est retiré du build, du front et du manifeste.
+### Tickets, fiche et clôture
+- **Chaque ticket relu** : 78 réécrits. Une machine, une adresse, un partage ou un message cité existe à l'écran, et la panne s'y voit comme la personne la décrit.
+- **Questionnaire** : les fausses réponses sont écrites pour chaque panne. Elles collent au symptôme, et l'enquête permet de les écarter. La bonne réponse ne se repère plus à sa longueur.
+- **Clôture** : refaire l'essai du ticket suffit à le clore, et un test sans rapport ne suffit plus. Un ping ne prouve plus un accès SSH ni une GPO. Pour Snort, rejouer l'attaque de contrôle compte enfin comme preuve ; pour les droits et les sauvegardes Linux, c'est le fichier enregistré.
+- La ligne « Pour clôturer » dit quoi refaire, et depuis quelle machine.
+- **Fin d'un ticket** en astreinte ou en bac à sable : « Ticket suivant » quand il est réussi, « Rejouer cet incident » sinon.
 
-### Tests
-- `tests/ui/entry.js` (nouveau, ajouté à `tests/all.js`) : parcours « Commencer », « Passer », Échap, cinématique, mouvement réduit, images en échec, dix tailles d'écran (carte entière dans la fenêtre, tête non couverte), sélecteur (sweats, coiffures, couleurs, robes du chat), clavier, enregistrement du look, bandeau d'accueil, chargement à la demande (dix images au démarrage sur 372 variantes).
+### Fenêtres Windows
+- **Lecteurs réseau** : P:, S: et R: apparaissent dans « Ce PC » et dans l'arborescence de tous les postes du domaine, avec leur vrai état. Ils répondent aussi dans l'invite de commandes et dans PowerShell (`dir S:`, `cd /d S:\`, `echo … > S:\note.txt`), avec les droits de partage et NTFS du serveur.
+- Boîtes de dialogue au clavier : premier champ prêt, `Entrée` valide, `Échap` annule, et le clavier revient à la fenêtre d'où tu viens.
+- Nouvelles fenêtres : Planificateur de tâches, onglet LAPS, abonnements et Événements transférés, audit dans l'éditeur de GPO. Les groupes locaux se modifient.
+- Observateur d'événements : colonne « Mots clés » et vraie catégorie pour le journal Sécurité.
+- Terminaux : ce qui est tapé pendant qu'une commande tourne est gardé et rejoué à l'invite suivante ; le texte se sélectionne et se copie, les erreurs PowerShell sont en rouge.
+- Menu Démarrer : la recherche accepte les noms de programme (`cmd`, `eventvwr.msc`, `dsa.msc`).
+
+### Écran d'entrée et visuel en 3D
+- **Écran d'entrée** : un bureau d'administrateur la nuit, un avatar à composer (sweat, teint, coiffure) et un chat endormi. Images rendues sous Blender et embarquées dans le fichier : rien n'est téléchargé. Désactivable avec `#sans-entree`. Modèles de Quaternius (CC0), voir `docs/CREDITS.md`.
+- **Tout le jeu suit la même direction** : accueil, maquettes des sites et des chapitres, équipements de la carte, carrière, débrief.
+- **Écran de jeu** : barre du haut sur une ligne, bouton « Clôturer le ticket » plus discret, carte sans barre de défilement.
+- La fiche d'intervention laisse voir le résultat de la dernière commande avant de s'ouvrir.
+
+### Un PC modeste suffit
+- Réglage **Graphismes** (Auto, Complets, Légers) avec bascule automatique. L'entrée est affichée par la carte graphique, avec un repli sans elle.
+- « Jouer » répond tout de suite, l'accueil classe les pannes en moins de 30 ms, les animations sont plus courtes.
+- Relevé d'images par seconde dans « Outils et options » (ou `#fps`).
+
+### Téléphone et clavier
+- **Téléphone** : une colonne, ticket, carte et équipements en plein écran tour à tour, barre de touches pour les terminaux, deux appuis pour un double-clic, un appui long pour un clic droit.
+- **Clavier seul** : carte, onglets, câblage, menus et fenêtres se pilotent sans souris.
+
+### Tickets, indices et notes
+- Tous les indices te tutoient, comme le reste du jeu.
+- Une clôture refusée dit ce qui manque encore.
+- Construire dans l'ordre, fermer une session ou supprimer son compte de test ne compte plus comme une fausse manipulation.
+- « Cette nuit » ou « hier soir » dans un ticket correspondent aux heures des journaux.
+
+### Dépôt
+- Le jeu n'est publié en ligne que si les tests de `main` réussissent. Les tests vérifient que `dist/` correspond aux sources. Versions d'esbuild et de Playwright figées.
+- `tests/lint-code.js` (ESLint) relit tout `src/` en quelques secondes : une variable jamais déclarée est trouvée avant qu'une commande ne plante.
+- Relevés réels : `tests/lx-debian13.js`, `tests/ufw-real.js`, `tests/ios-real.js`. Un test par chapitre, au terminal et à la souris.
+- `docs/A-VERIFIER.md` liste tous les détails non confirmés sur une vraie machine.
+- `tools/vitrine.js` refait les images et la démonstration de `docs/img`.
 
 ## 3.0.1 — décembre 2026
 

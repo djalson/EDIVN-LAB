@@ -35,7 +35,11 @@ const role = (W, dev, v) => (H.role(W, dev, 'GigabitEthernet0/0.' + v, v) || {})
   const arp = win(env, 'PC-C1', ['ping 10.40.20.11', 'arp -a']);
   chk(/10\.40\.10\.254\s+00-00-0c-07-ac-0a\s+dynamique/.test(arp), 'arp -a sur PC-C1 : passerelle virtuelle = MAC virtuelle 00-00-0c-07-ac-0a');
   chk(/10\.40\.10\.254/.test(win(env, 'PC-C1', ['ipconfig /all'])), 'ipconfig /all sur PC-C1 : passerelle 10.40.10.254');
-  chk(/non gérée par le simulateur/.test(ios(env, 'R-CA1', ['show standby'])), '« show standby » détaillé : réponse « non gérée », rien d’inventé');
+  { const a = ios(env, 'R-CA1', ['show standby GigabitEthernet0/0.10']), b = ios(env, 'R-CA2', ['show standby gi0/0.10 10']);
+    chk(/^GigabitEthernet0\/0\.10 - Group 10$/m.test(a) && /^  State is Active$/m.test(a) && /^  Virtual IP address is 10\.40\.10\.254$/m.test(a) && /0000\.0c07\.ac0a \(MAC In Use\)/.test(a) && /^  Preemption enabled$/m.test(a) && /^  Active router is local$/m.test(a) && /^  Standby router is 10\.40\.10\.253, priority 100 \(expires in \d+\.\d{3} sec\)$/m.test(a) && /^  Priority 110 \(configured 110\)$/m.test(a), 'show standby <interface> sur R-CA1 : Active, MAC virtuelle, préemption, voisin');
+    chk(/^  State is Standby$/m.test(b) && /MAC Not In Use/.test(b) && /^  Preemption disabled$/m.test(b) && /^  Active router is 10\.40\.10\.252, priority 110/m.test(b) && /^  Standby router is local$/m.test(b) && /^  Priority 100 \(default 100\)$/m.test(b), 'show standby <interface> <groupe> sur R-CA2 : Standby');
+    chk((ios(env, 'R-CA1', ['show standby']).match(/- Group/g) || []).length === 2 && ios(env, 'R-CA1', ['show standby all']) === ios(env, 'R-CA1', ['show standby']), 'show standby et show standby all : tous les groupes');
+    const sw = ios(env, 'SW-CA', ['show mac address-table address 0000.0c07.ac0a']); chk(/10 +0000\.0c07\.ac0a +DYNAMIC +Fa0\/1$/m.test(sw), 'MAC virtuelle apprise sur le port du routeur Active'); }
   chk(!rows(env, 'R-LB3').length, 'routeur sans HSRP : show standby brief vide');
 }
 
@@ -168,7 +172,7 @@ const mk = (id, combo) => { const W = SIM.buildHealthyWorld({ seed: 1 }); const 
   chk(full === 2 && one.length === 1 && /^Gi0\/0\.10\s+10 /.test(one[0]), 'show standby <interface> brief : ne montre que les groupes de cette interface');
   chk(ios(env, 'R-CA1', ['show standby all brief']).split('\n').filter(l => /^Gi\d/.test(l)).length === 2, 'show standby all brief : tous les groupes');
   chk(ios(env, 'R-CA1', ['show standby GigabitEthernet0/0.10 20 brief']).split('\n').filter(l => /^Gi\d/.test(l)).length === 0, 'show standby <interface> <groupe> brief : groupe qui n’est pas sur cette interface → rien');
-  chk(/non gérée par le simulateur/.test(ios(env, 'R-CA1', ['show standby GigabitEthernet0/0.10'])) && /non gérée par le simulateur/.test(ios(env, 'R-CA1', ['show standby all'])), 'show standby <interface> et show standby all (détaillés) : « non gérée », rien d’inventé');
+  chk(/non gérée par le simulateur/.test(ios(env, 'R-CA1', ['show standby neighbors'])), 'show standby neighbors : annoncée non gérée');
 }
 
 /* ---------------------------------------------------------------- 4c. HSRP version 2 (référence : IOS réel, guide Cisco « Configuring HSRP ») et journal état par état */

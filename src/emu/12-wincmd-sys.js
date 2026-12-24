@@ -14,7 +14,7 @@ U.av('nltest-fr', 'nltest /dsgetdc, /sc_query : libellés français et indicateu
 U.av('w32tm-fr', 'w32tm /query /status en français : libellés (Indicateur de saut, Strate, ID de référence…) reconstitués de mémoire.');
 U.av('netsh-fr', 'netsh interface ip / advfirewall : libellés français reconstitués de mémoire.');
 U.av('netsh-set-interface', 'netsh interface set interface name="…" admin=enabled|disabled : exécution silencieuse (pas de message) et mot-clé « admin » en anglais reconstitués de mémoire.');
-U.av('icacls-fr', 'icacls : format des ACE ((OI)(CI)(F)…) exact ; message final « n fichiers ont été correctement traités ; échec du traitement de 0 fichiers » reconstitué.');
+U.av('icacls-fr', 'icacls : format des ACE ((OI)(CI)(F)…) exact ; « fichier traité : … » et « n fichiers correctement traités ; échec du traitement de 0 fichiers » relevés sur capture (TP1). Messages d’erreur (nom de compte inconnu, paramètre non valide) reconstitués.');
 
 const needAdmin = (s, o, r, text) => { if (s.elevated) return true; o.l(text || 'Accès refusé.', 'e'); r.ok = false; return false; };
 
@@ -34,6 +34,8 @@ W_.svcTarget = function (s, serverArg) {
   if (c.state !== 'open' || c2.state !== 'open') return { err: 1722 };
   const t = s.W.d(c.dstDev);
   if (!t.win) return { err: 1722 };
+  /* console d'administrateur sur un contrôleur de domaine : elle administre les autres machines de son domaine sans session interactive déclarée */
+  if (s.d.win.ad && s.elevated && !s.d._rt.session && t.win.domain && lc(t.win.domain) === lc(s.d.win.domain)) return { dev: t };
   const tok = W_.token(s.W, s.d); if (!s.d._rt.session || (tok.indexOf ? false : !tok.has('builtin\\administrateurs'))) return { err: 5 };
   if (!tok.has('builtin\\administrateurs') && !(s.d._rt.session && s.d._rt.session.local)) return { err: 5 };
   return { dev: t };
@@ -54,14 +56,14 @@ C.sc = C.sc_exe = (s, a, o, r) => {
     const nm = args[1] && !/=/.test(args[1]) ? args[1] : null;
     if (nm) {
       const key = W_.svcFind(d, nm); if (!key) { o.blank(); o.l('[SC] EnumQueryServicesStatus:OpenService a échoué 1060 :', 'e'); o.blank(); o.l('Le service spécifié n’existe pas en tant que service installé.', 'e'); r.ok = false; return; }
-      o.blank(); scQueryLines(d, key).forEach(x => o.l(x)); return;
+      o.blank(); scQueryLines(d, key).forEach(x => o.l(x)); s.env.obs('svc:' + d.id + ':' + key, true); return;
     }
     Object.keys(d.win.svc).filter(k => d.win.svc[k].state === 'running').forEach(k => { o.blank(); scQueryLines(d, k).forEach(x => o.l(x)); }); return;
   }
   if (verb === 'qc') {
     const key = W_.svcFind(d, args[1] || ''); if (!key) { o.blank(); o.l('[SC] OpenService a échoué 1060 :', 'e'); o.blank(); o.l('Le service spécifié n’existe pas en tant que service installé.', 'e'); r.ok = false; return; }
     const sv = d.win.svc[key]; const S = START[sv.start] || START.manual;
-    o.l('[SC] QueryServiceConfig réussite(s)'); o.blank(); o.l('NOM_SERVICE: ' + key); o.l('        TYPE               : 20  WIN32_SHARE_PROCESS'); o.l('        TYPE_DÉMARRAGE     : ' + S[0] + '   ' + S[1]); o.l('        CONTRÔLE_ERREUR    : 1   NORMAL');
+    s.env.obs('svc:' + d.id + ':' + key, true); o.l('[SC] QueryServiceConfig réussite(s)'); o.blank(); o.l('NOM_SERVICE: ' + key); o.l('        TYPE               : 20  WIN32_SHARE_PROCESS'); o.l('        TYPE_DÉMARRAGE     : ' + S[0] + '   ' + S[1]); o.l('        CONTRÔLE_ERREUR    : 1   NORMAL');
     o.l('        NOM_CHEMIN_BINAIRE : C:\\Windows\\system32\\svchost.exe -k ' + key); o.l('        GROUPE_ORDRE_CHARGE:'); o.l('        TAG                : 0'); o.l('        NOM_AFFICHAGE      : ' + (WIN.SVC_DISPLAY[key] || key)); o.l('        DÉPENDANCES        :'); o.l('        NOM_DÉMARRAGE_SERVICE : LocalSystem'); return;
   }
   if (verb === 'start' || verb === 'stop') {
@@ -107,6 +109,12 @@ W_.driveMaps = function (d) {
   Object.keys(m).forEach(l => out.push({ letter: l, unc: m[l].unc }));
   return out;
 };
+/* « S:\Factures » → « \\SRV-FIC\Compta\Factures » quand S: est un lecteur réseau de la session ; null pour un disque local ou une lettre libre */
+W_.mapped = function (d, p) {
+  const m = /^([A-Za-z]:)(\\.*)?$/.exec(String(p)); if (!m || !d.win || W_.volumes(d).indexOf(m[1].toUpperCase()) >= 0) return null;
+  const x = W_.driveMaps(d).find(k => k.letter === m[1].toUpperCase()); return x ? x.unc + (m[2] || '').replace(/\\+$/, '') : null;
+};
+W_.netPath = (d, p) => (String(p).indexOf('\\\\') === 0 ? String(p) : W_.mapped(d, p));   /* chemin réseau d'un emplacement, null s'il est local */
 function netAs(s, userArg, pwdArg, fn) {
   /* exécute fn avec les identifiants explicites (net use /user:) */
   const d = s.d, W = s.W; if (!userArg) return fn();
@@ -149,6 +157,9 @@ W_.shareCreate = function (s, name, path, opts) {
   const sh = { name, path: p.length === 2 ? p + '\\' : p, comment: opts.remark || '', perms: opts.perms && opts.perms.length ? opts.perms : [{ who: 'Tout le monde', access: 'Read' }] };
   d.win.shares.push(sh); s.env.touch('acl'); return { ok: true, share: sh };
 };
+/* volumes locaux (C: toujours, les autres d'après les dossiers du serveur) et leurs partages administratifs : ADMIN$, C$, D$… ; Windows en crée un par volume fixe */
+W_.volumes = d => ['C:'].concat(['D:', 'E:'].filter(l => Object.keys(d.win.ntfs || {}).concat(Object.keys(d.win.files || {})).some(k => k.slice(0, 2).toUpperCase() === l)));
+W_.adminShares = d => [{ name: 'ADMIN$', path: 'C:\\Windows', desc: 'Administration à distance' }].concat(W_.volumes(d).map(l => ({ name: l[0] + '$', path: l + '\\', desc: 'Partage par défaut' })), [{ name: 'IPC$', path: '', desc: 'IPC distant' }]);
 W_.shareRemove = function (s, name) {
   const sh = s.d.win.shares || []; const i = sh.findIndex(x => lc(x.name) === lc(name));
   if (i < 0) return false; sh.splice(i, 1); s.env.touch('acl'); return true;
@@ -164,8 +175,8 @@ C.net = C.net1 = (s, a, o, r) => {
     if (!args.length) {
       const maps = W_.driveMaps(d);
       if (!maps.length) { o.l('Les nouvelles connexions seront mémorisées.'); o.blank(); o.l('La liste est vide.'); return; }
-      o.l('Les nouvelles connexions seront mémorisées.'); o.blank(); o.l('État       Local     Distant                   Réseau'); o.blank(); o.l('-------------------------------------------------------------------------------');
-      maps.forEach(m => { const ok = AD.shareAccess(W, d.id, m.unc, 'read'); o.l(E.padR(ok.ok ? 'OK' : 'Non disponible', 12) + E.padR(m.letter, 10) + E.padR(m.unc, 26) + 'Microsoft Windows Network'); });
+      o.l('Les nouvelles connexions seront mémorisées.'); o.blank(); o.l(E.padR('État', 15) + 'Local     Distant                   Réseau'); o.blank(); o.l('-------------------------------------------------------------------------------');
+      maps.forEach(m => { const ok = AD.shareAccess(W, d.id, m.unc, 'read'); o.l(E.padR(ok.ok ? 'OK' : 'Non disponible', 15) + E.padR(m.letter, 10) + E.padR(m.unc, 26) + 'Microsoft Windows Network'); });
       o.l('La commande s’est terminée correctement.'); return;
     }
     let letter = null, unc = null, pwd = null;
@@ -197,9 +208,9 @@ C.net = C.net1 = (s, a, o, r) => {
     const sh = d.win.shares || [];
     if (!rest.length) {
       o.blank(); o.l('Nom de partage  Ressource                        Remarque'); o.blank(); o.l('-------------------------------------------------------------------------------');
-      const sys = [['IPC$', '', 'IPC distant'], ['ADMIN$', 'C:\\Windows', 'Administration à distance'], ['C$', 'C:\\', 'Partage par défaut']];
+      const sys = W_.adminShares(d).map(x => [x.name, x.path, x.desc]);
       sys.concat(sh.map(x => [x.name, x.path, x.comment || ''])).forEach(x => o.l(E.padR(x[0], 16) + E.padR(x[1], 32) + x[2]));
-      o.l('La commande s’est terminée correctement.'); return;
+      o.l('La commande s’est terminée correctement.'); s.env.obs('shares:' + d.id, true); return;
     }
     /* création : net share Nom=chemin [/GRANT:utilisateur,{READ|CHANGE|FULL}] [/REMARK:"texte"] ; suppression : net share Nom /DELETE */
     const dflag = rest.some(x => /^\/(d|delete)$/i.test(x));
@@ -235,8 +246,9 @@ C.net = C.net1 = (s, a, o, r) => {
   }
   /* ---- net accounts ---- */
   if (verb === 'accounts') {
+    const set = a.slice(1).find(x => /^\//.test(x) && !/^\/domain$/i.test(x)); if (set) { o.l(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : net accounts ' + set + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'); r.ok = false; return; }   /* une option ignorée en silence ferait croire que la stratégie a changé */
     let pol = null;
-    if (a.some(x => /^\/domain$/i.test(x)) && d.win.domain) { const dc = AD.byDomain(W, d.win.domain); const c = dc && N.connect(W, d.id, N.l3up(W, dc)[0].ip, 'tcp', 389); if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]); pol = AD.passwordPolicy(W, dc.win.ad); }
+    if (a.some(x => /^\/domain$/i.test(x)) && d.win.domain) { const dc = AD.dcFor(W, d.id, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389); if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]); pol = AD.passwordPolicy(W, dc.win.ad); }
     pol = pol || { minPwdLen: 0, maxPwdAgeDays: 42, minPwdAgeDays: 0, history: 24, lockoutThreshold: 0, lockoutDurationMin: 10, lockoutWindowMin: 10 };
     const P = (k, v) => o.l(E.padR(k, 66) + v);
     P('Forcer la déconnexion des utilisateurs après l’expiration des heures de connexion ?:', 'Oui'); P('Durée de vie minimale du mot de passe (jours):', pol.minPwdAgeDays); P('Durée de vie maximale du mot de passe (jours):', pol.maxPwdAgeDays); P('Longueur minimale du mot de passe:', pol.minPwdLen); P('Longueur de l’historique des mots de passe conservés:', pol.history);
@@ -263,12 +275,12 @@ C.net = C.net1 = (s, a, o, r) => {
     let A = null, dcDev = null;
     if (dom) {
       if (!d.win.domain) return netErr(o, r, 1355, NET_MSG[1355]);
-      dcDev = AD.byDomain(W, d.win.domain); const l3 = dcDev && N.l3up(W, dcDev)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
+      dcDev = AD.dcFor(W, d.id, d.win.domain); const l3 = dcDev && N.l3up(W, dcDev)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
       if (!c || c.state !== 'open' || !WIN.svcRunning(dcDev, 'NTDS')) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.', 'e'); o.blank(); return netErr(o, r, 1355, NET_MSG[1355]); }
       A = dcDev.win.ad; if (!args.length) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); }
     }
     if (!args.length) {
-      const names = dom ? A.users.map(u => u.sam) : (d.win.localUsers || []).map(u => u.name).concat(['DefaultAccount', 'Invité']);
+      const names = dom ? A.users.map(u => u.sam) : (d.win.localUsers || []).map(u => u.name).concat(['DefaultAccount', 'Invité']).sort((x, y) => x.localeCompare(y, 'fr'));
       o.blank(); o.l('Comptes d’utilisateurs de ' + (dom ? '\\\\' + dcDev.name : '\\\\' + d.name.toUpperCase())); o.blank(); o.l('-------------------------------------------------------------------------------');
       for (let i = 0; i < names.length; i += 3) o.l(names.slice(i, i + 3).map(x => E.padR(x, 25)).join('')); o.l('La commande s’est terminée correctement.'); return;
     }
@@ -281,6 +293,10 @@ C.net = C.net1 = (s, a, o, r) => {
       else if (!s.elevated) return netErr(o, r, 5, NET_MSG[5]);
       const act = flags.find(f => /^\/active:/.test(f));
       if (act) { const yes = /yes|oui/.test(act); if (dom) u.enabled = yes; else u.enabled = yes; s.env.touch('aduser'); r.mutated = true; o.l('La commande s’est terminée correctement.'); return; }
+      if (flags.indexOf('/delete') >= 0) {
+        if (dom) { o.l(U.av('net-user-del-dom', 'Non géré par le simulateur : net user /delete /domain. Utilise la console « Utilisateurs et ordinateurs Active Directory » ou Remove-ADUser.'), 'w'); r.ok = false; return; }
+        W_.localUserDel(s, u); r.mutated = true; o.l('La commande s’est terminée correctement.'); return;
+      }
       const nonOpt = mod.filter(x => !/^\//.test(x));
       if (nonOpt.length) {
         const np = nonOpt[0] === '*' ? '*' : nonOpt[0];
@@ -291,7 +307,7 @@ C.net = C.net1 = (s, a, o, r) => {
       o.l('La commande s’est terminée correctement.'); return;
     }
     if (dom) {
-      const pol = AD.passwordPolicy(W, A); const tok = AD.token(W, d.win.domain, u.sam); const groups = A.groups.filter(g2 => tok.has(lc(A.netbios) + '\\' + lc(g2.name))).map(g2 => '*' + g2.name);
+      const pol = AD.passwordPolicy(W, A); const tok = AD.token(W, d.win.domain, u.sam, { A }); const groups = A.groups.filter(g2 => tok.has(lc(A.netbios) + '\\' + lc(g2.name))).map(g2 => '*' + g2.name);
       const pwdDate = new Date(W.clock.base - AD.pwdAgeDays(W, u) * 86400000); const exp = u.pwdNeverExpires ? 'Jamais' : E.frDateTime(new Date(pwdDate.getTime() + pol.maxPwdAgeDays * 86400000));
       const P = (k, v) => o.l(E.padR(k, 37) + v);
       o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); o.blank();
@@ -302,7 +318,7 @@ C.net = C.net1 = (s, a, o, r) => {
       P('Appartient aux groupes locaux', ''); P('Appartient aux groupes globaux', groups.join('  ')); o.l('La commande s’est terminée correctement.'); return;
     }
     const P = (k, v) => o.l(E.padR(k, 37) + v);
-    P('Nom d’utilisateur', u.name); P('Nom complet', ''); P('Commentaire', ''); P('Compte : actif', u.enabled === false ? 'Non' : 'Oui'); P('Le compte expire', 'Jamais'); P('Appartient aux groupes locaux', u.admin ? '*Administrateurs  *Utilisateurs' : '*Utilisateurs'); o.l('La commande s’est terminée correctement.'); return;
+    P('Nom d’utilisateur', u.name); P('Nom complet', ''); P('Commentaire', ''); P('Compte : actif', u.enabled === false ? 'Non' : 'Oui'); P('Le compte expire', 'Jamais'); P('Appartient aux groupes locaux', u.admin || lc(u.name) === 'administrateur' ? (lc(u.name) === 'administrateur' ? '*Administrateurs' : '*Administrateurs  *Utilisateurs') : '*Utilisateurs'); o.l('La commande s’est terminée correctement.'); return;
   }
   /* ---- net group (domaine) / localgroup ---- */
   if (verb === 'group' || verb === 'localgroup') {
@@ -315,7 +331,7 @@ C.net = C.net1 = (s, a, o, r) => {
       o.l('La commande s’est terminée correctement.'); return;
     }
     if (!d.win.domain || !flags.includes('/domain')) return netErr(o, r, 1355, NET_MSG[1355]);
-    const dc = AD.byDomain(W, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
+    const dc = AD.dcFor(W, d.id, d.win.domain); const l3 = dc && N.l3up(W, dc)[0]; const c = l3 && N.connect(W, d.id, l3.ip, 'tcp', 389);
     if (!c || c.state !== 'open') return netErr(o, r, 1355, NET_MSG[1355]);
     const A = dc.win.ad;
     if (!args.length) { o.l('La demande sera traitée sur un contrôleur de domaine du domaine ' + d.win.domain + '.'); o.blank(); o.l('Comptes de groupes de \\\\' + dc.name); o.blank(); o.l('-------------------------------------------------------------------------------'); A.groups.filter(x => x.scope === 'Global').forEach(x => o.l('*' + x.name)); o.l('La commande s’est terminée correctement.'); return; }
@@ -334,22 +350,27 @@ C.net = C.net1 = (s, a, o, r) => {
 };
 
 /* ------------------------------------------------------------------ gpupdate / gpresult */
+U.av('gpupdate-texts', 'gpupdate : ordre des lignes (ordinateur, puis utilisateur) et textes de réussite relevés sur capture ; /target:computer et /target:user n’affichent que la partie demandée.');
 C.gpupdate = (s, a, o, r) => {
-  const d = s.d, W = s.W; o.blank(); o.l('Mise à jour de la stratégie...'); o.blank();
-  if (!d.win.domain) { o.l('La mise à jour de la stratégie utilisateur s’est terminée sans erreur.'); o.l('La mise à jour de la stratégie d’ordinateur s’est terminée sans erreur.'); return; }
-  const user = W_.sessionUser(d); const res = AD.applyGP(W, d.id, user, { logon: false });
+  const d = s.d, W = s.W; const tg = (a.map(lc).find(x => /^\/target:/.test(x)) || '').slice(8); const both = tg !== 'computer' && tg !== 'user';
+  if (tg && both) { o.l('ERREUR : valeur non valide pour /Target (Computer ou User).', 'e'); r.ok = false; return; }
+  const good = () => { if (tg !== 'user') o.l('La mise à jour de la stratégie d’ordinateur s’est terminée sans erreur.', 'o', 600); if (tg !== 'computer') o.l('La mise à jour de la stratégie utilisateur s’est terminée sans erreur.', 'o', 600); };
+  o.blank(); o.l('Mise à jour de la stratégie...'); o.blank();
+  if (!d.win.domain) { good(); return; }
+  const user = W_.sessionUser(d); const res = AD.applyGP(W, d.id, user, { logon: false, computer: tg !== 'user', user: tg !== 'computer' });
   s.env.advance(3); s.env.touch('gpupdate'); r.mutated = true;
-  if (res.ok) { o.l('La mise à jour de la stratégie utilisateur s’est terminée sans erreur.', 'o', 600); o.l('La mise à jour de la stratégie d’ordinateur s’est terminée sans erreur.', 'o', 600); }
-  else { o.l('La mise à jour de la stratégie utilisateur n’a pas pu se terminer en raison des erreurs suivantes :', 'e'); o.l('Échec du traitement de la stratégie de groupe. Windows n’a pas pu accéder au contrôleur de domaine.', 'e'); o.blank(); o.l('Des erreurs se sont produites pendant le traitement de la stratégie. Consultez le journal des événements pour plus d’informations.', 'e'); r.ok = false; }
-  const gp = d._rt.gp && d._rt.gp.user; if (res.ok && gp && gp.pending && gp.pending.length) { o.blank(); o.l('Pour que certains paramètres de stratégie soient appliqués, l’utilisateur doit fermer sa session puis la rouvrir.'); U.av('gpupdate-logoff-notice', 'gpupdate : avis de fermeture de session pour les paramètres utilisateur nécessitant une ouverture de session — libellé non vérifié.'); }
+  if (res.ok) good();
+  else { const ko = x => { o.l('La mise à jour de la stratégie ' + x + ' n’a pas pu se terminer en raison des erreurs suivantes :', 'e'); o.l('Échec du traitement de la stratégie de groupe. Windows n’a pas pu accéder au contrôleur de domaine.', 'e'); o.blank(); }; ko(tg === 'computer' ? 'd’ordinateur' : 'utilisateur'); o.l('Des erreurs se sont produites pendant le traitement de la stratégie. Consultez le journal des événements pour plus d’informations.', 'e'); r.ok = false; }
+  const gp = d._rt.gp && d._rt.gp.user; if (res.ok && tg !== 'computer' && gp && gp.pending && gp.pending.length) { o.blank(); o.l('Pour que certains paramètres de stratégie soient appliqués, l’utilisateur doit fermer sa session puis la rouvrir.'); U.av('gpupdate-logoff-notice', 'gpupdate : avis de fermeture de session pour les paramètres utilisateur nécessitant une ouverture de session — libellé non vérifié.'); }
   s.env.obs('ipconfig:' + d.id + ':gpupdate', !!res.ok);
 };
 C.gpresult = (s, a, o, r) => {
   const d = s.d, W = s.W; const fl = a.map(lc);
   if (!d.win.domain) { o.blank(); o.l('INFORMATION : cet ordinateur n’est pas joint à un domaine.'); return; }
-  const user = W_.sessionUser(d); const sc = fl.indexOf('/scope') >= 0 ? fl[fl.indexOf('/scope') + 1] : null;
-  if (!fl.includes('/r') && !fl.includes('/v') && !fl.includes('/h')) { o.l('Utilisation : GPRESULT [/S système [/U nom_utilisateur [/P [mot_de_passe]]]] [/SCOPE portée] [/USER nom_utilisateur_cible] [/R | /V | /Z | /X nom_fichier | /H nom_fichier] [/F] [/?]'); return; }
-  const gp = d._rt.gp || {}; const A = AD.byDomain(W, d.win.domain); const info = AD.rsop(W, d.id, user);
+  const rep = fl.find(x => /^\/[hxz]$/.test(x)); if (rep) { o.l(U.av('win-unsupported-option', 'Commande réelle non gérée par le simulateur sous cette forme : ') + 'gpresult ' + rep + ' (utilise gpresult /r)', 'w'); r.ok = false; return; }
+  const user = W_.sessionUser(d) || s.user || 'Administrateur'; const sc = fl.indexOf('/scope') >= 0 ? fl[fl.indexOf('/scope') + 1] : null;
+  if (!fl.includes('/r') && !fl.includes('/v')) { o.l('Utilisation : GPRESULT [/S système [/U nom_utilisateur [/P [mot_de_passe]]]] [/SCOPE portée] [/USER nom_utilisateur_cible] [/R | /V | /Z | /X nom_fichier | /H nom_fichier] [/F] [/?]'); return; }
+  const gp = d._rt.gp || {}; const A = AD.dcFor(W, d.id, d.win.domain); const info = AD.rsop(W, d.id, user);
   const dt = W.nowOf(d.id);
   o.blank(); o.l('Outil Résultat de stratégie du système d’exploitation Microsoft (R) Windows (R) v2.0'); o.l('© 2018 Microsoft Corporation. Tous droits réservés.'); o.blank(); o.l('Créé le ' + E.frDate(dt) + ' à ' + E.frTime(dt)); o.blank(); o.blank();
   o.l('Données RSOP pour ' + W_.whoami(W, d, user).replace(/^[^\\]+/, W_.netbios(W, d)) + ' sur ' + d.name.toUpperCase() + ' : Mode de journalisation'); o.l('-------------------------------------------------------------------'); o.blank();
@@ -359,11 +380,11 @@ C.gpresult = (s, a, o, r) => {
     o.l('    ' + (comp ? 'CN=' + d.name.toUpperCase() + ',' + ((cobj || {}).ou || '') : 'CN=' + ((uobj || {}).name || user) + ',' + ((uobj || {}).ou || '')));
     o.l('    Dernière application de la stratégie de groupe : ' + (gpu ? E.frDateTime(new Date(W.clock.base + gpu.at * 1000)) : 'Jamais')); o.l('    La stratégie de groupe a été appliquée à partir de : ' + (d._rt.session && d._rt.session.dc ? d._rt.session.dc : (A ? A.name : ''))); o.l('    Seuil de liaison lente de la stratégie de groupe : 500 kbits/s'); o.l('    Nom de domaine : ' + W_.netbios(W, d)); o.l('    Type de domaine : Windows 2008 ou version ultérieure'); o.blank();
     const list = (info && info[kind] && info[kind].gpos) || []; const applied = list.filter(x => x.applied), skipped = list.filter(x => !x.applied);
-    o.l('    Objets de stratégie de groupe appliqués'); o.l('    -----------------------------------'); if (!applied.length) o.l('        N/A'); applied.forEach(x => o.l('        ' + x.name)); o.blank();
+    o.l('    Objets de stratégie de groupe appliqués'); o.l('    -----------------------------------'); if (!applied.length) o.l('        N/A'); applied.slice().reverse().forEach(x => o.l('        ' + x.name));   /* la première de la liste est celle qui l'emporte */ o.blank();
     o.l('    Les objets de stratégie de groupe suivants n’ont pas été appliqués, car ils ont été filtrés'); o.l('    ----------------------------------------------------------------------------------------'); if (!skipped.length) o.l('        N/A');
     skipped.forEach(x => { o.l('        ' + x.name); o.l('            Filtrage :  ' + (/sécurité|lecture/.test(x.reason) ? 'Refusé (Sécurité)' : /désactiv/.test(x.reason) ? 'Désactivé (' + (/lien/.test(x.reason) ? 'Lien' : /configuration/.test(x.reason) ? 'Configuration' : 'GPO') + ')' : x.reason)); o.blank(); });
     o.blank();
-    const tok = comp ? AD.token(W, d.win.domain, d.name + '$', { computer: true }) : AD.token(W, d.win.domain, user);
+    const tok = comp ? AD.token(W, d.win.domain, d.name + '$', { computer: true, A: A && A.win.ad }) : AD.token(W, d.win.domain, user, { A: A && A.win.ad });
     o.l('    ' + (comp ? 'L’ordinateur' : 'L’utilisateur') + ' fait partie des groupes de sécurité suivants :'); o.blank();
     W_.tokenNames(W, d, tok).forEach(x => o.l('        ' + x)); o.blank();
   };
@@ -381,7 +402,7 @@ C.nltest = (s, a, o, r) => {
     const dc = dom && AD.locateDC(W, d.id, dom);
     if (!dc || !dc.ok) { o.l('Échec de l’obtention du nom de DC : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); o.l('La commande a échoué : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); r.ok = false; return; }
     const A = dc.dev.win.ad; o.l('           DC: \\\\' + W_.fqdn(dc.dev)); o.l('      Adresse: \\\\' + dc.ip); o.l('GUID du domaine: ' + [U.hash8(A.domain), U.hash8(A.domain + 'a').slice(0, 4), U.hash8(A.domain + 'b').slice(0, 4), U.hash8(A.domain + 'c').slice(0, 4), U.hash8(A.domain + 'd') + U.hash8(A.domain + 'e').slice(0, 4)].join('-')); o.l('Nom du domaine: ' + A.domain); o.l('  Nom de la forêt: ' + A.domain); o.l('Nom du site du contrôleur de domaine: Default-First-Site-Name'); o.l('Nom du site de l’ordinateur: Default-First-Site-Name');
-    o.l('Indicateurs: PDC GC DS LDAP KDC TIMESERV GTIMESERV WRITABLE DNS_DC DNS_DOMAIN DNS_FOREST CLOSE_SITE FULL_SECRET WS DS_8 DS_9 DS_10'); o.l('La commande s’est terminée correctement'); s.env.advance(1); return;
+    o.l('Indicateurs: ' + (AD.isPdc(dc.dev) ? 'PDC ' : '') + 'GC DS LDAP KDC TIMESERV ' + (AD.isPdc(dc.dev) ? 'GTIMESERV ' : '') + 'WRITABLE DNS_DC DNS_DOMAIN DNS_FOREST CLOSE_SITE FULL_SECRET WS DS_8 DS_9 DS_10'); o.l('La commande s’est terminée correctement'); s.env.advance(1); return;
   }
   if ((m = t.match(/\/(sc_query|sc_verify):(\S+)/i))) {
     const dom = m[2]; const w = d.win;
@@ -392,22 +413,26 @@ C.nltest = (s, a, o, r) => {
     o.l('Flags: 30 HAS_IP  HAS_TIMESERV'); o.l('Trusted DC Name \\\\' + W_.fqdn(dc.dev)); o.l('Trusted DC Connection Status Status = 0 0x0 NERR_Success'); o.l('Trust Verification Status = 0 0x0 NERR_Success'); o.l('La commande s’est terminée correctement'); return;
   }
   if (/\/dsregdns/i.test(t)) { if (!s.elevated) { o.l('Accès refusé.', 'e'); r.ok = false; return; } if (!d.win.ad) { o.l('Cette commande n’est disponible que sur un contrôleur de domaine.', 'e'); r.ok = false; return; } AD.registerDcRecords(W, d.id); s.env.touch('regdns'); r.mutated = true; o.l('Les enregistrements DNS du contrôleur de domaine ont été inscrits.'); o.l('La commande s’est terminée correctement'); U.av('nltest-dsregdns', 'nltest /dsregdns : libellé de confirmation non vérifié.'); return; }
-  if (/\/dclist:(\S+)/i.test(t)) { m = t.match(/\/dclist:(\S+)/i); const dev = AD.byDomain(W, m[1]); if (!dev) { o.l('Impossible d’obtenir la liste des contrôleurs de domaine : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); r.ok = false; return; } o.l('Obtient la liste des contrôleurs de domaine dans le domaine \'' + m[1] + '\':'); o.l('    ' + W_.fqdn(dev) + ' [PDC]  [DS] Site: Default-First-Site-Name'); o.l('La commande s’est terminée correctement'); return; }
+  if (/\/dclist:(\S+)/i.test(t)) { m = t.match(/\/dclist:(\S+)/i); const dev = AD.byDomain(W, m[1]); if (!dev) { o.l('Impossible d’obtenir la liste des contrôleurs de domaine : État = 1355 0x54b ERROR_NO_SUCH_DOMAIN', 'e'); r.ok = false; return; } o.l('Obtient la liste des contrôleurs de domaine dans le domaine \'' + m[1] + '\':'); AD.dcs(W, m[1]).forEach(x => o.l('    ' + W_.fqdn(x) + (AD.isPdc(x) ? ' [PDC] ' : '       ') + ' [DS] Site: Default-First-Site-Name')); o.l('La commande s’est terminée correctement'); return; }
   o.l('Utilisation : nltest [/OPTIONS]', 'e'); r.ok = false;
 };
 /* Resynchronisation de l'horloge (w32tm /resync, bouton « Synchroniser maintenant ») : applique la source de temps du poste */
+/* contrôleur secondaire : sa source de temps est l'émulateur PDC du domaine, pas Internet */
+const timePdc = (W, d) => (d.win.ad && !AD.isPdc(d) ? AD.dcs(W, d.win.ad.domain).find(AD.isPdc) || null : null);
 W_.timeResync = function (W, d) {
+  const pdc = timePdc(W, d);
+  if (pdc) { const n = N.resolve(W, d.id, W_.fqdn(pdc), { noCache: true }); const c = n.ok ? N.connect(W, d.id, n.ip, 'tcp', 389) : null; if (!c || c.dstDev !== pdc.id || c.state !== 'open' || !WIN.svcRunning(pdc, 'W32Time')) return { ok: false }; d.clockSkewMin = pdc.clockSkewMin || 0; return { ok: true }; }
   if (d.win.ad) { const net = N.ping(W, d.id, '8.8.8.8'); if (!net.ok) return { ok: false }; d.clockSkewMin = 0; return { ok: true }; }
   if (d.win.domain) { const dc = AD.locateDC(W, d.id, d.win.domain); if (!dc.ok) return { ok: false }; d.clockSkewMin = dc.dev.clockSkewMin || 0; return { ok: true }; }
   d.clockSkewMin = 0; return { ok: true };
 };
 C.w32tm = (s, a, o, r) => {
   const d = s.d, W = s.W; const t = a.join(' ').toLowerCase();
-  const src = () => { if (d.win.ad) return 'Local CMOS Clock'; if (!d.win.domain) return 'time.windows.com,0x9'; const dc = AD.locateDC(W, d.id, d.win.domain); return dc.ok ? W_.fqdn(dc.dev) : 'Local CMOS Clock'; };
+  const src = () => { const pdc = timePdc(W, d); if (pdc) return W_.fqdn(pdc); if (d.win.ad) return 'Local CMOS Clock'; if (!d.win.domain) return 'time.windows.com,0x9'; const dc = AD.locateDC(W, d.id, d.win.domain); return dc.ok ? W_.fqdn(dc.dev) : 'Local CMOS Clock'; };
   if (/\/query/.test(t) && /\/status/.test(t)) {
     if (!WIN.svcRunning(d, 'W32Time')) { o.l('Le service de temps Windows n’est pas démarré.', 'e'); o.l('Erreur : 0x80070426 (Le service n’a pas été démarré.)', 'e'); r.ok = false; return; }
-    const sy = d.win.ad ? 'Local CMOS Clock' : src(); const last = new Date(W.clock.base - 600000);
-    o.l('Indicateur de saut : 0(aucun avertissement)'); o.l('Strate : ' + (d.win.ad ? 1 : 3) + ' (' + (d.win.ad ? 'référence primaire - synchronisée par radio' : 'référence secondaire - synchronisée par (S)NTP') + ')'); o.l('Précision : -23 (119.209ns par graduation)'); o.l('Délai de la racine : 0.0156250s'); o.l('Dispersion de la racine : 7.8250000s');
+    const first = d.win.ad && !timePdc(W, d); const sy = src(); const last = new Date(W.clock.base - 600000);
+    o.l('Indicateur de saut : 0(aucun avertissement)'); o.l('Strate : ' + (first ? 1 : 3) + ' (' + (first ? 'référence primaire - synchronisée par radio' : 'référence secondaire - synchronisée par (S)NTP') + ')'); o.l('Précision : -23 (119.209ns par graduation)'); o.l('Délai de la racine : 0.0156250s'); o.l('Dispersion de la racine : 7.8250000s');
     o.l('ID de référence : 0x4C4F434C (adresse IP source :  LOCL)'); o.l('Heure de la dernière synchronisation réussie : ' + E.frDateTime(last)); o.l('Source : ' + sy); o.l('Intervalle d’interrogation : 10 (1024s)'); return;
   }
   if (/\/query/.test(t) && /\/source/.test(t)) { o.l(src()); return; }
@@ -421,7 +446,9 @@ C.w32tm = (s, a, o, r) => {
   if (/\/stripchart/.test(t)) {
     const m = t.match(/\/computer:(\S+)/); if (!m) { o.l('Paramètre /computer manquant.', 'e'); return; }
     const rs = U.isIP(m[1]) ? { ok: true, ip: m[1] } : N.resolve(W, d.id, m[1]); if (!rs.ok) { o.l('Le nom d’hôte est introuvable : ' + m[1], 'e'); r.ok = false; return; }
-    const c = N.connect(W, d.id, rs.ip, 'udp', 123); o.l('Suivi de ' + m[1] + ' [' + rs.ip + '].'); o.l('Heure actuelle : ' + E.frDateTime(W.nowOf(d.id)).replace(' ', ' '));
+    /* contrôleur de domaine : sa règle NTP fait partie du groupe de règles Active Directory, représenté dans le monde par la règle du port 389 */
+    let c = N.connect(W, d.id, rs.ip, 'udp', 123); if (c.state !== 'open') { const c2 = N.connect(W, d.id, rs.ip, 'tcp', 389); const x = c2.state === 'open' && W.d(c2.dstDev); if (x && x.win && x.win.ad && x.win.svc.W32Time && x.win.svc.W32Time.state === 'running') c = c2; }
+    o.l('Suivi de ' + m[1] + ' [' + rs.ip + '].'); o.l('Heure actuelle : ' + E.frDateTime(W.nowOf(d.id)).replace(' ', ' '));
     const tgt = c.state === 'open' ? W.d(c.dstDev) : null; const n = +(t.match(/\/samples:(\d+)/) || [0, 3])[1];
     for (let i = 0; i < n; i++) { o.l(E.frTime(W.nowOf(d.id)) + ' ' + (tgt ? 'd:+00.0003 o:' + (((tgt.clockSkewMin || 0) - (d.clockSkewMin || 0)) * 60 >= 0 ? '+' : '') + (((tgt.clockSkewMin || 0) - (d.clockSkewMin || 0)) * 60).toFixed(7) + 's' : 'erreur: 0x80072746'), 'o', 1000); }
     return;
@@ -502,35 +529,76 @@ C.netsh = (s, a, o, r) => {
   if (/^winsock\s+reset/.test(lt)) { o.blank(); o.l('Réinitialisation réussie du catalogue Winsock.'); o.l('Vous devez redémarrer l’ordinateur pour terminer cette opération.'); return; }
   if (/^(int|interface)\s+ip\s+reset/.test(lt)) { o.l('Réinitialisation de Interface, OK!'); o.l('Redémarrez l’ordinateur pour terminer cette action.'); return; }
   if (/^winhttp\s+show\s+proxy/.test(lt)) { o.blank(); o.l('Paramètres de proxy WinHTTP en cours :'); o.blank(); o.l('    Accès direct (pas de serveur proxy).'); return; }
+  if (/^http\s/.test(lt)) { o.l(U.av('win-unsupported-cmd', 'Commande réelle non gérée par le simulateur : netsh ' + t + '. Utilise le bouton « Aide-mémoire » de la fenêtre pour la liste des commandes disponibles.'), 'w'); r.ok = false; return; }
   o.l('La commande suivante est introuvable : ' + t + '.', 'e'); r.ok = false;
 };
 
 /* ------------------------------------------------------------------ icacls (NTFS) */
-const ACE_CODE = { FullControl: '(F)', Modify: '(M)', ReadAndExecute: '(RX)', Read: '(R)', Write: '(W)' };
+const ACE_CODE = { FullControl: 'F', Modify: 'M', ReadAndExecute: 'RX', Read: 'R', Write: 'W' };
 const ACE_FROM = { F: 'FullControl', M: 'Modify', RX: 'ReadAndExecute', R: 'Read', W: 'Write' };
+/* noms intégrés d'un Windows français (et leurs SID) → nom du modèle. « Administrators » ou « Everyone » n'existent pas sur un Windows français : icacls les refuse. */
+const NT_WHO = [['NT AUTHORITY\\Système', /^((autorite nt|nt authority)\\)?(syst[eè]me|system)$|^\*s-1-5-18$/i], ['BUILTIN\\Administrateurs', /^(builtin\\)?administrateurs$|^\*s-1-5-32-544$/i], ['BUILTIN\\Utilisateurs', /^(builtin\\)?utilisateurs$|^\*s-1-5-32-545$/i],
+  ['BUILTIN\\Opérateurs de sauvegarde', /^(builtin\\)?opérateurs de sauvegarde$|^\*s-1-5-32-551$/i], ['BUILTIN\\IIS_IUSRS', /^(builtin\\)?iis_iusrs$|^\*s-1-5-32-568$/i], ['NT AUTHORITY\\IUSR', /^((autorite nt|nt authority)\\)?iusr$|^\*s-1-5-17$/i],
+  ['Utilisateurs authentifiés', /^((autorite nt|nt authority)\\)?utilisateurs authentifiés$|^\*s-1-5-11$/i], ['Tout le monde', /^tout le monde$|^\*s-1-1-0$/i]];
+const NT_FR = w => (w === 'Utilisateurs authentifiés' ? 'AUTORITE NT\\' + w : w.replace(/^NT AUTHORITY\\/, 'AUTORITE NT\\'));      // affichage d'un Windows français
+W_.ntfsWho = function (W, d, raw) {
+  const s = String(raw || '').trim(); const w = NT_WHO.find(x => x[1].test(s)); if (w) return w[0];
+  const m = /^([^\\]+)\\(.+)$/.exec(s) || (/^([^@]+)@(.+)$/.test(s) ? [s, s.replace(/^.*@/, ''), s.replace(/@.*$/, '')] : null); const n = m ? m[2] : s; const dn = m ? lc(m[1]) : null;
+  if (!m || dn === lc(d.name) || dn === '.') { const u = (d.win.localUsers || []).find(x => lc(x.name) === lc(n)); if (u) return d.name + '\\' + u.name; if (m) return null; }
+  const dev = AD.domains(W).find(x => { const A = x.win.ad; return m ? dn === lc(A.netbios) || dn === lc(A.domain) : lc(A.domain) === lc(d.win.domain || ''); }); const A = dev && dev.win.ad; if (!A) return null;
+  const x = SIM.gmsa.principalOf(A, n), gr = A.groups.find(y => lc(y.name) === lc(n)), u = AD.userOf(A, n); return x || gr || u ? A.netbios + '\\' + (x ? x.name : gr ? gr.name : u.sam) : null;
+};
 C.icacls = (s, a, o, r) => {
-  const d = s.d, W = s.W; if (!d.win.ntfs) { o.l('Le chemin d’accès spécifié est introuvable.', 'e'); r.ok = false; return; }
-  const path = W_.normPath(s.cwd, a[0] || '.'); const nt = d.win.ntfs; const key = AD.ntfsFolder(d, path);
-  if (!key || lc(key) !== lc(path)) { if (!key) { o.l(path + ': Le chemin d’accès spécifié est introuvable.', 'e'); o.blank(); o.l('1 fichiers n’ont pas pu être traités ; échec du traitement de 1 fichiers'); r.ok = false; return; } }
-  const fd = nt[key]; const rest = a.slice(1);
+  const d = s.d, W = s.W; const NOPATH = 'Le chemin d’accès spécifié est introuvable.';
+  const total = (n, bad) => o.l(n + ' fichiers correctement traités ; échec du traitement de ' + bad + ' fichiers'); const fail = msg => { o.l(msg, 'e'); total(0, 1); r.ok = false; };
+  const invalid = x => { o.l('Paramètre non valide « ' + x + ' »', 'e'); r.ok = false; }; const later = x => { o.l(U.av('ch14-limits', 'Non géré par le simulateur : ') + x, 'w'); r.ok = false; };
+  const path = W_.normPath(s.cwd, a[0] || '.').replace(/(.)\\$/, (m, c) => (c === ':' ? m : c)); const nt = d.win.ntfs || {}; const strip = k => lc(k.replace(/\\$/, ''));
+  const up = path.slice(0, path.lastIndexOf('\\')); const parentNode = W_.dirNode(W, d, up); const isDir = !!W_.dirNode(W, d, path); const isFile = !isDir && parentNode && [...parentNode.files.keys()].some(f => lc(up + '\\' + f) === lc(path));
+  const near = AD.ntfsFolder(d, path); if (!near && !isDir && !isFile) return fail(path + ' : ' + NOPATH); if (!isDir && !isFile) return fail(path + ' : ' + NOPATH);
+  if (!near) return later('les droits de ' + path + ' (aucune ACL modélisée à cet endroit).');
+  const own = () => Object.keys(nt).find(k => strip(k) === strip(path)); const above = k => Object.keys(nt).filter(x => strip(k).indexOf(strip(x) + '\\') === 0).sort((x, y) => y.length - x.length)[0] || null;
+  /* entrées héritées : on remonte tant que le dossier parent hérite lui-même */
+  const inherited = () => { const k = own(); if (k && !nt[k].inherit) return []; const out = []; let cur = above(path); while (cur) { (nt[cur].acl || []).forEach(x => { if ((x.applies || 'this+sub').indexOf('sub') >= 0) out.push(Object.assign({}, x, { inh: true })); }); cur = nt[cur].inherit ? above(cur) : null; } return out; };
+  const rest = a.slice(1);
   if (!rest.length) {
-    const tok = W_.token(W, d); if (s.elevated) tok.add('builtin\\administrateurs');
-    const lines = []; if (fd.inherit) { /* ACE héritées marquées (I) */ }
-    const own = (fd.acl || []).map(x => ({ who: x.who, rights: x.rights, type: x.type, applies: x.applies, inh: false }));
-    let parent = null; if (fd.inherit) { const pk = Object.keys(nt).filter(k => lc(path).indexOf(lc(k) + '\\') === 0).sort((x, y) => y.length - x.length)[0]; parent = pk ? nt[pk] : null; }
-    const inh = parent ? (parent.acl || []).filter(x => (x.applies || 'this+sub').indexOf('sub') >= 0).map(x => ({ who: x.who, rights: x.rights, type: x.type, applies: x.applies, inh: true })) : [];
-    own.concat(inh).forEach(x => { const flags = (x.inh ? '(I)' : '') + ((x.applies || 'this+sub').indexOf('sub') >= 0 ? '(OI)(CI)' : '') + (x.type === 'deny' ? '(DENY)' : '') + (ACE_CODE[x.rights] || '(' + x.rights + ')'); lines.push(x.who + ':' + flags); });
-    lines.forEach((ln, i) => o.l(i === 0 ? path + ' ' + ln : ' '.repeat(path.length + 1) + ln)); o.blank(); o.l('1 fichiers ont été correctement traités ; échec du traitement de 0 fichiers'); return;
+    const k = own(); const rows = []; ((k && nt[k].acl) || []).concat(inherited()).forEach(x => { const flags = (x.inh ? '(I)' : '') + (isDir && (x.applies || 'this+sub').indexOf('sub') >= 0 ? '(OI)(CI)' : '') + ((x.applies || '') === 'sub-only' ? '(IO)' : '') + (x.type === 'deny' ? '(DENY)' : ''); const same = rows.find(y => y.who === x.who && y.flags === flags); const c = ACE_CODE[x.rights] || x.rights; if (same) { if (same.codes.indexOf(c) < 0) same.codes.push(c); } else rows.push({ who: x.who, flags, codes: [c] }); });
+    rows.map(x => NT_FR(x.who) + ':' + x.flags + '(' + x.codes.join(',') + ')').forEach((ln, i) => o.l(i === 0 ? path + ' ' + ln : ' '.repeat(path.length + 1) + ln)); if (!rows.length) o.l(path); o.blank(); total(1, 0); return;
   }
-  if (!s.elevated) { o.l(path + ': Accès refusé.', 'e'); o.blank(); o.l('1 fichiers n’ont pas pu être traités ; échec du traitement de 1 fichiers'); r.ok = false; return; }
+  /* on analyse tout avant d'écrire : une erreur de syntaxe ou de nom ne laisse rien à moitié fait */
+  const ops = []; let quiet = false;
   for (let i = 0; i < rest.length; i++) {
-    const f = lc(rest[i]);
-    if (f === '/grant' || f === '/deny' || f === '/grant:r') { const m = rest[++i].match(/^(.+):(.+)$/); if (!m) { o.l('Paramètre non valide.', 'e'); r.ok = false; return; } const rt = m[2].replace(/\((OI|CI|IO)\)/g, ''); const code = rt.replace(/[()]/g, ''); const rights = ACE_FROM[code.toUpperCase()]; if (!rights) { o.l('Droit non pris en charge dans cette simulation : ' + rt, 'e'); r.ok = false; return; } fd.acl = (fd.acl || []).filter(x => !(lc(x.who) === lc(m[1]) && f === '/grant:r')); fd.acl.push({ who: m[1], type: f === '/deny' ? 'deny' : 'allow', rights, applies: /\(OI\)|\(CI\)/.test(m[2]) ? 'this+sub' : 'this-only' }); }
-    else if (f === '/remove' || f === '/remove:g' || f === '/remove:d') { const who = rest[++i]; fd.acl = (fd.acl || []).filter(x => lc(x.who) !== lc(who)); }
-    else if (f === '/inheritance:e') fd.inherit = true; else if (f === '/inheritance:d') fd.inherit = false; else if (f === '/inheritance:r') fd.inherit = false;
-    else if (f === '/t' || f === '/c' || f === '/q') { /* options ignorées */ }
+    const f = lc(rest[i]); const args = () => { const v = []; while (i + 1 < rest.length && rest[i + 1][0] !== '/') v.push(rest[++i]); return v; };
+    if (f === '/grant' || f === '/grant:r' || f === '/deny') {
+      const v = args(); if (!v.length) return invalid(rest[i]);
+      for (const x of v) {
+        const m = x.match(/^(.+?):((?:\([A-Za-z,]+\))*)([A-Za-z]*)$/); if (!m) return invalid(x); const parts = (m[2].match(/\(([^)]+)\)/g) || []).map(y => y.slice(1, -1).toUpperCase()); const fl = parts.filter(y => /^(OI|CI|IO|NP)$/.test(y)); const perm = parts.filter(y => !/^(OI|CI|IO|NP)$/.test(y)).concat(m[3] ? [m[3].toUpperCase()] : []);
+        const codes = perm.join(',').split(',').filter(Boolean); if (!codes.length) return invalid(x); if (fl.indexOf('NP') >= 0 || (fl.indexOf('OI') >= 0) !== (fl.indexOf('CI') >= 0)) return later('un héritage partiel (' + fl.map(y => '(' + y + ')').join('') + ') : utilise (OI)(CI).');
+        const bad = codes.find(c => !ACE_FROM[c]); if (bad) return later('le droit « ' + bad + ' » (droits compris : F, M, RX, R, W).');
+        const who = W_.ntfsWho(W, d, m[1]); if (!who) return fail(m[1] + ' : Le mappage entre les noms de compte et les ID de sécurité n’a pas été effectué.');
+        codes.forEach((c, n) => ops.push({ op: f === '/deny' ? 'deny' : 'grant', replace: f === '/grant:r' && n === 0, who, rights: ACE_FROM[c], applies: isDir ? (fl.indexOf('IO') >= 0 ? 'sub-only' : fl.length ? 'this+sub' : 'this-only') : 'this+sub' }));
+      }
+    } else if (f === '/remove' || f === '/remove:g' || f === '/remove:d') { const v = args(); if (!v.length) return invalid(rest[i]); for (const x of v) { const who = W_.ntfsWho(W, d, x); if (!who) return fail(x + ' : Le mappage entre les noms de compte et les ID de sécurité n’a pas été effectué.'); ops.push({ op: 'remove', who, type: f === '/remove:g' ? 'allow' : f === '/remove:d' ? 'deny' : null }); } }
+    else if (/^\/inheritance:[edr]$/.test(f)) ops.push({ op: 'inh', v: f.slice(-1) }); else if (f === '/reset') ops.push({ op: 'reset' });
+    else if (f === '/q') quiet = true; else if (f === '/c' || f === '/l') { /* sans effet sur un seul dossier */ } else if (f === '/t') ops.push({ op: 'tree' });
+    else if (/^\/(setowner|save|restore|verify|findsid|substitute|setintegritylevel)/.test(f)) return later('icacls ' + rest[i] + '.'); else return invalid(rest[i]);
   }
-  s.env.touch('ntfs'); r.mutated = true; o.l('1 fichiers ont été correctement traités ; échec du traitement de 0 fichiers');
+  if (!s.elevated && !(W_.localRights(W, d, path) & 4)) return fail(path + ' : Accès refusé.');
+  /* /t : les dossiers de dessous qui ont leur propre ACL reçoivent la même modification ; les autres héritent */
+  const targets = [path].concat(ops.some(x => x.op === 'tree') ? Object.keys(nt).filter(k => strip(k).indexOf(strip(path) + '\\') === 0) : []);
+  for (const tg of targets) {
+    let k = Object.keys(nt).find(x => strip(x) === strip(tg)); const inh0 = tg === path ? inherited() : []; if (!k) { d.win.ntfs = nt; k = path; nt[k] = { inherit: true, owner: nt[near].owner, acl: [] }; } const fd = nt[k]; fd.acl = fd.acl || [];
+    for (const x of ops) {
+      if (x.op === 'inh') { if (x.v === 'd' && fd.inherit) fd.acl = fd.acl.concat(inh0.map(y => ({ who: y.who, type: y.type, rights: y.rights, applies: y.applies }))); fd.inherit = x.v === 'e'; }
+      else if (x.op === 'reset') { fd.acl = []; fd.inherit = true; }
+      else if (x.op === 'remove') fd.acl = fd.acl.filter(y => lc(y.who) !== lc(x.who) || (x.type && (y.type || 'allow') !== x.type));
+      else if (x.op !== 'tree') {
+        const type = x.op === 'deny' ? 'deny' : 'allow'; if (x.replace) fd.acl = fd.acl.filter(y => lc(y.who) !== lc(x.who) || y.type === 'deny'); const same = fd.acl.filter(y => lc(y.who) === lc(x.who) && (y.type || 'allow') === type && (y.applies || 'this+sub') === x.applies); const b = AD.rightBits(x.rights);
+        if (same.some(y => y.rights === x.rights || y.rights === 'FullControl')) continue; if (x.rights === 'FullControl' || (x.rights === 'Modify' && same.every(y => (AD.rightBits(y.rights) & ~b) === 0))) fd.acl = fd.acl.filter(y => same.indexOf(y) < 0); fd.acl.push({ who: x.who, type, rights: x.rights, applies: x.applies });
+      }
+    }
+    if (!quiet) o.l('fichier traité : ' + tg);
+  }
+  s.env.touch('ntfs'); r.mutated = true; total(targets.length, 0);
 };
 C.klist = (s, a, o, r) => { const d = s.d; const sess = d._rt.session; o.blank(); o.l('Id de connexion actuel : 0:0x' + U.hash8(d.id).slice(0, 5)); o.blank(); o.l('Tickets mis en cache : (' + (sess && d.win.domain ? 2 : 0) + ')'); };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

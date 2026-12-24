@@ -28,7 +28,7 @@ UI.h = function h(sel, attrs) {
       else el.setAttribute(k, v === true ? '' : v);
     }
   }
-  const add = c => { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c))); };
+  const add = c => { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c).replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'))); };   /* guillemets français : espace insécable, jamais un « seul en fin de ligne */
   for (; i < arguments.length; i++) add(arguments[i]);
   return el;
 };
@@ -112,6 +112,9 @@ UI.icons = {
   strip: P(`<rect x="2" y="11" width="28" height="10" rx="3" fill="${C.white}" stroke="${C.mid}"/>${[0, 1, 2, 3].map(i => `<rect x="${6 + i * 6}" y="14" width="4" height="4" rx="1" fill="${C.dark}"/>`).join('')}<circle cx="27" cy="16" r="1.5" fill="${C.red}"/>`),
   start: P(`<rect x="3" y="3" width="12" height="12" fill="${C.blue}"/><rect x="17" y="3" width="12" height="12" fill="${C.blue}"/><rect x="3" y="17" width="12" height="12" fill="${C.blue}"/><rect x="17" y="17" width="12" height="12" fill="${C.blue}"/>`),
   arrow: P(`<path d="M6 16h18M17 8l8 8-8 8" fill="none" stroke="${C.light}" stroke-width="3"/>`),
+  disk: P(`<path d="M4 17l4-8h16l4 8v7H4z" fill="${C.light}" stroke="${C.mid}"/><path d="M4 17h24" stroke="${C.mid}"/><rect x="7" y="19.5" width="12" height="2" fill="${C.mid}"/><circle cx="24" cy="20.5" r="1.4" fill="${C.green}"/>`),
+  netdisk: P(`<path d="M4 12l4-8h16l4 8v6H4z" fill="${C.light}" stroke="${C.mid}"/><path d="M4 12h24" stroke="${C.mid}"/><rect x="7" y="14" width="12" height="2" fill="${C.mid}"/><path d="M16 18v7M4 27h24" stroke="${C.teal}" stroke-width="2.4"/><circle cx="16" cy="27" r="3" fill="${C.teal}"/>`),
+  netdiskoff: P(`<path d="M4 12l4-8h16l4 8v6H4z" fill="${C.light}" stroke="${C.mid}"/><path d="M4 12h24" stroke="${C.mid}"/><rect x="7" y="14" width="12" height="2" fill="${C.mid}"/><path d="M16 18v7M4 27h24" stroke="${C.gray}" stroke-width="2.4"/><path d="M2.5 18.5l10 10M12.5 18.5l-10 10" stroke="#d92d20" stroke-width="4"/>`),
   trash: P(`<path d="M8 8h16l-1.5 20h-13z" fill="${C.gray}" stroke="${C.dark}"/><rect x="6" y="5" width="20" height="3" fill="${C.mid}"/><rect x="13" y="2" width="6" height="3" fill="${C.mid}"/>`),
   search: P(`<circle cx="13" cy="13" r="8" fill="none" stroke="${C.light}" stroke-width="3"/><path d="M19 19l9 9" stroke="${C.light}" stroke-width="3.4"/>`),
   home: P(`<path d="M3 16L16 4l13 12h-4v11H7V16z" fill="${C.light}" stroke="${C.mid}"/><rect x="13" y="19" width="6" height="8" fill="${C.mid}"/>`)
@@ -131,9 +134,21 @@ UI.toast = function (msg, kind, ms) {
 };
 /* Boîte modale du cadre de jeu (hors fenêtres simulées) */
 UI.modal = function (title, body, buttons) {
-  const ov = h('div.overlay'); const close = () => ov.remove();
+  const ov = h('div.overlay'); const back = document.activeElement;
+  /* à la fermeture, le clavier revient là où il était (sauf si la suite a déjà pris le focus) */
+  const close = () => { const inside = ov.contains(document.activeElement) || document.activeElement === document.body; ov.remove(); if (inside && back && back.isConnected && back !== document.body && back.focus) back.focus({ preventScroll: true }); };
   const bar = h('div.actions', (buttons || [{ label: 'OK', primary: true }]).map(b => h('button.btn' + (b.primary ? '.primary' : '') + (b.danger ? '.danger' : ''), { on: { click: () => { close(); if (b.fn) b.fn(); } } }, b.label)));
-  const m = h('div.modal', h('h2', title), body, bar); ov.appendChild(m); document.body.appendChild(ov); return { close, el: m };
+  const m = h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: -1 }, h('h2', title), body, bar); ov.appendChild(m); document.body.appendChild(ov);
+  /* Échap : le bouton unique, sinon un bouton qui ne fait que fermer. Tab reste dans la fenêtre. */
+  const list = buttons || [{ label: 'OK' }]; const esc = list.length === 1 ? 0 : list.findIndex(b => !b.fn);
+  ov.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.defaultPrevented && esc >= 0) { e.preventDefault(); e.stopPropagation(); bar.children[esc].click(); return; }
+    if (e.key !== 'Tab') return;
+    const f = Array.from(m.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex="0"]')).filter(x => !x.disabled && x.offsetParent !== null); if (!f.length) return;
+    const a = document.activeElement; if (e.shiftKey && (a === f[0] || a === m)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  if (!m.contains(document.activeElement)) m.focus({ preventScroll: true });
+  return { close, el: m };
 };
 /* Rendu texte avec retours à la ligne en paragraphes */
 UI.paras = txt => h('div', String(txt).split(/\n\n+/).map(p => h('p', { style: { margin: '0 0 8px' } }, p)));

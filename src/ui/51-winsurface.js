@@ -7,6 +7,7 @@
 (function (g) {
 'use strict';
 const SIM = g.SIM, U = SIM.U, UI = SIM.ui, E = SIM.emu, N = SIM.net, AD = SIM.ad, h = UI.h, W_ = E.win;
+SIM.AVREG['win-utilman-titre'] = 'Titre exact de l’invite ouverte par le bouton d’ergonomie détourné (C:\\Windows\\system32\\utilman.exe) et ordre de son menu normal : à vérifier par capture.';
 SIM.AVREG['win-logon-ui'] = 'Écran de connexion Windows (verrouillage, tuile « Autre utilisateur », libellé « Se connecter à : DOMAINE », message de changement de mot de passe, « Bienvenue ») : libellés reconstitués ; à vérifier par capture.';
 SIM.AVREG['win-nosignal'] = 'Écran « aucun signal » : le texte exact varie selon le moniteur (marque inconnue) ; le simulateur affiche un message générique en français avec le nom de l’entrée active.';
 const lc = s => String(s).toLowerCase();
@@ -29,16 +30,14 @@ UI.winLogon = function (W, d, raw, pwd, opts) {
   if (!p.sam) return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
   if (p.kind === 'unknown') return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
   if (p.kind === 'local') {
-    const u = (d.win.localUsers || []).find(x => lc(x.name) === lc(p.sam));
-    if (!u || (u.pwd !== undefined && u.pwd !== pwd) || u.enabled === false) return { ok: false, code: 'badpwd', msg: AD.MSG.badpwd };
-    return { ok: true, code: 'local', user: u.name, local: true };
+    return SIM.laps.localLogon(d, p.sam, pwd);                                    // compte géré par LAPS : « désactivé » est distingué du mauvais mot de passe
   }
   return AD.logon(W, d.id, p.sam, pwd, opts);
 };
 /* le mot de passe respecte-t-il la stratégie du domaine ? (même contrôle que net user) */
 function pwdPolicyOk(W, d, np) {
   if (!d.win.domain) return true;
-  const dc = AD.byDomain(W, d.win.domain); if (!dc) return true;
+  const dc = AD.dcFor(W, d.id, d.win.domain); if (!dc) return true;
   const pol = AD.passwordPolicy(W, dc.win.ad); const cx = /[A-Z]/.test(np) && /[a-z]/.test(np) && /\d|[^A-Za-z0-9]/.test(np);
   return !(np.length < pol.minPwdLen || (pol.complexity && !cx));
 }
@@ -58,7 +57,8 @@ function WinSurface(run, devId) {
 }
 UI.WinSurface = WinSurface;
 const P = WinSurface.prototype;
-P.focus = function () { if (this.desk) this.desk.el.focus && this.desk.el.focus(); };
+/* retour sur l'onglet : la fenêtre au premier plan reprend le clavier (la console montre un curseur, on doit pouvoir y taper) */
+P.focus = function () { const wm = this.mode === 'desk' && this.desk && this.desk.wm; if (!wm) return; const w = wm.active; if (w && !w.closed && w.state !== 'min' && w.onFocus) { if (!(w.children && w.children.length)) w.onFocus(); } else if (this.desk.el.focus) this.desk.el.focus(); };
 P.destroy = function () { this.dropKey(); this.killDesk(); if (this.bootTimer) clearTimeout(this.bootTimer); };
 P.killDesk = function () { if (this.desk) { this.desk.destroy(); this.desk = null; } };
 
@@ -113,6 +113,18 @@ P.showLock = function () {
   const self = this; this.mode = 'lock'; if (this.desk) this.desk.el.classList.add('hidden');
   this.drawLogon(W_.sessionUser(this.d), 'lock', true);
 };
+/* bouton « Options d'ergonomie » : winlogon lance utilman.exe sous le compte Système, avant toute ouverture de session. Remplacé par cmd.exe, il ouvre une invite Système (chapitre 17). */
+P.easeOfAccess = function (root, btn) {
+  const self = this, d = this.d, prog = (d.sysfiles || {})['utilman.exe'] || 'utilman.exe'; const old = root.querySelector('.easewin'); if (old) { old.remove(); return; }
+  if (prog !== 'cmd.exe') {
+    this.run.act(this.devId, 'Écran de connexion : menu des options d’ergonomie', { kind: 'ui', mutates: false }); this.run.observe('utilman:' + this.devId, true);
+    const r = btn.getBoundingClientRect(); UI.w.contextMenu(r.left - 120, r.top - 190, ['Narrateur', 'Loupe', 'Clavier visuel', 'Contraste élevé', 'Touches rémanentes', 'Touches filtres'].map(label => ({ label, fn: () => UI.toast(label + ' : non simulé.', 'info', 1800) }))); return;
+  }
+  this.run.act(this.devId, 'Écran de connexion : le bouton d’ergonomie ouvre une invite de commandes', { kind: 'ui', mutates: false });
+  const box = h('div.easewin', { on: { click: e => e.stopPropagation() } }); let term; const close = () => { if (term) term.destroy(); box.remove(); };
+  term = new UI.Terminal({ theme: 'cmd', session: SIM.emu.openWinShell(this.env, this.devId, { mode: 'cmd', elevated: true, user: 'Système', system: true, cwd: 'C:\\Windows\\System32' }), onExit: close, cols: 90, lineH: 17 });
+  box.append(h('div.easettl', h('span', 'C:\\Windows\\system32\\utilman.exe'), h('button', { type: 'button', title: 'Fermer', 'aria-label': 'Fermer', on: { click: close } }, '✕')), term.el); root.append(box); setTimeout(() => term.focus(), 30);
+};
 P.drawLogon = function (userPreset, step, locking) {
   const self = this, d = this.d; this.dropKey(); const old = this.layer.querySelector('.logon'); if (old) old.remove();
   const root = h('div.logon'); this.layer.append(root);
@@ -125,6 +137,7 @@ P.drawLogon = function (userPreset, step, locking) {
     root.addEventListener('click', go); this._kd = () => go(); setTimeout(() => { if (self._kd) document.addEventListener('keydown', self._kd, true); }, 50);
     return;
   }
+  if (d.kind !== 'winsrv') { corner.insertBefore(h('button.ease', { type: 'button', title: 'Options d’ergonomie', 'aria-label': 'Options d’ergonomie', on: { click: e => { e.stopPropagation(); self.easeOfAccess(root, e.currentTarget); } } }, '♿︎'), corner.lastChild); }
   const last = userPreset || d._rt.logonUser || d.user || ((d.win.cachedLogons || [])[0]) || null;
   let other = !last;
   const card = h('div.card'); root.append(card);
@@ -179,7 +192,7 @@ P.changePwd = function (root, card, name, r) {
   const go = () => {
     if (a.value !== b.value) { err.textContent = 'Les mots de passe ne correspondent pas.'; err.classList.remove('hidden'); return; }
     if (!pwdPolicyOk(self.W, d, a.value)) { err.textContent = 'Impossible de mettre à jour votre mot de passe. La valeur fournie pour le nouveau mot de passe ne respecte pas la longueur, la complexité ou l’historique requis par le domaine.'; err.classList.remove('hidden'); return; }
-    AD.setPassword(self.W, d.win.domain, sam, a.value, false); self.env.touch('pwdchange');
+    AD.setPassword(self.W, d.win.domain, sam, a.value, false, AD.dcFor(self.W, d.id, d.win.domain)); self.env.touch('pwdchange');
     self.run.act(self.devId, 'Changement du mot de passe de ' + sam + ' à l’ouverture de session', { kind: 'ui', mutates: true });
     const r2 = UI.winLogon(self.W, d, name, a.value); if (!r2.ok) { err.textContent = r2.msg; err.classList.remove('hidden'); return; }
     self.welcome(root, card, name, r2);
@@ -192,7 +205,7 @@ P.welcome = function (root, card, name, r) {
   card.append(h('div.spin', { style: { margin: '0 auto 18px' } }), h('div.uname', 'Bienvenue'));
   const sam = r.user || name.replace(/^.*\\/, '').replace(/@.*$/, '');
   AD.sessionStart(this.W, this.devId, sam, r);
-  this.env.obs('login:' + this.devId + ':' + sam, true);
+  this.env.obs('login:' + this.devId + ':' + sam, true); if (r.local) this.env.obs('locallogin:' + this.devId + ':' + sam, true);
   this.run.act(this.devId, 'Ouverture de session de ' + sam + ' sur ' + d.name + (r.cached ? ' (informations en cache)' : ''), { kind: 'login', mutates: false });
   setTimeout(() => { if (self.mode === 'off') return; root.remove(); self.showDesk(); self.update(); }, 1100);
 };

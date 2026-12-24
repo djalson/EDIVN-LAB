@@ -73,7 +73,7 @@ LX.boot = function (W, d) {
     W.touch('boot'); return;
   }
   boot0(W, d);
-  if (W.clock.elapsed > 0) { d._rt.bootAt = W.clock.elapsed; d._rt.rootRO = false; LX.netApply(W, d); }
+  if (W.clock.elapsed > 0) { d._rt.bootAt = W.clock.elapsed; d._rt.rootRO = false; LX.netUp(W, d, true); }
 };
 /* hors service réseau en mode d'urgence : aucune interface configurée */
 LX.emergencyMsg = U.av('boot-emergency', 'You are in emergency mode. After logging in, type "journalctl -xb" to view system logs, "systemctl reboot" to reboot, or "exit" to continue bootup.');
@@ -81,7 +81,6 @@ LX.emergencyMsg = U.av('boot-emergency', 'You are in emergency mode. After loggi
 /* ------------------------------------------------------------------ cron */
 SIM.AVREG['cron-insecure'] = 'Message de cron pour un fichier de /etc/cron.d modifiable par le groupe ou les autres : « INSECURE MODE (group/other writable) » — libellé à vérifier sur Debian 13.';
 SIM.AVREG['cron-nomta'] = 'Ligne syslog de cron quand la tâche produit une sortie et qu’aucun MTA n’est installé : « (CRON) info (No MTA installed, discarding output) » — à vérifier sur Debian 13.';
-SIM.AVREG['cron-shell-err'] = 'Messages d’erreur du shell lancé par cron (dash : « /bin/sh: 1: <cmd>: Permission denied » / « not found ») — à vérifier sur Debian 13.';
 LX.CRON_NAME_OK = /^[A-Za-z0-9_-]+$/;
 LX.cronJobs = function (d) {
   const jobs = []; const ignored = [];
@@ -114,7 +113,6 @@ const INTERP = ['/bin/bash', '/bin/sh', '/bin/dash', '/usr/bin/bash', '/usr/bin/
 /* ------------------------------------------------------------------ contrôle statique d'un script shell (bash -n + commandes inconnues)
    Pas d'interpréteur : détection des guillemets non fermés, des blocs if/for/while/case non fermés ou mal fermés
    et des commandes introuvables (premier mot d'une instruction). LX.knownCmd(nom) est fourni par l'émulateur bash. */
-SIM.AVREG['bash-script-errors'] = 'Messages de bash pour un script erroné (« script: line N: unexpected EOF while looking for matching `"\' », « syntax error: unexpected end of file », « DEST: command not found ») : formes reconnues de bash 5.2, numéros de ligne rapportés à confirmer par essai sur une vraie Debian 13.';
 const SH_KW = ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'in', 'function', 'select', 'time', '!', '{', '}'];
 const SH_OPEN = { if: 'fi', for: 'done', while: 'done', until: 'done', case: 'esac' };
 LX.shCheck = function (text, path) {
@@ -166,7 +164,7 @@ LX.cronEval = function (W, d, job) {
   }
   const tok = job.cmd.split(/\s+/)[0];
   if (tok[0] !== '/' || SYS_BIN.test(tok)) return Object.assign(base, { ok: true, system: true });
-  const sh = (m) => U.av('cron-shell-err', '/bin/sh: 1: ' + tok + ': ' + m);
+  const sh = (m) => '/bin/sh: 1: ' + tok + ': ' + m;
   const r = LX.resolve(d, LX.norm(tok)); const n = d.fs[r];
   if (!n || n.t !== 'f') return Object.assign(base, { ok: false, stage: 'exec', msg: sh('not found'), bash: 'bash: ' + tok + ': No such file or directory' });
   const acc = LX.access(d, job.user, r, 'x');
@@ -186,7 +184,7 @@ LX.cronEval = function (W, d, job) {
   return Object.assign(base, { ok: true });
 };
 LX.cronRun = function (W, d, job, atMs) {
-  const r = LX.cronEval(W, d, job); const pid = LX.nextPid(d);
+  const r = LX.cronEval(W, d, job);
   const lg = (msg, prio) => LX.jlog(W, d, 'cron.service', 'CRON', msg, prio || 6);
   if (r.stage === 'service') return r;
   if (r.stage === 'insecure') { LX.jlog(W, d, 'cron.service', 'cron', r.msg, 4); return r; }
@@ -291,17 +289,29 @@ P.lxboot = (W, p) => { const d = W.d(p.dev); return { ok: !d._rt.emergency, why:
 /* ------------------------------------------------------------------ réseau Debian : /etc/network/interfaces (ifupdown) */
 SIM.AVREG['lx-networking-unit'] = 'Application de /etc/network/interfaces : « systemctl restart networking » (ifupdown) supposé sur Debian 13 en installation serveur ; à vérifier.';
 LX.parseInterfaces = function (d) {
-  const res = { ifaces: {}, errors: [] }; let cur = null;
+  const res = { ifaces: {}, auto: [], errors: [] }; let cur = null;
   for (const L of LX.lines(LX.readFile(d, '/etc/network/interfaces'))) {
     if (!L.t) continue; const f = L.t.split(/\s+/);
     if (f[0] === 'iface') { cur = { name: f[1], family: f[2], method: f[3] }; res.ifaces[f[1]] = cur; continue; }
-    if (f[0] === 'auto' || f[0] === 'allow-hotplug' || f[0] === 'source') { cur = null; continue; }
+    if (f[0] === 'auto' || f[0] === 'allow-hotplug' || f[0] === 'source') { if (f[0] !== 'source') res.auto.push(...f.slice(1)); cur = null; continue; }
     if (!cur) continue;
     if (f[0] === 'address') { const m = f[1].split('/'); cur.address = m[0]; if (m[1]) cur.prefix = +m[1]; }
     else if (f[0] === 'netmask') cur.netmask = f[1];
     else if (f[0] === 'gateway') cur.gateway = f[1];
+    else { const m = /^(?:up|post-up)\s+(?:\/\S*\/)?ip\s+(?:-4\s+)?r(?:oute|o)?\s+add\s+([\d.]+)(?:\/(\d+))?\s+via\s+([\d.]+)/.exec(L.t); if (m) (cur.up = cur.up || []).push({ net: m[1], mask: U.len2mask(m[2] === undefined ? 32 : +m[2]), nh: m[3] }); }
   }
   return res;
+};
+/* service networking (démarrage, restart) : les cartes marquées « auto » ou « allow-hotplug » montent, même coupées à la main avant.
+   Au démarrage de la machine, une carte absente du fichier, ou sans « auto », reste éteinte et sans adresse. */
+LX.netUp = function (W, d, boot) {
+  const cfg = LX.parseInterfaces(d);
+  for (const n of Object.keys(d.ifaces)) {
+    const i = d.ifaces[n], known = !!cfg.ifaces[n]; if (n === 'lo' || i.dhcp) continue;
+    if (known && cfg.auto.indexOf(n) >= 0) i.adminDown = i._ifd = false;
+    else if (boot) { i.adminDown = true; i._ifd = known; if (!known) { i.ip = ''; i.mask = ''; i.gw = ''; } }
+  }
+  return LX.netApply(W, d);
 };
 LX.netApply = function (W, d) {
   const cfg = LX.parseInterfaces(d); const out = [];
@@ -310,6 +320,8 @@ LX.netApply = function (W, d) {
     if (!c.address || !U.isIP(c.address)) { out.push(n + ': adresse invalide'); continue; }
     i.ip = c.address; i.mask = c.netmask || (c.prefix !== undefined ? U.len2mask(c.prefix) : '255.255.255.0'); i.gw = c.gateway || '';
   }
+  /* routes posées par « up ip route add … via … » : elles suivent leur interface */
+  const rt = []; Object.keys(cfg.ifaces).forEach(n => { if (d.ifaces[n] && !d.ifaces[n].adminDown) (cfg.ifaces[n].up || []).forEach(x => rt.push(x)); }); if (rt.length || d.ifupRoutes) { d.routes = (d.routes || []).filter(x => !x.ifup).concat(rt.map(x => Object.assign({ ifup: true }, x))); d.ifupRoutes = rt.length > 0; }
   W.touch('iface'); return { ok: out.length === 0, errors: out };
 };
 S['lx.netapply'] = (W, s) => { const r = LX.netApply(W, W.d(s.dev)); if (!r.ok) throw new Error('lx.netapply: ' + r.errors.join('; ')); };

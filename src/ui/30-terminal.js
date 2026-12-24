@@ -19,9 +19,10 @@ function Terminal(opts) {
   this.out = h('div.tout'); this.line = h('div.tline'); this.pEl = h('span.tp'); this.bEl = h('span.tb'); this.cEl = h('span.tc', ' ');
   this.line.append(this.pEl, this.bEl);
   this.scroll.append(this.out, this.line);
-  this.ta = h('textarea.tin', { autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': 'Saisie du terminal' });
+  this.ta = h('textarea.tin', { autocapitalize: 'off', autocomplete: 'off', spellcheck: false, 'aria-label': 'Saisie du terminal (Maj + Tab pour en sortir)' });
   this.el.append(this.scroll, this.ta);
   this._bind();
+  if (UI.soft) UI.soft.attach(this);          /* écran tactile : barre de touches et saisie par comparaison */
   if (opts.session) this.start(opts.session, opts.banner !== false);
   if (UI.cmdHelp && opts.help !== false) UI.cmdHelp.attach(this);
   if (UI.vault && UI.vault.termAttach) UI.vault.termAttach(this);
@@ -35,13 +36,17 @@ P.start = function (sess, banner) {
   if (banner !== false) this.print(sess.banner ? sess.banner() : []);
   this.render();
 };
-P.focus = function () { this.ta.focus({ preventScroll: true }); };
+P.focus = function () {
+  /* un éditeur est ouvert : c'est lui qui reçoit la frappe (sinon un clic dans nano ou vi rendait le clavier au terminal caché) */
+  if (this.edit && this.full) { if (this.full.contains(document.activeElement)) return; (this.full.querySelector('.ninput, .ntext, .tin') || this.full).focus({ preventScroll: true }); return; }
+  this.ta.focus({ preventScroll: true });
+};
 P.destroy = function () { this._stopStream(); this.destroyed = true; };
 
 /* ------------------------------------------------------------------ rendu */
-const cls = k => (k && k !== 'o' ? ' k-' + k : '');
+const cls = k => (k && k !== 'o' ? '.k-' + k : '');
 P._lineEl = function (l) {
-  const t = typeof l === 'string' ? l : l.t; const k = typeof l === 'string' ? 'o' : l.k;
+  const t = typeof l === 'string' ? l : l.t; const k = typeof l === 'string' || (l.n && l.k === 'e') ? 'o' : l.k;
   return h('div.tl' + cls(k), t === '' ? '​' : t);
 };
 P.print = function (lines, instant) {
@@ -63,11 +68,17 @@ P._drain = function () {
   step();
 };
 P._afterDrain = function () {
-  if (this.pendingStream) { const s = this.pendingStream; this.pendingStream = null; this._startStream(s); }
-  if (this.pendingEdit) { const e = this.pendingEdit; this.pendingEdit = null; this._openEdit(e); return; }
-  if (this.pendingPager) { const p = this.pendingPager; this.pendingPager = null; this._openPager(p); return; }
+  if (this.pendingStream) { this.ahead = null; const s = this.pendingStream; this.pendingStream = null; this._startStream(s); }
+  if (this.pendingEdit) { this.ahead = null; const e = this.pendingEdit; this.pendingEdit = null; this._openEdit(e); return; }
+  if (this.pendingPager) { this.ahead = null; const p = this.pendingPager; this.pendingPager = null; this._openPager(p); return; }
   if (this.pendingExit) { const f = this.pendingExit; this.pendingExit = null; f(); return; }
-  this.render();
+  this.render(); this._playAhead();
+};
+P._playAhead = function () {
+  while (this.ahead && this.ahead.length && !this.destroyed && this._acceptsText()) {
+    const k = this.ahead.shift();
+    if (k === 'Enter') this._enter(); else if (k === 'Backspace') { if (this.pos > 0) { this.buf = this.buf.slice(0, this.pos - 1) + this.buf.slice(this.pos); this.pos--; this.render(); } } else this._insert(k);
+  }
 };
 /* pagination IOS « --More-- » : appliquée quand la session expose termLen > 0 */
 P._pageCheck = function () {
@@ -88,6 +99,7 @@ P.render = function () {
   if (this.helpBtn && UI.cmdHelp) UI.cmdHelp.refresh(this);
   if (this.vaultBtn && UI.vault) UI.vault.termRefresh(this);
   const s = this.session(); if (!s) return;
+  if (this.soft) UI.soft.sync(this);
   const prompt = this.more ? ' --More-- ' : (this.busy ? '' : (this.stream ? '' : s.prompt()));
   this.pEl.textContent = prompt;
   const secret = this.more ? true : (s.secret && s.secret());
@@ -104,9 +116,20 @@ P.clearScreen = function () { UI.clear(this.out); this._lineCount = 0; };
 /* ------------------------------------------------------------------ événements */
 P._bind = function () {
   const self = this;
-  this.el.addEventListener('mousedown', function (e) { if (window.getSelection && String(window.getSelection()).length) return; setTimeout(() => self.focus(), 0); });
-  this.el.addEventListener('click', function () { if (!(window.getSelection && String(window.getSelection()).length)) self.focus(); });
-  this.ta.addEventListener('input', function () { const v = self.ta.value; self.ta.value = ''; if (v && self._acceptsText()) self._insert(v.replace(/\r?\n/g, ' ').replace(/\t/g, ' ')); });
+  /* clic : la saisie reprend. Glisser ou double-cliquer : le texte reste sélectionné, Ctrl + C le copie puis rend la main, et toute autre touche continue la saisie. */
+  const picked = () => (window.getSelection ? String(window.getSelection()) : '');
+  const typing = e => {
+    const act = document.activeElement;
+    if (!self.el.isConnected || !picked() || (act && act !== document.body && !self.el.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName))) { off(); return; }
+    if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock)$/.test(e.key)) return;
+    off();
+    if ((e.ctrlKey || e.metaKey) && /^(c|insert)$/i.test(e.key)) { setTimeout(() => { window.getSelection().removeAllRanges(); self.focus(); }, 0); return; }
+    window.getSelection().removeAllRanges(); self.focus(); self._key(e);
+  };
+  /* un clic hors du terminal (autre fenêtre, autre appareil) rend le clavier à ce qui est cliqué */
+  const off = e => { if (e && self.el.contains(e.target)) return; document.removeEventListener('keydown', typing, true); document.removeEventListener('mousedown', off, true); if (e && picked()) window.getSelection().removeAllRanges(); };
+  this.el.addEventListener('click', function () { off(); if (!picked()) { self.focus(); return; } document.addEventListener('keydown', typing, true); document.addEventListener('mousedown', off, true); });
+  this.ta.addEventListener('input', function () { if (self.soft) { UI.soft.input(self); return; } const v = self.ta.value; self.ta.value = ''; if (v && self._acceptsText()) self._insert(v.replace(/\r?\n/g, ' ').replace(/\t/g, ' ')); });
   this.ta.addEventListener('paste', function (e) {
     const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t) return; e.preventDefault();
     if (!self._acceptsText()) return;
@@ -130,7 +153,9 @@ P._key = function (e) {
     const sel = window.getSelection && String(window.getSelection()); if (sel) return;   /* copier */
     e.preventDefault(); this._interrupt(); return;
   }
-  if (this.busy && !this.stream) { if (ctrl && (k === 'c')) this._interrupt(); e.preventDefault(); return; }
+  if (this.busy && !this.stream) { /* frappe en avance : comme sur un vrai terminal, ce qui est tapé pendant une commande est rejoué à l'invite suivante */
+    if (!ctrl && !meta && (k.length === 1 || k === 'Enter' || k === 'Backspace') && (this.ahead = this.ahead || []).length < 512) this.ahead.push(k);
+    e.preventDefault(); return; }
   if (this.stream) { e.preventDefault(); return; }
   if (meta) return;
   /* coffre-fort d'identifiants : Ctrl + Espace à une invite de mot de passe */
@@ -147,7 +172,7 @@ P._key = function (e) {
   if (k === 'PageUp') { e.preventDefault(); this.scroll.scrollTop -= this.scroll.clientHeight * 0.8; return; }
   if (k === 'PageDown') { e.preventDefault(); this.scroll.scrollTop += this.scroll.clientHeight * 0.8; return; }
   if (k === 'Escape') { e.preventDefault(); if (this.theme === 'cmd' || this.theme === 'ps') { this.buf = ''; this.pos = 0; this.render(); } return; }
-  if (k === 'Tab') { e.preventDefault(); this._tab(); return; }
+  if (k === 'Tab') { if (e.shiftKey) return; e.preventDefault(); this._tab(); return; }   /* Maj + Tab : sortir du terminal au clavier */
   if (ctrl && k === 'l') { e.preventDefault(); if (this.theme === 'bash' || this.theme === 'ios') { this.clearScreen(); this.render(); } return; }
   if (ctrl && k === 'u') { e.preventDefault(); this.buf = this.buf.slice(this.pos); this.pos = 0; this.render(); return; }
   if (ctrl && k === 'k') { e.preventDefault(); this.buf = this.buf.slice(0, this.pos); this.render(); return; }
@@ -194,6 +219,7 @@ P._tab = function () {
   }
 };
 P._interrupt = function () {
+  this.ahead = null;
   const s = this.session();
   if (this.stream) { const st = this.stream; this._stopStream(); const lines = []; if (st.echoCtrlC !== false) lines.push({ t: st.echoCtrlC || '^C', k: 'o' }); (st.stop ? st.stop() : []).forEach(x => lines.push(typeof x === 'string' ? { t: x, k: 'o' } : x)); this.print(lines, true); this.busy = false; this.render(); this.focus(); return; }
   if (this.draining || this.queue.length) { const rest = this.queue; this.queue = []; clearTimeout(this.timer); this.draining = false; this.busy = false; rest.forEach(l => this.out.appendChild(this._lineEl(l))); this._bottom(); this._afterDrain(); return; }
@@ -250,7 +276,7 @@ P._openPager = function (pg) {
   this.pager = { lines: pg.lines.map(x => typeof x === 'string' ? x : x.t), title: pg.title || '', top: 0, search: null, cmd: null };
   this.full = h('div.tfull'); this.el.appendChild(this.full); this._pagerDraw(); this.render();
 };
-P._rows = function () { return Math.max(5, Math.floor(this.el.clientHeight / (this.opts.lineH || 17))) - 1; };
+P._rows = function () { return Math.max(5, Math.floor((this.el.clientHeight - (this.kbar ? this.kbar.offsetHeight : 0)) / (this.opts.lineH || 17))) - 1; };
 P._pagerDraw = function () {
   const pg = this.pager; const rows = this._rows(); const max = Math.max(0, pg.lines.length - rows);
   pg.top = Math.max(0, Math.min(pg.top, max));

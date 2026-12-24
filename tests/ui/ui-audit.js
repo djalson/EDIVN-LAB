@@ -51,6 +51,14 @@ const PAGE_FN = () => {
         const lh = hit.closest(LAYER), le = el.closest(LAYER); if (lh && lh !== le && !lh.contains(el)) return;
         if (hit.contains(el) && getComputedStyle(el).pointerEvents !== 'none') return;   /* l'élément est dans le cible (ex. libellé dans un bouton) */
         if (el.tagName === 'INPUT' && hit.tagName === 'LABEL' && hit.contains(el)) return;
+        if (el.matches('.rjack') && hit.closest('.rigplug')) return;   /* prise occupée : la fiche posée dessus ouvre le même menu */
+        /* pied de fenêtre collant : ce qui passe dessous en défilant est normal, si le défilement le ramène à découvert */
+        let st = hit; while (st && getComputedStyle(st).position !== 'sticky') st = st.parentElement;
+        if (st && !st.contains(el) && st.parentElement.contains(el)) {
+          const saved = []; for (let a = el.parentElement; a; a = a.parentElement) saved.push([a, a.scrollTop]);
+          el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); const h2 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); saved.forEach(([a, t]) => { a.scrollTop = t; });
+          if (h2 && (el === h2 || el.contains(h2))) return;
+        }
         bad.push({ el: label(el), by: label(hit), x: Math.round(cx), y: Math.round(cy) });
       });
       return { n, bad };

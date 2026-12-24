@@ -7,7 +7,7 @@ Ce dossier mélange la documentation du jeu et les notes de travail de son déve
 | Fichier | Contenu |
 |---|---|
 | [CAMPAGNE.md](CAMPAGNE.md) | Campagne en 11 chapitres, infra progressive, fiche d'intervention |
-| [CHANTIERS.md](CHANTIERS.md) | Parcours Sécurisation : construire un service (mise en place) puis le dépanner ; chapitre 13 pilote, comment en ajouter un |
+| [CHANTIERS.md](CHANTIERS.md) | Parcours Sécurisation : construire un service (mise en place) puis le dépanner ; chapitres 12 à 17, comment en ajouter un |
 | [PROGRESSION.md](PROGRESSION.md) | Niveaux, XP, arbre de compétences, succès, thèmes |
 | [LIMITES.md](LIMITES.md) | Limites connues et compromis du simulateur (à lire avant de présenter le jeu) |
 | [PANNES-PROXY.md](PANNES-PROXY.md) | Pannes proxy Squid / SquidGuard sur pfSense |
@@ -38,4 +38,4 @@ Ce dossier mélange la documentation du jeu et les notes de travail de son déve
 
 Journal de construction, décisions, consignes et échanges de travail. Utiles pour suivre l'histoire du projet, pas pour jouer.
 
-[PROGRESS.md](PROGRESS.md) · [JOURNAL-CODE.md](JOURNAL-CODE.md) · [DECISIONS-PROPOSEES.md](DECISIONS-PROPOSEES.md) · [ETAT-DU-DEPOT.md](ETAT-DU-DEPOT.md) · [REVUE-CHECKUP.md](REVUE-CHECKUP.md) · [BALAYAGE-GRAPHIQUE.md](BALAYAGE-GRAPHIQUE.md) · [FICHE-V21-ECART.md](FICHE-V21-ECART.md) · [CAPTURES-A-FAIRE.md](CAPTURES-A-FAIRE.md) · [CAPTURES-A-DEMANDER-V21.md](CAPTURES-A-DEMANDER-V21.md) · [PROMPT-PROJET-2026-10-29.md](PROMPT-PROJET-2026-10-29.md) · [REPONSE-PROJET-2026-10-29.md](REPONSE-PROJET-2026-10-29.md) · [EXPORTS-COWORK/](EXPORTS-COWORK/)
+[PROGRESS.md](PROGRESS.md) · [DECISIONS-PROPOSEES.md](DECISIONS-PROPOSEES.md) · [REVUE-CHECKUP.md](REVUE-CHECKUP.md) · [BALAYAGE-GRAPHIQUE.md](BALAYAGE-GRAPHIQUE.md) · [FICHE-V21-ECART.md](FICHE-V21-ECART.md) · [CAPTURES-A-FAIRE.md](CAPTURES-A-FAIRE.md) · [CAPTURES-A-DEMANDER-V21.md](CAPTURES-A-DEMANDER-V21.md) · [EXPORTS-COWORK/](EXPORTS-COWORK/)

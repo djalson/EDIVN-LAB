@@ -54,14 +54,14 @@ UI.app('wf', {
         else if (page === 3) host.append(h('div', { style: { fontWeight: 600, margin: '0 0 8px' } }, 'Action'), UI.w.radio('ac', 'Autoriser la connexion', st.act === 'allow', () => { st.act = 'allow'; }), UI.w.radio('ac', 'Autoriser la connexion si elle est sécurisée', false, () => { }, { disabled: true }), UI.w.radio('ac', 'Bloquer la connexion', st.act === 'block', () => { st.act = 'block'; }));
         else if (page === 4) host.append(h('div', { style: { fontWeight: 600, margin: '0 0 8px' } }, 'Profil'), ['domain', 'private', 'public'].map(p => UI.w.check(PROFTXT[p], st.prof.indexOf(p) >= 0, v => { const i = st.prof.indexOf(p); if (v && i < 0) st.prof.push(p); if (!v && i >= 0) st.prof.splice(i, 1); })));
         else host.append(h('div', { style: { fontWeight: 600, margin: '0 0 8px' } }, 'Nom'), UI.w.field('Nom :', UI.w.text(st.name, { w: 300, onchange: v => { st.name = v; } }), { lw: 110 }), UI.w.field('Description :', UI.w.text(st.desc, { w: 300, onchange: v => { st.desc = v; } }), { lw: 110 }));
-        host.append(err);
+        host.append(err); if (dlg) { dlg.bar.children[0].disabled = page === 1; dlg.bar.children[1].textContent = page === 5 ? 'Terminer' : 'Suivant >'; dlg.first(); }
       };
       draw();
-      dlg = UI.dialog(desk, win, { title: 'Assistant Nouvelle règle de trafic ' + (dir === 'in' ? 'entrant' : 'sortant'), w: 560, h: 380, body: host, buttons: [{ label: '< Précédent', fn: () => { if (page > 1) { page--; draw(); dlg.bar.children[1].textContent = 'Suivant >'; } return false; } }, { label: 'Suivant >', def: true, fn: () => {
+      dlg = UI.dialog(desk, win, { title: 'Assistant Nouvelle règle de trafic ' + (dir === 'in' ? 'entrant' : 'sortant'), w: 560, h: 380, body: host, buttons: [{ label: '< Précédent', disabled: true, fn: () => { page--; draw(); return false; } }, { label: 'Suivant >', def: true, fn: () => {
         err.textContent = '';
         if (page === 2 && !/^(\d{1,5}(-\d{1,5})?)(,\s*(\d{1,5}(-\d{1,5})?))*$/.test(st.port.trim())) { err.textContent = 'Entrez un ou plusieurs ports valides.'; return false; }
         if (page === 4 && !st.prof.length) { err.textContent = 'Sélectionnez au moins un profil.'; return false; }
-        if (page < 5) { page++; draw(); if (page === 5) dlg.bar.children[1].textContent = 'Terminer'; return false; }
+        if (page < 5) { page++; draw(); return false; }
         if (!st.name.trim()) { err.textContent = 'Entrez un nom pour la règle.'; return false; }
         const id = 'user-' + st.proto.toLowerCase() + '-' + st.port.replace(/[^0-9-]/g, '_') + '-' + dir; fw().rules.push({ name: st.name.trim(), enabled: true, dir, action: st.act, profiles: ['domain', 'private', 'public'].filter(p => st.prof.indexOf(p) >= 0), proto: st.proto, lport: st.port.replace(/\s/g, ''), id, group: '' });
         changed('Pare-feu : règle « ' + st.name.trim() + ' » créée (' + st.proto + ' ' + st.port + ', ' + st.act + ')'); } }, { label: 'Annuler' }] });

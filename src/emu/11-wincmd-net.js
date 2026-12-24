@@ -22,7 +22,8 @@ W_.resolveHost = function (s, name) {
   if (!r.ok) s.env.advance(r.err === 'nxdomain' ? 0 : 4);
   return r;
 };
-W_.macOfIp = function (W, ip) { const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
+/* viewer : l'équipement qui pose la question ARP. Un intrus de son réseau peut répondre à la place du vrai (chapitre 17). */
+W_.macOfIp = function (W, ip, viewer) { const sp = viewer && SIM.sec ? SIM.sec.arpSpoof(W, viewer, ip) : null; if (sp) return sp.mac; const o = N.findOwner(W, ip); if (!o) return null; if (o.mac) return o.mac; /* adresse virtuelle HSRP : MAC virtuelle */ const d = o.dev; const ic = (d.ifaces && d.ifaces[o.iface]) || (d.svi && d.svi[o.iface]); return (ic && ic.mac) || U.mac(d.id + o.iface); };
 W_.ptrName = function (s, ip) {
   const rev = ip.split('.').reverse().join('.') + '.in-addr.arpa';
   for (const sv of N.dnsServersOf(s.W, s.d)) {
@@ -35,9 +36,10 @@ W_.ptrName = function (s, ip) {
 const noteArp = (s, ip) => {
   const W = s.W, d = s.d; const l3 = N.l3up(W, d); const on = l3.find(x => U.inNet(ip, x.ip, x.mask)); const rt = N.route(W, d, ip);
   let nh = on ? ip : (rt && rt.nh); if (!nh) return;
-  const mac = W_.macOfIp(W, nh); if (!mac) return;
+  const mac = W_.macOfIp(W, nh, d); if (!mac) return;
   d._rt.arp = d._rt.arp || {}; d._rt.arp[nh] = { mac, t: W.clock.elapsed };
 };
+W_.noteArp = noteArp;
 
 /* ------------------------------------------------------------------ ipconfig */
 const dots = (label, width) => { let f = ''; for (let i = 0; i < width - label.length; i++) f += (i % 2 === 0 ? '.' : ' '); return label + f; };
@@ -72,7 +74,7 @@ W_.adapterLines = function (s, ifn, all, o) {
   if (all) {
     out.push(row('IAID DHCPv6', String(100663296 + parseInt(U.hash8(i.mac).slice(0, 4), 16)))); out.push(row('DUID de client DHCPv6', '00-01-00-01-2B-' + U.hash8(d.id).toUpperCase().match(/../g).join('-') + '-' + E.macDash(i.mac)));
     const dns = (cfg.dns || []); out.push(row('Serveurs DNS', dns[0] || '')); dns.slice(1).forEach(x => out.push(' '.repeat(42 + 0) + x));
-    out.push(row('NetBIOS sur Tcpip', 'Activé'));
+    out.push(row('NetBIOS sur Tcpip', d.win && d.win.netbtOff ? 'Désactivé' : 'Activé'));
   }
   return out;
 };
@@ -145,7 +147,7 @@ C.ping = (s, a, o, r) => {
   if (U.isIP(target)) { ip = target; label = target; }
   else {
     const res = W_.resolveHost(s, target);
-    if (!res.ok) { o.l('La requête Ping n’a pas pu trouver l’hôte ' + target + '. Vérifiez le nom et essayez à nouveau.'); s.env.obs('ping:' + d.id + ':' + target, false); r.ok = false; return; }
+    if (!res.ok) { o.l('La requête Ping n’a pas pu trouver l’hôte ' + target + '. Vérifiez le nom et essayez à nouveau.'); s.env.obs('ping:' + d.id + ':' + target, false); s.env.obs('noname:' + d.id + ':' + target.toLowerCase(), true); r.ok = false; return; }
     ip = res.ip; label = (res.fqdn || target) + ' [' + ip + ']';
   }
   o.blank(); o.l('Envoi d’une requête \'Ping\'  ' + label + ' avec ' + size + ' octets de données :');
@@ -359,42 +361,12 @@ C.route = (s, a, o, r) => {
   o.l('==========================================================================='); o.l('Itinéraires persistants :'); o.l('  Aucun');
 };
 
-/* ------------------------------------------------------------------ curl */
-U.av('curl-win-errors', 'Messages d’erreur de curl.exe sous Windows (schannel) : formulation exacte non vérifiée pour les erreurs de certificat.');
-E.curlError = function (res, host, flavor) {
-  if (res.err === 'dns') return 'curl: (6) Could not resolve host: ' + host;
-  if (res.err === 'refused') return 'curl: (7) Failed to connect to ' + host + ' port ' + (res.port || '') + ' after 0 ms: Connection refused';
-  if (res.err === 'timeout') return 'curl: (7) Failed to connect to ' + host + ' port ' + (res.port || '') + ' after 21045 ms: Couldn\'t connect to server';
-  if (res.err === 'tls') {
-    if (flavor === 'win') return 'curl: (35) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - ' + (res.errCode === 'ERR_CERT_DATE_INVALID' ? 'Le certificat a expiré.' : res.errCode === 'ERR_CERT_COMMON_NAME_INVALID' ? 'Le nom du certificat ne correspond pas au nom d’hôte.' : 'La chaîne de certificats a été fournie par une autorité qui n’est pas approuvée.');
-    if (res.errCode === 'ERR_CERT_DATE_INVALID') return 'curl: (60) SSL certificate problem: certificate has expired';
-    if (res.errCode === 'ERR_CERT_COMMON_NAME_INVALID') return 'curl: (60) SSL: no alternative certificate subject name matches target host name \'' + host + '\'';
-    return 'curl: (60) SSL certificate problem: unable to get local issuer certificate';
-  }
-  if (res.err === 'redirect-loop') return 'curl: (47) Maximum (50) redirects followed';
-  return 'curl: (56) Failure with receive data from peer';
-};
-E.curlRun = function (s, a, o, r, flavor) {
-  const d = s.d; let url = null, head = false, insecure = false, silent = false, verbose = false;
-  for (let i = 0; i < a.length; i++) { const x = a[i]; if (x === '-I' || x === '--head') head = true; else if (x === '-k' || x === '--insecure') insecure = true; else if (x === '-s' || x === '--silent') silent = true; else if (x === '-v' || x === '-i') verbose = true; else if (x === '-L' || x === '-sS' || x === '-o' || x === '-m' || x === '--max-time' || x === '--connect-timeout') { if (x === '-o' || x === '-m' || x === '--max-time' || x === '--connect-timeout') i++; } else if (!/^-/.test(x)) url = x; }
-  if (!url) { o.l('curl: try \'curl --help\' or \'curl --manual\' for more information', 'e'); r.ok = false; return; }
-  const pu = WEB.parseUrl(url); if (!pu) { o.l('curl: (3) URL using bad/illegal format or missing URL', 'e'); r.ok = false; return; }
-  const res = WEB.fetch(s.W, d.id, url, { ignoreTls: insecure, noCache: false });
-  s.env.advance(res.err === 'timeout' ? 21 : 1);
-  s.env.obs('http:' + d.id + ':' + url, !!res.ok);
-  if (res.err) { o.l(E.curlError(Object.assign({ port: pu.port }, res), pu.host, flavor), 'e'); r.ok = false; return; }
-  const srvName = res.serverKind === 'iis' ? 'Microsoft-IIS/10.0' : res.serverKind === 'pfsense' ? 'nginx' : U.av('http-server-banner', 'Apache/2.4 (Debian) ou nginx/1.x : numéros de version exacts non vérifiés');
-  const proto = verbose || head ? 'HTTP/1.1 ' + res.status + ' ' + (res.status === 200 ? 'OK' : res.error && res.error.title ? res.error.title : '') : '';
-  if (head || verbose) { o.l(proto); o.l('Content-Type: text/html'); o.l('Server: ' + srvName); o.l('Date: ' + new Date(s.W.nowOf(d.id)).toUTCString()); o.blank(); }
-  if (head) return;
-  const body = res.page ? (res.page.html || '') : res.error ? '<html><head><title>' + res.error.code + ' - ' + res.error.title + '</title></head><body>' + res.error.detail + '</body></html>' : '';
-  if (!silent || body) o.l(body);
-  if (!res.ok) r.ok = res.status < 400;
-};
+/* curl : 17-curl.js */
 C.curl = (s, a, o, r) => E.curlRun(s, a, o, r, 'win');
 
 /* ------------------------------------------------------------------ ssh (client OpenSSH de Windows) */
 C.ssh = (s, a, o, r) => { if (!E.sshCommand) { o.l('ssh : indisponible', 'e'); return; } return E.sshCommand(s, a, o, r, 'win'); };
+C['ssh-keygen'] = (s, a, o, r) => { const st = E.sshKeygen(s, a, o, r, 'win'); if (st) r.ok = false; };
 C.scp = (s, a, o, r) => { o.l('scp : transfert non pris en charge dans cette simulation', 'e'); r.ok = false; };
 C.mstsc = (s, a, o, r) => { r.launch = [{ app: 'mstsc', arg: a.join(' ') }]; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

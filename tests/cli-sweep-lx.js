@@ -8,6 +8,8 @@ const only = process.argv[2] || '';
 const SKIP = process.env.SWEEP_SKIP || '', BREAK = process.env.SWEEP_BREAK || '';   /* crochets de neutralisation (tests/sweep-coverage.js) */
 /* Variantes dont la correction touche un serveur Linux mais ne se répare pas au terminal seul : exemptées, avec la raison (dette déclarée, jamais silencieuse). */
 const EXEMPT = {
+  'sec_mise_en_place#0': 'tests/chantier-17.js : GPO, commutateur et sshd_config réparés ensemble, poste par poste', 'sec_ssh_expose#0': 'tests/chantier-17.js : pfSense, ufw delete, sshd_config et connexion par clé',
+  'sec_dmz_contournee#0': 'tests/chantier-17.js : ifdown et /etc/network/interfaces au clavier', 'sec_arp#0': 'tests/chantier-17.js : port coupé sur SW-T2 puis passwd sur SRV-LNX',
   'lx_nginx#2': 'certificat expiré : la correction est une date de fin de validité modifiée dans le modèle (étape « set »), sans commande de renouvellement émulée dans le terminal (certbot / openssl) — écart de contenu à instruire',
   'multi_vitrine#0': 'panne composée : une partie se corrige dans l’interface pfSense (redirection de port), le reste est une panne web Linux déjà couverte par ailleurs'
 };
@@ -55,6 +57,7 @@ for (const def of SIM.faults) {
         else if (st.do === 'reboot') { const r = shell(dev).exec('reboot'); log.push(dev + '# reboot'); if (r.reboot || r.launch) { /* l’interface relance le démarrage */ } SIM.steps.reboot(W, st, {}); }
         else if (st.do === 'lx.db') { const u = st.user, h = st.host; if (st.op === 'host') { const sess = run(dev, 'mysql'); const sql = sess.push; const q = c => { const o = text(sql.exec(c)); log.push('MariaDB> ' + c + '\n' + o); if (/ERROR|Requête non gérée/.test(o)) fail = fail || ('« ' + c + ' » → ' + o.split('\n')[0]); };
               const cur = W.d(dev).db.users.find(x => x.user === u); q("RENAME USER '" + u + "'@'" + cur.host + "' TO '" + u + "'@'" + h + "';"); q('FLUSH PRIVILEGES;'); sql.exec('exit'); } else throw new Error('lx.db op ' + st.op); }
+        else if (st.do === 'sec.unimplant') { const im = W.d(dev).implant; run(dev, 'rm ' + im.cron + ' ' + im.script); run(dev, 'userdel ' + im.user); edit(dev, im.akf, LX.readFile(W.d(dev), im.akf).split('\n').filter(l => l.indexOf(im.key.split(/\s+/)[1]) < 0).join('\n')); }
         else throw new Error('étape non traduite ' + st.do);
       } catch (e) { fail = fail || 'NON TRADUIT : ' + e.message; }
     }

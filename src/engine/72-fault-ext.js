@@ -40,7 +40,7 @@ P.login = (W, p) => {
   return { ok: r.ok, why: r.ok ? (r.cached ? 'cache' : 'ouverture de session réussie') : r.code + ' : ' + r.msg };
 };
 P.share = (W, p) => {
-  const r = asSession(W, p.from, p.user, () => AD.shareAccess(W, p.from, p.unc, p.want || 'read'));
+  const r = asSession(W, p.from, p.user, () => AD.shareAccess(W, p.from, p.unc, p.want || 'read', { noCache: true }));
   const msg = r.ok ? 'accès accordé' : r.code + (r.layer ? ' (' + r.layer + ')' : '') + (r.detail ? ' ' + r.detail : '');
   return { ok: r.ok, why: msg };
 };

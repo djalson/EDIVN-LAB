@@ -90,7 +90,7 @@ F.assembleBundle = function (seed, insts, mode) {
     skills: uniq([].concat.apply([], insts.map(i => i.skills))),
     ticket: { from: insts[0].ticket.from, subject: 'Plusieurs dysfonctionnements en même temps', body, site: sites.length > 1 ? sites : sites[0] },
     cause: insts.map((i, k) => (k + 1) + '. ' + i.cause).join('\n'), solution: insts.map((i, k) => (k + 1) + '. ' + i.solution).join('\n'),
-    hints: ['Plusieurs causes indépendantes ou liées sont à l’œuvre : listez chaque symptôme et traitez-les un par un, en retestant après chaque correction.', 'Pour chaque symptôme, isolez la couche en cause (physique, adressage, nom, service, filtrage) avant de modifier quoi que ce soit.' + (mode === 'chain' ? ' Une panne peut en cacher une autre : retestez toujours après correction.' : ''), 'Indices par cause : ' + insts.map((i, k) => (k + 1) + ') ' + i.hints[0]).join(' ')],
+    hints: ['Plusieurs causes indépendantes ou liées sont à l’œuvre : liste chaque symptôme et traite-les un par un, en retestant après chaque correction.', 'Pour chaque symptôme, isole la couche en cause (physique, adressage, nom, service, filtrage) avant de modifier quoi que ce soit.' + (mode === 'chain' ? ' Une panne peut en cacher une autre : reteste toujours après correction.' : ''), 'Indices par cause : ' + insts.map((i, k) => (k + 1) + ') ' + i.hints[0]).join(' ')],
     traps: uniq([].concat.apply([], insts.map(i => i.traps || []))), optimal: [].concat.apply([], insts.map(i => i.optimal || []))
   };
 };

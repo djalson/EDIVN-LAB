@@ -191,18 +191,24 @@ F.rootsCount = function (W, inst, base) { const rs = inst.roots || []; return { 
 F.OBS_TYPES = ['ping', 'connect', 'resolve', 'http', 'ipconfig', 'share', 'login', 'ssh', 'vpn', 'use'];
 F.VERIFY_BY_PROBE = {
   http: ['http', 'connect'], share: ['share'], login: ['login'],
-  ping: ['ping', 'connect', 'http', 'share', 'ssh'], connect: ['connect', 'http', 'share', 'ssh'], resolve: ['resolve', 'ping', 'connect', 'http', 'share']
+  ping: ['ping', 'connect', 'http', 'share', 'ssh'], connect: ['connect', 'http', 'share', 'ssh'], resolve: ['resolve', 'ping', 'connect', 'http', 'share'],
+  /* un serveur qui répond au ping ne prouve ni un accès SSH, ni un nom inverse, ni une GPO reçue, ni un tunnel monté */
+  ssh: ['ssh'], ptr: ['resolve'], gpo: ['login', 'ipconfig', 'share'], gpfetch: ['login', 'ipconfig', 'share'], dc: ['login', 'resolve'], vpn: ['vpn'], vpnuse: ['share', 'ssh', 'login', 'ping:10.', 'ping:*toulouse', 'connect:10.', 'connect:*toulouse', 'http:*toulouse']
 };
 F.defaultVerify = function (inst) {
   const pats = new Set();
+  const inside = inst.probes.some(p => p.t === 'vpnuse');   /* le tunnel monté ne suffit pas quand la plainte porte sur l'accès aux ressources */
   for (const p of inst.probes) {
+    if (inside && p.t === 'vpn') continue;
     const h = p.from || p.host || p.client;
     /* le test qui prouve la réparation doit ressembler à celui qui échouait : un site se vérifie dans le navigateur (ou en se connectant au port),
        un partage en l'ouvrant, une session en l'ouvrant. Allumer l'écran du poste (« use ») ne prouve rien, sauf pour une panne d'écran (verify explicite). */
     const types = F.VERIFY_BY_PROBE[p.t] || F.OBS_TYPES.filter(t => t !== 'use');
-    if (h) types.forEach(t => pats.add(t + ':' + h + ':*'));
+    if (h) types.forEach(t => { const [k, to] = t.split(':'); pats.add(k + ':' + h + ':' + (to || '') + '*'); });
     if (!h && p.dev) types.forEach(t => pats.add(t + ':*:' + p.dev + '*'));
   }
+  /* la plainte est « ça passe alors que ça ne devrait pas » : refaire l'essai et le voir refusé est la preuve */
+  for (const p of inst.probes) if (p.not && p.from && (p.url || p.to)) { const to = String(p.url || p.to).replace(/^https?:\/\//, '').replace(/\/.*$/, ''); ['http', 'connect', 'ping'].forEach(t => { if (t !== 'ping' || p.t === 'ping') pats.add('!' + t + ':' + p.from + ':*' + to + '*'); }); }
   return [...pats];
 };
 F.evaluate = function (W, inst, base) {
@@ -219,9 +225,12 @@ F.evaluate = function (W, inst, base) {
   const rootsFixed = F.rootsFixed(W, inst, base);
   const pats = (inst.verify && inst.verify.length) ? inst.verify : F.defaultVerify(inst);
   /* verifyAll : toutes les vérifications sont exigées (cahier de tests d'une mission de mise en place), sinon une seule suffit */
-  const verified = allOk && (inst.verifyAll ? pats.every(pt => W.observedOk(pt, rt.okVer)) : pats.some(pt => W.observedOk(pt, rt.okVer)));
+  /* verifyAnyTime : la preuve garde sa valeur même si un AUTRE objectif du chantier a été terminé après elle (les sondes continuent de surveiller l'état) */
+  const since = inst.verifyAnyTime ? 0 : rt.okVer;
+  const missing = inst.verifyAll ? pats.map((pt, i) => i).filter(i => !W.observedOk(pats[i], since)) : [];
+  const verified = allOk && (inst.verifyAll ? !missing.length : pats.some(pt => W.observedOk(pt, since)));
   rt.status = !allOk ? 'active' : !rootsFixed ? 'workaround' : verified ? 'resolved' : 'fixed';
-  rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified;
+  rt.probes = res; rt.allOk = allOk; rt.rootsFixed = rootsFixed; rt.verified = verified; rt.missing = missing;
   return rt;
 };
 

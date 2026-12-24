@@ -47,15 +47,20 @@ function portState(s, name) {
   return st;
 }
 
+/* « switchport mode access » est écrit (ou implicite pour le simulateur) : port d'accès statique, sinon négociation « dynamic auto » */
+function isStaticAccess(p) { return !!(p.modeAccess || (p.vlan && p.vlan !== 1) || (p.psec && p.psec.enabled)); }
+
 /* ------------------------------------------------------------------ running-config */
 const SW_VER = '15.0', RT_VER = '15.2';
 function cfgLines(d, v) {
   const out = []; const sw = isSw(d); const push = (...x) => x.forEach(t => out.push(t));
   const host = v.hostname || hostName(d);
-  push('!', 'version ' + (sw ? SW_VER : RT_VER)); if (sw) push('no service pad'); push('service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption');
+  push('!', 'version ' + (sw ? SW_VER : RT_VER)); if (sw) push('no service pad'); push('service timestamps debug datetime msec', 'service timestamps log datetime msec', (v.pwdEncrypt ? '' : 'no ') + 'service password-encryption');
   push('!', 'hostname ' + host, '!', 'boot-start-marker', 'boot-end-marker', '!');
-  if (v.enablePwd !== undefined && v.enablePwd !== '') push(v.enableSecret ? 'enable secret 5 ' + I.hashSecret(v.enablePwd) : 'enable password ' + v.enablePwd, '!');
-  (v.users || []).forEach(u => push('username ' + u.name + (u.priv !== undefined && u.priv !== 1 ? ' privilege ' + u.priv : '') + (u.pwd !== undefined ? ' secret 5 ' + I.hashSecret(u.pwd) : '')));
+  /* « password » : en clair, ou en type 7 si le chiffrement est actif (ou l'a été quand le mot de passe existait déjà) */
+  const shown = (pw, enc, clearType) => (v.pwdEncrypt || enc ? '7 ' + (typeof enc === 'string' ? enc : I.type7(pw)) : clearType + pw);   /* enc texte : chaîne collée en type 7, réaffichée telle quelle */
+  if (v.enablePwd !== undefined && v.enablePwd !== '') push(v.enableSecret ? 'enable secret 5 ' + I.hashSecret(v.enablePwd) : 'enable password ' + shown(v.enablePwd, v.enablePwdEnc, ''), '!');
+  (v.users || []).forEach(u => push('username ' + u.name + (u.priv !== undefined && u.priv !== 1 ? ' privilege ' + u.priv : '') + (u.pwd === undefined ? '' : u.kind === 'password' ? ' password ' + shown(u.pwd, u.enc, '0 ') : ' secret 5 ' + I.hashSecret(u.pwd))));
   if ((v.users || []).length) push('no aaa new-model');
   if (sw) push('system mtu routing 1500'); if (sw && !/3560/.test(d.model || '')) push('ip subnet-zero');
   if (v.ipRouting && sw) push('ip routing'); else if (sw && /3560/.test(d.model || '')) push('no ip routing');
@@ -69,6 +74,7 @@ function cfgLines(d, v) {
       push('ip dhcp pool ' + p.name); if (p.net) push(' network ' + p.net + ' ' + p.mask); if (p.domain) push(' domain-name ' + p.domain); if (p.dns && p.dns.length) push(' dns-server ' + p.dns.join(' ')); if (p.gw) push(' default-router ' + p.gw); if (p.leaseDays && p.leaseDays !== 1) push(' lease ' + p.leaseDays); push('!');
     });
   }
+  if (I.l2secGlobal) I.l2secGlobal(v).forEach(t => push(t));   // DHCP snooping, DAI (37-ios-l2sec.js)
   if (v.domainLookup === false) push('no ip domain-lookup');
   if (v.domain) push('ip domain-name ' + v.domain);
   if (v.ssh && v.ssh.version) push('ip ssh version ' + v.ssh.version);
@@ -87,7 +93,7 @@ function cfgLines(d, v) {
         if (p.native && p.native !== 1) push(' switchport trunk native vlan ' + p.native);
         if (p.allowed !== 'all' && p.allowed !== undefined) push(' switchport trunk allowed vlan ' + (p.allowed.length ? I.vlanText(p.allowed.slice().sort((a, b) => a - b)) : 'none').replace(/^none$/, 'none'));
         push(' switchport mode trunk');
-      } else if ((p.vlan && p.vlan !== 1) || (p.psec && p.psec.enabled)) { if (p.vlan && p.vlan !== 1) push(' switchport access vlan ' + p.vlan); push(' switchport mode access'); }
+      } else if (isStaticAccess(p)) { if (p.vlan && p.vlan !== 1) push(' switchport access vlan ' + p.vlan); push(' switchport mode access'); }
       if (p.psec && p.psec.enabled) {
         push(' switchport port-security'); if (p.psec.max && p.psec.max !== 1) push(' switchport port-security maximum ' + p.psec.max);
         if (p.psec.violation && p.psec.violation !== 'shutdown') push(' switchport port-security violation ' + p.psec.violation);
@@ -105,7 +111,7 @@ function cfgLines(d, v) {
       const sv = (v.svi || {})[n] || {}; push('interface ' + n);
       if (sv.desc) push(' description ' + sv.desc);
       if (sv.ip) push(' ip address ' + sv.ip + ' ' + sv.mask); else push(' no ip address');
-      (sv.helpers || []).forEach(h => push(' ip helper-address ' + h));
+      (sv.helpers || []).forEach(h => push(' ip helper-address ' + h)); if (sv.relayTrusted) push(' ip dhcp relay information trusted');
       if (sv.aclIn) push(' ip access-group ' + sv.aclIn + ' in'); if (sv.aclOut) push(' ip access-group ' + sv.aclOut + ' out');
       if (sv.natSide) push(' ip nat ' + sv.natSide);
       if (sv.shut || (n === 'Vlan1' && !sv.ip && !v.svi.Vlan1)) push(' shutdown');
@@ -124,7 +130,7 @@ function cfgLines(d, v) {
       if (i.ospfCost) push(' ip ospf cost ' + i.ospfCost);
       if (i.ospfPriority !== undefined) push(' ip ospf priority ' + i.ospfPriority);
       if (i.ospfHello) push(' ip ospf hello-interval ' + i.ospfHello);
-      if (i.ospfDead) push(' ip ospf dead-interval ' + i.ospfDead);
+      if (i.ospfDead && (i.ospfDeadExplicit || i.ospfDead !== (i.ospfHello || 10) * 4)) push(' ip ospf dead-interval ' + i.ospfDead);
       if (i.ospfArea !== undefined) push(' ip ospf ' + ((v.ospf && v.ospf.pid) || 1) + ' area ' + i.ospfArea);
       if (!i.parent && !i.virtual) { push(' duplex ' + (i.duplex || 'auto')); push(' speed ' + (i.speed || 'auto')); }
       (i.extra || []).forEach(t => push(' ' + t));
@@ -166,7 +172,7 @@ function cfgLines(d, v) {
   if (Object.keys(acls).some(k => /^\d+$/.test(k))) push('!');
   if (v.banner) push('banner motd ^C' + v.banner + '^C', '!');
   const ln = v.lines || {};
-  const lineBody = (c) => { const o = []; if (c.accessClass) o.push(' access-class ' + c.accessClass + ' in'); if (c.execTimeout) o.push(' exec-timeout ' + c.execTimeout); if (c.password) o.push(' password ' + c.password); if (c.loggingSync) o.push(' logging synchronous'); if (c.login === 'local') o.push(' login local'); else if (c.login === 'login') o.push(' login'); if (c.transport && c.transport.length) o.push(' transport input ' + c.transport.join(' ')); return o; };
+  const lineBody = (c) => { const o = []; if (c.accessClass) o.push(' access-class ' + c.accessClass + ' in'); if (c.execTimeout) o.push(' exec-timeout ' + c.execTimeout); if (c.password) o.push(' password ' + shown(c.password, c.passwordEnc, '')); if (c.loggingSync) o.push(' logging synchronous'); if (c.login === 'local') o.push(' login local'); else if (c.login === 'login') o.push(' login'); if (c.transport && c.transport.length) o.push(' transport input ' + c.transport.join(' ')); return o; };
   push('line con 0'); lineBody(ln.console || {}).forEach(t => push(t));
   const vt = lineBody(ln.vty || {}); push('line vty 0 4'); vt.forEach(t => push(t)); push('line vty 5 15'); vt.forEach(t => push(t));
   push('!', 'end');
@@ -249,9 +255,14 @@ def('UP', 'show ip interface brief', 'Brief summary of IP status and configurati
   });
 });
 D('show ip interface', 'IP interface status and configuration');
-def('UP', 'show ip interface <if>', 'IP interface status and configuration', function (a, rest, o) {
-  const d = this.d; const ref = I.ifRef(d, a[0], false); if (!ref || ref.kind === 'port') { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
-  const ph = phys(this, ref.name); const x = ref.obj; const up = ph.up;
+def('UP', 'show ip interface', 'IP interface status and configuration', function (a, rest, o) {
+  const d = this.d; ifaceNames(d).filter(n => !isSw(d) || /^Vlan/.test(n)).forEach(n => showIpIf(this, n, o));
+});
+def('UP', 'show ip interface <if>', 'IP interface status and configuration', function (a, rest, o) { showIpIf(this, a[0], o); });
+function showIpIf(sess, name, o) {
+  const d = sess.d; const ref = I.ifRef(d, name, false) || (isSw(d) && name === 'Vlan1' ? { kind: 'svi', obj: { shut: true }, name } : null); if (!ref) { o.l("% Invalid input detected at '^' marker."); o.l(''); return; }
+  if (ref.kind === 'port') { o.l(I.UNSUPPORTED_NOTE, 'w'); o.l(''); return; }
+  const ph = phys(sess, ref.name); const x = ref.obj; const up = ph.up;
   o.l(ref.name + ' is ' + (!ph.admin ? 'administratively down' : up ? 'up' : 'down') + ', line protocol is ' + (up ? 'up' : 'down'));
   if (x.ip) {
     o.l('  Internet address is ' + x.ip + '/' + U.mask2len(x.mask)); o.l('  Broadcast address is 255.255.255.255'); o.l('  Address determined by setup command'); o.l('  MTU is 1500 bytes');
@@ -260,7 +271,7 @@ def('UP', 'show ip interface <if>', 'IP interface status and configuration', fun
     o.l('  Proxy ARP is enabled'); o.l('  Local Proxy ARP is disabled'); o.l('  Security level is default'); o.l('  Split horizon is enabled'); o.l('  ICMP redirects are always sent'); o.l('  ICMP unreachables are always sent'); o.l('  ICMP mask replies are never sent');
     if (x.natSide) o.l('  Network address translation is ' + (x.natSide === 'inside' ? 'enabled, interface in domain inside' : 'enabled, interface in domain outside')); else o.l('  Network address translation is disabled');
   } else o.l('  Internet protocol processing disabled');
-});
+}
 D('show ip interface brief', 'Brief summary of IP status and configuration');
 /* Compteurs : le simulateur ne compte pas les paquets ; on dérive des valeurs stables et croissantes de l'uptime (jamais 0 sur une liaison active). */
 U.av('ios-counters', 'Compteurs de « show interfaces » (paquets/octets) : valeurs synthétiques croissantes avec l’uptime, non issues d’un vrai trafic.');
@@ -280,7 +291,31 @@ function ifCounters(o, c, cleared) {
   o.l('     0 output errors, 0 collisions, 1 interface resets'); o.l('     0 unknown protocol drops'); o.l('     0 babbles, 0 late collision, 0 deferred'); o.l('     0 lost carrier, 0 no carrier, 0 pause output'); o.l('     0 output buffer failures, 0 output buffers swapped out');
 }
 def('UP', 'show interfaces', 'Interface status and configuration', function (a, rest, o) { ifaceNames(this.d).filter(n => !isSw(this.d) || !/^Vlan1$/.test(n) || (this.d.svi || {}).Vlan1).forEach(n => showIf(this, n, o)); });
+def('UP', 'show interfaces switchport', 'Show interface switchport information', function (a, rest, o) { I.portNames(this.d).forEach((n, k) => { if (k) o.l(''); showSwitchport(this, n, o); }); }, { sw: true });
+def('UP', 'show interfaces <if> switchport', 'Show interface switchport information', function (a, rest, o) { const ref = I.ifRef(this.d, a[0], false); if (!ref || ref.kind !== 'port') { o.l("% Invalid input detected at '^' marker."); return; } showSwitchport(this, ref.name, o); }, { sw: true });
 def('UP', 'show interfaces <if>', 'Interface status and configuration', function (a, rest, o) { const ref = I.ifRef(this.d, a[0], false); showIf(this, ref.name, o); });
+/* show interfaces [<if>] switchport : champs et ordre d'une sortie réelle de Catalyst (dépôt de référence ntc-templates) */
+function showSwitchport(s, n, o) {
+  const d = s.d; const p = d.ports[n]; const old = /3560/.test(d.model || ''); const up = portState(s, n) === 'connected';
+  const trunk = p.mode === 'trunk'; const acc = !trunk && isStaticAccess(p); const noNeg = (p.extra || []).indexOf('switchport nonegotiate') >= 0;
+  const vname = v => (v === 1 ? 'default' : d.vlans && d.vlans[v] ? d.vlans[v].name : 'Inactive');
+  const po = !d.ports[n].logical && SIM.l2 && SIM.l2.bundledPo(s.W, d, n);
+  const list = !trunk || p.allowed === 'all' || p.allowed === undefined ? 'ALL' : p.allowed.length ? I.vlanText(p.allowed.slice().sort((a, b) => a - b)) : 'NONE';
+  const oper = !up ? 'down' : trunk ? 'trunk' : 'static access';
+  o.l('Name: ' + I.shortIf(n)); o.l('Switchport: Enabled');
+  o.l('Administrative Mode: ' + (trunk ? 'trunk' : acc ? 'static access' : 'dynamic auto'));
+  o.l('Operational Mode: ' + oper + (po && up ? ' (member of bundle ' + I.shortIf(po) + ')' : ''));
+  o.l('Administrative Trunking Encapsulation: ' + (old && !trunk ? 'negotiate' : 'dot1q'));
+  if (up) o.l('Operational Trunking Encapsulation: ' + (trunk ? 'dot1q' : 'native'));
+  o.l('Negotiation of Trunking: ' + (acc || noNeg ? 'Off' : 'On'));
+  o.l('Access Mode VLAN: ' + (p.vlan || 1) + ' (' + vname(p.vlan || 1) + ')');
+  o.l('Trunking Native Mode VLAN: ' + (p.native || 1) + ' (' + vname(p.native || 1) + ')');
+  o.l('Administrative Native VLAN tagging: enabled'); o.l('Voice VLAN: none');
+  ['host-association: none', 'mapping: none', 'trunk native VLAN: none', 'trunk Native VLAN tagging: enabled', 'trunk encapsulation: dot1q', 'trunk normal VLANs: none', 'trunk associations: none', 'trunk mappings: none'].forEach(x => o.l('Administrative private-vlan ' + x));
+  o.l('Operational private-vlan: none'); o.l('Trunking VLANs Enabled: ' + list); o.l('Pruning VLANs Enabled: 2-1001');
+  o.l('Capture Mode Disabled'); o.l('Capture VLANs Allowed: ALL'); o.l(''); o.l('Protected: false'); o.l('Unknown unicast blocked: disabled'); o.l('Unknown multicast blocked: disabled'); o.l('Appliance trust: none');
+  U.av('ios-switchport', 'show interfaces switchport : disposition reprise d’une sortie réelle ; les valeurs d’un port inactif ou membre d’un EtherChannel sont à vérifier.');
+}
 function showIf(s, n, o) {
   const d = s.d; const ph = phys(s, n); const ref = I.ifRef(d, n, false); const x = ref.obj;
   if (ref.kind === 'port') {
@@ -319,8 +354,13 @@ function statusRow(s, n, o) {
 }
 def('UP', 'show interfaces description', 'Interface description', function (a, rest, o) {
   const d = this.d; o.l('Interface                      Status         Protocol Description');
-  ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
+  ifaceNames(d).forEach(n => { const ph = phys(this, n); const ref = I.ifRef(d, n, false); let status, proto; if (isSw(d) && ref && ref.kind === 'port') { const st = portState(this, n); status = st === 'disabled' ? 'admin down' : st === 'connected' ? 'up' : 'down'; proto = st === 'connected' ? 'up' : 'down'; } else { status = !ph.admin ? 'admin down' : ph.up ? 'up' : 'down'; proto = ph.up ? 'up' : 'down'; } o.l(pad(I.shortIf(n), 31) + pad(status, 15) + pad(proto, 9) + ((ref && ref.obj && ref.obj.desc) || '')); });
 });
+def('UP', 'show interfaces status err-disabled', 'Show interface error disabled state', function (a, rest, o) {
+  const d = this.d, bad = I.portNames(d).filter(n => d.ports[n].errdisabled && !d.ports[n].adminDown); if (!bad.length) return;
+  o.l(''); o.l(pad('Port', 10) + pad('Name', 19) + pad('Status', 13) + pad('Reason', 21) + 'Err-disabled Vlans');
+  bad.forEach(n => o.l(pad(I.shortIf(n), 10) + pad((d.ports[n].desc || '').slice(0, 18), 19) + pad('err-disabled', 13) + 'psecure-violation'));   /* seule cause modélisée : la sécurité de port */
+}, { sw: true });
 def('UP', 'show interfaces trunk', 'Show interface trunk information', function (a, rest, o) {
   const d = this.d; const rows = I.portNames(d).filter(n => d.ports[n].mode === 'trunk' && N.linkUp(this.W, d, n) && !H.hiddenMember(this.W, d, n)); if (!rows.length) return;
   const vl = Object.keys(d.vlans).map(Number);
@@ -377,13 +417,13 @@ function macTable(s) {
             seen.add(peer.id); const vp = viaPort; walkFrom(peer, cur.id === sw.id ? pn : vp); continue;
           }
           /* routeur sur le trunk : sous-interface portant ce VLAN */
-          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort }); });
+          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort, router: peer, rif: n }); });
           continue;
         }
         if ((p.vlan || 1) !== v) continue;
         if (N.isSwitch(peer)) continue;
         const i = peer.ifaces && peer.ifaces[pe.port]; if (!i || i.adminDown || !N.powered(peer)) continue;
-        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort });
+        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: cur.id === sw.id ? pn : viaPort, router: peer, rif: pe.port });
       }
     };
     const walkFrom = (cur, firstPort) => {
@@ -394,18 +434,20 @@ function macTable(s) {
         if (p.mode === 'trunk') {
           if (!N.portAllows(p, v)) continue;
           if (N.isSwitch(peer)) { if (seen.has(peer.id) || peer.kind === 'sw-dumb') continue; const q = peer.ports[pe.port]; if (!q || q.mode !== 'trunk' || !N.portAllows(q, v) || !N.vlanActive(peer, v)) continue; seen.add(peer.id); walkFrom(peer, firstPort); continue; }
-          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: firstPort }); });
+          Object.keys(peer.ifaces || {}).forEach(n => { const i = peer.ifaces[n]; if (i.encap === v && i.parent === pe.port && !i.adminDown) rows.push({ vlan: v, mac: dotted((peer.ifaces[pe.port] && peer.ifaces[pe.port].mac) || U.mac(peer.id + pe.port)), port: firstPort, router: peer, rif: n }); });
           continue;
         }
         if ((p.vlan || 1) !== v) continue; if (N.isSwitch(peer)) continue;
         const i = peer.ifaces && peer.ifaces[pe.port]; if (!i || i.adminDown || !N.powered(peer)) continue;
-        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: firstPort });
+        rows.push({ vlan: v, mac: dotted(i.mac || U.mac(peer.id + pe.port)), port: firstPort, router: peer, rif: pe.port });
       }
       /* SVI des commutateurs distants */
       if (cur.id !== sw.id && cur.svi && cur.svi['Vlan' + v] && !cur.svi['Vlan' + v].shut) rows.push({ vlan: v, mac: baseMac(cur), port: firstPort });
     };
     walk(sw, null);
   }
+  /* HSRP : le routeur Active émet ses hellos avec l'adresse MAC virtuelle, le commutateur l'apprend sur le même port (note technique Cisco 10583) */
+  if (SIM.hsrp && SIM.hsrp.macs) rows.slice().forEach(r => SIM.hsrp.macs(W, r.router, r.rif).forEach(m => rows.push({ vlan: r.vlan, mac: m, port: r.port })));
   rows.forEach(r => { r.port = H.repPort(W, sw, r.port); });
   /* dédoublonnage par (vlan, mac) : la première liaison trouvée l'emporte */
   const seenK = new Set(); const out = [];
@@ -442,6 +484,9 @@ function cdpNeighbors(s) {
   return out;
 }
 const platformOf = p => p.kind === 'ios-rt' ? 'CISCO2911/K9' : /3560/.test(p.model || '') ? 'WS-C3560-24PS' : 'WS-C2960-24TT-L';
+def('UP', 'show cdp', 'CDP information', function (a, rest, o) {
+  o.l('Global CDP information:'); o.l('        Sending CDP packets every 60 seconds'); o.l('        Sending a holdtime value of 180 seconds'); o.l('        Sending CDPv2 advertisements is  enabled');
+});
 def('UP', 'show cdp neighbors', 'CDP neighbor entries', function (a, rest, o) {
   o.l('Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge'); o.l('                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone, '); o.l('                  D - Remote, C - CVTA, M - Two-port Mac Relay '); o.l('');
   o.l('Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID');
@@ -526,7 +571,7 @@ function arpEntries(s) {
 I.arpLearn = function (s, ip) {
   const d = s.d, W = s.W; const l3 = N.l3up(W, d); const on = l3.find(x => U.inNet(ip, x.ip, x.mask)); let nh = ip, ifn;
   if (on) ifn = on.name; else { const rt = N.route(W, d, ip); if (!rt || !rt.nh) return; nh = rt.nh; ifn = rt.iface; }
-  const mac = W_.macOfIp(W, nh); if (!mac) return; d._rt.arp = d._rt.arp || {};
+  const mac = W_.macOfIp(W, nh, d); if (!mac) return; d._rt.arp = d._rt.arp || {};
   if (!d._rt.arp[nh]) { d._rt.arp[nh] = { mac: dotted(mac), ifn, t: W.clock.elapsed }; return true; } return false;
 };
 function arpShow(s, o) {

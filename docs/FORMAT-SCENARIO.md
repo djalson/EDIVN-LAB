@@ -27,7 +27,7 @@ Le catalogue complet à jour est exporté par « Exporter tout le catalogue ».
 | `traps` | recommandé | pièges listés au débrief |
 | `optimal` | recommandé | chemin optimal pour la comparaison du débrief |
 | `vary` | non | variantes tirées par la graine ; `{{x.champ}}` dans tout le scénario |
-| `verify` | non | observations requises pour valider la résolution (sinon dérivées des sondes) |
+| `verify` | non | observations requises pour valider la résolution (sinon dérivées des sondes : `F.VERIFY_BY_PROBE`). Un motif qui commence par « ! » attend un échec (accès refusé). Clés ajoutées : `write:<machine>:<compte>:<fichier>`, `run:<machine>:<script>`, `alert:<pare-feu>:<SID>`, `block:<pare-feu>:<adresse>` |
 
 ## Étapes (`inject`, `fix`, `workarounds`)
 `set` (chemin de modèle) · `del` · `push` · `wall` · `unplug` · `replug` · `renew` · `release` · `flushdns` · `svc` ·
@@ -44,4 +44,4 @@ Un scénario sans compétence du référentiel est refusé. Une notion hors fich
 ne doit pas être ajoutée sans arbitrage.
 
 ## Champs des chapitres de sécurisation
-`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`).
+`track`, `base`, `kind:'setup'`, `par`, `verifyAll`, `checks`, `origin`, `steps` : voir `docs/CHANTIERS.md`. Sondes ajoutées : `join`, `pso`, `pwdok`, `adobj`, `cmpcontainer` (`src/engine/36-ad-priv.js`) ; `isdc`, `adrepl`, `aduser`, `dnsclient`, `dhcpdns`, `whatif`, `seen` (`src/engine/37-ad-repl.js`) ; `whocan`, `adsame`, `nbon` (`src/content/28a-chantier-12.js`) ; `lapsschema`, `lapsself`, `lapspolicy`, `lapspwd`, `lapsread`, `lapsaccess`, `lapsfresh`, `adminstatus`, `localadmin`, `kdskey`, `gmsa`, `gmsatest`, `svcpriv`, `acllocked`, `task` (`src/engine/79b-fault-laps.js`). Chapitre 15 : champ `origin` (`vécue`, `constat`, `classique`), étapes et sondes `audit.*` (`src/engine/74-audit-wef.js`), preuves `fwd:<collecteur>:<id>`, `auditpol:<machine>`, `evtlog:<machine>:Security`. Chapitre 16 : sondes `wdsdeploy`, `wdsboot`, `wdsdriver`, `wdsunattend`, `wdsnosecret`, `wdsnoopt60`, `wdshandsfree`, `wdsclg`, `dhcpok`, `notadmin`, `pwdchanged` (`src/engine/38-wds.js`), preuves `deploy:<poste>` et `wsim:<serveur>:<image>`. Chapitre 17 : étapes et sondes `sec.*` (`src/engine/79c-incidents.js`), `snoop` et `dai` des commutateurs (`src/engine/44-l2sec.js`), preuves listées dans `docs/CHANTIERS.md`.

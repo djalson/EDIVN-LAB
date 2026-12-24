@@ -18,15 +18,17 @@ SIM.AVREG['ssh-ios-kex'] = 'KexAlgorithms proposés par l’IOS du laboratoire e
 
 const lc = s => String(s).toLowerCase();
 const keyBody = k => (String(k).trim().split(/\s+/)[1] || '');
+/* empreinte d'une clé publique, comme l'écrit le journal (simulée, stable pour une même clé) */
+LX.keyFp = k => SIM.emu.sshFp(keyBody(k), 'cle');
 
 /* Authentification côté Debian. Retourne { ok, reason } */
 SSH.authLinux = function (W, d, client, user, cred, opts) {
   opts = opts || {};
   const cfg = LX.parseSshd(d);
-  const pw = LX.user(d, user);
-  const log = (m) => { if (!opts.dry) LX.jlog(W, d, 'ssh.service', 'sshd', m, 6); };
+  const pw = LX.user(d, user), port = 49152 + (W.clock.elapsed * 7 + parseInt(U.hash8(client.ip).slice(0, 4), 16)) % 16000;   // port source : change à chaque connexion
+  const log = (m) => { if (!opts.dry) LX.jlog(W, d, 'ssh.service', 'sshd-session', m, 6); };
   if (cfg.allowUsers && cfg.allowUsers.map(lc).indexOf(lc(user)) < 0) { log('User ' + user + ' from ' + client.ip + ' not allowed because not listed in AllowUsers'); return { ok: false, reason: 'allowusers' }; }
-  if (!pw) { log('Invalid user ' + user + ' from ' + client.ip + ' port 49152'); return { ok: false, reason: 'nouser' }; }
+  if (!pw) { log('Invalid user ' + user + ' from ' + client.ip + ' port ' + port); return { ok: false, reason: 'nouser' }; }
   const methods = [];
   /* clé publique */
   if (cred.key && cfg.pubkeyAuth) {
@@ -47,7 +49,7 @@ SSH.authLinux = function (W, d, client, user, cred, opts) {
         const content = LX.readFile(d, akf) || '';
         if (acc.ok && content.split('\n').some(l => keyBody(l) && keyBody(l) === keyBody(cred.key))) {
           if (pw.shell && /nologin|false$/.test(pw.shell)) return { ok: false, reason: 'nologin' };
-          log('Accepted publickey for ' + user + ' from ' + client.ip + ' port 49152 ssh2');
+          log('Accepted publickey for ' + user + ' from ' + client.ip + ' port ' + port + ' ssh2: ED25519 ' + LX.keyFp(cred.key));
           return { ok: true, method: 'publickey' };
         }
         methods.push('key-nomatch');
@@ -60,13 +62,13 @@ SSH.authLinux = function (W, d, client, user, cred, opts) {
     const real = (d.pwds || {})[user];
     if (real !== undefined && real === cred.pwd) {
       if (pw.shell && /nologin|false$/.test(pw.shell)) return { ok: false, reason: 'nologin' };
-      log('Accepted password for ' + user + ' from ' + client.ip + ' port 49152 ssh2');
+      log('Accepted password for ' + user + ' from ' + client.ip + ' port ' + port + ' ssh2');
       return { ok: true, method: 'password' };
     }
-    log('Failed password for ' + user + ' from ' + client.ip + ' port 49152 ssh2');
+    log('Failed password for ' + user + ' from ' + client.ip + ' port ' + port + ' ssh2');
     return { ok: false, reason: 'badpwd', methods };
   }
-  if (!opts.dry) log('Connection closed by authenticating user ' + user + ' ' + client.ip + ' port 49152 [preauth]');
+  if (!opts.dry) log('Connection closed by authenticating user ' + user + ' ' + client.ip + ' port ' + port + ' [preauth]');
   return { ok: false, reason: 'noauth', methods };
 };
 

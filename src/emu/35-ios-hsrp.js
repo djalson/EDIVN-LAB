@@ -1,8 +1,8 @@
 /* ============================================================================
-   Cisco IOS — HSRP : commandes d'interface « standby … », « show standby brief », lignes de « show running-config »
+   Cisco IOS — HSRP : commandes d'interface « standby … », « show standby » et sa forme courte « brief », lignes de « show running-config »
    et messages %HSRP-5-STATECHANGE. Toute sortie est calculée depuis le moteur (src/engine/43-hsrp.js).
-   Non reproduits (volontairement, pour ne rien inventer) : « show standby » détaillé (minuteurs, compteurs),
-   « standby … track », « standby … authentication », « standby … timers », « preempt delay »…
+   Non reproduits (volontairement, pour ne rien inventer) : « standby … timers »,
+   « standby … track », « standby … authentication », « preempt delay »…
    Ces commandes existent sur un vrai IOS : le terminal le dit (« commande réelle non gérée par le simulateur », sans effet
    sur la configuration) au lieu de répondre « Invalid input » — voir docs/LIMITES.md.
    ============================================================================ */
@@ -86,8 +86,37 @@ def('UP', 'show standby all brief', 'Brief output (all groups, including inactiv
 def('UP', 'show standby <if> brief', 'Brief output', function (a, rest, o) { showBrief(this, o, { iface: a[0] }); }, { rt: true });
 def('UP', 'show standby <if> <grp> brief', 'Brief output', function (a, rest, o) { showBrief(this, o, { iface: a[0], grp: a[1] }); }, { rt: true });
 D('show standby', 'HSRP information');
-def('UP', 'show standby', 'HSRP information', function (a, rest, o) { o.l(U.av('ios-standby-bare', 'Commande réelle non gérée par le simulateur : show standby (sortie détaillée). Utilise « show standby brief ».'), 'w'); o.l(''); }, { rt: true });
-['show standby all', 'show standby <if>', 'show standby <if> <grp>', 'show standby <grp>', 'show standby delay *rest', 'show standby neighbors *rest'].forEach(sp => def('UP', sp, 'HSRP information', function (a, rest, o) { o.l(U.av('ios-standby-bare', 'Commande réelle non gérée par le simulateur : show standby (sortie détaillée). Utilise « show standby brief ».'), 'w'); o.l(''); }, { rt: true }));
+/* ------------------------------------------------------------------ show standby (détaillé)
+   Lignes et libellés : Cisco IOS FHRP Command Reference (« show standby ») et note technique Cisco 10583 (dépannage HSRP). */
+U.av('ios-standby-timers', '« show standby » : les délais affichés (prochain hello, expiration du voisin) sont tirés de l’horloge du jeu dans les bornes réelles (hello 3 s, hold 10 s) ; ils ne pilotent pas la bascule, qui est immédiate dans le simulateur.');
+const age = sec => { sec = Math.max(0, Math.floor(sec)); const d = Math.floor(sec / 86400), hh = Math.floor(sec / 3600) % 24; if (d >= 7) return Math.floor(d / 7) + 'w' + (d % 7) + 'd'; if (d) return d + 'd' + U.pad2(hh) + 'h'; return U.pad2(hh) + ':' + U.pad2(Math.floor(sec / 60) % 60) + ':' + U.pad2(sec % 60); };
+const showFull = (self, o, filter) => {
+  const d = self.d, W = self.W; self.env.obs('show:' + d.id + ':standby-brief', true);   /* même preuve que la forme courte */
+  const rows = H.rolesOf(W, d).filter(r => (!filter.iface || r.member.iface === filter.iface) && (filter.grp === undefined || r.member.grp === filter.grp))
+    .sort((x, y) => I.portOrder(x.member.iface, y.member.iface) || x.member.grp - y.member.grp);
+  const ms = (tag, max) => (parseInt(U.hash8(d.id + tag + Math.floor(W.clock.elapsed)).slice(0, 6), 16) % Math.round(max * 1000) / 1000).toFixed(3);
+  rows.forEach(r => {
+    const m = r.member, c = m.cfg || {}, rt = (d._rt.hsrp || {})[m.iface + '#' + m.grp] || {}, init = r.state === 'Init', v = m.ver === 2 ? 2 : 1, tag = m.iface + m.grp;
+    const mac = H.vmacDotted(m.grp, v), isMe = x => x && x.dev === d.id && x.iface === m.iface;
+    const other = x => (init || !x ? 'unknown' : isMe(x) ? 'local' : x.ip + ', priority ' + H.prioOf(x.cfg || {}) + ' (expires in ' + (7 + +ms(tag + 'x', 3)).toFixed(3) + ' sec)');
+    o.l(m.iface + ' - Group ' + m.grp + (v === 2 ? ' (version 2)' : ''));
+    o.l('  State is ' + r.state + (init && !SIM.net.l3up(W, d).some(x => x.name === m.iface) ? ' (interface down)' : ''));
+    o.l('    ' + (rt.changes || 0) + ' state change' + (rt.changes === 1 ? '' : 's') + ', last state change ' + (rt.changes ? age(W.clock.elapsed - (rt.since || 0)) : 'never'));
+    o.l('  Virtual IP address is ' + (r.vip || 'unknown'));
+    o.l('  Active virtual MAC address is ' + (init || !r.active ? 'unknown' : mac) + (r.state === 'Active' ? ' (MAC In Use)' : ' (MAC Not In Use)'));
+    o.l('    Local virtual MAC address is ' + mac + ' (v' + v + ' default)');
+    o.l('  Hello time 3 sec, hold time 10 sec'); if (r.state === 'Active' || r.state === 'Standby') o.l('    Next hello sent in ' + ms(tag, 2.9) + ' secs');
+    o.l('  Preemption ' + (c.preempt ? 'enabled' : 'disabled'));
+    o.l('  Active router is ' + other(r.active)); o.l('  Standby router is ' + other(r.standby));
+    const p = H.prioOf(c); o.l('  Priority ' + p + (p === 100 ? ' (default 100)' : ' (configured ' + p + ')'));
+    o.l('  Group name is "hsrp-' + shortIf(m.iface) + '-' + m.grp + '" (default)');
+  });
+};
+def('UP', 'show standby', 'HSRP information', function (a, rest, o) { showFull(this, o, {}); }, { rt: true });
+def('UP', 'show standby all', 'HSRP information (all groups, including inactive ones)', function (a, rest, o) { showFull(this, o, {}); }, { rt: true });
+def('UP', 'show standby <if>', 'HSRP information', function (a, rest, o) { showFull(this, o, { iface: a[0] }); }, { rt: true });
+def('UP', 'show standby <if> <grp>', 'HSRP information', function (a, rest, o) { showFull(this, o, { iface: a[0], grp: a[1] }); }, { rt: true });
+['show standby delay *rest', 'show standby neighbors *rest'].forEach(sp => def('UP', sp, 'HSRP information', function (a, rest, o) { o.l(U.av('ios-standby-bare', 'Commande réelle non gérée par le simulateur. Utilise « show standby » ou « show standby brief ».'), 'w'); o.l(''); }, { rt: true }));
 
 /* ------------------------------------------------------------------ messages HSRP émis par le moteur → console */
 const flush0 = I.IosShell.prototype.flushPend;

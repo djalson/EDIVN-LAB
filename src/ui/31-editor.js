@@ -26,11 +26,11 @@ UI.nanoEditor = function (root, ed, save, done, term) {
   root.append(header, ta, status, foot); drawFoot(); drawHead();
   if (ed.exists) msg('Read ' + nLines(ed.text || '') + ' line' + (nLines(ed.text || '') === 1 ? '' : 's') + ' '); else if (ed.path || ed.name) msg('New File');
   ta.addEventListener('input', () => { modified = true; drawHead(); });
-  setTimeout(() => ta.focus(), 0);
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; }, 0);   // le curseur part de la première ligne, comme dans nano et vi
   const askName = (label, initial, cb, items) => {
     mode = 'prompt'; UI.clear(status);
     const inp = h('input.ninput', { value: initial || '', spellcheck: false });
-    status.append(h('span.nlabel', label), inp); prompt = { cb }; drawFoot(items || [['^C', 'Cancel']]); setTimeout(() => inp.focus(), 0);
+    status.append(h('span.nlabel', label), inp); prompt = { cb }; drawFoot(items || [['^C', 'Cancel']]); inp.focus(); setTimeout(() => inp.focus(), 0);
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); const v = inp.value; closePrompt(); cb(v); }
       else if (e.key === 'Escape' || (e.ctrlKey && e.key === 'c')) { e.preventDefault(); closePrompt(); msg('Cancelled'); ta.focus(); }
@@ -60,6 +60,7 @@ UI.nanoEditor = function (root, ed, save, done, term) {
   const lineInfo = () => { const v = ta.value.slice(0, ta.selectionStart); const l = v.split('\n'); return { line: l.length, col: l[l.length - 1].length + 1, total: Math.max(1, ta.value.split('\n').length) }; };
   ta.addEventListener('keydown', e => {
     if (mode !== 'edit') return;
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); ta.setRangeText('\t', ta.selectionStart, ta.selectionEnd, 'end'); modified = true; drawHead(); return; }   // nano écrit une tabulation, il ne change pas de champ
     if (!e.ctrlKey) return;
     const k = e.key.toLowerCase();
     if (k === 'o') { e.preventDefault(); askName('File Name to Write: ', path || '', f => doWrite(f), [['^G', 'Help'], ['M-D', 'DOS Format'], ['^C', 'Cancel'], ['M-A', 'Append'], ['M-B', 'Backup File']]); }
@@ -231,6 +232,7 @@ UI.viEditor = function (root, ed, save, done, term) {
   root.addEventListener('keydown', key);
   root.setAttribute('tabindex', 0);
   root.addEventListener('paste', e => { if (mode !== 'i') return; e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text'); t.split(/\r?\n/).forEach((ln, i) => { if (i > 0) { const x = lines[r]; lines[r] = x.slice(0, c); lines.splice(r + 1, 0, x.slice(c)); r++; c = 0; } lines[r] = lines[r].slice(0, c) + ln + lines[r].slice(c); c += ln.length; modified = true; }); draw(); });
-  draw(); setTimeout(() => root.focus(), 0);
+  const soft = UI.soft && UI.soft.viInput(root, key);
+  draw(); setTimeout(() => (soft || root).focus(), 0);
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

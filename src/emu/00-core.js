@@ -26,6 +26,7 @@ E.Out = Out;
 function Env(W, hooks) { this.W = W; this.hooks = hooks || {}; }
 /* Trace d'une action du joueur (mission.act en jeu, W.trace sinon) */
 Env.prototype.act = function (e) {
+  this.acts = (this.acts || 0) + 1;
   if (this.hooks.act) return this.hooks.act(e);
   this.W.trace({ kind: e.kind, dev: e.dev, text: e.text, mutates: !!e.mutates });
   return null;
@@ -51,14 +52,19 @@ Session.prototype.normalize = function (res) {
   return res;
 };
 /* Exécute une ligne de saisie. Retour : { out:[Line], ask?, push?, pop?, clear?, launch?:[{app,arg}], stream?, pager?, mutated?, exit? } */
+/* Une commande qui pose une question (mot de passe de sudo, confirmation…) n'est notée qu'une fois la réponse donnée : c'est là qu'elle agit,
+   et c'est à elle, pas à la commande suivante, que la modification est comptée. Une commande qui note elle-même son action n'est pas notée deux fois. */
 Session.prototype.exec = function (line) {
-  let res;
+  let res; const note = (p, r) => this.env.act({ kind: 'cmd', dev: this.devId, text: p.text, mutates: !!(r.mutated || p.mutated), shell: this.kind, danger: r.danger || p.danger, impact: r.impact || p.impact });
   if (this.ask) {
-    const a = this.ask; this.ask = null; res = this.normalize(a.cb(line));
+    const a = this.ask, p = this._asked, n = this.env.acts; this.ask = null; res = this.normalize(a.cb(line));
+    if (p) { if (this.env.acts !== n) p.done = true; if (res.ask) { ['mutated', 'danger', 'impact'].forEach(k => { if (res[k]) p[k] = res[k]; }); } else { this._asked = null; if (!p.done) note(p, res); } }
   } else {
+    if (this._asked) { const p = this._asked; this._asked = null; if (!p.done) note(p, {}); }   // question abandonnée par Ctrl+C
     if (line.trim()) this.history.push(line);
     res = this.normalize(this.run(line));
-    if (line.trim() || res.mutated) this.env.act({ kind: 'cmd', dev: this.devId, text: line.trim(), mutates: !!res.mutated, shell: this.kind, danger: res.danger, impact: res.impact });
+    if (res.ask) this._asked = { text: line.trim(), mutated: res.mutated, danger: res.danger, impact: res.impact, done: false };
+    else if (line.trim() || res.mutated) note({ text: line.trim() }, res);
   }
   if (res.ask) this.ask = res.ask;
   return res;
@@ -135,82 +141,6 @@ E.splitWin = function (line, ps) {
   if (cur !== '' || has) out.push(cur);
   return out;
 };
-
-/* bash : retourne une liste de « segments » { pipeline:[{argv,redirs,assign}], sep } ; expansion $VAR, ~, $?, $(...) via ctx */
-E.parseSh = function (line, ctx) {
-  const toks = []; let i = 0; const n = line.length;
-  const pushWord = (w) => toks.push({ t: 'w', v: w });
-  while (i < n) {
-    const c = line[i];
-    if (c === ' ' || c === '\t') { i++; continue; }
-    if (c === '#') break;
-    if (c === ';') { toks.push({ t: 'op', v: ';' }); i++; continue; }
-    if (c === '&' && line[i + 1] === '&') { toks.push({ t: 'op', v: '&&' }); i += 2; continue; }
-    if (c === '|' && line[i + 1] === '|') { toks.push({ t: 'op', v: '||' }); i += 2; continue; }
-    if (c === '|') { toks.push({ t: 'op', v: '|' }); i++; continue; }
-    if (c === '&') { toks.push({ t: 'op', v: '&' }); i++; continue; }
-    if (c === '>' || c === '<' || (c === '2' && line[i + 1] === '>') || (c === '1' && line[i + 1] === '>')) {
-      let op = ''; if (c === '2' || c === '1') { op = c; i++; }
-      op += line[i]; i++;
-      if (line[i] === '>' && op.slice(-1) === '>') { op += '>'; i++; }
-      if (line[i] === '&') { op += '&'; i++; if (/\d/.test(line[i] || '')) { op += line[i]; i++; } toks.push({ t: 'redir', v: op, target: null }); continue; }
-      toks.push({ t: 'redir', v: op, target: undefined }); continue;
-    }
-    /* mot */
-    let w = ''; let glob = false; let quoted = false;
-    while (i < n && !/[\s;&|<>]/.test(line[i])) {
-      const ch = line[i];
-      if (ch === "'") { quoted = true; const j = line.indexOf("'", i + 1); if (j < 0) { w += line.slice(i + 1); i = n; break; } w += line.slice(i + 1, j); i = j + 1; continue; }
-      if (ch === '"') {
-        quoted = true; i++;
-        while (i < n && line[i] !== '"') {
-          if (line[i] === '\\' && /["\\$`]/.test(line[i + 1] || '')) { w += line[i + 1]; i += 2; continue; }
-          if (line[i] === '$') { const r = expandVar(line, i, ctx); w += r.v; i = r.i; continue; }
-          w += line[i]; i++;
-        }
-        i++; continue;
-      }
-      if (ch === '\\') { w += line[i + 1] || ''; quoted = true; i += 2; continue; }
-      if (ch === '$') { const r = expandVar(line, i, ctx); w += r.v; i = r.i; continue; }
-      if (ch === '`') { const j = line.indexOf('`', i + 1); const sub = line.slice(i + 1, j < 0 ? n : j); w += ctx && ctx.subst ? ctx.subst(sub) : ''; i = j < 0 ? n : j + 1; continue; }
-      if (ch === '~' && w === '' && (i + 1 >= n || /[\/\s]/.test(line[i + 1]))) { w += (ctx && ctx.home) || '~'; i++; continue; }
-      if (/[*?\[]/.test(ch)) glob = true;
-      w += ch; i++;
-    }
-    pushWord({ s: w, glob: glob && !quoted, quoted });
-  }
-  /* regroupement */
-  const segs = []; let cur = { pipeline: [{ argv: [], redirs: [], assign: [] }], sep: null };
-  let last = cur.pipeline[0];
-  for (let k = 0; k < toks.length; k++) {
-    const t = toks[k];
-    if (t.t === 'w') {
-      const w = t.v;
-      if (last.argv.length === 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w.s) && !w.quoted) { const eq = w.s.indexOf('='); last.assign.push([w.s.slice(0, eq), w.s.slice(eq + 1)]); }
-      else last.argv.push(w);
-    } else if (t.t === 'redir') {
-      if (t.target === null) last.redirs.push({ op: t.v });
-      else { const nx = toks[k + 1]; if (nx && nx.t === 'w') { last.redirs.push({ op: t.v, target: nx.v.s }); k++; } else last.redirs.push({ op: t.v, target: '' }); }
-    } else if (t.v === '|') { last = { argv: [], redirs: [], assign: [] }; cur.pipeline.push(last); }
-    else { segs.push(cur); cur = { pipeline: [{ argv: [], redirs: [], assign: [] }], sep: t.v }; last = cur.pipeline[0]; }
-  }
-  segs.push(cur);
-  /* « sep » d'un segment = opérateur qui le PRÉCÈDE ; on le conserve tel quel */
-  return segs.filter(s => s.pipeline.some(c => c.argv.length || c.assign.length || c.redirs.length));
-};
-function expandVar(line, i, ctx) {
-  const n = line.length; i++;
-  if (line[i] === '(') {
-    let depth = 1, j = i + 1; while (j < n && depth) { if (line[j] === '(') depth++; else if (line[j] === ')') depth--; j++; }
-    const sub = line.slice(i + 1, j - 1); return { v: ctx && ctx.subst ? ctx.subst(sub) : '', i: j };
-  }
-  if (line[i] === '{') { const j = line.indexOf('}', i); const name = line.slice(i + 1, j < 0 ? n : j); return { v: ctx && ctx.env ? (ctx.env(name) || '') : '', i: j < 0 ? n : j + 1 }; }
-  if (line[i] === '?') return { v: String(ctx && ctx.status !== undefined ? ctx.status : 0), i: i + 1 };
-  if (line[i] === '$') return { v: '1234', i: i + 1 };
-  const m = line.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/);
-  if (!m) return { v: '$', i };
-  return { v: ctx && ctx.env ? (ctx.env(m[0]) || '') : '', i: i + m[0].length };
-}
 
 /* ------------------------------------------------------------------ divers */
 /* TTL affiché selon le type de destination (valeurs usuelles : Windows 128, Linux 64, équipements réseau 255) moins le nombre de routeurs traversés */

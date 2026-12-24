@@ -13,7 +13,18 @@ const w = UI.w = {};
 let openMenu = null;
 const closeMenus = () => { if (openMenu) { openMenu.remove(); openMenu = null; } document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escKey, true); };
 const outside = e => { if (openMenu && !openMenu.contains(e.target) && !(e.target.closest && e.target.closest('.mbar-item'))) closeMenus(); };
-const escKey = e => { if (e.key === 'Escape') closeMenus(); };
+/* menu ouvert : Échap ferme, les flèches parcourent (→ ouvre un sous-menu, ← en sort), Entrée choisit */
+const escKey = e => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus(); return; }
+  if (!openMenu || !/^(Arrow(Up|Down|Left|Right)|Enter|Home|End)$/.test(e.key)) return;
+  const cur = Array.from(openMenu.querySelectorAll('.ctxi.kb-on')).pop() || null; const box = cur ? cur.parentNode : openMenu;
+  const rows = Array.from(box.children).filter(x => x.classList.contains('ctxi') && !x.classList.contains('dis')); if (!rows.length) return;
+  const i = rows.indexOf(cur); const mark = r => { box.querySelectorAll('.kb-on').forEach(x => x.classList.remove('kb-on')); if (r) r.classList.add('kb-on'); };
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'ArrowDown') mark(rows[(i + 1) % rows.length]); else if (e.key === 'ArrowUp') mark(rows[(i <= 0 ? rows.length : i) - 1]); else if (e.key === 'Home') mark(rows[0]); else if (e.key === 'End') mark(rows[rows.length - 1]);
+  else if (e.key === 'ArrowLeft') { if (box !== openMenu) { const up = box.parentNode; up.dispatchEvent(new MouseEvent('mouseleave')); } }
+  else if (cur) { const sub = () => cur.querySelector(':scope > .ctx.sub'); if (cur.querySelector(':scope > .ar')) { if (!sub()) cur.dispatchEvent(new MouseEvent('mouseenter')); const f = sub() && sub().querySelector('.ctxi:not(.dis)'); if (f) f.classList.add('kb-on'); } else if (e.key === 'Enter') cur.click(); }
+};
 function buildMenu(items, close, level) {
   const m = h('div.ctx' + (level ? '.sub' : ''));
   items.filter(Boolean).forEach(it => {
@@ -30,6 +41,7 @@ function buildMenu(items, close, level) {
 }
 w.contextMenu = function (x, y, items, root) {
   closeMenus(); if (!items || !items.length) return;
+  if (!x && !y && UI.clickPoint) { const q = UI.clickPoint(null, document.activeElement); x = Math.round(q.x); y = Math.round(q.y); }   /* ouvert au clavier : près de l'élément actif */
   const m = buildMenu(items, closeMenus, 0); m.classList.add('top');
   /* x, y sont des coordonnées de la fenêtre du navigateur (clientX/clientY). Le menu est en position fixe, mais un conteneur du bureau simulé
      peut changer sa référence (transformation, confinement) : on le place, on mesure où il atterrit et on corrige l'écart. Il reste ensuite
@@ -88,7 +100,7 @@ w.ipBox = function (value, o) {
 w.sep = () => h('div.hsep');
 
 /* ------------------------------------------------------------------ liste à colonnes */
-/* o : { columns:[{key,label,w,align,sort:'str'|'num'|fn,fmt(row),icon(row)}], rows, key(row), onSelect(row), onOpen(row), onContext(row,ev), multi, empty, rowClass(row), noHeader } */
+/* o : { columns:[{key,label,w,align,sort:'str'|'num'|fn,fmt(row),icon(row)}], rows, key(row), onSelect(row), onOpen(row), onContext(row,ev), multi, empty, rowClass(row), noHeader, group(row) } — group : intertitre, les lignes d'un même groupe restent ensemble dans l'ordre de `rows` */
 w.listView = function (o) {
   const el = h('div.lv' + (o.noHeader ? '.nohead' : '')); const head = h('div.lvh'); const bodyEl = h('div.lvb', { tabindex: 0 });
   el.append(head, bodyEl); let rows = o.rows || []; let sorted = o.sort ? { key: o.sort.key, dir: o.sort.dir || 1 } : null; let sel = new Set(); let view = []; let anchor = null;
@@ -106,8 +118,11 @@ w.listView = function (o) {
   const drawBody = () => {
     UI.clear(bodyEl);
     view = rows.slice(); if (sorted) { const c = cols.find(x => x.key === sorted.key); if (c) view.sort((a, b) => sorted.dir * cmp(a, b, c)); }
+    if (o.group) { const gs = []; rows.forEach(r => { const g0 = o.group(r); if (gs.indexOf(g0) < 0) gs.push(g0); }); view = [].concat(...gs.map(g0 => view.filter(r => o.group(r) === g0))); }
+    let grp;
     if (!view.length) bodyEl.append(h('div.lvempty', o.empty || 'Aucun élément à afficher dans cette vue.'));
     view.forEach((r, i) => {
+      const g1 = o.group && o.group(r); if (g1 && g1 !== grp) bodyEl.append(h('div.lvg', g1 + ' (' + view.filter(x => o.group(x) === g1).length + ')')); grp = g1;
       const k = keyOf(r, i); const row = h('div.lvr' + (sel.has(k) ? '.sel' : '') + (o.rowClass && o.rowClass(r) ? '.' + o.rowClass(r) : ''), { 'data-k': k },
         cols.map(c => h('div.lvd', { style: { width: c.w + 'px', textAlign: c.align || 'left' } }, c.icon && c.icon(r) ? UI.icon(c.icon(r), 16) : null, h('span', c.fmt ? c.fmt(r) : (r[c.key] === undefined || r[c.key] === null ? '' : String(r[c.key]))))));
       row.addEventListener('click', e => {
@@ -127,7 +142,7 @@ w.listView = function (o) {
   bodyEl.addEventListener('contextmenu', e => { if (e.target === bodyEl || e.target.classList.contains('lvempty')) { e.preventDefault(); if (o.onContextEmpty) o.onContextEmpty(e); } });
   bodyEl.addEventListener('keydown', e => {
     if (!view.length) return; const cur = view.findIndex((r, i) => sel.has(keyOf(r, i)));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = Math.max(0, Math.min(view.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1))); sel = new Set([keyOf(view[n], n)]); anchor = keyOf(view[n], n); paintSel(); const rr = bodyEl.children[n]; if (rr && rr.scrollIntoView) rr.scrollIntoView({ block: 'nearest' }); if (o.onSelect) o.onSelect(w1()); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = Math.max(0, Math.min(view.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1))); sel = new Set([keyOf(view[n], n)]); anchor = keyOf(view[n], n); paintSel(); const rr = bodyEl.querySelectorAll('.lvr')[n]; if (rr && rr.scrollIntoView) rr.scrollIntoView({ block: 'nearest' }); if (o.onSelect) o.onSelect(w1()); }
     else if (e.key === 'Enter' && cur >= 0 && o.onOpen) o.onOpen(view[cur]);
     else if (e.key === 'Delete' && cur >= 0 && o.onDelete) o.onDelete(view[cur]);
     else if (e.key === 'F5' && o.onRefresh) { e.preventDefault(); o.onRefresh(); }
@@ -186,10 +201,13 @@ w.propertySheet = function (spec) {
 /* ------------------------------------------------------------------ cadre console MMC */
 /* spec : { wm, title, icon, w, h, menu, tree:{roots, onSelect}, actions:(node)=>[{section, items}] } */
 w.mmc = function (spec) {
-  const wm = spec.wm; let win; const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
-  const tree = w.tree({ roots: spec.roots, onSelect: n => { if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
-  const left = h('div.mmcleft', tree.el);
-  const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => { } } }, '◀'), h('button.tb', { title: 'Suivant' }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
+  const wm = spec.wm; let win; const trail = []; let at = -1, hopping = false;
+  /* Précédent / Suivant : dossiers déjà visités dans l'arborescence */
+  const hop = d => { if (at + d < 0 || at + d >= trail.length) return; at += d; hopping = true; try { tree.select(trail[at], true); } finally { hopping = false; } };
+  const info = { listHost: h('div.mmcmid'), actHost: h('div.mmcact'), status: h('div.mmcst') };
+  const tree = w.tree({ roots: spec.roots, onSelect: n => { if (!hopping && trail[at] !== n.key) { trail.splice(at + 1); trail.push(n.key); at = trail.length - 1; } if (spec.onSelect) spec.onSelect(n, api); }, onContext: (n, e) => { if (spec.onTreeContext) w.contextMenu(e.clientX, e.clientY, spec.onTreeContext(n, api)); } });
+  const left = h('div.mmcleft', tree.el); if (spec.leftW && !UI.device.phone()) left.style.flexBasis = spec.leftW + 'px';
+  const tools = h('div.mmctools', h('button.tb', { title: 'Précédent', on: { click: () => hop(-1) } }, '◀'), h('button.tb', { title: 'Suivant', on: { click: () => hop(1) } }, '▶'), h('button.tb', { title: 'Actualiser', on: { click: () => api.refresh() } }, '⟳'), h('span.tbsep'), spec.tools || null);
   const main = h('div.mmcbody', left, info.listHost, spec.noActions ? null : info.actHost);
   const api = {
     tree, win: null, mid: info.listHost, setActions(sections) {
@@ -197,7 +215,7 @@ w.mmc = function (spec) {
     },
     status(t) { info.status.textContent = t || ''; }, refresh() { if (spec.onRefresh) spec.onRefresh(api); else if (spec.onSelect && tree.selected()) spec.onSelect(tree.selected(), api); }, setMid(el) { UI.clear(info.listHost); info.listHost.append(el); }
   };
-  win = wm.open({ title: spec.title, icon: spec.icon, w: spec.w || 860, h: spec.h || 520, menu: spec.menu, className: 'mmc', minW: 520, minH: 300, onClose: spec.onClose, body: () => h('div.mmcwrap', tools, main, h('div.mmcstw', info.status)) });
+  win = wm.open({ title: spec.title, icon: spec.icon, w: spec.w || 860, h: spec.h || 520, menu: spec.menu, className: 'mmc' + (spec.wideTree ? '.wtree' : spec.wideMid ? '.wmid' : ''), minW: 520, minH: 300, onClose: spec.onClose, body: () => h('div.mmcwrap', tools, main, h('div.mmcstw', info.status)) });
   /* double-clic dans le volet central sur un élément qui est aussi un dossier de l'arbre (« Pool d'adresses », une OU, une zone…) : on l'ouvre, comme la vraie MMC */
   info.listHost.addEventListener('dblclick', e => {
     const row = e.target.closest && e.target.closest('.lvr'); const cur = tree.selected(); if (!row || !cur) return;

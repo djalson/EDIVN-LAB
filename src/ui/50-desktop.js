@@ -88,15 +88,17 @@ P.uac = function (progLabel, cb) {
     win = dlg(body);
     return;
   }
-  let win; const u = UI.w.text('', { w: 220 }), p = UI.w.text('', { w: 220, password: true }); const err = h('div.uacerr'); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] });
+  let win; const u = UI.w.text('', { w: 220, placeholder: 'Nom d’utilisateur' }), p = UI.w.text('', { w: 220, password: true, placeholder: 'Mot de passe' }); const err = h('div.uacerr'); const vf = UI.vault.field({ user: u, pwd: p, kinds: ['win'] });
   const go = () => {
     const raw = u.value.trim(); const name = raw.replace(/^.*\\/, '').replace(/@.*$/, '');
     /* même grammaire que l'écran de connexion : nom, DOMAINE\nom, nom@domaine, .\nom, HÔTE\nom (compte local utilisable même si le contrôleur de domaine est injoignable) */
-    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) r = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true });
-    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { err.textContent = 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
+    let r = UI.winLogon(this.W, this.d, raw, p.value, { dry: true }); if (!r.ok && !/[\\@]/.test(raw)) { const lo = UI.winLogon(this.W, this.d, '.\\' + raw, p.value, { dry: true }); if (lo.ok || r.code !== 'nologon') r = lo; }
+    if (!r.ok || !W_.isAdminUser(this.W, this.d, name)) { /* un domaine injoignable n'est pas un mauvais mot de passe : sinon le joueur cherche l'erreur au mauvais endroit */
+      err.textContent = /^(disabled|locked|nologon)$/.test(r.code) ? r.msg : 'Le nom d’utilisateur ou le mot de passe est incorrect.'; return; }
+    if (r.local) this.env.obs('locallogin:' + this.devId + ':' + r.user, true);   /* élévation avec le compte local (mot de passe LAPS) : preuve d’usage */
     vf.submit(); win.close(true); cb({ elevated: true, as: name });
   };
-  const body = h('div.uacw', h('div.uach', 'Pour continuer, entrez un nom d’utilisateur et un mot de passe d’administrateur.'), h('div.uacb', UI.icon('shield', 40), h('div', h('div.uacn', progLabel))), h('div', { style: { padding: '0 16px' } }, u, h('div', { style: { height: '6px' } }), p, vf.btn, err), h('div.uacf', w2('Oui', go, true), w2('Non', () => { win.close(true); cb(null); })));
+  const body = h('div.uacw', h('div.uach', 'Pour continuer, entrez un nom d’utilisateur et un mot de passe d’administrateur.'), h('div.uacb', UI.icon('shield', 40), h('div', h('div.uacn', progLabel))), h('div', { style: { padding: '0 16px' } }, u, h('div', { style: { height: '6px' } }), p, vf.btn, this.d.win.domain ? h('div.muted', { style: { marginTop: '6px' } }, 'Domaine : ' + W_.netbios(this.W, this.d)) : null, err), h('div.uacf', w2('Oui', go, true), w2('Non', () => { win.close(true); cb(null); })));
   win = dlg(body); setTimeout(() => u.focus(), 30);
   function w2(l, f, d) { return UI.w.btn(l, f, { def: d }); }
 };
@@ -111,14 +113,14 @@ P.open = function (id, arg, opts) {
   return go({ elevated: opts.elevated });
 };
 /* nom NetBIOS du domaine d'une console runas */
-const W_netbios = (desk, ra) => { const dc = AD.byDomain(desk.W, ra.domain); return dc ? dc.win.ad.netbios : String(ra.domain || '').split('.')[0].toUpperCase(); };
+const W_netbios = (desk, ra) => { if (ra.local) return desk.d.name.toUpperCase(); const dc = AD.byDomain(desk.W, ra.domain); return dc ? dc.win.ad.netbios : String(ra.domain || '').split('.')[0].toUpperCase(); };
 /* terminal cmd / PowerShell */
 P.openTerminal = function (mode, elevated, cwd, as, runas) {
   const self = this; const user = as || this.user();
   const sess = E.openWinShell(this.env, this.devId, { mode, elevated: !!elevated, user, cwd, runas: runas || null });
   let win;
   /* console ouverte par runas : le titre nomme le compte (chapitre 13, cahier de tests) */
-  const title = () => (sess.elevated ? 'Administrateur : ' : '') + (mode === 'ps' ? 'Windows PowerShell' : 'Invite de commandes') + (runas ? ' (exécuté en tant que ' + W_netbios(self, runas) + '\\' + runas.user + ')' : '');
+  const title = () => (runas ? (mode === 'ps' ? 'powershell' : 'cmd') + ' (en tant qu’utilisateur ' + W_netbios(self, runas) + '\\' + runas.user + ')' : (sess.elevated ? 'Administrateur : ' : '') + (mode === 'ps' ? 'Windows PowerShell' : 'Invite de commandes'));
   const term = new UI.Terminal({ theme: mode === 'ps' ? 'ps' : 'cmd', session: sess, onExit: () => win && win.close(true), onLaunch: l => self.launch(l, sess), cols: 120, lineH: 17 });
   win = this.wm.open({ title: title(), icon: 'terminal', w: 760, h: 420, className: 'termwin', minW: 300, body: () => term.el, onClose: () => { term.destroy(); } });
   win.onFocus = () => term.focus(); setTimeout(() => term.focus(), 30);
@@ -136,6 +138,8 @@ P.buildIcons = function () {
   this.icons.append(ic('Ce PC', 'monitor', () => this.open('explorer', 'thispc')), ic('Corbeille', 'trash', () => this.open('explorer', 'recycle')));
   /* raccourcis d'un poste d'entreprise : le navigateur et l'invite de commandes à portée de double-clic */
   if (UI.apps.browser) this.icons.append(ic('Navigateur', 'globe', () => this.open('browser')));
+  (this.d.win.links || []).forEach(l => this.icons.append(ic(l.name, 'folder', () => this.open('explorer', l.path))));   /* raccourci vers un dossier partagé */
+  if (this.d.win.adk && UI.apps.wsim) this.icons.append(ic('WSIM', 'gear', () => this.open('wsim')));
   if (UI.apps.cmd) this.icons.append(ic('Invite de commandes', 'terminal', () => this.open('cmd')));
 };
 
@@ -143,7 +147,7 @@ P.buildIcons = function () {
 P.drawTaskbar = function () {
   const self = this; UI.clear(this.taskbar);
   const startIc = '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#fff" stroke-width="2"/>' + [[10, 10], [16, 10], [22, 10], [10, 16], [16, 16], [22, 16], [10, 22], [16, 22], [22, 22]].map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.5" fill="#fff"/>').join('') + '</svg>';
-  const sb = h('div.tbtn.startb' + (this.start ? '.on' : ''), { title: 'Démarrer', on: { click: () => this.toggleStart(), contextmenu: e => { e.preventDefault(); UI.w.contextMenu(e.clientX, e.clientY, this.startContext(), this.el); } } }); sb.innerHTML = startIc; sb.firstChild.setAttribute('width', 22); sb.firstChild.setAttribute('height', 22);
+  const sb = h('div.tbtn.startb' + (this.start ? '.on' : ''), { title: 'Démarrer', on: { click: () => this.toggleStart(!UI.device.touch()), contextmenu: e => { e.preventDefault(); UI.w.contextMenu(e.clientX, e.clientY, this.startContext(), this.el); } } }); sb.innerHTML = startIc; sb.firstChild.setAttribute('width', 22); sb.firstChild.setAttribute('height', 22);
   const search = h('div.search', { on: { click: () => this.toggleStart(true) } }, 'Taper ici pour rechercher');
   this.taskbar.append(sb, search);
   /* épinglées */
@@ -187,6 +191,8 @@ P.startContext = function () {
   const self = this;
   return [{ label: 'Gestion de l’ordinateur', fn: () => self.open('compmgmt') }, { label: 'Gestionnaire de périphériques', fn: () => self.open('devmgmt') }, { label: 'Connexions réseau', fn: () => self.open('ncpa') }, { label: 'Gestionnaire des tâches', fn: () => self.open('taskmgr') }, '-', { label: 'Invite de commandes', fn: () => self.open('cmd') }, { label: 'Invite de commandes (admin)', fn: () => self.open('cmd', null, { runas: true }) }, { label: 'Windows PowerShell', fn: () => self.open('powershell') }, { label: 'Windows PowerShell (admin)', fn: () => self.open('powershell', null, { runas: true }) }, '-', { label: 'Explorateur de fichiers', fn: () => self.open('explorer') }, { label: 'Exécuter', fn: () => self.open('run') }, '-', { label: 'Arrêter ou se déconnecter', items: [{ label: 'Se déconnecter', fn: () => self.signOut() }, { label: 'Redémarrer', fn: () => self.restart() }, { label: 'Arrêter', fn: () => self.shutdown() }] }];
 };
+/* noms de programme acceptés par la recherche du menu Démarrer, quand ils diffèrent de l'identifiant interne */
+const START_BIN = { browser: ['msedge', 'edge', 'chrome', 'firefox', 'iexplore'], ncpa: ['ncpa'], servermgr: ['servermanager'], aduc: ['dsa'], domain: ['domain'], dhcp: ['dhcpmgmt'], dns: ['dnsmgmt'], iis: ['inetmgr'], datetime: ['timedate'], msinfo: ['msinfo32'], ise: ['powershell_ise'], cmd: ['cmd'], powershell: ['powershell'], evt: ['eventvwr'], eventvwr: ['eventvwr'], services: ['services'], taskmgr: ['taskmgr'] };
 P.toggleStart = function (focusSearch) { if (this.start) this.closeStart(); else this.openStart(focusSearch); };
 P.closeStart = function () { if (this.start) { this.start.remove(); this.start = null; this.drawTaskbar(); } };
 P.openStart = function (focusSearch) {
@@ -194,34 +200,44 @@ P.openStart = function (focusSearch) {
   const items = [['explorer', 'folder', 'Explorateur de fichiers'], ['browser', 'globe', 'Navigateur'], ['cmd', 'terminal', 'Invite de commandes'], ['powershell', 'terminal', 'Windows PowerShell'], ['notepad', 'file', 'Bloc-notes'], ['control', 'gear', 'Panneau de configuration'], ['ncpa', 'network', 'Connexions réseau'], ['inetcpl', 'globe', 'Options Internet'], ['mstsc', 'monitor', 'Connexion Bureau à distance'], ['taskmgr', 'chart', 'Gestionnaire des tâches'], ['eventvwr', 'list', 'Observateur d’événements'], ['services', 'gear', 'Services']];
   if (this.d.vpn) items.push(['openvpn', 'vpn', 'OpenVPN GUI']);
   if (this.d.sshPub) items.push(['putty', 'terminal', 'PuTTY']);
-  const admin = [['servermgr', 'server', 'Gestionnaire de serveur'], ['aduc', 'users', 'Utilisateurs et ordinateurs Active Directory'], ['gpmc', 'shield', 'Gestion de stratégie de groupe'], ['domain', 'network', 'Domaines et approbations Active Directory'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['dhcp', 'network', 'DHCP'], ['dns', 'globe', 'DNS'], ['iis', 'globe', 'Gestionnaire des services Internet (IIS)'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['compmgmt', 'gear', 'Gestion de l’ordinateur']];
+  const admin = [['servermgr', 'server', 'Gestionnaire de serveur'], ['aduc', 'users', 'Utilisateurs et ordinateurs Active Directory'], ['gpmc', 'shield', 'Gestion de stratégie de groupe'], ['dsac', 'users', 'Centre d’administration Active Directory'], ['domain', 'network', 'Domaines et approbations Active Directory'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['dhcp', 'network', 'DHCP'], ['dns', 'globe', 'DNS'], ['iis', 'globe', 'Gestionnaire des services Internet (IIS)'], ['taskschd', 'clock', 'Planificateur de tâches'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['compmgmt', 'gear', 'Gestion de l’ordinateur']];
+  if (this.server && this.d.win.svc.WDSServer) admin.push(['wds', 'server', 'Services de déploiement Windows']); if (this.d.win.adk) admin.push(['wsim', 'gear', 'Assistant Gestion d’installation (WSIM)']);
   const kept = items.filter(x => UI.apps[x[0]]); const adm = this.server ? admin.filter(x => UI.apps[x[0]]) : [];
   const list = h('div.slist');
   const search = h('input.w10in', { placeholder: 'Taper ici pour rechercher', style: { margin: '0 14px 6px', width: 'calc(100% - 28px)' } });
   const draw = (q) => {
-    UI.clear(list); const f = x => !q || x[2].toLowerCase().indexOf(q.toLowerCase()) >= 0;
+    q = String(q || '').trim();
+    /* comme la vraie recherche, le nom du programme marche aussi : cmd, eventvwr.msc, ncpa.cpl… */
+    const bin = q.toLowerCase().replace(/\.(exe|msc|cpl)$/, '');
+    UI.clear(list); const f = x => !q || x[2].toLowerCase().indexOf(q.toLowerCase()) >= 0 || (bin.length > 1 && (START_BIN[x[0]] || [x[0]]).some(n => n.indexOf(bin) === 0));
     /* clic droit : « Exécuter en tant qu'administrateur » (UAC : consentement ou identifiants d'un administrateur) */
     const runAdmin = x => { self.closeStart(); if (x[0] === 'cmd' || x[0] === 'powershell') { self.open(x[0], undefined, { runas: true }); return; } self.uac(x[2], el => { if (el) self.open(x[0], undefined, { elevated: true }); }); };
     const mk = x => h('div.si', { on: { click: () => { self.closeStart(); self.open(x[0]); }, contextmenu: e => { e.preventDefault(); e.stopPropagation(); UI.w.contextMenu(e.clientX, e.clientY, [{ label: 'Ouvrir', fn: () => { self.closeStart(); self.open(x[0]); } }, { label: 'Exécuter en tant qu’administrateur', fn: () => runAdmin(x) }], self.el); } } }, UI.icon(x[1], 22), x[2]);
     /* la recherche trouve aussi les outils Windows qui ne sont pas épinglés (pare-feu avancé, date et heure, gestion de l'ordinateur…), comme le vrai menu Démarrer */
     const shown = kept.concat(adm).map(x => x[0]);
-    const more = q ? [['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['datetime', 'clock', 'Date et heure'], ['compmgmt', 'gear', 'Gestion de l’ordinateur'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['devmgmt', 'gear', 'Gestionnaire de périphériques'], ['diskmgmt', 'gear', 'Gestion des disques'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['msinfo', 'list', 'Informations système'], ['regedit', 'gear', 'Éditeur du Registre'], ['gpedit', 'shield', 'Éditeur de stratégie de groupe locale'], ['ise', 'terminal', 'Windows PowerShell ISE']].filter(x => UI.apps[x[0]] && shown.indexOf(x[0]) < 0 && f(x)) : [];
-    const a = kept.filter(f).concat(more), b = adm.filter(f); if (a.length) { list.append(h('div.sh', q ? 'Meilleurs résultats' : 'Applications')); a.forEach(x => list.append(mk(x))); }
+    const more = q ? [['taskschd', 'clock', 'Planificateur de tâches'], ['wf', 'shield', 'Pare-feu Windows Defender avec fonctions avancées de sécurité'], ['datetime', 'clock', 'Date et heure'], ['compmgmt', 'gear', 'Gestion de l’ordinateur'], ['lusrmgr', 'users', 'Utilisateurs et groupes locaux'], ['devmgmt', 'gear', 'Gestionnaire de périphériques'], ['diskmgmt', 'gear', 'Gestion des disques'], ['certlm', 'cert', 'Certificats (ordinateur local)'], ['msinfo', 'list', 'Informations système'], ['regedit', 'gear', 'Éditeur du Registre'], ['gpedit', 'shield', 'Éditeur de stratégie de groupe locale'], ['ise', 'terminal', 'Windows PowerShell ISE']].filter(x => UI.apps[x[0]] && shown.indexOf(x[0]) < 0 && f(x)) : [];
+    const isSim = x => !UI.apps[x[0]].notSim; const a = kept.filter(f).concat(more.filter(isSim)), b = adm.filter(f), c = more.filter(x => !isSim(x)); if (a.length) { list.append(h('div.sh', q ? 'Meilleurs résultats' : 'Applications')); a.forEach(x => list.append(mk(x))); }
     if (b.length) { list.append(h('div.sh', 'Outils d’administration Windows')); b.forEach(x => list.append(mk(x))); }
-    if (!a.length && !b.length) list.append(h('div.sh', 'Aucun résultat'));
+    if (c.length) { list.append(h('div.sh', 'Non simulés')); c.forEach(x => list.append(mk(x))); }   /* en dernier : Entrée ouvre d'abord un outil utilisable */
+    if (!a.length && !b.length && !c.length) list.append(h('div.sh', 'Aucun résultat'));
   };
   search.addEventListener('input', () => draw(search.value)); draw('');
+  search.addEventListener('keydown', e => { if (e.key === 'Enter' && search.value.trim()) { const first = list.querySelector('.si'); if (first) { e.preventDefault(); first.click(); } } });
   const power = h('div.ri', { title: 'Alimentation', on: { click: e => { const r = e.currentTarget.getBoundingClientRect(); UI.w.contextMenu(r.right, r.top - 90, [{ label: 'Verrouiller', fn: () => { self.closeStart(); self.lock(); } }, { label: 'Se déconnecter', fn: () => { self.closeStart(); self.signOut(); } }, { label: 'Redémarrer', fn: () => { self.closeStart(); self.restart(); } }, { label: 'Arrêter', fn: () => { self.closeStart(); self.shutdown(); } }], self.el); } } }, UI.icon('power', 22));
-  const rail = h('div.srail', h('div.ri', { title: this.userLabel() }, UI.icon('user', 22)), h('div.ri', { title: 'Paramètres', on: { click: () => { self.closeStart(); self.open('ncpa'); } } }, UI.icon('gear', 22)), power);
+  const who = h('div.ri', { title: this.userLabel(), on: { click: e => { const r = e.currentTarget.getBoundingClientRect(); UI.w.contextMenu(r.right, r.top - 40, [{ label: 'Verrouiller', fn: () => { self.closeStart(); self.lock(); } }, { label: 'Se déconnecter', fn: () => { self.closeStart(); self.signOut(); } }], self.el); } } }, UI.icon('user', 22));
+  const rail = h('div.srail', who, h('div.ri', { title: 'Paramètres', on: { click: () => { self.closeStart(); self.open('ncpa'); } } }, UI.icon('gear', 22)), power);
   const tiles = h('div.stiles', [['explorer', 'Explorateur'], ['browser', 'Navigateur'], ['cmd', 'Invite de commandes'], ['control', 'Panneau de config.']].filter(x => UI.apps[x[0]]).map(x => h('div.tile', { on: { click: () => { self.closeStart(); self.open(x[0]); } } }, UI.icon(x[0] === 'browser' ? 'globe' : x[0] === 'explorer' ? 'folder' : x[0] === 'cmd' ? 'terminal' : 'gear', 28), x[1])));
   const m = h('div.startmenu', rail, h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 } }, h('div', { style: { height: '8px' } }), search, list), tiles);
-  this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch) setTimeout(() => search.focus(), 20);
+  /* Échap ferme le menu, où que soit le curseur */
+  const esc = e => { if (self.start !== m) { document.removeEventListener('keydown', esc, true); return; } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.removeEventListener('keydown', esc, true); self.closeStart(); } };
+  document.addEventListener('keydown', esc, true);
+  this.el.append(m); this.start = m; this.drawTaskbar(); if (focusSearch || !(UI.device && UI.device.touch())) setTimeout(() => search.focus(), 20);
 };
 
 /* ------------------------------------------------------------------ session */
 P.lock = function () { this.run.act(this.devId, 'Verrouillage de la session', { kind: 'ui', mutates: false }); if (this.opts.onLock) this.opts.onLock(); };
 P.signOut = function () {
-  AD.sessionEnd(this.W, this.devId); this.run.act(this.devId, 'Fermeture de session (' + this.user() + ')', { kind: 'ui', mutates: true, impact: undefined }); this.env.touch('logoff');
+  AD.sessionEnd(this.W, this.devId); this.run.act(this.devId, 'Fermeture de session (' + this.user() + ')', { kind: 'ui', mutates: false, impact: undefined }); this.env.touch('logoff');
 };
 P.restart = function () {
   const self = this;

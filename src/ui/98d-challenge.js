@@ -18,14 +18,15 @@ CH.mystery = function () { const d = PG.today(); const seed = 'mystere-' + d; re
 CH.playMystery = function (app) { const my = CH.mystery(); if (my.tried) return false; Game.store.set('mystery', my.date); app.begin({ level: my.level, mode: 'free', seed: my.seed, mystery: true, shared: true, events: true }); return true; };
 
 /* cartes de l'onglet Astreinte */
+const chic = (o, txt) => { const im = UI.artImg && UI.artImg('ob_' + o, '', { width: 64, height: 64 }); return im ? h('div.chic.c3', im) : h('div.chic', txt); };
 CH.cards = function (app, redraw) {
   const my = CH.mystery(); const inp = h('input.txt.chin', { placeholder: 'Code reçu, ex. 2L-k3f9x2', 'aria-label': 'Code de défi reçu' }); const err = h('span.cherr');
   const go = () => { if (!CH.play(app, inp.value)) { err.textContent = 'Code non reconnu.'; } };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   return h('div.chrow',
-    h('div.chcard.mys' + (my.tried ? '.done' : ''), h('div.chic', '?'), h('div.grow', h('b', 'Panne mystère'), h('div.muted', my.tried ? 'Déjà tentée aujourd’hui. Une nouvelle demain.' : 'Niveau caché · la même pour tous · XP ×2 · un seul essai par jour')),
+    h('div.chcard.mys' + (my.tried ? '.done' : ''), chic('mystere', '?'), h('div.grow', h('b', 'Panne mystère'), h('div.muted', my.tried ? 'Déjà tentée aujourd’hui. Une nouvelle demain.' : 'Niveau caché · la même pour tous · XP ×2 · un seul essai par jour')),
       h('button.btn' + (my.tried ? '' : '.primary'), { 'data-act': 'mystery', disabled: my.tried, on: { click: () => UI.modal('Panne mystère', h('p', 'Un seul essai aujourd’hui : si tu quittes ou abandonnes, c’est terminé jusqu’à demain. On y va ?'), [{ label: 'Plus tard' }, { label: 'J’y vais', primary: true, fn: () => CH.playMystery(app) }]) } }, my.tried ? 'Tentée' : 'Tenter')),
-    h('div.chcard', h('div.chic', '⚔'), h('div.grow', h('b', 'Défi d’un collègue'), h('div.muted', 'Même code, même incident : comparez vos notes.'), h('div.chline', inp, h('button.btn', { 'data-act': 'challenge', on: { click: go } }, 'Jouer'), err))));
+    h('div.chcard', chic('defi', '⚔'), h('div.grow', h('b', 'Défi d’un collègue'), h('div.muted', 'Même code, même incident : comparez vos notes.'), h('div.chline', inp, h('button.btn', { 'data-act': 'challenge', on: { click: go } }, 'Jouer'), err))));
 };
 /* la pastille de niveau ne trahit pas la panne mystère */
 const begin0 = P.begin;

@@ -22,6 +22,14 @@ const ERRTXT = {
 };
 const TLSTXT = { ERR_CERT_DATE_INVALID: 'Le certificat du serveur a expiré ou n’est pas encore valide.', ERR_CERT_COMMON_NAME_INVALID: 'Le nom du serveur ne correspond pas au certificat.', ERR_CERT_AUTHORITY_INVALID: 'Le certificat du serveur n’est pas signé par une autorité de certification approuvée sur cet appareil.' };
 
+/* favoris du navigateur d'un poste, d'après le site où il se trouve */
+UI.browserFavs = function (W, d) {
+  const dom = String((d.win && d.win.domain) || '').toLowerCase();
+  const own = /toulouse/.test(dom) ? [['Intranet', 'http://intranet.toulouse.local'], ['Portail', 'http://portail.toulouse.local:8080'], ['Gestion', 'http://gestion.toulouse.local'], ['SRV-FIC', 'http://srv-fic']]
+    : /^PC-RV/.test(d.id) ? [['Site interne', 'http://www.ramonville.lan']] : d.id === 'PCEXT' ? [['Site vitrine', 'https://vitrine.formatech.fr']] : [];
+  return own.concat([['Google', 'http://www.google.fr']]);
+};
+
 UI.app('browser', {
   title: 'Navigateur', icon: 'globe',
   open: (desk, arg) => {
@@ -47,6 +55,8 @@ UI.app('browser', {
       if (r.page && r.page.kind === 'pfsense') { const k = UI.webKinds.pfsense; if (k) { k(content, { desk, host: r.page.host, url, setTitle, navigate: (u) => load(u), W }); status.textContent = 'Terminé'; return; } }
       if (r.page && r.page.kind === 'html') { const box = h('div.bpage'); box.appendChild(UI.safeHtml(r.page.html)); content.append(box); setTitle(r.page.title || hostOf); status.textContent = r.status ? 'HTTP ' + r.status : ''; return; }
       if (r.error) { content.append(h('div.bpage.iiserr', h('div.iishd', 'Erreur de serveur'), h('h2', SIM.codes.text('Erreur HTTP ' + r.error.code + ' - ' + r.error.title, 'navigateur')), h('p', r.error.detail))); setTitle(r.error.code + ' ' + r.error.title); status.textContent = 'HTTP ' + r.status; return; }
+      /* erreur d'Apache ou de nginx : la page par défaut du serveur, celle que curl montre aussi */
+      const eb = r.status >= 400 ? WEB.bodyOf(r) : ''; if (eb) { const box = h('div.bpage'); box.appendChild(UI.safeHtml(eb)); content.append(box); setTitle(r.status + ' ' + (WEB.REASON[r.status] || '')); status.textContent = SIM.codes.text('HTTP ' + r.status, 'navigateur'); return; }
       content.append(h('div.bpage', h('h2', SIM.codes.text('HTTP ' + r.status, 'navigateur')))); setTitle(hostOf);
     };
     const load = (url, o) => {
@@ -57,6 +67,8 @@ UI.app('browser', {
         if (win.closed) return;
         const r = WEB.fetch(W, desk.devId, url, { noCache: !!o.fresh, ignoreTls: !!o.ignoreTls }); desk.env.advance(1);
         const okObs = !!r.ok && !r.blocked && !(r.tls && r.tls.ok === false); desk.env.obs('http:' + desk.devId + ':' + url, okObs, { status: r.status, err: r.err });
+        /* page affichée après une alerte de certificat ignorée : cela ne prouve pas un site sain, mais bien que l'adresse et le port répondent */
+        if (r.ok && !okObs && !r.viaProxy) { const u = WEB.parseUrl(url); if (u && U.isIP(u.host)) desk.env.obs('connect:' + desk.devId + ':' + u.host + ':' + u.port, true); }
         desk.act('Navigateur : ' + url + (r.err ? ' — échec (' + SIM.codes.text(r.errCode || r.err, 'trace') + ')' : ' — HTTP ' + r.status), { kind: 'ui' });
         const finalUrl = r.finalUrl || r.url || url;
         if (!o.noPush) { hist.splice(pos + 1); hist.push({ url: finalUrl }); pos = hist.length - 1; } else if (o.noPush && hist[pos]) hist[pos].url = finalUrl;
@@ -67,9 +79,9 @@ UI.app('browser', {
     addr.addEventListener('keydown', e => { if (e.key === 'Enter') load(addr.value); });
     const bar = h('div.bbar', back, fwd, reload, addr);
     const tabs = h('div.btabs', h('div.btab.on', UI.icon('globe', 14), tabLabel));
-    /* barre des favoris, comme sur un poste d'entreprise : l'intranet du site et un site externe, pour tester vite l'accès interne et Internet */
-    const dom = String((desk.d.win && desk.d.win.domain) || '').toLowerCase();
-    const favs = [/toulouse/.test(dom) ? ['Intranet', 'http://srv-fic'] : null, ['Google', 'http://www.google.fr']].filter(Boolean);
+    /* barre des favoris, comme sur un poste d'entreprise : les sites que les tickets citent, sous le nom que les tickets leur donnent
+       (tests/coherence.js), et un site externe pour tester vite l'accès à Internet */
+    const favs = UI.browserFavs(W, desk.d);
     const favBar = h('div.bfavs', favs.map(f => h('button.bfav', { title: f[1], on: { click: () => load(f[1]) } }, UI.icon('globe', 13), f[0])));
     win = desk.wm.open({ title: 'Nouvel onglet — Navigateur', icon: 'globe', w: 1000, h: 620, className: 'browser', body: () => h('div.bwrap', tabs, bar, favBar, content, status) });
     content.append(h('div.bpage.bnew', h('h2', 'Nouvel onglet'), h('p.muted', 'Saisissez une adresse dans la barre d’adresse.'))); btns();

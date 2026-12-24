@@ -110,8 +110,9 @@ LX.access = function (d, user, path, mode) {
   return { ok: true, trav };
 };
 LX.modeStr = function (n) {
-  const t = n.t === 'd' ? 'd' : n.t === 'l' ? 'l' : '-'; const dg = LX.modeDigits(n.m); const sp = (v, i) => ((v & 4) ? 'r' : '-') + ((v & 2) ? 'w' : '-') + ((v & 1) ? 'x' : '-');
-  let s = sp(dg[0]) + sp(n.acl ? LX.aclBits(n.acl.mask || 'rwx') & 7 : dg[1]) + sp(dg[2]);
+  const t = n.t === 'd' ? 'd' : n.t === 'l' ? 'l' : '-'; const dg = LX.modeDigits(n.m); const xb = parseInt(String(n.m).padStart(4, '0').slice(-4, -3), 8) || 0;
+  const sp = (v, i) => ((v & 4) ? 'r' : '-') + ((v & 2) ? 'w' : '-') + (xb & [4, 2, 1][i] ? (v & 1 ? 'sst' : 'SST')[i] : (v & 1) ? 'x' : '-');   /* setuid, setgid, sticky : s, s, t */
+  let s = sp(dg[0], 0) + sp(n.acl ? LX.aclBits(n.acl.mask || 'rwx') & 7 : dg[1], 1) + sp(dg[2], 2);
   return t + s + (n.acl ? '+' : '');
 };
 
@@ -120,24 +121,33 @@ LX.lines = text => (text || '').split('\n').map((raw, i) => ({ n: i + 1, raw, t:
 
 /* ---- sshd ---- */
 const SSHD_KEYWORDS = ['port', 'addressfamily', 'listenaddress', 'hostkey', 'permitrootlogin', 'passwordauthentication', 'pubkeyauthentication', 'allowusers', 'denyusers', 'allowgroups', 'kexalgorithms', 'ciphers', 'macs', 'hostkeyalgorithms', 'x11forwarding', 'printmotd', 'acceptenv', 'subsystem', 'usepam', 'authorizedkeysfile', 'maxauthtries', 'logingracetime', 'loglevel', 'strictmodes', 'permitemptypasswords', 'challengeresponseauthentication', 'kbdinteractiveauthentication', 'clientaliveinterval', 'clientalivecountmax', 'banner', 'include', 'syslogfacility', 'tcpkeepalive', 'permittunnel', 'gatewayports', 'allowtcpforwarding', 'maxsessions', 'maxstartups', 'usedns', 'match', 'pidfile', 'compression', 'ignorerhosts', 'hostbasedauthentication', 'pubkeyacceptedalgorithms'];
+const included = (d, g) => { const i = g.lastIndexOf('/'), re = new RegExp('^' + g.slice(i + 1).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'); return LX.list(d, g.slice(0, i)).filter(n => re.test(n) && n[0] !== '.').map(n => g.slice(0, i + 1) + n); };
+/* Comme sshd : Include est lu là où il se trouve (d'abord sshd_config.d sur Debian), la PREMIÈRE valeur d'une option gagne
+   (Port, ListenAddress et AllowUsers s'additionnent) ; ce qui suit un « Match » ne vaut que pour les connexions visées et n'est pas lu. */
 LX.parseSshd = function (d) {
-  const text = LX.readFile(d, '/etc/ssh/sshd_config') || '';
-  const cfg = { ports: [], listen: [], permitRoot: 'prohibit-password', passwordAuth: true, pubkeyAuth: true, allowUsers: null, kex: null, strict: true, errors: [], maxAuthTries: 6 };
-  for (const L of LX.lines(text)) {
-    if (!L.t) continue; const m = L.t.match(/^(\S+)\s+(.+)$/); const key = (m ? m[1] : L.t).toLowerCase(); const val = m ? m[2].trim() : '';
-    if (SSHD_KEYWORDS.indexOf(key) < 0) { cfg.errors.push({ line: L.n, msg: U.av('sshd-bad-option', '/etc/ssh/sshd_config: line ' + L.n + ': Bad configuration option: ' + (m ? m[1] : L.t)) }); continue; }
-    switch (key) {
-      case 'port': { const p = parseInt(val, 10); if (!(p > 0 && p < 65536)) cfg.errors.push({ line: L.n, msg: U.av('sshd-bad-port', '/etc/ssh/sshd_config line ' + L.n + ': Badly formatted port number.') }); else cfg.ports.push(p); break; }
-      case 'listenaddress': cfg.listen.push(val.replace(/:\d+$/, '')); break;
-      case 'permitrootlogin': cfg.permitRoot = val.toLowerCase(); break;
-      case 'passwordauthentication': cfg.passwordAuth = /^yes$/i.test(val); break;
-      case 'pubkeyauthentication': cfg.pubkeyAuth = /^yes$/i.test(val); break;
-      case 'allowusers': cfg.allowUsers = (cfg.allowUsers || []).concat(val.split(/\s+/)); break;
-      case 'kexalgorithms': cfg.kex = val; break;
-      case 'strictmodes': cfg.strict = /^yes$/i.test(val); break;
-      case 'maxauthtries': cfg.maxAuthTries = parseInt(val, 10) || 6; break;
+  const cfg = { ports: [], listen: [], permitRoot: 'prohibit-password', passwordAuth: true, pubkeyAuth: true, allowUsers: null, kex: null, strict: true, errors: [], maxAuthTries: 6 }; const seen = {};
+  const read = (file, depth) => {
+    let match = false; const bad = (n, msg) => cfg.errors.push({ line: n, file, msg });
+    for (const L of LX.lines(LX.readFile(d, file) || '')) {
+      if (!L.t) continue; const m = L.t.match(/^([^\s=]+)(?:\s+|\s*=\s*)(.+)$/); const key = (m ? m[1] : L.t).toLowerCase(); const val = m ? m[2].trim() : '';
+      if (SSHD_KEYWORDS.indexOf(key) < 0) { bad(L.n, U.av('sshd-bad-option', file + ': line ' + L.n + ': Bad configuration option: ' + (m ? m[1] : L.t))); continue; }
+      if (key === 'match') { match = !/^all$/i.test(val); continue; } if (match) continue;
+      if (key === 'include') { if (depth < 16) val.split(/\s+/).forEach(g => included(d, g[0] === '/' ? g : '/etc/ssh/' + g).forEach(f => read(f, depth + 1))); continue; }
+      if (key === 'port') { const p = parseInt(val, 10); if (!(p > 0 && p < 65536)) bad(L.n, U.av('sshd-bad-port', file + ' line ' + L.n + ': Badly formatted port number.')); else cfg.ports.push(p); continue; }
+      if (key === 'listenaddress') { cfg.listen.push(val.replace(/:\d+$/, '')); continue; }
+      if (key === 'allowusers') { cfg.allowUsers = (cfg.allowUsers || []).concat(val.split(/\s+/)); continue; }
+      if (seen[key]) continue; seen[key] = true;
+      switch (key) {
+        case 'permitrootlogin': cfg.permitRoot = val.toLowerCase(); break;
+        case 'passwordauthentication': cfg.passwordAuth = /^yes$/i.test(val); break;
+        case 'pubkeyauthentication': cfg.pubkeyAuth = /^yes$/i.test(val); break;
+        case 'kexalgorithms': cfg.kex = val; break;
+        case 'strictmodes': cfg.strict = /^yes$/i.test(val); break;
+        case 'maxauthtries': cfg.maxAuthTries = parseInt(val, 10) || 6; break;
+      }
     }
-  }
+  };
+  read('/etc/ssh/sshd_config', 0);
   if (!cfg.ports.length) cfg.ports.push(22);
   return cfg;
 };
@@ -318,21 +328,28 @@ LX.parseMariadb = function (d) {
 };
 
 /* ---- ufw ---- */
-LX.ufwAllows = function (d, proto, port, sip) {
-  const u = d.ufw; if (!u || !u.enabled) return true;
+/* La première règle qui correspond décide, dans l'ordre de la liste. « limit » laisse passer (il ne bloque qu'à partir de six connexions en 30 secondes) ;
+   « reject » répond au client (connexion refusée), « deny » se tait (délai dépassé). x : { dip, ifn, sport } quand le paquet est connu. */
+const inPorts = (list, port) => list.split(',').some(p => { const m = p.split(':'); return port >= +m[0] && port <= +(m[1] || m[0]); });
+const inAddr = (net, ip) => (net.indexOf('/') > 0 ? U.inCidr(ip, net) : net === ip);
+LX.ufwVerdict = function (d, proto, port, sip, x) {
+  const u = d.ufw, on = x || {}; if (!u || !u.enabled) return 'allow'; const say = a => (a === 'reject' ? 'reject' : a === 'allow' || a === 'limit' ? 'allow' : 'drop');
   for (const r of u.rules) {
-    if (r.to) { const m = r.to.match(/^(\d+)(?::(\d+))?(?:\/(tcp|udp))?$/); if (!m) continue; const lo = +m[1], hi = m[2] ? +m[2] : lo; if (!(port >= lo && port <= hi)) continue; if (m[3] && m[3] !== proto) continue; }
-    if (r.from && r.from !== 'Anywhere' && !(r.from.indexOf('/') > 0 ? U.inCidr(sip, r.from) : r.from === sip)) continue;
-    return r.action === 'ALLOW';
+    if (r.fam === 6 || r.dir === 'out') continue; const to = String(r.to || 'Anywhere').split('/');
+    if (to[1] && to[1] !== proto) continue; if (to[0] !== 'Anywhere' && !inPorts(to[0], port)) continue; if (r.sport && !(on.sport && inPorts(r.sport, on.sport))) continue;
+    if (r.from && r.from !== 'Anywhere' && !inAddr(r.from, sip)) continue; if (r.ifc && on.ifn && r.ifc !== on.ifn) continue;
+    if (r.dst && !(on.dip ? inAddr(r.dst, on.dip) : Object.keys(d.ifaces || {}).some(n => d.ifaces[n].ip && inAddr(r.dst, d.ifaces[n].ip)))) continue;
+    return say(r.action.toLowerCase());
   }
-  return (u.defaultIn || 'deny') === 'allow';
+  return say(u.defaultIn || 'deny');
 };
+LX.ufwAllows = (d, proto, port, sip) => LX.ufwVerdict(d, proto, port, sip) === 'allow';
 
 /* ------------------------------------------------------------------ services systemd */
 /* Définition des services : unit, description, conf → snapshot, validate, ports d'écoute */
 LX.SERVICES = {
   ssh: { unit: 'ssh.service', desc: 'OpenBSD Secure Shell server', proc: 'sshd', exec: '/usr/sbin/sshd -D',
-    snap: d => LX.parseSshd(d), check: d => { const c = LX.parseSshd(d); return c.errors.length ? { ok: false, lines: c.errors.map(e => e.msg).concat([U.av('sshd-terminating', '/etc/ssh/sshd_config: terminating, ' + c.errors.length + ' bad configuration options')]) } : { ok: true, lines: [] }; },
+    snap: d => LX.parseSshd(d), check: d => { const c = LX.parseSshd(d); return c.errors.length ? { ok: false, lines: c.errors.map(e => e.msg).concat([U.av('sshd-terminating', c.errors[0].file + ': terminating, ' + c.errors.length + ' bad configuration options')]) } : { ok: true, lines: [] }; },
     listen: (s, d) => s.ports.map(p => ({ proto: 'tcp', port: p, addr: s.listen[0] || '0.0.0.0' })) },
   apache2: { unit: 'apache2.service', desc: 'The Apache HTTP Server', proc: 'apache2', exec: '/usr/sbin/apachectl start',
     snap: d => { const c = LX.parseApache(d); return c; }, check: d => LX.apacheCheck(d),
@@ -356,7 +373,8 @@ LX.SERVICES = {
 };
 LX.svcKey = (d, name) => { name = name.replace(/\.service$/, ''); if (d.svc[name]) return name; return Object.keys(d.svc).find(k => (LX.SERVICES[k] || {}).alias === name) || null; };
 LX.svcRun = (d, k) => { d._rt.svcRun = d._rt.svcRun || {}; return d._rt.svcRun[k] || null; };
-LX.jlog = (W, d, unit, proc, msg, prio, ageSec) => W.log(d.id, 'journal', { unit, proc, msg, prio: prio || 6, pid: (LX.svcRun(d, LX.svcKey(d, unit) || unit) || {}).pid }, ageSec || 0);
+/* cron et OpenSSH (≥ 9.8, processus « sshd-session ») écrivent depuis un processus par tâche ou par connexion */
+LX.jlog = (W, d, unit, proc, msg, prio, ageSec) => W.log(d.id, 'journal', { unit, proc, msg, prio: prio || 6, pid: proc === 'CRON' || proc === 'sshd-session' ? LX.nextPid(d) : (LX.svcRun(d, LX.svcKey(d, unit) || unit) || {}).pid }, ageSec || 0);
 LX.nextPid = d => { d._rt.pidc = (d._rt.pidc || 800) + 1 + Math.floor((d._rt.pidc || 0) % 7); return d._rt.pidc; };
 
 LX.startService = function (W, d, k, opts) {
@@ -454,7 +472,7 @@ K.linux = {
   fwIn: (W, d, ifn, pkt, st) => {
     if (pkt.reply) return 'allow';
     if (pkt.proto === 'icmp') return 'allow';
-    if (pkt.proto === 'tcp' || pkt.proto === 'udp') return LX.ufwAllows(d, pkt.proto, pkt.dport, st.sip) ? 'allow' : 'drop';
+    if (pkt.proto === 'tcp' || pkt.proto === 'udp') return LX.ufwVerdict(d, pkt.proto, pkt.dport, st.sip, { dip: st.dip, ifn, sport: pkt.sport });
     return 'allow';
   },
   listening: (W, d, proto, port, ifn, st) => LX.isListening(W, d, proto, port, ifn, st),

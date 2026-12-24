@@ -25,6 +25,10 @@ const SUP = 'Supervision sécurité (alerte automatique)';
 const RUN_WAN = { t: 'snort', run: { iface: 'wan', on: true } };
 const ALERT = { t: 'snort', flow: Object.assign({ alert: 1000001 }, ATK) };
 const BLOCK = { t: 'snort', flow: Object.assign({ alert: 1000001, block: true }, ATK) };
+/* preuve de clôture : l'attaque de contrôle rejouée pour de vrai. Le pare-feu ne répond pas au ping : c'est l'alerte (ou le blocage) qui compte, pas la réponse. */
+const SEEN_ALERT = ['alert:' + PF + ':*'], SEEN_BLOCK = ['block:' + PF + ':198.18.0.10'];
+const TXT_ALERT = 'Rejoue le test depuis PCEXT : un ping vers l’adresse publique du pare-feu (198.51.100.2). Il reste sans réponse, mais Snort doit lever une alerte.';
+const TXT_BLOCK = 'Rejoue le test depuis PCEXT : un ping vers l’adresse publique du pare-feu (198.51.100.2). L’adresse du poste doit ensuite figurer parmi les hôtes bloqués de Snort.';
 
 /* ======================= SERVICE ======================= */
 add({ id: 'snort_service', level: 1, title: 'Snort ne surveille plus l’interface WAN', skills: ['snort', 'pfsense', 'diag'],
@@ -35,13 +39,13 @@ add({ id: 'snort_service', level: 1, title: 'Snort ne surveille plus l’interfa
   ticket: tk(SUP, 'Plus aucune alerte Snort depuis l’intervention de cette nuit', 'Notre sonde de test envoie un ping depuis un poste externe vers l’adresse publique du pare-feu et vérifie qu’une alerte Snort apparaît. Depuis ce matin, la liste des alertes reste vide. Aucune modification n’a été annoncée.'),
   cause: 'Sur pfSense, {{m.label}} : plus aucun paquet de l’interface WAN n’est analysé, donc aucune règle ne déclenche d’alerte.',
   solution: 'Démarrer (ou réactiver) l’instance Snort de l’interface WAN : Services → Snort → Snort Interfaces, icône de démarrage, ou cocher « Enable interface » puis enregistrer.',
-  hints: ['La sonde de test n’obtient plus d’alerte : commencez par vérifier que Snort tourne bien sur l’interface surveillée.', 'Services → Snort → Snort Interfaces : regardez l’état de la ligne WAN (démarrée ou arrêtée) ; Status → Services affiche aussi les instances.', 'Si l’interface est arrêtée, utilisez l’icône de démarrage ; si elle est désactivée, cochez « Enable interface » dans ses réglages et enregistrez.'],
+  hints: ['La sonde de test n’obtient plus d’alerte : commence par vérifier que Snort tourne bien sur l’interface surveillée.', 'Services → Snort → Snort Interfaces : regarde l’état de la ligne WAN (démarrée ou arrêtée) ; Status → Services affiche aussi les instances.', 'Si l’interface est arrêtée, utilise l’icône de démarrage ; si elle est désactivée, coche « Enable interface » dans ses réglages et enregistre.'],
   inject: [{ do: 'set', path: WAN + '.stopped', value: '{{m.stopped}}' }, { do: 'set', path: WAN + '.enabled', value: '{{m.enabled}}' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [ALERT],
   roots: [{ path: WAN + '.stopped', eq: false }, { path: WAN + '.enabled', eq: true }],
   fix: [{ do: 'set', path: WAN + '.stopped', value: false }, { do: 'set', path: WAN + '.enabled', value: true }],
-  traps: ['Ajouter une règle ou modifier HOME_NET alors que l’instance est arrêtée ne change rien : vérifiez d’abord l’état du service.', 'Réinstaller le paquet n’est pas nécessaire : la configuration est conservée.'],
+  traps: ['Ajouter une règle ou modifier HOME_NET alors que l’instance est arrêtée ne change rien : vérifie d’abord l’état du service.', 'Réinstaller le paquet n’est pas nécessaire : la configuration est conservée.'],
   optimal: ['Constater l’absence d’alerte après le ping de test', 'Services → Snort → Snort Interfaces : ligne WAN arrêtée ou désactivée', 'Démarrer / réactiver l’instance', 'Rejouer le ping de test et vérifier l’alerte'] });
 
 /* ======================= SYNTAXE DE RÈGLE ======================= */
@@ -55,9 +59,9 @@ add({ id: 'snort_rule_syntax', level: 3, title: 'Snort ne démarre plus depuis l
   ticket: tk(SUP, 'Snort est arrêté sur le WAN depuis l’ajout d’une règle', 'Un technicien a ajouté une règle personnelle pour détecter les pings venant d’Internet. Depuis, l’interface WAN de Snort reste arrêtée et le bouton de démarrage ne tient pas : aucune alerte, ni pour le ping ni pour les tentatives SSH.'),
   cause: 'Sur pfSense, {{m.label}} : Snort refuse de charger un fichier de règles invalide et l’instance du WAN ne démarre pas, ce qui coupe aussi les autres règles (SID 1000002 pour le SSH).',
   solution: 'Corriger la règle fautive dans Services → Snort → WAN Rules (catégorie custom.rules), enregistrer puis démarrer l’instance du WAN.',
-  hints: ['L’instance du WAN ne reste pas démarrée : cherchez ce qui a changé juste avant, côté règles.', 'Services → Snort → Snort Interfaces → WAN Rules, catégorie custom.rules : relisez chaque règle (action, protocole, adresses, options entre parenthèses, point-virgules).', 'Une règle valide commence par « alert tcp/udp/icmp » et se termine par « ) » ; les options connues sont msg, sid, rev, classtype… : corrigez, enregistrez, puis démarrez l’instance.'],
+  hints: ['L’instance du WAN ne reste pas démarrée : cherche ce qui a changé juste avant, côté règles.', 'Services → Snort → Snort Interfaces → WAN Rules, catégorie custom.rules : relis chaque règle (action, protocole, adresses, options entre parenthèses, point-virgules).', 'Une règle valide commence par « alert tcp/udp/icmp » et se termine par « ) » ; les options connues sont msg, sid, rev, classtype… : corrige, enregistre, puis démarre l’instance.'],
   inject: [{ do: 'set', path: WAN + '.custom', value: '{{m.rules}}' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [RUN_WAN, ALERT, { t: 'snort', flow: Object.assign({ alert: 1000002 }, SSH), hidden: true }],
   roots: [{ probe: RUN_WAN }],
   fix: [{ do: 'set', path: WAN + '.custom', value: GOOD_WAN }],
@@ -67,16 +71,16 @@ add({ id: 'snort_rule_syntax', level: 3, title: 'Snort ne démarre plus depuis l
 /* ======================= HOME_NET ======================= */
 add({ id: 'snort_homenet', level: 3, title: 'Snort tourne sur le WAN mais ne lève plus d’alerte', skills: ['snort', 'pfsense', 'subnetting', 'diag'],
   vary: { m: [
-    { key: 'lan', list: ['10.10.0.0/16'], label: 'la variable HOME_NET du WAN est personnalisée avec le réseau du LAN (10.10.0.0/16) au lieu de l’adresse du pare-feu côté Internet (198.51.100.0/30)' },
-    { key: 'typo', list: ['198.51.100.8/30'], label: 'la variable HOME_NET du WAN est personnalisée avec 198.51.100.8/30 au lieu de 198.51.100.0/30 (faute de frappe sur l’adresse)' },
-    { key: 'invalid', list: ['198.51.100.0/3O'], label: 'la variable HOME_NET du WAN contient « 198.51.100.0/3O » (lettre O à la place du chiffre 0) : valeur invalide' }
+    { key: 'lan', sym: 'l’interface WAN est bien démarrée, mais le ping de test depuis l’extérieur ne produit plus aucune alerte', list: ['10.10.0.0/16'], label: 'la variable HOME_NET du WAN est personnalisée avec le réseau du LAN (10.10.0.0/16) au lieu de l’adresse du pare-feu côté Internet (198.51.100.0/30)' },
+    { key: 'typo', sym: 'l’interface WAN est bien démarrée, mais le ping de test depuis l’extérieur ne produit plus aucune alerte', list: ['198.51.100.8/30'], label: 'la variable HOME_NET du WAN est personnalisée avec 198.51.100.8/30 au lieu de 198.51.100.0/30 (faute de frappe sur l’adresse)' },
+    { key: 'invalid', sym: 'Snort ne tient plus démarré sur l’interface WAN, et le ping de test depuis l’extérieur ne produit plus aucune alerte', list: ['198.51.100.0/3O'], label: 'la variable HOME_NET du WAN contient « 198.51.100.0/3O » (lettre O à la place du chiffre 0) : valeur invalide' }
   ] },
-  ticket: tk(SUP, 'Snort affiché « démarré » mais plus d’alerte pour les pings externes', 'Après l’harmonisation des variables Snort faite hier, l’interface WAN apparaît dans la liste, mais le ping de test depuis l’extérieur ne produit plus aucune alerte (ou Snort ne tient pas démarré). Les règles n’ont pas été touchées.'),
+  ticket: tk(SUP, 'Plus d’alerte Snort pour les pings externes', 'Après l’harmonisation des variables Snort faite hier, {{m.sym}}. Les règles n’ont pas été touchées.'),
   cause: 'Sur pfSense, {{m.label}} : les règles dont la destination est $HOME_NET ne correspondent plus à l’adresse WAN du pare-feu (ou Snort refuse la valeur invalide), donc aucune alerte.',
   solution: 'Remettre « Home Net » sur default (ou sur un alias contenant 198.51.100.0/30) dans Services → Snort → WAN Settings, enregistrer, redémarrer l’instance.',
-  hints: ['Les règles n’ont pas changé et l’interface est surveillée : regardez les variables qui interviennent dans les règles ($HOME_NET, $EXTERNAL_NET).', 'Services → Snort → Snort Interfaces → WAN Settings : sélection de « Home Net » (default ou personnalisé). Comparez avec l’adresse réelle du WAN (Interfaces → WAN).', '« default » reprend les réseaux de l’interface ; une valeur personnalisée doit contenir l’adresse WAN 198.51.100.2 (198.51.100.0/30).'],
+  hints: ['Les règles n’ont pas changé et l’interface est surveillée : regarde les variables qui interviennent dans les règles ($HOME_NET, $EXTERNAL_NET).', 'Services → Snort → Snort Interfaces → WAN Settings : sélection de « Home Net » (default ou personnalisé). Compare avec l’adresse réelle du WAN (Interfaces → WAN).', '« default » reprend les réseaux de l’interface ; une valeur personnalisée doit contenir l’adresse WAN 198.51.100.2 (198.51.100.0/30).'],
   inject: [{ do: 'set', path: WAN + '.homeNet', value: 'custom' }, { do: 'set', path: WAN + '.homeNetList', value: '{{m.list}}' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [ALERT, RUN_WAN],
   roots: [{ probe: ALERT }],
   fix: [{ do: 'set', path: WAN + '.homeNet', value: 'default' }, { do: 'set', path: WAN + '.homeNetList', value: [] }],
@@ -88,9 +92,9 @@ add({ id: 'snort_wrong_iface', level: 2, title: 'Snort surveille la DMZ au lieu 
   ticket: tk(SUP, 'Les attaques depuis Internet ne sont plus détectées', 'Lors de la migration de la configuration Snort, l’instance censée surveiller l’entrée Internet a été recréée. Le service est « démarré » dans la console, mais les pings et tentatives SSH venant de l’extérieur ne lèvent plus aucune alerte.'),
   cause: 'Sur pfSense, l’instance Snort qui porte les règles Internet (SID 1000001 et 1000002) est attachée à l’interface DMZ et non à l’interface WAN : elle est démarrée mais ne voit jamais le trafic externe qui arrive sur le WAN.',
   solution: 'Recréer / réattacher l’instance sur l’interface WAN : Services → Snort → Snort Interfaces → WAN Settings, champ « Interface » = WAN (ou ajouter une instance WAN avec les mêmes règles).',
-  hints: ['Snort est démarré mais n’alerte pas : demandez-vous quelle interface il observe réellement.', 'Services → Snort → Snort Interfaces : la colonne « Interface » de la ligne de description « WAN » ne dit pas WAN.', 'Une instance Snort ne voit que le trafic de son interface : reportez-la sur WAN (les règles Internet doivent y être).'],
+  hints: ['Snort est démarré mais n’alerte pas : demande-toi quelle interface il observe réellement.', 'Services → Snort → Snort Interfaces : la colonne « Interface » de la ligne de description « WAN » ne dit pas WAN.', 'Une instance Snort ne voit que le trafic de son interface : reporte-la sur WAN (les règles Internet doivent y être).'],
   inject: [{ do: 'set', path: WAN + '.iface', value: 'dmz' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_ALERT, verifyText: TXT_ALERT,
   probes: [ALERT],
   roots: [{ probe: ALERT }],
   fix: [{ do: 'set', path: WAN + '.iface', value: 'wan' }],
@@ -107,9 +111,9 @@ add({ id: 'snort_no_block', level: 2, title: 'Snort alerte mais ne bloque plus l
   ticket: tk(SUP, 'L’IDS voit les attaques mais l’adresse n’est jamais bloquée', 'Le test d’intrusion de contrôle (ping puis SSH depuis un poste externe) lève bien des alertes, mais l’onglet des hôtes bloqués reste vide : l’attaquant peut continuer. Le mode « IPS » avait pourtant été validé à la recette.'),
   cause: 'Sur pfSense, {{m.label}} : l’alerte est produite (SID 1000001) mais l’adresse de l’attaquant n’est pas inscrite dans la table des hôtes bloqués.',
   solution: 'Rétablir le blocage de la source : Block Offenders coché, « Which IP to Block » = SRC, liste de passage « default » (sans l’adresse de l’attaquant), puis redémarrer l’instance.',
-  hints: ['Les alertes arrivent : la détection fonctionne. Cherchez pourquoi l’action de blocage ne s’applique pas.', 'Services → Snort → WAN Settings : regardez Block Offenders, « Which IP to Block » et la liste de passage (Pass List) de l’interface.', 'Le blocage vise l’adresse source de l’alerte, sauf si elle est dans la liste de passage : contrôlez ces trois réglages.'],
+  hints: ['Les alertes arrivent : la détection fonctionne. Cherche pourquoi l’action de blocage ne s’applique pas.', 'Services → Snort → WAN Settings : regarde Block Offenders, « Which IP to Block » et la liste de passage (Pass List) de l’interface.', 'Le blocage vise l’adresse source de l’alerte, sauf si elle est dans la liste de passage : contrôle ces trois réglages.'],
   inject: '{{m.inj}}',
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_BLOCK, verifyText: TXT_BLOCK,
   probes: [BLOCK],
   roots: [{ probe: BLOCK }],
   fix: '{{m.fix}}',
@@ -117,11 +121,11 @@ add({ id: 'snort_no_block', level: 2, title: 'Snort alerte mais ne bloque plus l
   optimal: ['Rejouer le ping de test : alerte présente', 'Blocked : liste vide', 'WAN Settings : Block Offenders / Which IP to Block / Pass List', 'Corriger le réglage fautif, redémarrer l’instance', 'Rejouer l’attaque et vérifier l’hôte bloqué'] });
 
 /* ======================= HÔTE LÉGITIME BLOQUÉ ======================= */
-add({ id: 'snort_blocked_legit', level: 3, title: 'Un poste du service RH n’a plus accès à rien après un test Telnet', skills: ['snort', 'pfsense', 'diag'],
-  ticket: tk('Bruno Durand (les RH)', 'Mon poste n’a plus aucun accès réseau depuis mon test de tout à l’heure', 'Bonjour, j’ai essayé un Telnet vers un site extérieur pour vérifier une imprimante en ligne, et depuis plus rien ne marche sur mon poste : ni Internet, ni les dossiers partagés. Les autres collègues n’ont aucun souci.'),
-  cause: 'Sur pfSense, l’instance Snort du LAN a une liste de passage « None » : le Telnet sortant de PC-02 (10.10.20.60) a levé l’alerte SID 1000003 et son adresse a été inscrite dans la table des hôtes bloqués. pf rejette désormais tout le trafic de ce poste ; tant que la liste de passage reste vide, l’adresse sera bloquée de nouveau.',
+add({ id: 'snort_blocked_legit', level: 3, title: 'Un poste du service RH n’a plus Internet après un test Telnet', skills: ['snort', 'pfsense', 'diag'],
+  ticket: tk('Bruno Durand (les RH)', 'Mon poste n’a plus Internet depuis mon test de tout à l’heure', 'Bonjour, j’ai suivi une aide en ligne qui me faisait lancer un Telnet vers un site extérieur pour tester ma connexion, et depuis plus aucun site ne s’ouvre sur mon poste. Mes dossiers partagés, eux, marchent toujours. Les autres collègues n’ont aucun souci.'),
+  cause: 'Sur pfSense, l’instance Snort du LAN a une liste de passage « None » : le Telnet sortant de PC-02 (10.10.20.60) a levé l’alerte SID 1000003 et son adresse a été inscrite dans la table des hôtes bloqués. pf rejette désormais tout le trafic de ce poste qui traverse le pare-feu (les serveurs de Toulouse, routés par SW-T1, restent joignables) ; tant que la liste de passage reste vide, l’adresse sera bloquée de nouveau.',
   solution: 'Débloquer l’adresse (Services → Snort → Blocked, suppression de 10.10.20.60) ET remettre la liste de passage « default » sur l’instance LAN (WAN Settings → LAN Settings → Pass List) pour que les postes du LAN ne soient plus bloqués.',
-  hints: ['Un seul poste est touché, juste après un test précis : l’IPS a probablement bloqué son adresse.', 'Services → Snort → Blocked : cherchez l’adresse du poste. Status → System Logs → Firewall montre aussi les paquets rejetés.', 'Supprimer l’entrée ne suffit pas si l’instance LAN n’a pas de liste de passage : le prochain test bloquera de nouveau le poste.'],
+  hints: ['Un seul poste est touché, juste après un test précis : l’IPS a probablement bloqué son adresse.', 'Services → Snort → Blocked : cherche l’adresse du poste. Status → System Logs → Firewall montre aussi les paquets rejetés.', 'Supprimer l’entrée ne suffit pas si l’instance LAN n’a pas de liste de passage : le prochain test bloquera de nouveau le poste.'],
   inject: [{ do: 'set', path: LAN + '.passList', value: 'none' }, { do: 'push', path: PF + '.snortBlocked', item: BLK_PC02 }],
   probes: [{ t: 'ping', from: PC, to: '8.8.8.8' }, { t: 'snort', flow: Object.assign({ alert: 1000003, block: false }, TEL), hidden: true }],
   roots: [{ probe: { t: 'snort', blockedNot: '10.10.20.60' } }, { probe: { t: 'snort', flow: Object.assign({ block: false }, TEL) } }],
@@ -134,7 +138,7 @@ add({ id: 'snort_blocked_stale', level: 2, title: 'Le télétravailleur n’arri
   ticket: tk('Admin TSSR (télétravail)', 'Le VPN ne monte plus depuis hier soir', 'Bonjour, hier soir, avant de me connecter, j’ai fait un ping vers l’adresse publique du pare-feu pour tester la ligne. Depuis, le client OpenVPN affiche « TLS key negotiation failed » alors que mon profil n’a pas changé et que le serveur est démarré.', 'internet'),
   cause: 'Sur pfSense, le ping de test du télétravailleur (198.18.0.10) a levé l’alerte SID 1000001 sur l’interface WAN et Snort, en mode Legacy avec « Block Offenders », a inscrit son adresse dans la table des hôtes bloqués. pf rejette tout paquet de cette adresse, y compris le UDP 1194 du VPN.',
   solution: 'Retirer l’adresse 198.18.0.10 de Services → Snort → Blocked ; éviter de la retester par ping tant que la règle ICMP bloque la source (ou l’ajouter à une liste de passage dédiée).',
-  hints: ['Le VPN tournait hier : cherchez ce qui a pu bloquer l’adresse du poste distant, côté pare-feu.', 'Status → System Logs → Firewall : le UDP 1194 de l’adresse du télétravailleur est rejeté, sans règle WAN fautive. Services → Snort → Blocked liste cette adresse.', 'Supprimez l’entrée dans Snort → Blocked puis retestez le VPN.'],
+  hints: ['Le VPN tournait hier : cherche ce qui a pu bloquer l’adresse du poste distant, côté pare-feu.', 'Status → System Logs → Firewall : le UDP 1194 de l’adresse du télétravailleur est rejeté, sans règle WAN fautive. Services → Snort → Blocked liste cette adresse.', 'Supprime l’entrée dans Snort → Blocked puis reteste le VPN.'],
   inject: [{ do: 'push', path: PF + '.snortBlocked', item: BLK_EXT }],
   probes: [{ t: 'vpn', client: 'PCEXT', profile: PROF }],
   roots: [{ probe: { t: 'snort', blockedNot: '198.18.0.10' } }],
@@ -147,12 +151,12 @@ add({ id: 'snort_cascade', level: 4, title: 'Audit IDS/IPS : Snort arrêté, HOM
   ticket: tk(SUP, 'Audit : le dispositif IDS/IPS du WAN ne protège plus rien', 'Le contrôle de recette de l’IDS/IPS échoue : le ping puis la tentative SSH depuis un poste externe ne produisent aucune alerte, et l’adresse de l’attaquant n’est jamais bloquée. Plusieurs réglages ont été modifiés en même temps pendant la maintenance.'),
   cause: 'Trois défauts cumulés sur l’instance WAN de Snort : elle est arrêtée ; HOME_NET est personnalisé avec 198.51.100.8/30 (mauvaise adresse) ; « Which IP to Block » est sur DST (la destination, protégée par la liste de passage). Les corriger un par un révèle le suivant.',
   solution: 'Démarrer l’instance WAN ; remettre Home Net sur default ; remettre « Which IP to Block » sur SRC ; enregistrer, redémarrer, puis rejouer le ping (alerte et hôte bloqué).',
-  hints: ['Commencez par l’état de l’instance, puis par la présence d’alertes, puis par le blocage : chaque étape cache la suivante.', 'WAN Settings : Home Net (doit contenir 198.51.100.2), Block Offenders et « Which IP to Block ». Blocked doit se remplir après l’attaque de test.', 'Après avoir démarré l’instance et corrigé HOME_NET, l’alerte revient mais l’adresse n’est toujours pas bloquée : regardez « Which IP to Block ».'],
+  hints: ['Commence par l’état de l’instance, puis par la présence d’alertes, puis par le blocage : chaque étape cache la suivante.', 'WAN Settings : Home Net (doit contenir 198.51.100.2), Block Offenders et « Which IP to Block ». Blocked doit se remplir après l’attaque de test.', 'Après avoir démarré l’instance et corrigé HOME_NET, l’alerte revient mais l’adresse n’est toujours pas bloquée : regarde « Which IP to Block ».'],
   inject: [{ do: 'set', path: WAN + '.stopped', value: true }, { do: 'set', path: WAN + '.homeNet', value: 'custom' }, { do: 'set', path: WAN + '.homeNetList', value: ['198.51.100.8/30'] }, { do: 'set', path: WAN + '.blockWhich', value: 'dst' }],
-  verify: ['ping:PCEXT:*', 'connect:PCEXT:*'],
+  verify: SEEN_BLOCK, verifyText: TXT_BLOCK,
   probes: [BLOCK],
   roots: [{ probe: RUN_WAN }, { probe: ALERT }, { probe: BLOCK }],
   fix: [{ do: 'set', path: WAN + '.stopped', value: false }, { do: 'set', path: WAN + '.homeNet', value: 'default' }, { do: 'set', path: WAN + '.homeNetList', value: [] }, { do: 'set', path: WAN + '.blockWhich', value: 'src' }],
-  traps: ['Corriger un seul réglage donne l’impression que tout est réparé : rejouez toujours le ping de test jusqu’au blocage de l’attaquant.', 'Bloquer l’attaquant à la main dans Blocked ne remplace pas la correction du mode de blocage.'],
+  traps: ['Corriger un seul réglage donne l’impression que tout est réparé : rejoue toujours le ping de test jusqu’au blocage de l’attaquant.', 'Bloquer l’attaquant à la main dans Blocked ne remplace pas la correction du mode de blocage.'],
   optimal: ['Constater : pas d’alerte, pas de blocage', 'Snort Interfaces : instance WAN arrêtée → démarrer', 'WAN Settings : Home Net faux → default', 'WAN Settings : Which IP to Block = SRC', 'Rejouer le ping : alerte et hôte bloqué'] });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
